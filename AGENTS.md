@@ -128,3 +128,8 @@ Read docs/architecture/TENDER_AGENT_SINGLE_OPERATOR_UI.md before UI tasks.
 ## Spec Kit / Power Quality — agent-neutral pilot
 
 For the existing PQ Market Intelligence research task, follow `docs/tender_research/market_intelligence/SPECKIT_CHATGPT_ARC.md` and `specs/001-power-quality-evidence-closure/` along with the canonical research protocol, AES-001 and existing checkpoint. The `.specify/memory/constitution.md` is a **non-authoritative adapter**, not a second ratified constitution. ChatGPT executes the Spec Kit stages via ARC, without Hermes/Codex or agent command dispatch. Do not rewrite `.agent/current-task.yaml`, create extra corpus stores, infer market volume from bid prices, or change the one Tender Agent Watchdog.
+
+## Mac mini remote access and public-source retrieval
+
+- Use Arvectum Remote Cloud (ARC) for all routine remote work. RDC is permitted only when ARC is unavailable and solely to restore ARC.
+- Mac mini uses the configured PAC by default. If a public website fails through the normal route, retry that same public URL directly with `curl --noproxy '*'` (or an equivalent per-request proxy bypass). Record the route and outcome. Keep TLS verification enabled; do not change system PAC/proxy configuration. Do not bypass access controls or transmit credentials to unexpected origins. If both routes fail, do not claim the original was retrieved; record the blocker and use verifiable public sources where appropriate.
