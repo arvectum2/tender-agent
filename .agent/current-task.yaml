@@ -2002,6 +2002,10 @@ sibur_v78_lazy_stage_20261116:
     - Keep gate, locks, backup, replay, chunk budgets and model untouched.
     - Regression tests, real corpus timing and next live batch verification.
   completed: Measured 17 index calls median 106.88s, 33 backup calls median 32.49s, 18 extract calls median 7.4s.
-  current: Implement selective staging.
-  last_verified_commit: b718266e
-  resume_instruction: ARC only. Do not duplicate or restart active executors unnecessarily.
+  current: Selective staging committed and live log observed; backup compression benchmark passed; Zstandard default in MI, live gate/replay verification pending.
+  last_verified_commit: 37a835e9
+  mi_commit: aee218b6
+  tests: 24 passed (19 archive and 5 backup)
+  staging_benchmark_sha256: e47f3d3cd4f46edb44d4e3fba8e18a1bca2a12ec76700d3e04a620bf34be709d
+  backup_benchmark_sha256: e5bfdee786de108da76b5433acd140695f8a7b14abea2443ee3b3ba81611225d
+  resume_instruction: ARC only. Existing runners pick up new subprocess code. Verify first Zstandard canonical backup mirrored SHA, gate pass, link replay zero, selected stage logs, and completed-cycle performance. Do not start duplicates. Restore tools must use PostgreSQL 17, host 16 incompatible with existing archive format. Explicit gzip fallback supported. No model or DP service config change.
