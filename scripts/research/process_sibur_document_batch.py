@@ -97,7 +97,7 @@ def verified_bytes(file, sha):
     return raw
 
 
-def select_batch(directory, rows, priority, mode, limit, max_chunks):
+def select_batch(directory, rows, priority, mode, limit, max_chunks, total_chunk_budget=None):
     extracted = {}
     for f in directory.glob("*.dp-result.json"):
         v = json.loads(f.read_text())
@@ -130,11 +130,24 @@ def select_batch(directory, rows, priority, mode, limit, max_chunks):
                     or not 0 < len(prev["chunks"]) <= max_chunks):
                 continue
         result.append(row)
-    return sorted(result, key=lambda r: (
+    ordered = sorted(result, key=lambda r: (
         not any(v["external_id"] in priority for v in r["references"]),
         len(extracted[r["sha256"]]["chunks"]) if mode == "index" else r["bytes"],
         r["sha256"],
     ))[:limit]
+    if mode != "index" or total_chunk_budget is None:
+        return ordered
+    if type(total_chunk_budget) is not int or total_chunk_budget < max_chunks:
+        raise ValueError("invalid total chunk budget")
+    selected = []
+    remaining = total_chunk_budget
+    for row in ordered:
+        count = len(extracted[row["sha256"]]["chunks"])
+        if count > remaining:
+            break  # preserve strict priority order; next cycle starts here
+        selected.append(row)
+        remaining -= count
+    return selected
 
 
 def operate(directory, row, mode):

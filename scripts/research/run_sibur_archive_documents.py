@@ -10,6 +10,7 @@ import shutil
 import ssl
 import time
 from collections import defaultdict
+from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -35,6 +36,7 @@ from scripts.research.triage_sibur_document_text import classify_text
 ALLOWED=SUPPORTED | {".pptx"}
 ARCHIVE_BATCH_SIZE=100
 ARCHIVE_BATCH_MAX=100
+MAX_PENDING_BATCHES=3
 RESTRICTED={401,402,403,429,503}
 
 
@@ -182,6 +184,27 @@ def captures(out,refs):
     return rows
 
 
+@contextmanager
+def linkage_lock(runtime, out, wait):
+    """Try once while capture can continue; otherwise wait interruptibly."""
+    with (runtime/"mutation.lock").open("a") as lock:
+        while not (out/"STOP").exists():
+            try:
+                fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+            except BlockingIOError:
+                if not wait:
+                    yield False
+                    return
+                time.sleep(1)
+            else:
+                try:
+                    yield True
+                finally:
+                    fcntl.flock(lock,fcntl.LOCK_UN)
+                return
+        yield False
+
+
 def run(root,runtime,mi,repo,out,state):
     path=out/"state.json"
     def update(**kwargs):
@@ -207,8 +230,17 @@ with e.connect() as c:
         update(step="acquire archive documents",verified_db_rows=n,document_urls=len(refs),
                supported_urls=sum(Path(urlsplit(u).path).suffix.lower() in ALLOWED for u in refs),
                source_refs_sha256=digest)
-        update(archive_batch_size=ARCHIVE_BATCH_SIZE)
-        attempted=acquire(out,refs,priority,ARCHIVE_BATCH_SIZE)
+        pending=state.get("pending_batches",0)
+        if type(pending) is not int or not 0<=pending<=MAX_PENDING_BATCHES:
+            raise ValueError("invalid pending capture batch count")
+        update(archive_batch_size=ARCHIVE_BATCH_SIZE,max_pending_batches=MAX_PENDING_BATCHES)
+        attempted=0
+        acquisition_skipped=pending>=MAX_PENDING_BATCHES
+        if not acquisition_skipped:
+            # Reserve before download. A process crash cannot forget a batch
+            # of unsynced originals. Capture receipts remain immutable.
+            update(pending_batches=pending+1)
+            attempted=acquire(out,refs,priority,ARCHIVE_BATCH_SIZE)
         if (out/"STOP").exists():
             update(status="stopped",step="operator STOP before linkage")
             return
@@ -217,8 +249,13 @@ with e.connect() as c:
         sha=hashlib.sha256(payload).hexdigest()
         if rows and state.get("sync_sha")!=sha:
             update(step="wait shared mutation lock",captures=len(rows),pending_sha=sha)
-            with (runtime/"mutation.lock").open("a") as lock:
-                fcntl.flock(lock,fcntl.LOCK_EX)
+            with linkage_lock(runtime,out,wait=not attempted or state["pending_batches"]>=MAX_PENDING_BATCHES) as locked:
+                if not locked:
+                    if (out/"STOP").exists():
+                        update(status="stopped",step="operator STOP with pending captures")
+                        return
+                    update(step="deferred linkage; continue bounded capture",deferred_linkages=state.get("deferred_linkages",0)+1)
+                    continue
                 update(step="fresh MI backup and gate")
                 command([MI_PY,"-m","scripts.market_intelligence.backup_pq_postgres"],mi)
                 gate=json.loads(command([MI_PY,"-m","scripts.market_intelligence.verify_internal_runtime"],mi))
@@ -233,8 +270,11 @@ with e.connect() as c:
                 if repeat["inserted"] or repeat["verified_links"]!=result["verified_links"]:
                     raise ValueError("archive doc replay mismatch")
                 atomic(out/f"sync-{sha}.json",{"result":result,"replay":repeat,"backup":backup})
-                update(inflight=False,sync_sha=sha,links=result)
-        update(captures=len(rows),cycles=state.get("cycles",0)+1)
+                update(inflight=False,sync_sha=sha,links=result,committed_captures=len(rows),pending_batches=0)
+        update(captures=len(rows),cycles=state.get("cycles",0)+1,pending_batches=0,committed_captures=len(rows))
+        if acquisition_skipped:
+            # A full spool is backpressure, not proof of a drained source.
+            continue
         if not attempted:
             if json.loads((root/"import/state.json").read_text())["status"] in {"finished","blocked","stopped"}:
                 update(status="finished",step="supported archive originals queue drained")

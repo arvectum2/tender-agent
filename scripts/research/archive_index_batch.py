@@ -7,6 +7,7 @@ from scripts.research.prepare_sibur_archive_index import FORMATS
 
 
 ARCHIVE_INDEX_BATCH_MAX = 10
+ARCHIVE_INDEX_CHUNK_BUDGET = 200
 
 def read(p): return json.loads(p.read_text())
 
@@ -42,7 +43,9 @@ def main():
     require_prewrite(read(a.gate))
     if not 1<=a.limit<=ARCHIVE_INDEX_BATCH_MAX or not 1<=a.cap<=100:raise ValueError('batch bounds')
     os.environ['TA_BATCH_REQUEST_TIMEOUT']='180'
-    rows,priority=stage(a.root,a.digest);dst=a.root/'documents';batch=select_batch(dst,rows,priority,a.mode,a.limit,a.cap)
+    rows,priority=stage(a.root,a.digest);dst=a.root/'documents';batch=select_batch(dst,rows,priority,a.mode,a.limit,a.cap,total_chunk_budget=ARCHIVE_INDEX_CHUNK_BUDGET)
+    if a.mode=="index":
+        print("chunk_budget",ARCHIVE_INDEX_CHUNK_BUDGET,flush=True)
     for row in batch:
         require_prewrite(read(a.gate))
         result=operate(dst,row,a.mode);print(*result,flush=True)
