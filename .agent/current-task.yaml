@@ -1983,5 +1983,7 @@ sibur_v76_pipeline_20261116:
   last_verified_commit: 5df2f4e6
   collector_pid: 58207
   runner_pid: 52099
-  tests: 18 passed
+  tests: 25 passed (18 archive and 7 runner)
+  initial_live_evidence: pipeline-v76-live-initial.json
+  initial_live_evidence_sha256: d1260e1b0eb6e74a6f8b027fb79bb443bc44e1a8e2f2c1d3a780e6698599ad70
   resume_instruction: Leave executors running; verify spool deferral/limit and exact gated replay, new index chunk_budget 200 logs, compare completed cycle rates. ARC only. No duplicate process, ungated writes, global DP config change or model swap.
