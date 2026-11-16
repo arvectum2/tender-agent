@@ -2107,3 +2107,18 @@ sibur_v83_refresh_review_20261116:
   problem_original_uncompressed_bytes: 164087148
   recovery_state: state-before-refresh-recovery-20261116T172020206832Z.json
   resume_instruction: ARC only. V83 complete; observe existing PID 49003 in normal operation and return to existing SIBUR research scope. Do not repeat completed recovery. Do not launch duplicate executors or mutate DB outside existing gates. Future known pre-ingest refresh failures can use the guarded --resume-sibur-refresh CLI only after cause is fixed and receipt baseline is reconciled; integrity or interrupted ingest failures remain fail-closed. GPB blocked lane unchanged. Production DP service restart remains separately gated.
+
+sibur_v86_archive_expansion:
+  task_id: TA-SIBUR-ARCHIVE-EXPANSION-V86
+  status: in_progress
+  goal: Close public acquisition gaps for compressed archives and legacy formats without disrupting the existing indexer.
+  definition_of_done:
+    - Reconcile frozen URL inventory against DB capture receipts, separate priority gaps and unavailable originals.
+    - Capture bounded pilot with exact source provenance, verified origin, TLS, size and signature checks, no extraction or DB mutation.
+    - Verify pilot hashes, then implement safe bounded archive inspection and gated linkage before scaled capture.
+    - Track unsupported or unavailable files separately; never claim entire market coverage from public source inventory.
+  completed: Frozen 18544 URLs; 10614 have DB capture receipts; 7930 remain without receipts including 5272 archives and 1283 priority archive URLs. Gap manifest saved.
+  current: Bounded capture-only pilot; do not modify active indexer.
+  last_verified_commit: d63c02d5
+  evidence_sha256: ed7265020c235c7f384eaf6f60df70a8760135e1dd31b15737b92382d10d9ce9
+  resume_instruction: ARC only; retain PID 49003, no duplicate executor or ungated DB writes. Continue V86 archive pilot and validate compressed container signatures, immutable originals and source references before safe extraction/linkage.
