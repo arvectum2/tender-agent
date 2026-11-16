@@ -32,14 +32,17 @@ def build(base,source,db,index,limit):
                 path={'archive_sha256':h,'member_name':m['name'],'member_sha256':child}
                 lineage=[{'root_sha256':c['root_sha256'],'members':c['members']+[path]} for c in chains]
                 g=groups.setdefault(child,{'sha256':child,'folder':folder,'file':m['file'],'bytes':m['bytes'],'chains':[]})
-                if (g['bytes'],g['file'])!=(m['bytes'],m['file']):raise ValueError('member identity disagreement')
+                if g['bytes']!=m['bytes']:raise ValueError('member size disagreement')
+                if g['file']!=m['file']:g['extension_alias_review']=True
                 for c in lineage:
                     if c not in g['chains']:g['chains'].append(c)
                 if p.suffix in {'.zip','.7z','.rar'}:current.setdefault(child,[]).extend(lineage)
         previous=current
     ready=[];review=[];supported=[]
     for h,g in groups.items():
-        if Path(g['file']).suffix in FORMATS:supported.append(g)
+        if not g['bytes']:reviews['empty_member']+=1
+        elif g.get('extension_alias_review'):reviews['extension_alias_review']+=1
+        elif Path(g['file']).suffix in FORMATS:supported.append(g)
         else:reviews['format_review']+=1
     # Prefer exact reuse, then small originals; never write to DP here.
     chosen=sorted(supported,key=lambda g:(g['sha256'] not in index,g['bytes'],g['sha256']))[:limit]
