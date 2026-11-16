@@ -1855,3 +1855,8 @@ sibur_v52_incremental_outcome_screen_20261116:
   checkpoint: .agent/checkpoints/TA-SIBUR-SIONIKA-SALES-MAP-20261115.yaml
   status: in_progress
   resume: V52 verified; continue primary award evidence and unseen SHA256 original review.
+
+sibur_v53_industrial_recall_20261116:
+  checkpoint: .agent/checkpoints/TA-SIBUR-SIONIKA-SALES-MAP-20261115.yaml
+  status: in_progress
+  resume: V53 verified; 16 pending candidates and exact contract evidence.

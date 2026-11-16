@@ -1628,4 +1628,18 @@ sionika_v52:
     commercial-action-register-v46.json: 91d4963b37764b0c42355d03289533c273d7796e097ac288c07e16377b4ef1cf
     project-coverage-dashboard-v40.json: bcc49d96e032d1a24c4365b20ecbc2bc9fbfaf9557abb5b88563a657a0740e59
     consolidated-project-report-v52.md: fd11ac3c20a9d1ce7f1bc6c27e3e731c0b7cba64eeeb26894a2def3b7ff09c32
-resume_instruction: "V52 verified. Continue primary contract evidence, exact plan 817/1002 and 332/333/823; screen only unseen SHA256 against V41 and V52 manifests. Consider expanding acronym-based priority retrieval systematically; do not count unverified source excerpts as signed contracts. V52 map, V46 actions, V27 queue, V40 coverage. 249 budget flags, 3 provisional external flags. No DB mutation without gate, no duplicate runner. Nov17 report."
+
+sionika_v53:
+  status: in_progress
+  completed_stage: "V53: 22 lexical candidates, 6 selected, 16 pending, 7 originals verified. Five new cards. Eight external budget IDs explicitly verified in actual fetched public web excerpts; 252 budgets total. No exact awards."
+  project_cards: 86
+  priority_union: 8259
+  last_verified_commit: fe8eda39
+  artifacts:
+    sionika-industrial-recall-v53.json: 9b2e9bad6f4e0c2921d6538fefb85703ce592765961f88ab5daa8c9b351fbe3a
+    consolidated-project-map-v53.json: a83ac21bb31aa3def43cc810c763fc724623e767adcd885a915359c613815bc9
+    commercial-outcome-queue-v28.json: 92a42b1bac2b7fc01a2489ca8fe4bcd1e695ec6ae3a7e0845e96e209f95bd43a
+    commercial-action-register-v47.json: 8e04963355346187e7d922ae4889e3d9983d92d70366fb5ee9c6e544d328e30e
+    project-coverage-dashboard-v41.json: 8d8a3798aa4e101b73e3d90805543ee277bbcdbadc7a86ae25bf2bb6e75f9a78
+    consolidated-project-report-v53.md: e0db2da9548ccb0d809ca09becb6853304f82d354d84f98d509bd307fbbad32b
+resume_instruction: "V53 verified. Review 16 pending acronym candidates, exact plan linkage 817/1002/332/333/823, seek signed contracts, screen unseen originals. V53 map, V47 actions, V28 queue, V41 coverage. 252 budgets 244 literal +8 confirmed public excerpts. No DB mutation without gate, no duplicate runner. Nov17 report."
