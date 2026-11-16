@@ -1683,4 +1683,16 @@ sionika_v56:
     commercial-action-register-v50.json: a2b132f02ad0428eb9487b8a28b1946d9ec3ba1fb76856b3966adfcf48e1cd63
     project-coverage-dashboard-v44.json: 3bf7c972cc28f7668bc42464bc8bff8fca114c94b6fb42c22e6d0ad2ffcbf87d
     consolidated-project-report-v56.md: bc51995f965fc5eaaee8b1e3e5a969a4a6d56bed523a6818991c6534e87f0a96
-resume_instruction: "V56 verified. Continue exact primary award and contract evidence; check runner freshness without duplicate processes or ungated DB mutation. Use RDC MacBook SSH if ARC fails. V56 map, V50 actions, V31 queue, V44 coverage. 255 budget flags; 7 comparator entries secondary only. Nov17 report."
+runner_io_incident_20261116_1042:
+  status: blocked
+  observed_at: "2026-11-16T10:42:00+03:00"
+  archive_pid: 56279
+  autonomous_pid: 87788
+  archive_last_state_msk: "10:29:53"
+  autonomous_last_state_msk: "10:31:23"
+  latest_archive_captures: 5283
+  latest_dp_originals: 838
+  latest_dp_chunks: 18463
+  evidence: "Both existing processes sampled repeatedly in macOS __open; autonomous worker blocked in FileIO and main thread awaiting lock. External SSD mounted with 2.6TiB free, internal volume 95GiB free. Exact blocked pathname and root cause unknown."
+  safety: "Neither process killed or duplicated; no database mutation. Autonomous index inflight requires receipt reconciliation and MI/TA gate before retry. SSH via RDC MacBook remains accessible."
+resume_instruction: "V56 verified. First check runner state timestamps and live processes. If still stalled, diagnose filesystem open blockage and reconcile autonomous in-flight index against last verified DP receipts (838 originals, 18463 chunks); no duplicate process or ungated DB mutation. Continue exact primary award and contract evidence independently when safe. Use RDC MacBook SSH if ARC fails. V56 map, V50 actions, V31 queue, V44 coverage. 255 budget flags; 7 comparator entries secondary only. Nov17 report."
