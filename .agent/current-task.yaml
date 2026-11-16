@@ -1894,3 +1894,7 @@ sibur_v60_bridge_refresh_20261116:
   checkpoint: .agent/checkpoints/TA-SIBUR-SIONIKA-SALES-MAP-20261115.yaml
   status: completed
   resume: First batch verified end-to-end after 160 eligible originals activated. Durable automatic refresh remains separate.
+sibur_v61_automatic_bridge_refresh_20261116:
+  checkpoint: .agent/checkpoints/TA-SIBUR-SIONIKA-SALES-MAP-20261115.yaml
+  status: in_progress
+  resume: Implement bounded read-only refresh and safe runner integration, preserve active executor.

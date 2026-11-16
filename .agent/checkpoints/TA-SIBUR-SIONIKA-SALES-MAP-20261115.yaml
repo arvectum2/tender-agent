@@ -1780,4 +1780,12 @@ archive_bridge_refresh_v60:
   verification_artifacts:
     sionika-v60-bridge-refresh-verification.json: 13295a05e8a7f7bee72ff471a7ba5182be68b1eb107741f0f855adf6c32bd26a
     project-coverage-dashboard-v51.json: c9d4889549445f3497bb44938372e41f41df08010e3bcc97858d9a4ba60146a1
-resume_instruction: "V60 research and manual bridge refresh verified end-to-end; PID25142 active, 852 synced originals and 18978 embeddings, 783 verified links. Current V60 map, V54 actions, V35 queue, V51 coverage, V60 report. 98 cards, 8286 IDs, 259 budget flags. Implement durable automatic bridge refresh as separate engineering step; continue exact signed awards and remaining three GPP cable archives. Check state first; no duplicate executor, no ungated DB mutation. Nov17 report."
+automatic_bridge_refresh_v61:
+  status: in_progress
+  goal: "Automatically extend drained archive index bridge with committed priority originals, without stopping active work or duplicate indexing."
+  definition_of_done: "Read-only candidate preparation, checkpoint-pinned priority source, exact capture provenance, bounded unique append, executor lock and prior state backups, active collector wait, targeted tests, safe live activation and verified first batch."
+  completed: "V60 manual extension verified, 160 originals added, live runner PID25142 processing."
+  current: "Implement and test incremental helper and executor integration without interrupting current process."
+  remaining: "Test activation, run read-only production preview, activate new executor at safe boundary, verify next automatic refresh."
+  last_verified_commit: 9f60004e
+resume_instruction: "V61 automatic bridge refresh implementation in progress. Check live state first, do not kill active runner or mutate DB outside gate. V60 research map remains verified; continue exact award evidence after engineering."
