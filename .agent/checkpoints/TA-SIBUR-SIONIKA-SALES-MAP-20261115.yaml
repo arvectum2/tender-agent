@@ -1657,15 +1657,16 @@ sionika_v54:
     project-coverage-dashboard-v42.json: 1d204e880dfb9912e475e0bfbdb63f9ea863188fd408d91174ae71a172212ce8
     consolidated-project-report-v54.md: 98c7f84cf195db7949627f488b6f945632fac4a24d1c75eb56d11086c80684e1
 sionika_v55:
-  status: blocked
-  completed_stage: "V55: 808 unique archive PDFs screened on EDI markers (633 readable, 175 unreadable/error; priority 491/377/114). No EDI hits in that archive subset. Ten original files separately captured and SHA256 reported; 8 PDF drafts with unfilled supplier; ZIP did not contain named contract, XLSX pending. All 8 external budget flags independently confirmed by visible public indexed text. No new exact awards."
-  last_verified_commit: a92629a6
-  project_cards: 90
-  priority_union: 8268
-  source_directory: "runtime/ta-source-discovery-20261114/sibur-sales-map-20261115/v55-contract-attachment-audit"
-  actual_source_url: "https://t.me/s/siburholdingprocurement"
-  external_budget_ids: ["2143934/1", "2144277/1", "2144840/1", "2144875/1", "2144872/1", "2144854/1", "2145626/1", "2145701/1"]
-  verified_results: "All five edi-results JSON batches returned success, 0 hits; manifest 808. Last batch stat verified 45114 bytes. Manual files captured but no unified V55 artifact/map yet."
-  blocker: "Intermittent ARC commands accessing external SSD return SIGKILL; direct stat succeeds, reading map/snapshot killed. SSD still mounted, memory compressor high, no causal proof. Do not restart or duplicate runners or mutate DB."
-  latest_live_snapshot: "2026-11-16 10:29 MSK, 836 originals / 18402 chunks and embeddings, 5283 archive captures, runner running at MI backup. Later live state not verified."
-resume_instruction: "V55 partial: check SSD file read and runner, confirm SHA of v55-contract-attachment-audit/capture.json, pdf-manifest and five results. If reads stable, create V55 evidence summary, reconcile 2071547/1 and 2097746/1 (drafts, not awards), preserve 8 source-confirmed budget IDs, update map/queue/actions/coverage and commit. Then inspect remaining contract-name leads and unseen SHA outcomes. Do not rerun completed EDI scan; do not mutate DB without gate. Nov17 report."
+  status: in_progress
+  completed_stage: "V55: 808 unique archive PDFs screened, 633 readable, 175 unreadable/error; zero additional EDI marked copies, positive control verified. Ten manual originals verified. Added historical budget ID 2071547/1; 2146197/1 civil scope confirmed budget. 255 budget flags, 91 cards, 8269 priority IDs. ARC failure bypassed via RDC MacBook SSH; hashes validated. No new exact awards."
+  project_cards: 91
+  priority_union: 8269
+  last_verified_commit: 4dd3a319
+  artifacts:
+    sionika-contract-attachment-audit-v55.json: e11e24f7fbee6b29d7714d311f6d79826fd5250a2d8e48dc00cb6fd522c0d460
+    consolidated-project-map-v55.json: bd25bc9b085b8a4214e0564b2200147dd3a5898fdb0a7af1b838f61545992dc5
+    commercial-outcome-queue-v30.json: a25272f3c2adda6f32f1179d4ea601244fd3a7407f9781220113a25827c4fc9c
+    commercial-action-register-v49.json: 99a0f382398fb74b73db49da9b98ffdad9292250a95238714fe328a3243c5ce3
+    project-coverage-dashboard-v43.json: 6ba74f1c773e786f0366bcf5d6bacc7195419dd1527f1404b0fd6c05c7095f26
+    consolidated-project-report-v55.md: 74af59639a2615c15108dba00781cf9b1260827727ee2e5f7fbdd8fcb9f7aa21
+resume_instruction: "V55 verified. Use RDC MacBook SSH when ARC fails; check current runner state; no duplicate or ungated DB mutation. Review remaining contract-name leads and unseen SHA outcome originals; 175 unreadable PDF excluded from negative conclusions. V55 map, V49 actions, V30 queue, V43 coverage. 255 budget flags (246 archive literal, 9 reverified external). Nov17 report."
