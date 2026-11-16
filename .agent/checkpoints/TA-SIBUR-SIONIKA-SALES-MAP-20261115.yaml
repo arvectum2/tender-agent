@@ -1788,4 +1788,23 @@ automatic_bridge_refresh_v61:
   current: "Implement and test incremental helper and executor integration without interrupting current process."
   remaining: "Test activation, run read-only production preview, activate new executor at safe boundary, verify next automatic refresh."
   last_verified_commit: 9f60004e
-resume_instruction: "V61 automatic bridge refresh implementation in progress. Check live state first, do not kill active runner or mutate DB outside gate. V60 research map remains verified; continue exact award evidence after engineering."
+  implemented: "Read-only bounded refresh, checkpoint-pinned queue, committed exact refs, dedup, prefix-preserving activation with prior bridge and state backups, waiting for live collector; 17 tests passed. Initial filename validation bug fixed. Actual activation extended 747 to 907 under locks, safe rollover new PID27331."
+  code_commits: "SIBUR helper 74d4c33d; GPB executor 32dcf106"
+  verification: "Live DP three new documents checked in PostgreSQL read-only after code restart, first batch synced: True. Actual future drained-queue trigger not yet observed; tested integration branch."
+  current: "Deployed; observe first automatic refresh once queue drains."
+  remaining: "Confirm automatic drain branch in live state/log without forcing queue exhaustion. Continue exact award research."
+  last_verified_commit: 74d4c33d
+sionika_v61:
+  status: in_progress
+  completed_stage: "Three additional site TOR under 2099583/1; 4 GPP sites, 7 technical packages, same one procurement, no new award. Historical mutable bridge reference replaced with immutable matching SHA; all 134 artifact hashes match."
+  project_cards: 98
+  priority_union: 8286
+  artifacts:
+    sionika-stg-cable-remainder-v61.json: 112783ba71e515f99e3155d2112362c20788dc285bcb8b8f356e8f102179f216
+    consolidated-project-map-v61.json: fc5d332890f7d23fa728de3b350540abf1b09cea39034976f47e6d3fc6dda466
+    commercial-outcome-queue-v36.json: 5e255c03102bbd8a3c2c5117badf9a941e186d265ac47b90e8ae293cbc5e222a
+    commercial-action-register-v55.json: f605a6850d358d782be437f15aeee2a15785c8ca042e00c1fb8a670b4a701741
+    project-coverage-dashboard-v53.json: 3918102fe10e6dd5084833fd7a2a9f8369bcf298723c9a2829a936dd6968e345
+    sionika-v61-auto-refresh-verification.json: 9fd5bed83f74a8ac6cf0a83044da3960b97cd9a44cd912fd2cdb50eb2a8d27a2
+    consolidated-project-report-v61.md: 7bf39ab65e82fa04ea8c55cadafd1d188ef06be850a50c205e79b1e576499c10
+resume_instruction: "V61 deployed automatic refresh, executor PID27331, do not restart while lock held. Verify live drain-triggered refresh when naturally reached, first batch sync state, continue exact awards and contract evidence. V61 map, V55 actions, V36 queue, V53 coverage, report V61; 98 cards, 8286 IDs, 259 BO. No ungated DB mutation. Nov17 report."

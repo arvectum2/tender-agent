@@ -1897,4 +1897,4 @@ sibur_v60_bridge_refresh_20261116:
 sibur_v61_automatic_bridge_refresh_20261116:
   checkpoint: .agent/checkpoints/TA-SIBUR-SIONIKA-SALES-MAP-20261115.yaml
   status: in_progress
-  resume: Implement bounded read-only refresh and safe runner integration, preserve active executor.
+  resume: V61 deployed, tested and manually exercised real refresh method; observe natural automatic drain-trigger; continue exact award research.
