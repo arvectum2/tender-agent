@@ -23,3 +23,18 @@ def test_zip_rejects_traversal(tmp_path):
     h=hashlib.sha256(p.read_bytes()).hexdigest();p=p.rename(tmp_path/(h+'.zip'));d=tmp_path/'members';d.mkdir()
     with pytest.raises(Review):inspect({'file':p.name,'sha256':h,'bytes':p.stat().st_size,'url':'source','references':[]},tmp_path,d)
     assert not list(d.iterdir())
+
+
+def test_committed_archive_selection_preserves_real_source(tmp_path):
+    import json
+    from scripts.research.run_sibur_archive_members import eligible,process
+    p=tmp_path/'raw.zip'
+    with zipfile.ZipFile(p,'w') as z:z.writestr('a.docx',b'example')
+    h=hashlib.sha256(p.read_bytes()).hexdigest();p=p.rename(tmp_path/(h+'.zip'))
+    u='https://www.sibur.ru/upload/tmp/example/a/a.zip';ref={'external_id':'A','source_sha256':'a'*64,'source_row':'1','source_url':'source'}
+    rc={'url':u,'sha256':h,'file':p.name,'bytes':p.stat().st_size,'mime':'application/zip','status':'captured','references':[ref]}
+    (tmp_path/(hashlib.sha256(u.encode()).hexdigest()+'.json')).write_text(json.dumps(rc))
+    assert eligible(tmp_path,[])=={}
+    db=[{'external_id':'A','sha256':h,'raw_meta':{'capture_receipts':[{k:rc[k] for k in ('url','bytes','mime','file')}|{'reference':ref}]}}]
+    groups=eligible(tmp_path,db);assert list(groups)==[h]
+    dest=tmp_path/'members';dest.mkdir();result=process(tmp_path,dest,groups[h]);assert result['source_receipts'][0]['references']==[ref];assert len(result['members'])==1

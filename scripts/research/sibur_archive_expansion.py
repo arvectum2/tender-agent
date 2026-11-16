@@ -1,6 +1,6 @@
 """Source-bound archive pilot. Never unpack paths to the filesystem or write DB."""
 from __future__ import annotations
-import argparse, hashlib, json, os, re, resource, stat, subprocess, tempfile, zipfile
+import argparse, fcntl, hashlib, json, os, re, resource, shutil, stat, subprocess, tempfile, zipfile
 from pathlib import Path, PurePosixPath
 
 MAX_MEMBER=25*1024**2
@@ -34,6 +34,7 @@ def validate(rows):
 
 def zip_rows(z):
     rows=[]
+    if len(z.infolist())>MAX_ENTRIES:raise Review("member count cap")
     for i in z.infolist():
         safe_name(i.filename)
         if i.flag_bits&1 or stat.S_ISLNK(i.external_attr>>16):raise Review('encrypted or symlink member')
@@ -47,6 +48,8 @@ def seven_rows(path):
         f.seek(0); text=f.read().decode('utf-8','strict')
     if '\n----------\n' not in text:raise Review('unrecognized listing')
     rows=[]
+    blocks=text.split("\n----------\n",1)[1].strip().split("\n\n")
+    if len(blocks)>MAX_ENTRIES:raise Review("member count cap")
     for block in text.split('\n----------\n',1)[1].strip().split('\n\n'):
         fields={}
         for line in block.splitlines():
