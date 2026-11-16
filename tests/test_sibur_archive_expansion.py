@@ -99,3 +99,11 @@ def test_member_index_plan_source_chain(tmp_path):
     assert build(base,source,db,idx,10)['counts']['reuse']==1
     archive.write_bytes(b'bad')
     with pytest.raises(ValueError,match='root archive integrity'):build(base,source,db,idx,10)
+
+
+def test_member_registry_merge_idempotent_and_fail_closed():
+    from scripts.research.link_sibur_member_index import merge
+    h='a'*64;row={'sha256':h,'dp_index':{'document_id':'1'},'links':[{'url':'source','reference':{'external_id':'A'}}]}
+    once=merge({}, {h:row});assert merge(once,{h:row})==once
+    extra={**row,'links':[{'url':'source','reference':{'external_id':'B'}}]};twice=merge(once,{h:extra});assert len(twice[h]['links'])==2
+    with pytest.raises(ValueError,match='receipt changed'):merge(twice,{h:{**row,'dp_index':{'document_id':'2'}}})
