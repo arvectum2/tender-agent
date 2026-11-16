@@ -2090,16 +2090,20 @@ sibur_v82_exact_reuse_20261116:
   integration_sha256: 6780f657fc7aac2ed7aafbd1f2f2b4c3fc173ebf0002f5c6a69bf0377420b632
 sibur_v83_refresh_review_20261116:
   task_id: TA-SIBUR-REFRESH-V83
-  status: blocked
+  status: in_progress
   goal: Resume automatic queue refresh after structurally unsupported but hash-valid OOXML; preserve integrity failures as blocking.
   definition_of_done:
     - Reconcile V81 singleton receipts and close acceptance.
     - Separate unsupported container structure from source integrity errors; retain review identity.
     - Persist bounded review-only refresh progress and exclude structural reviews on future selection.
     - Test real corpus refresh and safely restart reconciled executor.
-  current: Structural review fix committed; 39 tests passed. Executor recovery tool invocation blocked; no bypass attempted. Confirmed 15 singleton receipts and replay. Actual refresh acceptance pending.
+    - Verify at least one post-recovery indexing cycle, matching DP totals and link replay.
+  current: Real refresh accepted 159 ready and 1 structure_review, 1386 total ready, baseline 1494 documents and 30071 equally counted chunks and embeddings reconciled. Restored executor PID 49003 using new bounded recovery CLI; reached MI backup after confirmed bridge activation. First post-recovery indexing cycle pending.
   last_verified_commit: 8bdb00de
-  runner_code_commit: 14fc9964
-  tests: 39 passed
-  blocker: Tool rejected recovery/restart command; authorized safe recovery required.
-  resume_instruction: ARC only; no duplicate executor or ungated database writes. Production DP restart remains separately gated.
+  runner_code_commit: 97e7864b2215c8b7809a9ca324bdd562beb1da8c
+  tests: 39 previous focused tests passed; 10 current runner tests passed including two new guarded recovery cases.
+  bridge_sha256: ce0e3683ecb5024aa8b10e65f5df6953d96968b7da817b93a2c8259b15ad8729
+  problem_original_sha256: 0ee1201a694922fe56d6c1045bccb6aeef142c4fa57e90dedf3fa821ae384e76
+  problem_original_uncompressed_bytes: 164087148
+  recovery_state: state-before-refresh-recovery-20261116T172020206832Z.json
+  resume_instruction: ARC only. Observe existing PID 49003 and verify post-recovery indexing/link replay against local receipts and DP aggregate. Do not launch duplicate executors or mutate DB outside existing gates. Future known pre-ingest refresh failures can use the guarded --resume-sibur-refresh CLI only after cause is fixed and receipt baseline is reconciled; integrity or interrupted ingest failures remain fail-closed. GPB blocked lane unchanged. Production DP service restart remains separately gated.
