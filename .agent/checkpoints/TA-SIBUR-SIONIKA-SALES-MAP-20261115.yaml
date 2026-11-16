@@ -1558,4 +1558,18 @@ sionika_v47:
     commercial-action-register-v41.json: 462df1428e49d253f4ca2bc55264169162b44d81691ccc923680acec1d02d0d7
     project-coverage-dashboard-v35.json: 44a4dc4e315307e63392b95a00d505cef53beadeb570d6c2a107ed4c0cad68f0
     consolidated-project-report-v47.md: c7a4948eb1312b6f99f4272088cbd5dfbecc1624ec59c781b4f1bcff4acdbb48
-resume_instruction: "V47 verified. Check existing PID87788 and TA sync, do not duplicate or replay uncertain commits. V47 map, V41 actions, V22 queue, V35 coverage. Continue exact awards and original documents; 243 literal budgets, six provisional external leads. V46 external-only assertions require actual source retrieval; three court cases independently proven by saved HTML. Nov17 report. No DB mutation without gate."
+
+sionika_v48:
+  status: in_progress
+  completed_stage: "V48: 11 original downloads verified, 1 added project for SIBGAZPOLIMER motor with organizer/buyer discrepancy, styrene payment terms 60/350 days unresolved, no new contract prices or exact winners. Existing index runner active; DP 807 originals/17111 embeddings."
+  project_cards: 72
+  priority_union: 8244
+  last_verified_commit: 4b12371d
+  artifacts:
+    sionika-active-originals-v48.json: e111c5945e21849482eb3cab56f0aba03acab1f6e6251cd0a9acfcf0569c012a
+    consolidated-project-map-v48.json: 425cd5059de02890f42c153af3abff8124b083844dd3df9bd629473587916263
+    commercial-outcome-queue-v23.json: 5163b699fdf8e3f53a72cd3cf0678e01416cd3e443d2befa59d6aa59dd4710b6
+    commercial-action-register-v42.json: 2f97ea139cc6660394994ea45f34c014a9139429f5559a8ebbca73c1a838ad11
+    project-coverage-dashboard-v36.json: 56bd1d86eb1cac373a40de04c3da87b7cab94637a8383fb5404ab394910ad4a2
+    consolidated-project-report-v48.md: cc73978e9c6f725467c33b91726c28ef397de4c6625b24d4c85d4b9edc88ab78
+resume_instruction: "V48 verified. Continue original evidence and exact outcomes; verify buyer and payment ambiguity as lead only, no contact without approval. V48 map, V42 actions, V23 queue, V36 coverage. No DB mutation without gate, no duplicate runner. 243 literal budgets, six provisional external leads. Nov17 report."

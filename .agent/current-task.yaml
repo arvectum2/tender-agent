@@ -1830,3 +1830,8 @@ sibur_v47_index_recovery_20261116:
   checkpoint: .agent/checkpoints/TA-SIBUR-SIONIKA-SALES-MAP-20261115.yaml
   status: in_progress
   resume: V47 recovered, next batch committed successfully; monitor existing runner and continue primary evidence.
+
+sibur_v48_active_originals_20261116:
+  checkpoint: .agent/checkpoints/TA-SIBUR-SIONIKA-SALES-MAP-20261115.yaml
+  status: in_progress
+  resume: V48 verified; continue primary award and original document evidence.
