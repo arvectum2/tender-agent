@@ -1696,7 +1696,7 @@ runner_io_incident_20261116_1042:
   evidence: "Both existing processes sampled repeatedly in macOS __open; autonomous worker blocked in FileIO and main thread awaiting lock. External SSD mounted with 2.6TiB free, internal volume 95GiB free. Exact blocked pathname and root cause unknown."
   safety: "Neither process killed or duplicated; no database mutation. Autonomous index inflight requires receipt reconciliation and MI/TA gate before retry. SSH via RDC MacBook remains accessible."
 runner_recovery_v57:
-  status: in_progress
+  status: completed
   completed_stage: "Archive collector recovered without restart; previous index executor exited on MI backup timeout after successful DP ingest. Read-only API and PostgreSQL counts match 838 documents, 18463 chunks and embeddings; exact two new resources verified with 61 matched chunk identities. Existing executor lock checked, prior state preserved, recovery state written, standard runner restarted once."
   proof_file: autonomous-runner/v57-readonly-reconciliation-20261116T075213Z.json
   proof_sha256: 586bce1f7e4fb8171e7393e1e1ae266f043997649ef78230165778a4f68547f8
@@ -1705,7 +1705,7 @@ runner_recovery_v57:
   archive_pid: 56279
   prior_commit: 8c486303
   tests: "7 passed, 1 unrelated Starlette deprecation warning"
-  remaining: "Verify MI gate, TA backup and receipt linkage for 838 resources; observe next successful nonrepeated ingest. Root cause of transient filesystem open stalls remains unproven."
+  verified_after_restart: "841 resources / 18637 chunks and embeddings; 3 new resources and 174 chunk identities independently verified; TA linkage 4 updated, replay 0, verified 770. Root cause of transient filesystem open stalls remains unproven."
 sionika_v57:
   status: in_progress
   completed_stage: "V57: reconciled existing DP resources, safely resumed runner, gate and TA linkage succeeded, replay 0 changes. Seven tests passed. Seven original source files verified; two new cards on three existing priority IDs; 72 archival open procedures classified: 27 expired, 24 core/mixed, 4 budgets, 8 technical, 5 adjacent, 4 outside. Updated report begins with authoritative V57 executive summary and keeps history separate."
@@ -1719,4 +1719,7 @@ sionika_v57:
     commercial-action-register-v51.json: 34ec8dc83e6ee594abe2ebddc091aec5535f9341af69f57746d63bb70cc0c72b
     project-coverage-dashboard-v45.json: b751139eebd6348c2028fde8b3b3ab33500d3d93d95dd8c489f3f0cf6647a525
     consolidated-project-report-v57.md: 09d59c69d46f2840343c0b010f77add8777e09ae7ed8374f79247973cf622947
-resume_instruction: "V57 map and report verified; PID19788 index batch in flight (not repeat), archive collector PID56279 active. Check final new ingest and sync; if timeout, reconcile exact server resources and receipts under executor lock before any retry. Continue exact awards and verified contracts; use current V57 report top, 93 cards, 8269 priority IDs, 255 budget flags. No DB mutation without gate. Nov17 report."
+  recovery_completion_artifacts:
+    sionika-v57-recovery-completion.json: 42148185c01b4fedd7ab5b4aa7bf80a80797d926af42c05c8a7ae1791a16db31
+    project-coverage-dashboard-v46.json: 79334a24a3e174e5ada476cac78fae556ae9a0527394559d3f0dd75788ee1ebc
+resume_instruction: "V57 recovery and research verified. Current V57 map, V51 actions, V32 queue, V57 report, V46 coverage. 93 cards, 8269 priority IDs, 255 budget flags. Runner PID19788 and archive PID56279 active at last observation; 841 indexed/synced originals, 18637 matched embeddings, 770 verified TA links. Continue exact awards and verified contracts. Inspect current state first; no duplicate process or ungated DB mutation. Nov17 report."
