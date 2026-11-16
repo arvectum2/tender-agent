@@ -24,3 +24,34 @@ def test_adaptive_budget_preserves_priority_and_bounds_chunks(tmp_path):
     assert len(select_batch(tmp_path,rows,{"P"},"index",10,100))==4
     with pytest.raises(ValueError,match="budget"):
         select_batch(tmp_path,rows,{"P"},"index",10,100,total_chunk_budget=99)
+
+
+def test_selective_stage_checks_selected_bytes_before_use(tmp_path):
+    import hashlib,json,io,zipfile
+    from scripts.research.archive_index_batch import bridge_rows,stage_selected,stage
+    src=tmp_path/"sibur-archive-discovery/categories/documents";src.mkdir(parents=True)
+    dst=tmp_path/"documents";dst.mkdir()
+    b=tmp_path/"sibur-sales-map-20261115";b.mkdir()
+    ready=[]
+    for n in (1,2):
+        buf=io.BytesIO()
+        with zipfile.ZipFile(buf,"w") as z:z.writestr("word/document.xml",str(n))
+        raw=buf.getvalue();sha=hashlib.sha256(raw).hexdigest();name=sha+".docx"
+        (src/name).write_bytes(raw)
+        ready.append({"sha256":sha,"file":name,"size_bytes":len(raw),"p0_scope":True,"committed_captures":[{"reference":{"external_id":str(n)}}]})
+    raw=json.dumps({"schema":"sibur_archive_index_bridge_v1","ready":ready}).encode()
+    (b/"archive-index-bridge-v1.json").write_bytes(raw)
+    digest=hashlib.sha256(raw).hexdigest()
+    rows,priority=bridge_rows(tmp_path,digest)
+    assert len(rows)==2 and priority=={"1","2"}
+    first,second=list(rows.values())
+    stage_selected(tmp_path,[first])
+    assert (dst/first["file"]).exists() and not (dst/second["file"]).exists()
+    (src/second["file"]).write_bytes(b"corrupt")
+    # Unrelated damage cannot enter a selected batch, and the full audit still detects it.
+    stage_selected(tmp_path,[first])
+    with pytest.raises(ValueError,match="hash mismatch"):stage_selected(tmp_path,[second])
+    with pytest.raises(ValueError,match="hash mismatch"):stage(tmp_path,digest)
+    (dst/first["file"]).write_bytes(b"corrupt")
+    with pytest.raises(ValueError,match="hash mismatch"):stage_selected(tmp_path,[first])
+    with pytest.raises(ValueError,match="digest mismatch"):bridge_rows(tmp_path,"0"*64)
