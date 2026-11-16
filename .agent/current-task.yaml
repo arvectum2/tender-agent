@@ -2029,3 +2029,5 @@ sibur_v79_embedding_probe_20261116:
   live_evidence: pipeline-v79-live-initial.json
   live_evidence_sha256: ce3009f481021165dc2ff7fc702dd5fcf6f73519942c3a1b8fbb9a4bbc0cdae4
   resume_instruction: ARC only. Keep current limits and serial ingest; compare completed extraction and indexing cycles. Embedding probe 4 exact same input chunks, dimensions/order/cosine validated, timing confounded by live load; no global llama config change. Verify first extraction_workers 2, successful batch and equal DP stats before/after extraction; then mark complete.
+  cycle_observation: pipeline-v79-cycle-observation.json
+  cycle_observation_sha256: cdf0791549c94449f58ca4a068dcd963be728dcaae6f8b0309643bacd310e4c7
