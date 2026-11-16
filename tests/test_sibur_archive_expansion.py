@@ -69,3 +69,11 @@ def test_legacy_rejects_invalid_signature(tmp_path):
     p=tmp_path/'a.doc';p.write_bytes(b'not an OLE file');h=hashlib.sha256(p.read_bytes()).hexdigest()
     assert legacy(p,h,None)['reason']=='not an OLE Word container'
     with pytest.raises(ValueError,match='hash mismatch'):legacy(p,'0'*64,None)
+
+
+def test_legacy_sheet_integrity_and_unsupported_format(tmp_path):
+    from scripts.research.sibur_legacy_sheet_worker import read
+    p=tmp_path/'a.xls';p.write_bytes(b'not a workbook');h=hashlib.sha256(p.read_bytes()).hexdigest()
+    with pytest.raises(ValueError,match='integrity'):read(p,'0'*64)
+    p=p.rename(tmp_path/'a.txt')
+    with pytest.raises(ValueError,match='unsupported'):read(p,h)
