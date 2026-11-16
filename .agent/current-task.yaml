@@ -2042,6 +2042,10 @@ sibur_v80_full_preflight_20261116:
     - Re-extract pending capped legacy previews using a separate receipt; avoid re-ingesting indexed documents.
     - Keep max 100 chunks per document and 200 per batch, report oversized review separately.
     - Test regressions and verify new actual receipts and unchanged collection counters.
-  current: 23 historical chunk count discrepancies, 53 pending bridge documents with preview >100 chunks (20 P0); identified mismatched caps.
-  last_verified_commit: cb1cee94
-  resume_instruction: ARC only; no shared service change or concurrent DB writing. Keep previous original receipts.
+  current: Exact full extraction probe matched 53 indexed chunks vs legacy preview 45. Fixed historical display-name alias after safe pre-write failure, exact aggregate reconciled and restarted. 25 tests passed; live full preflight acceptance pending.
+  last_verified_commit: b42a121f
+  runner_pid: 79535
+  tests: 25 passed
+  evidence_file: pipeline-v80-live-initial.json
+  evidence_sha256: 33ba862dff0d320748bbca98cd9bc913315e075ec86c35b6bab18f7d5b10f81d
+  resume_instruction: ARC only; no duplicate executor, no shared service change. Verify first completed full preflight batch and unchanged DP counters, review oversized documents separately. Retain original preview receipts and full receipt hashes; no automatic cap increase. Continue actual outcomes research after acceptance.
