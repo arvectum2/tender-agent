@@ -114,3 +114,27 @@ def test_full_spool_sync_does_not_mark_source_drained(tmp_path, monkeypatch):
     assert calls==["link","link","capture"]
     assert state["status"]=="finished" and state["pending_batches"]==0
     assert state["committed_captures"]==1 and not state["inflight"]
+
+
+def test_v86_gap_and_pilot_reuse(tmp_path,monkeypatch):
+    import hashlib,json,zipfile
+    from scripts.research import run_sibur_archive_documents as m
+    folder=tmp_path/'sibur-sales-map-20261115';folder.mkdir()
+    u='https://www.sibur.ru/upload/tmp/example/a/a.zip'; bad='https://www.sibur.ru/upload/tmp/example/b/b.7z'
+    ref={'external_id':'A','source_sha256':'a'*64,'source_row':'1','source_url':'source'}
+    gap=folder/'sibur-acquisition-gap-v86.json'
+    gap.write_text(json.dumps({'rows':[{'url':u,'format':'.zip','verified_origin':True,'ids':['A'],'p0':True},{'url':bad,'format':'.7z','verified_origin':True,'ids':['B'],'p0':True}]}))
+    monkeypatch.setattr(m,'GAP_SHA',hashlib.sha256(gap.read_bytes()).hexdigest())
+    refs={u:[ref],bad:[ref]};requested,wanted=m.archive_gap(tmp_path,refs)
+    assert wanted=={u} and requested==[{'url':u,'ids':['A'],'p0':True}]
+    pilot=tmp_path/'pilot';pilot.mkdir();out=tmp_path/'out';out.mkdir()
+    f=pilot/'raw.zip'
+    with zipfile.ZipFile(f,'w') as z:z.writestr('a.docx','example')
+    h=hashlib.sha256(f.read_bytes()).hexdigest();f=f.rename(pilot/(h+'.zip'))
+    name=hashlib.sha256(u.encode()).hexdigest()+'.json'
+    receipt={'url':u,'status':'captured','file':f.name,'sha256':h,'bytes':f.stat().st_size,'references':[ref]}
+    (pilot/name).write_text(json.dumps(receipt));m.adopt_pilot(pilot,out,refs,wanted)
+    assert (out/f.name).read_bytes()==f.read_bytes()
+    assert m.captures(out,refs)[0]['references']==[ref]
+    m.adopt_pilot(pilot,out,refs,wanted)
+    assert m.acquire(out,refs,set(),1,m.COMPRESSED,requested,wanted)==0

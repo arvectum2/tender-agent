@@ -34,6 +34,8 @@ from scripts.research.run_sibur_archive_import import (
 from scripts.research.triage_sibur_document_text import classify_text
 
 ALLOWED=SUPPORTED | {".pptx"}
+COMPRESSED={".zip", ".7z", ".rar"}
+GAP_SHA="ed7265020c235c7f384eaf6f60df70a8760135e1dd31b15737b92382d10d9ce9"
 ARCHIVE_BATCH_SIZE=100
 ARCHIVE_BATCH_MAX=100
 MAX_PENDING_BATCHES=3
@@ -113,15 +115,61 @@ def requested_order(out):
     return d["rows"]
 
 
-def acquire(out, refs, priority, limit):
+def archive_gap(runtime_root, refs):
+    """Use the frozen V86 gap only for URL/ID pairs confirmed by imported pages."""
+    path=runtime_root/"sibur-sales-map-20261115/sibur-acquisition-gap-v86.json"
+    raw=path.read_bytes()
+    if hashlib.sha256(raw).hexdigest()!=GAP_SHA:
+        raise ValueError("V86 gap manifest changed")
+    requested=[]; wanted=set()
+    for row in json.loads(raw)["rows"]:
+        url=row["url"]
+        if row["format"] not in COMPRESSED or not row["verified_origin"] or url not in refs:
+            continue
+        ids=set(row["ids"]) & {r["external_id"] for r in refs[url]}
+        if not ids:continue
+        requested.append({"url":url,"ids":sorted(ids),"p0":row["p0"]})
+        wanted.add(url)
+    return requested,wanted
+
+
+def adopt_pilot(pilot,out,refs,wanted):
+    """Reuse verified pilot bytes; canonical refs are reconstructed from committed pages."""
+    for path in sorted(pilot.glob("*.json")):
+        if len(path.stem)!=64:continue
+        r=json.loads(path.read_text());url=r["url"]
+        if url not in wanted or r["status"]!="captured":continue
+        identity=hashlib.sha256(url.encode()).hexdigest()
+        if path.stem!=identity:raise ValueError("pilot receipt identity mismatch")
+        receipt=out/(identity+".json")
+        if receipt.exists():continue
+        if not any(x in refs[url] for x in r["references"]):
+            raise ValueError("pilot reference mismatch")
+        source=pilot/r["file"]
+        if source.parent!=pilot or source.is_symlink() or source.stem!=r["sha256"] or source.stat().st_size!=r["bytes"]:
+            raise ValueError("pilot original identity mismatch")
+        raw=source.read_bytes()
+        if hashlib.sha256(raw).hexdigest()!=r["sha256"] or not type_matches(raw,source.suffix):
+            raise ValueError("pilot original integrity mismatch")
+        target=out/source.name
+        if target.is_symlink():raise ValueError("pilot target symlink")
+        if not target.exists():
+            with target.open("xb") as f:
+                f.write(raw);f.flush();os.fsync(f.fileno())
+        if hashlib.sha256(target.read_bytes()).hexdigest()!=r["sha256"]:
+            raise ValueError("pilot target integrity mismatch")
+        atomic(receipt,{**r,"references":refs[url],"observed_at":r.get("observed_at",stamp()),"pilot_receipt_sha256":hashlib.sha256(path.read_bytes()).hexdigest()})
+
+
+def acquire(out, refs, priority, limit, allowed=ALLOWED, requested=None, wanted=None):
     if not 1<=limit<=ARCHIVE_BATCH_MAX:
         raise ValueError("bounded archive batch")
     opener=build_opener(ProxyHandler({}),NoRedirect(),HTTPSHandler(context=archive_tls_context()))
     done=[]
-    candidates=acquisition_order(refs,priority,requested_order(out))
+    candidates=acquisition_order(refs,priority,requested_order(out) if requested is None else requested)
     for url in candidates:
         ext=Path(urlsplit(url).path).suffix.lower()
-        if ext not in ALLOWED:
+        if ext not in allowed or (wanted is not None and url not in wanted):
             continue
         receipt=out/(hashlib.sha256(url.encode()).hexdigest()+".json")
         if receipt.exists():
@@ -230,6 +278,11 @@ with e.connect() as c:
         update(step="acquire archive documents",verified_db_rows=n,document_urls=len(refs),
                supported_urls=sum(Path(urlsplit(u).path).suffix.lower() in ALLOWED for u in refs),
                source_refs_sha256=digest)
+        compressed=state.get("format_scope")=="compressed_archive_v86"
+        if compressed:
+            requested,wanted=archive_gap(runtime.parent,refs)
+            adopt_pilot(runtime.parent/"sibur-archive-expansion-v86",out,refs,wanted)
+            update(compressed_target_urls=len(wanted),compressed_attempted=sum((out/(hashlib.sha256(u.encode()).hexdigest()+".json")).exists() for u in wanted))
         pending=state.get("pending_batches",0)
         if type(pending) is not int or not 0<=pending<=MAX_PENDING_BATCHES:
             raise ValueError("invalid pending capture batch count")
@@ -240,7 +293,7 @@ with e.connect() as c:
             # Reserve before download. A process crash cannot forget a batch
             # of unsynced originals. Capture receipts remain immutable.
             update(pending_batches=pending+1)
-            attempted=acquire(out,refs,priority,ARCHIVE_BATCH_SIZE)
+            attempted=acquire(out,refs,priority,ARCHIVE_BATCH_SIZE,COMPRESSED,requested,wanted) if compressed else acquire(out,refs,priority,ARCHIVE_BATCH_SIZE)
         if (out/"STOP").exists():
             update(status="stopped",step="operator STOP before linkage")
             return
@@ -277,7 +330,7 @@ with e.connect() as c:
             continue
         if not attempted:
             if json.loads((root/"import/state.json").read_text())["status"] in {"finished","blocked","stopped"}:
-                update(status="finished",step="supported archive originals queue drained")
+                update(status="finished",step="compressed archive gap queue drained" if compressed else "supported archive originals queue drained")
                 return
             update(status="waiting",step="await archive imports")
             time.sleep(45)
@@ -290,6 +343,7 @@ def main():
     p=argparse.ArgumentParser(description=__doc__)
     for name in ("root","runtime","mi","repo"):
         p.add_argument("--"+name,type=Path,required=True)
+    p.add_argument("--compressed-archives",action="store_true")
     a=p.parse_args();os.umask(0o077)
     out=a.root/"documents"
     out.mkdir(mode=0o700,exist_ok=True)
@@ -301,6 +355,11 @@ def main():
             return
         path=out/"state.json"
         s=json.loads(path.read_text()) if path.exists() else {"status":"new"}
+        if a.compressed_archives:
+            if s.get("inflight") or s.get("status") not in {"finished","waiting","new","stopped","running"}:
+                raise ValueError("unreconciled archive collector")
+            s["format_scope"]="compressed_archive_v86"
+            atomic(path,s)
         try:
             run(a.root,a.runtime,a.mi,a.repo,out,s)
         except Exception as exc:

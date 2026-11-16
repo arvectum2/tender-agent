@@ -75,6 +75,8 @@ def type_matches(raw, ext):
         return raw.startswith(b"PK\x03\x04")
     if ext in {".doc", ".xls", ".ppt", ".msg"}:
         return raw.startswith(bytes.fromhex("d0cf11e0a1b11ae1"))
+    if ext == ".zip":
+        return raw.startswith((b"PK\x03\x04", b"PK\x05\x06", b"PK\x07\x08"))
     if ext == ".rar":
         return raw.startswith(b"Rar!\x1a\x07")
     if ext == ".7z":
