@@ -2005,7 +2005,9 @@ sibur_v78_lazy_stage_20261116:
   current: Selective staging committed and live log observed; backup compression benchmark passed; Zstandard default in MI, live gate/replay verification pending.
   last_verified_commit: 37a835e9
   mi_commit: aee218b6
-  tests: 24 passed (19 archive and 5 backup)
+  tests: 31 passed (19 archive, 5 backup, 7 runner)
+  initial_live_evidence: pipeline-v78-live-initial.json
+  initial_live_sha256: 76f26efa9bfac055758a44b814d85fb41124f38f88722facf5f2e11b103ac943
   staging_benchmark_sha256: e47f3d3cd4f46edb44d4e3fba8e18a1bca2a12ec76700d3e04a620bf34be709d
   backup_benchmark_sha256: e5bfdee786de108da76b5433acd140695f8a7b14abea2443ee3b3ba81611225d
   resume_instruction: ARC only. Existing runners pick up new subprocess code. Verify first Zstandard canonical backup mirrored SHA, gate pass, link replay zero, selected stage logs, and completed-cycle performance. Do not start duplicates. Restore tools must use PostgreSQL 17, host 16 incompatible with existing archive format. Explicit gzip fallback supported. No model or DP service config change.
