@@ -62,3 +62,10 @@ def test_nested_member_keeps_outer_source(tmp_path):
     groups=nested_groups(source);assert list(groups)==[h]
     result=process(source,dest,h,groups[h]);assert result['depth']==1 and result['source_receipts']==[rc] and result['outer_members'][0]['archive_sha256']==outer
     (dest/(h+'.inspection.json')).write_text(json.dumps(result));g=next(iter(inventory(dest).values()));assert g['parents'][0]['outer_members'][0]['member_name']=='folder/inner.zip'
+
+
+def test_legacy_rejects_invalid_signature(tmp_path):
+    from scripts.research.run_sibur_legacy_doc import legacy
+    p=tmp_path/'a.doc';p.write_bytes(b'not an OLE file');h=hashlib.sha256(p.read_bytes()).hexdigest()
+    assert legacy(p,h,None)['reason']=='not an OLE Word container'
+    with pytest.raises(ValueError,match='hash mismatch'):legacy(p,'0'*64,None)

@@ -52,9 +52,9 @@ def screen(p,h,engine):
     return result
 
 def main():
-    p=argparse.ArgumentParser();p.add_argument('--root',required=True,type=Path);p.add_argument('--extractor',required=True,type=Path);p.add_argument('--limit',type=int,default=500);p.add_argument('--nested',action='store_true');a=p.parse_args();os.umask(0o077)
+    p=argparse.ArgumentParser();p.add_argument('--root',required=True,type=Path);p.add_argument('--extractor',required=True,type=Path);p.add_argument('--limit',type=int,default=500);p.add_argument('--nested',action='store_true');p.add_argument('--deep',action='store_true');a=p.parse_args();os.umask(0o077)
     if not 1<=a.limit<=5000:raise ValueError('bounded run')
-    folder=a.root/'sibur-archive-expansion-v86'/('nested-members' if a.nested else 'committed-members');out=folder.parent/('nested-text' if a.nested else 'member-text');out.mkdir(mode=0o700,exist_ok=True);state=out/'state.json'
+    folder=a.root/'sibur-archive-expansion-v86'/('deep-members' if a.deep else ('nested-members' if a.nested else 'committed-members'));out=folder.parent/('deep-text' if a.deep else ('nested-text' if a.nested else 'member-text'));out.mkdir(mode=0o700,exist_ok=True);state=out/'state.json'
     with (out/'executor.lock').open('a') as lock:
         fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
         try:
