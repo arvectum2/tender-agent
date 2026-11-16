@@ -1934,4 +1934,17 @@ sionika_v71:
     commercial-action-register-v65.json: 697250cef3eb63cb52ccefb3dbc4b600ffc64adb9f43deb5a9eb6b5bb03a6beb
     project-coverage-dashboard-v63.json: aee5446ed4196664d41f7f375ad8590a7021c96d0201d5e6ba310e75e978cdd0
     consolidated-project-report-v71.md: 0cff2aff5983889613cd1d985ea9b156d39ef0d0073c0e3827d10538de39845f
-resume_instruction: "V71 verified. ARC only, RDC solely to restore ARC, on public website failure noproxy retry without disabling TLS or changing PAC. Continue exact signed award research and urgent opportunity review; verify extension 2145739/1 in SAP if accessible. V71 map, V65 actions, V46 queue, V63 coverage/report; screen only unseen SHA including v71-outcome-increment. Check natural auto refresh, no duplicate runner or ungated DB mutation. Nov17 report."
+sionika_v72:
+  status: in_progress
+  completed_stage: "V72 ARC only; 12 local XLSX estimates extracted from original RAR with isolated vendor UnRAR after unsupported 7z/libarchive. All exact totals and header rounding crosschecked; arithmetic total 70419179.80, four PNR 26010470.05. TOR 1178 vs archive multiple other objects; no NMC, signed contract, tax or award assertion. TOR payment 45d Thursday, subcontract 30% consent. No project dependency change, no DB mutation. Prior external claims not independently reverified."
+  project_cards: 100
+  priority_union: 8288
+  last_verified_commit: 00daa5b1
+  artifacts:
+    sionika-tomsk-estimates-v72.json: cd44774eb5fcb8fe6420ec220487212bbcf9b774825061a2678a03961e121b4a
+    consolidated-project-map-v72.json: d31b5f4f1020762f18e9a54b3378704496f5456537313acdad0e444d44ff1e12
+    commercial-outcome-queue-v47.json: ed6924b169a1e37aba5e0a3a7e6ac8796294e6b8a33d9157bd4e07cb6855478d
+    commercial-action-register-v66.json: 93d0837ed3d7573e26b7a427896d3f02f1851cbb22305246f2e9be237f0797ec
+    project-coverage-dashboard-v64.json: e559916e874c9a26515e676630bc25cf0c724da99a728d9600f6fd97327618d7
+    consolidated-project-report-v72.md: e83381706be2fed102f9e9a319291b2749d705d74cfc4a693776cc75465f43be
+resume_instruction: "V72 verified. ARC only; RDC only to restore ARC. PAC normal route first, noproxy retry on failures, TLS remains enabled. Continue exact outcome search and lot boundary of 2145723/1; estimate totals not contract value. V72 map, V66 actions, V47 queue, V64 coverage/report. Screen unseen SHA including V71; no new unseen at first V72 check. Natural auto refresh not yet observed; no duplicate runner or ungated mutation. Verify prior external references before treating as evidence. Nov17 report."

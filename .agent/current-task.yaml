@@ -1941,3 +1941,7 @@ sibur_v71_near_term_20261116:
   checkpoint: .agent/checkpoints/TA-SIBUR-SIONIKA-SALES-MAP-20261115.yaml
   status: in_progress
   resume: V71 verified; continue exact procurement outcomes and close missing scope for current opportunities, ARC only, fallback noproxy.
+sibur_v72_tomsk_estimates_20261116:
+  checkpoint: .agent/checkpoints/TA-SIBUR-SIONIKA-SALES-MAP-20261115.yaml
+  status: in_progress
+  resume: V72 verified; reconcile lot boundaries, exact outcomes and prior evidence. ARC only; fallback noproxy.
