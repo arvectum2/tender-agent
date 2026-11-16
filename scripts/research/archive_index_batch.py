@@ -2,6 +2,7 @@
 from __future__ import annotations
 import argparse, hashlib, json, os, shutil
 from pathlib import Path
+from concurrent.futures import ThreadPoolExecutor
 from scripts.research.process_sibur_document_batch import operate, select_batch, require_prewrite, verified_bytes
 from scripts.research.prepare_sibur_archive_index import FORMATS
 
@@ -60,6 +61,30 @@ def stage(root, digest):
     return rows,priority
 
 
+def execute_selected(dst, batch, mode, gate):
+    """At most two read-only OOXML requests in flight. Ingest stays serial."""
+    width = 2 if mode == 'extract' and all(
+        Path(r['file']).suffix in {'.docx','.xlsx','.pptx'} for r in batch
+    ) else 1
+    if mode == 'extract':
+        print('extraction_workers',width,flush=True)
+    def work(row):
+        require_prewrite(read(gate))
+        return operate(dst,row,mode)
+    if width == 1:
+        for row in batch:
+            result=work(row)
+            print(*result,flush=True)
+            if result[1]=='review':raise SystemExit(2)
+    else:
+        with ThreadPoolExecutor(max_workers=width) as pool:
+            for start in range(0,len(batch),width):
+                # Wait for all launched requests before any next wave.
+                results=list(pool.map(work,batch[start:start+width]))
+                for result in results:print(*result,flush=True)
+                if any(r[1]=='review' for r in results):raise SystemExit(2)
+
+
 def main():
     p=argparse.ArgumentParser();p.add_argument('--root',type=Path,required=True);p.add_argument('--digest',required=True);p.add_argument('--mode',choices=['extract','index']);p.add_argument('--gate',type=Path,required=True);p.add_argument('--limit',type=int,default=3);p.add_argument('--cap',type=int,default=100);a=p.parse_args();os.umask(0o077)
     require_prewrite(read(a.gate))
@@ -70,10 +95,7 @@ def main():
     print("staged_selected",len(batch),"of",len(rows),flush=True)
     if a.mode=="index":
         print("chunk_budget",ARCHIVE_INDEX_CHUNK_BUDGET,flush=True)
-    for row in batch:
-        require_prewrite(read(a.gate))
-        result=operate(dst,row,a.mode);print(*result,flush=True)
-        if result[1]=='review':raise SystemExit(2)
+    execute_selected(dst,batch,a.mode,a.gate)
     print('planned',len(batch),flush=True)
 
 if __name__=='__main__':main()

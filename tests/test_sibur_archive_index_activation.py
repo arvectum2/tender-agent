@@ -55,3 +55,40 @@ def test_selective_stage_checks_selected_bytes_before_use(tmp_path):
     (dst/first["file"]).write_bytes(b"corrupt")
     with pytest.raises(ValueError,match="hash mismatch"):stage_selected(tmp_path,[first])
     with pytest.raises(ValueError,match="digest mismatch"):bridge_rows(tmp_path,"0"*64)
+
+
+def test_archive_extraction_two_workers_and_stop_next_wave(tmp_path, monkeypatch):
+    import threading
+    from scripts.research import archive_index_batch as m
+    gate=tmp_path/"gate.json";gate.write_text("{}")
+    monkeypatch.setattr(m,"require_prewrite",lambda _:None)
+    barrier=threading.Barrier(2,timeout=2)
+    calls=[]
+    def work(dst,row,mode):
+        calls.append(row["file"])
+        barrier.wait()
+        return row["file"],"review" if row["file"]=="a.xlsx" else "extracted",1
+    monkeypatch.setattr(m,"operate",work)
+    rows=[{"file":x} for x in ("a.xlsx","b.docx","c.xlsx")]
+    with pytest.raises(SystemExit) as exc:
+        m.execute_selected(tmp_path,rows,"extract",gate)
+    assert exc.value.code==2 and set(calls)=={"a.xlsx","b.docx"}
+
+
+@pytest.mark.parametrize("mode,files",[
+    ("index",["a.xlsx","b.docx"]),
+    ("extract",["a.xlsx","b.pdf"]),
+])
+def test_archive_pdf_and_index_remain_serial(tmp_path, monkeypatch, mode, files):
+    import threading
+    from scripts.research import archive_index_batch as m
+    gate=tmp_path/"gate.json";gate.write_text("{}")
+    caller=threading.get_ident();events=[]
+    monkeypatch.setattr(m,"require_prewrite",lambda _:events.append("gate"))
+    def work(dst,row,kind):
+        assert threading.get_ident()==caller
+        events.append(row["file"])
+        return row["file"],"extracted",1
+    monkeypatch.setattr(m,"operate",work)
+    m.execute_selected(tmp_path,[{"file":f} for f in files],mode,gate)
+    assert events==["gate",files[0],"gate",files[1]]
