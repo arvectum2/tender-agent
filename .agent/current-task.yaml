@@ -1955,6 +1955,7 @@ sibur_v73_throughput_20261116:
     - Relevant regression tests pass; restart only at clean boundary, one process each.
     - Verify live receipts, backups, link replay and measured throughput after completed batches.
   completed: Baseline measured; ARC-only access; current collector direct, 15 captures per cycle; index 3 per cycle.
-  current: Implement batch changes and regression tests.
-  last_verified_commit: 73243a80
-  resume_instruction: Inspect actual git and process state before safe restart; do not start duplicates or clear inflight.
+  current: Code committed and 21 tests passed; request graceful stop, check both locks and no inflight, restart from same receipts.
+  last_verified_commit: 876f258109002f88d14e5bdc82f6868f1fb467bb
+  runner_commit: b0ac97a3afcf4d542db2124eb5eca67ef9b90deb
+  resume_instruction: Wait for clean stopped statuses and executor locks; then restart both using same existing roots and commands, verify new cycles. Do not clear inflight.
