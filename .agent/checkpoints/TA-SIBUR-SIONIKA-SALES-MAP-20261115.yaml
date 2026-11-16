@@ -1572,4 +1572,18 @@ sionika_v48:
     commercial-action-register-v42.json: 2f97ea139cc6660394994ea45f34c014a9139429f5559a8ebbca73c1a838ad11
     project-coverage-dashboard-v36.json: 56bd1d86eb1cac373a40de04c3da87b7cab94637a8383fb5404ab394910ad4a2
     consolidated-project-report-v48.md: cc73978e9c6f725467c33b91726c28ef397de4c6625b24d4c85d4b9edc88ab78
-resume_instruction: "V48 verified. Continue original evidence and exact outcomes; verify buyer and payment ambiguity as lead only, no contact without approval. V48 map, V42 actions, V23 queue, V36 coverage. No DB mutation without gate, no duplicate runner. 243 literal budgets, six provisional external leads. Nov17 report."
+
+sionika_v49:
+  status: in_progress
+  completed_stage: "V49: five court HTML texts captured and hashed; accepted work amounts and contract chains reverified, duplicate EP600 claim excluded; two exact official budget indications restored; DP 813 originals/17361 embeddings. No new exact corporate award."
+  project_cards: 72
+  priority_union: 8244
+  last_verified_commit: 31e8fdc4
+  artifacts:
+    sionika-court-budget-proof-v49.json: 58fef4995c0ae039b548a35ca1f8504c1f3b1caef4d5861ad16c5004aec45256
+    consolidated-project-map-v49.json: b8ac8a764a68b3b5a3fa3e6d5152b2adc9677be21a0360bf6e8f31ae9feb074b
+    commercial-outcome-queue-v24.json: e353944a98855be067d634aaf4d4e2bc3253354df9781c42ede9ae99051d1459
+    commercial-action-register-v43.json: 4391e4b5a5bc2a4b39af3373d8f997bd8488b597f420d868792e42bd56b207dd
+    project-coverage-dashboard-v37.json: bb1b2ccebf179bb6a5188cb144a3d9f5bfafb94c3bad3012b23cd4ab048ebeb2
+    consolidated-project-report-v49.md: 313e3eb1461e56d7a59a20a40281fc3b7b02c4c7d29741380cdc7d70c8189d25
+resume_instruction: "V49 verified. Continue original-document analysis and exact outcomes; prioritize independent evidence and avoid duplicate downloads. V49 map, V43 actions, V24 queue, V37 coverage. 245 confirmed budget estimates, five other external claims provisional. No DB mutation without gate, no duplicate runner. Nov17 report."

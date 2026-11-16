@@ -1835,3 +1835,8 @@ sibur_v48_active_originals_20261116:
   checkpoint: .agent/checkpoints/TA-SIBUR-SIONIKA-SALES-MAP-20261115.yaml
   status: in_progress
   resume: V48 verified; continue primary award and original document evidence.
+
+sibur_v49_court_proof_20261116:
+  checkpoint: .agent/checkpoints/TA-SIBUR-SIONIKA-SALES-MAP-20261115.yaml
+  status: in_progress
+  resume: V49 verified; continue exact awards and original evidence.
