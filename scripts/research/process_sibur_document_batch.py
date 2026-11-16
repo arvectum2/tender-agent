@@ -142,7 +142,7 @@ def capped_preview(receipt):
     return len(receipt["result"].get("text", "")) >= cap
 
 
-def select_batch(directory, rows, priority, mode, limit, max_chunks, total_chunk_budget=None):
+def select_batch(directory, rows, priority, mode, limit, max_chunks, total_chunk_budget=None, heavy_fallback_max=None):
     receipts = load_extraction_receipts(directory)
     extracted = {sha: v["result"] for sha, v in receipts.items()}
     indexed = {json.loads(f.read_text())["source_sha256"]
@@ -162,7 +162,13 @@ def select_batch(directory, rows, priority, mode, limit, max_chunks, total_chunk
             raise ValueError("recovered export receipt mismatch")
         indexed.add(receipt["source_sha256"])
     indexed.update(load_reconciled(directory))
+    if heavy_fallback_max is not None and (
+        mode != "index" or type(heavy_fallback_max) is not int
+        or total_chunk_budget is None or not max_chunks < heavy_fallback_max <= total_chunk_budget
+    ):
+        raise ValueError("invalid heavy fallback budget")
     result = []
+    heavy = []
     for sha, row in rows.items():
         if mode == "extract":
             if sha in indexed:
@@ -175,10 +181,19 @@ def select_batch(directory, rows, priority, mode, limit, max_chunks, total_chunk
         else:
             prev = extracted.get(sha)
             if (sha in indexed or not prev or prev["extraction_status"] != "extracted"
-                    or capped_preview(receipts[sha])
-                    or not 0 < len(prev["chunks"]) <= max_chunks):
+                    or capped_preview(receipts[sha]) or not prev["chunks"]):
+                continue
+            if len(prev["chunks"]) > max_chunks:
+                if heavy_fallback_max is not None and len(prev["chunks"]) <= heavy_fallback_max:
+                    heavy.append(row)
                 continue
         result.append(row)
+    if not result and heavy:
+        row = min(heavy, key=lambda r: (
+            not any(v["external_id"] in priority for v in r["references"]),
+            len(extracted[r["sha256"]]["chunks"]), r["sha256"],
+        ))
+        return [{**row, "heavy_singleton_chunks":len(extracted[row["sha256"]]["chunks"])}]
     ordered = sorted(result, key=lambda r: (
         not any(v["external_id"] in priority for v in r["references"]),
         len(extracted[r["sha256"]]["chunks"]) if mode == "index" else r["bytes"],

@@ -9,6 +9,7 @@ from scripts.research.prepare_sibur_archive_index import FORMATS
 
 ARCHIVE_INDEX_BATCH_MAX = 10
 ARCHIVE_INDEX_CHUNK_BUDGET = 200
+ARCHIVE_HEAVY_SINGLETON_MAX = 120
 
 def read(p): return json.loads(p.read_text())
 
@@ -90,11 +91,16 @@ def main():
     require_prewrite(read(a.gate))
     if not 1<=a.limit<=ARCHIVE_INDEX_BATCH_MAX or not 1<=a.cap<=100:raise ValueError('batch bounds')
     os.environ['TA_BATCH_REQUEST_TIMEOUT']='180'
-    rows,priority=bridge_rows(a.root,a.digest);dst=a.root/'documents';batch=select_batch(dst,rows,priority,a.mode,a.limit,a.cap,total_chunk_budget=ARCHIVE_INDEX_CHUNK_BUDGET)
+    rows,priority=bridge_rows(a.root,a.digest);dst=a.root/'documents';batch=select_batch(dst,rows,priority,a.mode,a.limit,a.cap,total_chunk_budget=ARCHIVE_INDEX_CHUNK_BUDGET,heavy_fallback_max=ARCHIVE_HEAVY_SINGLETON_MAX if a.mode=="index" and a.cap==100 else None)
     stage_selected(a.root,batch)
     print("staged_selected",len(batch),"of",len(rows),flush=True)
     if a.mode=="index":
         print("chunk_budget",ARCHIVE_INDEX_CHUNK_BUDGET,flush=True)
+        if batch and "heavy_singleton_chunks" in batch[0]:
+            n=batch[0]["heavy_singleton_chunks"]
+            if len(batch)!=1 or not a.cap<n<=ARCHIVE_HEAVY_SINGLETON_MAX:
+                raise ValueError("heavy singleton bounds")
+            print("heavy_singleton",batch[0]["sha256"],n,flush=True)
     execute_selected(dst,batch,a.mode,a.gate)
     print('planned',len(batch),flush=True)
 
