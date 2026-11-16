@@ -62,7 +62,16 @@ def main():
             atomic(state,{'status':'running','pid':os.getpid(),'eligible':len(groups),'pending':len(todo),'extractor_sha256':engine_sha})
             for h,g in todo[:a.limit]:
                 if (out/'STOP').exists():break
-                result=screen(folder/g['file'],h,engine);result['extractor_sha256']=engine_sha;atomic(out/(h+'.text.json'),result)
+                prior=folder.parent/'member-text'/(h+'.text.json')
+                result=None
+                if a.nested and prior.exists():
+                    candidate=json.loads(prior.read_text())
+                    if (candidate.get('source_sha256')==h and candidate.get('extractor_sha256')==engine_sha
+                            and candidate.get('format')==Path(g['file']).suffix.lower()):
+                        if sha(folder/g['file'])!=h:raise ValueError('member hash mismatch')
+                        result={**candidate,'reused_exact_sha256':True}
+                if result is None:result=screen(folder/g['file'],h,engine)
+                result['extractor_sha256']=engine_sha;atomic(out/(h+'.text.json'),result)
             rows=[json.loads(f.read_text()) for f in out.glob('*.text.json')];summary={'status':'finished','eligible':len(groups),'processed':len(rows),'statuses':dict(collections.Counter(r['status'] for r in rows)),'outcome_candidate_files':sum(bool(r['outcome_markers']) for r in rows),'technical_candidate_files':dict(collections.Counter(k for r in rows for k in {k for p in r['parts'] for k in p['matches']})),'extractor_sha256':engine_sha};atomic(state,summary);print(summary,flush=True)
         except Exception as e:atomic(state,{'status':'blocked','error':str(e)[:300]});raise
 if __name__=='__main__':main()
