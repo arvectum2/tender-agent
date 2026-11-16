@@ -1969,3 +1969,16 @@ sibur_v75_evidence_review_20261116:
   checkpoint: .agent/checkpoints/TA-SIBUR-SIONIKA-SALES-MAP-20261115.yaml
   status: in_progress
   resume: Continue exact outcomes and evidence validation; monitor unchanged 100/10.
+sibur_v76_pipeline_20261116:
+  task_id: TA-SIBUR-PIPELINE-V76
+  status: in_progress
+  goal: Decouple bounded source capture from shared DB lock contention and bound index work by chunks.
+  definition_of_done:
+    - Keep sequential direct 1.5s requests, 100 URLs per batch, bounded unsynced backlog.
+    - Preserve source identity, TLS, disk guard, fresh mutation gates, backup, replay and fail-closed inflight.
+    - Limit indexing by total extracted chunks with existing per-document cap and original priority order.
+    - Targeted regression tests, commits, safe restart at clean boundaries, live verification.
+  completed: Inspected V75 executors, identified shared-lock wait and heavy document batches.
+  current: Implement bounded capture spool and adaptive index batch.
+  last_verified_commit: 134bbcb7
+  resume_instruction: ARC only; inspect processes; no duplicates or ungated DB writes; do not change global embedding model/config without benchmark.
