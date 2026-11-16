@@ -1895,4 +1895,17 @@ sionika_v68:
     commercial-action-register-v62.json: 8347307475e5c87291b37640273c52c04865ae2a96488e3dc9c433ed580b8314
     project-coverage-dashboard-v60.json: b534080f20e74f5718872743014254f375a2f77b592348d485b8abdb8557de05
     consolidated-project-report-v68.md: e788e45bc23b2a540c08d278430aed8b5968aaa8c06952271bfa025284cdcaaf
-resume_instruction: "V68 verified. Continue exact SIBUR outcomes and primary signed contracts, adjacent TGK16 winners only secondary evidence; SOV 7 price records and 10 external BO exact source rechecked in V68, do not duplicate. Screen unseen SHA including V68 manifest. V68 map, V62 actions, V43 queue, V60 coverage/report. 100 cards, 8288 IDs, 259 BO. Check natural auto refresh; no duplicate runner or ungated mutation. Nov17 report."
+sionika_v69:
+  status: in_progress
+  completed_stage: "V69 ARC-only access tested; official SIBUR and SO UPS public sources confirm plant identity, commissioning and RZA scope. Five GEM self-references, TLS mismatch direct and noproxy, actual web text available. No new award, no DB mutation."
+  project_cards: 100
+  priority_union: 8288
+  last_verified_commit: dd348885
+  artifacts:
+    sionika-kos-pgu-service-v69.json: 2954b515faf202654c8652a7ed97010b556e7115157c05235cac6ebbe74b4fa2
+    consolidated-project-map-v69.json: 632449acecd3f604aee5ed02b3bc9241c0330d5a6b0b981700f3d733b4e9263d
+    commercial-outcome-queue-v44.json: 657c03a4864ba322a219508983bc271df2218d1ec1fa9a25c89baea191d3c738
+    commercial-action-register-v63.json: 0131a7e012bac5e7d839d904e7bb233445b216cad421bece4240b775977a0fa5
+    project-coverage-dashboard-v61.json: dfc05dc39c963335ba43f512b4a2ad5329d988e3e6f4895909071effbb674ccd
+    consolidated-project-report-v69.md: 61e1e1b736520d12cc754a6efef5fb84b4b3fcfa92d413ba1b80fc1e1e585e8e
+resume_instruction: "V69 verified. ARC only; RDC exclusively to restore unavailable ARC, never for routine work. Continue exact corporate outcomes and service opportunities; do not count commissioned PГУ or historic references as new orders. V69 map, V63 actions, V44 queue, V61 coverage/report. Screen unseen SHA, check natural refresh, no duplicate process or ungated DB mutation. Nov17 report."

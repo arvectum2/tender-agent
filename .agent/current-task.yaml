@@ -1926,3 +1926,8 @@ sibur_v68_outcome_revalidation_20261116:
   checkpoint: .agent/checkpoints/TA-SIBUR-SIONIKA-SALES-MAP-20261115.yaml
   status: in_progress
   resume: V68 verified; seek exact corporate results and primary contracts, preserve proof tiers.
+sibur_v69_arc_and_kos_pgu_20261116:
+  checkpoint: .agent/checkpoints/TA-SIBUR-SIONIKA-SALES-MAP-20261115.yaml
+  status: in_progress
+  remote_access_policy: ARC only; RDC solely to restore unavailable ARC.
+  resume: V69 verified; continue exact procurement outcomes and operation/service packages.
