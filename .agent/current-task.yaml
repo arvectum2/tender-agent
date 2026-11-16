@@ -1979,6 +1979,9 @@ sibur_v76_pipeline_20261116:
     - Limit indexing by total extracted chunks with existing per-document cap and original priority order.
     - Targeted regression tests, commits, safe restart at clean boundaries, live verification.
   completed: Inspected V75 executors, identified shared-lock wait and heavy document batches.
-  current: Implement bounded capture spool and adaptive index batch.
-  last_verified_commit: 134bbcb7
-  resume_instruction: ARC only; inspect processes; no duplicates or ungated DB writes; do not change global embedding model/config without benchmark.
+  current: Code committed, 18 tests passed; collector restarted cleanly; verify first deferred then committed spool and adaptive index chunk budget.
+  last_verified_commit: 5df2f4e6
+  collector_pid: 58207
+  runner_pid: 52099
+  tests: 18 passed
+  resume_instruction: Leave executors running; verify spool deferral/limit and exact gated replay, new index chunk_budget 200 logs, compare completed cycle rates. ARC only. No duplicate process, ungated writes, global DP config change or model swap.
