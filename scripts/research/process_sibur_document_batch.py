@@ -78,6 +78,10 @@ def originals(snapshot, directory, formats=frozenset({".docx", ".xlsx"})):
     return result
 
 
+class UnsupportedOriginalStructure(ValueError):
+    """Hash-valid source outside safe processing envelope."""
+
+
 def verified_bytes(file, sha):
     if file.stat().st_size > 25 * 1024 * 1024:
         raise ValueError("oversized original")
@@ -88,7 +92,11 @@ def verified_bytes(file, sha):
         if not raw.startswith(b"%PDF-") or b"%%EOF" not in raw[-4096:]:
             raise ValueError("PDF signature or EOF mismatch")
         return raw
-    with zipfile.ZipFile(io.BytesIO(raw)) as z:
+    try:
+        archive = zipfile.ZipFile(io.BytesIO(raw))
+    except zipfile.BadZipFile as exc:
+        raise UnsupportedOriginalStructure("invalid OOXML archive") from exc
+    with archive as z:
         infos = z.infolist()
         names = {i.filename for i in infos}
         required = {".docx": "word/document.xml", ".xlsx": "xl/workbook.xml",
@@ -97,7 +105,7 @@ def verified_bytes(file, sha):
             raise ValueError("unsupported processing extension")
         if (len(infos) >= 3000 or sum(i.file_size for i in infos) >= 100_000_000
                 or required not in names or any(i.flag_bits & 1 for i in infos)):
-            raise ValueError("OOXML validation failed")
+            raise UnsupportedOriginalStructure("OOXML validation failed")
     return raw
 
 

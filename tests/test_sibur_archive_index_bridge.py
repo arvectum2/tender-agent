@@ -50,3 +50,22 @@ def test_unreconciled_index_and_duplicates_fail_closed(tmp_path):
 def test_pdf_left_for_review(tmp_path):
     q,db,sha,p=fixture(tmp_path);q['rows'][0]['file']=sha+'.pdf'
     assert prepare(q,tmp_path,db,set())['review'][0]['reason']=='format_review'
+
+
+def test_hash_valid_unsupported_ooxml_is_review_but_corruption_blocks(tmp_path):
+    q,db,sha,p=fixture(tmp_path)
+    with zipfile.ZipFile(p,'w') as z:
+        z.writestr('not-a-word-document.xml','<other/>')
+    new=hashlib.sha256(p.read_bytes()).hexdigest()
+    target=tmp_path/(new+'.docx');p.rename(target)
+    row=q['rows'][0];row.update(sha256=new,file=target.name,size_bytes=target.stat().st_size)
+    receipt=next(tmp_path.glob('*.json'));rc=json.loads(receipt.read_text())
+    rc.update(sha256=new,file=target.name,bytes=target.stat().st_size);receipt.write_text(json.dumps(rc))
+    db[0]['sha256']=new
+    db[0]['raw_meta']['capture_receipts'][0].update(file=target.name,bytes=target.stat().st_size)
+    out=prepare(q,tmp_path,db,set());assert out['ready']==[]
+    assert out['review'][0]['reason']=='structure_review'
+    assert out['review'][0]['sha256']==new and out['review'][0]['committed_captures']
+    target.write_bytes(b'changed')
+    with pytest.raises(ValueError,match='hash mismatch'):
+        prepare(q,tmp_path,db,set())

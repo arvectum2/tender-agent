@@ -13,7 +13,7 @@ from collections import defaultdict, Counter
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from scripts.research.process_sibur_document_batch import verified_bytes
+from scripts.research.process_sibur_document_batch import verified_bytes, UnsupportedOriginalStructure
 from scripts.research.reconciled_sibur_index import load as load_reconciled
 
 SHA = re.compile(r'[0-9a-f]{64}')
@@ -69,7 +69,15 @@ def prepare(queue, source, db_rows, indexed):
         if p.suffix not in FORMATS:
             review.append({'sha256':sha,'reason':'format_review'})
             continue
-        raw = verified_bytes(p,sha)
+        structure_review = None
+        try:
+            raw = verified_bytes(p,sha)
+        except UnsupportedOriginalStructure as exc:
+            # Hash was checked first. Recheck independently before classifying.
+            raw = p.read_bytes()
+            if hashlib.sha256(raw).hexdigest() != sha:
+                raise ValueError("original hash mismatch") from exc
+            structure_review = str(exc)
         if len(raw) != row['size_bytes']:
             raise ValueError('original size changed')
         commits = {}
@@ -90,6 +98,11 @@ def prepare(queue, source, db_rows, indexed):
         expected={(r['external_id'],r['source_url'],r['list_sha256'],r['source_row']) for r in row['source_refs']}
         if not expected or not expected<=commits.keys():
             review.append({'sha256':sha,'reason':'committed_receipt_missing','missing':len(expected-commits.keys())})
+            continue
+        if structure_review is not None:
+            review.append({'sha256':sha,'reason':'structure_review','file':p.name,
+                           'size_bytes':len(raw),'detail':structure_review,
+                           'committed_captures':list(commits.values())})
             continue
         ready.append({'sha256':sha,'file':p.name,'size_bytes':len(raw),'p0_scope':row['p0_scope'],'tags':row['tags'],'project_ids':row['project_ids'],'committed_captures':list(commits.values())})
     return {'schema':'sibur_archive_index_bridge_v1','status':'prepared_read_only','ready':ready,'review':review,'counts':{'ready':len(ready),'review':len(review),'ready_p0':sum(r['p0_scope'] for r in ready),'committed_links':sum(len(r['committed_captures']) for r in ready),'review_reasons':dict(Counter(r['reason'] for r in review))}}

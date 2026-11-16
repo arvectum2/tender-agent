@@ -124,10 +124,10 @@ def main():
     docs = root / "documents"
     idx = {json.loads(x.read_text())["source_sha256"] for x in docs.glob("persistent-pilot-*.json")} | set(load(docs))
     db = json.loads(subprocess.check_output(["docker", "exec", "arvectum-local-e2e-api-1", "python", "-c", QUERY], timeout=60))
-    selected = candidates(source, priorities, db, idx | {x["sha256"] for x in old["ready"]}, args.limit)
+    selected = candidates(source, priorities, db, idx | {x["sha256"] for x in old["ready"]} | {x["sha256"] for x in old["review"] if x["reason"]=="structure_review"}, args.limit)
     new = prepare(selected, source, db, idx)
     result = {"new_ready": len(new["ready"]), "candidate_count": selected["candidate_count"], "new_review": len(new["review"]), "prior_digest": args.digest, "indexed_count": len(idx), "priority_digest": priority_sha}
-    if new["ready"]:
+    if new["ready"] or any(x["reason"]=="structure_review" for x in new["review"]):
         stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%S%fZ")
         result["priority_file"] = priority_path.name
         merged = merge(old, new, idx, result.copy())
