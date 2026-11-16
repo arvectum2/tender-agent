@@ -2022,6 +2022,10 @@ sibur_v79_embedding_probe_20261116:
     - Verify dimension, count, ordering and cosine similarity to single inputs.
     - Apply only evidence-supported scoped optimization; no shared service restart/config changes without separate acceptance.
     - Verify tests and live state; report residual limits.
-  current: Probe exact current local model and existing batch settings.
-  last_verified_commit: 8458fd9a
-  resume_instruction: ARC only; no concurrent DB writers; no global model change.
+  current: Bounded two-worker extraction committed; verify first live two-worker batch and unchanged collection counters.
+  last_verified_commit: cfc1b779
+  tests: 22 passed
+  embedding_probe_sha256: 07c8e760be4ef4d4c93a078788a83c73fbb9d44874e1804ecf59d06b1505ab78
+  live_evidence: pipeline-v79-live-initial.json
+  live_evidence_sha256: ce3009f481021165dc2ff7fc702dd5fcf6f73519942c3a1b8fbb9a4bbc0cdae4
+  resume_instruction: ARC only. Keep current limits and serial ingest; compare completed extraction and indexing cycles. Embedding probe 4 exact same input chunks, dimensions/order/cosine validated, timing confounded by live load; no global llama config change. Verify first extraction_workers 2, successful batch and equal DP stats before/after extraction; then mark complete.
