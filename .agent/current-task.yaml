@@ -2035,17 +2035,19 @@ sibur_v79_embedding_probe_20261116:
   acceptance_sha256: 39dc32f3105d5904ce4949189453f462b4830b2cb98e29a2960a73c343e3fa1b
 sibur_v80_full_preflight_20261116:
   task_id: TA-SIBUR-PREFLIGHT-V80
-  status: in_progress
+  status: completed
   goal: Align read-only extraction limit with production ingest and prevent capped legacy previews from undercounting index cost.
   definition_of_done:
     - Use 2000000 char cap matching DP ingest, retain immutable historical previews.
     - Re-extract pending capped legacy previews using a separate receipt; avoid re-ingesting indexed documents.
     - Keep max 100 chunks per document and 200 per batch, report oversized review separately.
     - Test regressions and verify new actual receipts and unchanged collection counters.
-  current: Exact full extraction probe matched 53 indexed chunks vs legacy preview 45. Fixed historical display-name alias after safe pre-write failure, exact aggregate reconciled and restarted. 25 tests passed; live full preflight acceptance pending.
+  current: Exact full extraction probe matched 53 indexed chunks vs legacy preview 45. Fixed historical display-name alias after safe pre-write failure, exact aggregate reconciled and restarted. 25 tests passed; live full preflight acceptance passed: 38 full receipts, unchanged collection stats.
   last_verified_commit: b42a121f
   runner_pid: 79535
   tests: 25 passed
   evidence_file: pipeline-v80-live-initial.json
   evidence_sha256: 33ba862dff0d320748bbca98cd9bc913315e075ec86c35b6bab18f7d5b10f81d
-  resume_instruction: ARC only; no duplicate executor, no shared service change. Verify first completed full preflight batch and unchanged DP counters, review oversized documents separately. Retain original preview receipts and full receipt hashes; no automatic cap increase. Continue actual outcomes research after acceptance.
+  resume_instruction: ARC only; no duplicate executor, no shared service change. Review oversized documents separately; full preflight accepted. Retain original preview receipts and full receipt hashes; no automatic cap increase. Continue actual outcomes research after acceptance.
+  acceptance_file: pipeline-v80-acceptance.json
+  acceptance_sha256: 9d03632d3f6f2f5bef948628e215579a7b337ceda1d83a270d1224e10952a838
