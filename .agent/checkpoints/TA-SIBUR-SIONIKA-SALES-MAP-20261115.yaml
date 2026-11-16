@@ -1947,4 +1947,17 @@ sionika_v72:
     commercial-action-register-v66.json: 93d0837ed3d7573e26b7a427896d3f02f1851cbb22305246f2e9be237f0797ec
     project-coverage-dashboard-v64.json: e559916e874c9a26515e676630bc25cf0c724da99a728d9600f6fd97327618d7
     consolidated-project-report-v72.md: e83381706be2fed102f9e9a319291b2749d705d74cfc4a693776cc75465f43be
-resume_instruction: "V72 verified. ARC only; RDC only to restore ARC. PAC normal route first, noproxy retry on failures, TLS remains enabled. Continue exact outcome search and lot boundary of 2145723/1; estimate totals not contract value. V72 map, V66 actions, V47 queue, V64 coverage/report. Screen unseen SHA including V71; no new unseen at first V72 check. Natural auto refresh not yet observed; no duplicate runner or ungated mutation. Verify prior external references before treating as evidence. Nov17 report."
+sionika_v74:
+  status: in_progress
+  completed_stage: "Two original lot schedule workbooks verified; both 25 Jan to 12 Dec 2027. Estimate totals reconciled by exact project code, 12.592m matching TOR code not lot price, other two groups excluded from 1178 inference. Two new readable SHA screened, no outcome. V73 throughput settings unchanged per user; first ten index records verified at collection stats, full sustained measurement pending."
+  project_cards: 100
+  priority_union: 8288
+  last_verified_commit: 4921de22
+  artifacts:
+    sionika-tomsk-lots-v74.json: 2aa4923f7a471a04823ee24db5c02ecd42b2d59458962c511e74d8fd586cce0f
+    consolidated-project-map-v74.json: a040b203c75561baba09be7d21051f5498d62120494ce462a457a6a7912fa52e
+    commercial-outcome-queue-v48.json: 42a6b254b39daa1ce17a4a20dfe9515a2bfe0ef1435663bddb4a255f6b9d4f67
+    commercial-action-register-v67.json: 44421000d6cb4a8e7a4c1043dfb37bc9b4862f0a908331ba7eaf1fc6c6265ef0
+    project-coverage-dashboard-v65.json: 57f6764cb786e4c5c4948f017839ca53ece93e43f922ea8cf540e96ea85abba2
+    consolidated-project-report-v74.md: fdfa8080bc6fd5530e4fc541cade6ab77ef952da42a6f08ba128691edd2efb7b
+resume_instruction: "V74 verified. ARC only; RDC solely to restore ARC. Normal PAC then noproxy, TLS unchanged. Keep acquisition/index limits 100/10; monitor completed cycles and replay without further tuning. V74 map, V67 actions, V48 queue, V65 coverage/report. Screen unseen SHA including v74-tomsk-lots. Continue exact awards and service opportunities, verify external evidence before use. Nov17 report; no duplicate runner or ungated DB mutation."

@@ -1961,3 +1961,7 @@ sibur_v73_throughput_20261116:
   runner_pid: 52099
   collector_pid: 52224
   resume_instruction: Both executors restarted. Do not stop or start duplicates. Verify first complete 100-capture batch and 10-index batch vs pre-switch baselines 5821 captures and 1071 indexed documents; then report measured rate.
+sibur_v74_lot_reconciliation_20261116:
+  checkpoint: .agent/checkpoints/TA-SIBUR-SIONIKA-SALES-MAP-20261115.yaml
+  status: in_progress
+  resume: V74 verified; keep 100/10 limits, monitor current executors, continue procurement outcomes.
