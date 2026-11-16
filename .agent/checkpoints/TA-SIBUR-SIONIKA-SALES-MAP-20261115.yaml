@@ -2013,3 +2013,16 @@ sionika_v84:
     v84-outcome-increment/results.json: 3a1d0d18aa6a289c6b07e5cc6cef6bb0a23b6ec04938f03280efb057c0f62ccc
     sionika-progress-v84.json: 55bf3ce251a7ea067810aec3d69992fc669e91c88d0ca6e38e94e39d33afe588
   resume_instruction: "Keep existing executor PID 49003, no duplicates, verify updated live counters and coverage; continue unseen SHA and exact externally sourced outcomes, retain no-text and structural review items separately."
+
+sionika_v85:
+  status: in_progress
+  completed_stage: "100 new SHA checked with extended literal award/contract-date-number/value markers, all readable OOXML; 201 linked IDs; no hits. Coverage V70, 4039 priority linked publications. Two prior court cases revalidated externally, no additional contract amount counted. Technical extraction finished; distinguish review from fully extracted. Continue semantic analysis and exact award-source route."
+  project_cards: 100
+  priority_union: 8288
+  last_verified_commit: 8db64889
+  artifacts:
+    project-coverage-dashboard-v70.json: acbaf0fc5945f467a238a455b03d73e2317948fe6b616024cc5d2b10892dcede
+    v85-outcome-increment/manifest.json: 07e9b6f944895eea17518cdc4b03b51ad355bcbcc05b5434969fbbfc54909ca0
+    v85-outcome-increment/results.json: 19553ea13390502fa00fff46481fb602b8ece3ec10a64ce2018e3d08df622e86
+    sionika-progress-v85.json: 1386a72164dd946ea442343ab3a2fb6157f352f8305bf08593409e6e72ed4c6a
+  resume_instruction: "Observe existing runner; bridge 1223/1386 linked. Continue remaining unscreened originals and independent exact procedure-to-outcome evidence. No duplicate executor or ungated writes."
