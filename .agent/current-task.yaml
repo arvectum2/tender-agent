@@ -1898,3 +1898,7 @@ sibur_v61_automatic_bridge_refresh_20261116:
   checkpoint: .agent/checkpoints/TA-SIBUR-SIONIKA-SALES-MAP-20261115.yaml
   status: in_progress
   resume: V61 deployed, tested and manually exercised real refresh method; observe natural automatic drain-trigger; continue exact award research.
+sibur_v62_aghk_boiler_chain_20261116:
+  checkpoint: .agent/checkpoints/TA-SIBUR-SIONIKA-SALES-MAP-20261115.yaml
+  status: in_progress
+  resume: V62 verified; continue exact signed awards and latest court dispositions, check automated queue.

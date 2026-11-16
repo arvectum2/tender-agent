@@ -1807,4 +1807,17 @@ sionika_v61:
     project-coverage-dashboard-v53.json: 3918102fe10e6dd5084833fd7a2a9f8369bcf298723c9a2829a936dd6968e345
     sionika-v61-auto-refresh-verification.json: 9fd5bed83f74a8ac6cf0a83044da3960b97cd9a44cd912fd2cdb50eb2a8d27a2
     consolidated-project-report-v61.md: 7bf39ab65e82fa04ea8c55cadafd1d188ef06be850a50c205e79b1e576499c10
-resume_instruction: "V61 deployed automatic refresh, executor PID27331, do not restart while lock held. Verify live drain-triggered refresh when naturally reached, first batch sync state, continue exact awards and contract evidence. V61 map, V55 actions, V36 queue, V53 coverage, report V61; 98 cards, 8286 IDs, 259 BO. No ungated DB mutation. Nov17 report."
+sionika_v62:
+  status: in_progress
+  completed_stage: "V62: 5 new SHA screened readable no outcomes; 3 court HTML copies verified, A04-4926/2025 233/ГЭМ boiler title 6400, first judgment vacated, amounts excluded from confirmed market. Four original 2145019/1 files verified, mixed boiler maintenance 2027, one new P1 card/ID. 99 cards, 8287 IDs, 259 BO. No exact award."
+  project_cards: 99
+  priority_union: 8287
+  last_verified_commit: 8d1031af
+  artifacts:
+    sionika-aghk-boiler-chain-v62.json: bcfc3a5710ba41f2e32462a7debcc6f95bd4e63de3c44edc359ba84f563843c2
+    consolidated-project-map-v62.json: d79ca48ab3edb90a9740ebe167f5d253aaef085c378963ae856c475dee0cc604
+    commercial-outcome-queue-v37.json: ebfb1bd95aea0b734c776916bff84dbf0f70ae95086f20ad44e4c45d62927598
+    commercial-action-register-v56.json: 6e7016412bc767d46aa771d3b4db56b7333b6a8ba4aac86ffb0f38a98e94ff80
+    project-coverage-dashboard-v54.json: b6634ecce960a37dbeaed7cf6dab1f82cee00aec12a4abfa84326a869c00216a
+    consolidated-project-report-v62.md: 39f14e9e76f86ae417a8fe73c078e3950aa590f0adafbd61cba5ae7f85b62c4a
+resume_instruction: "V62 verified. Continue exact case outcomes and signed procurement evidence, screen only SHA unseen across V41/V52/V58/V59/V60/V62 manifests. A04-4926/2025 latest disposition unknown; exclude disputed amounts. V62 map, V56 actions, V37 queue, V54 coverage and report. 99 cards, 8287 IDs, 259 BO. Check PID27331 status; natural automatic refresh condition not yet observed; no duplicate process or ungated DB mutation. Nov17 report."
