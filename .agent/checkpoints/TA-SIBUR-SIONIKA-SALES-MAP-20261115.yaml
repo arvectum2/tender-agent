@@ -1843,4 +1843,17 @@ sionika_v64:
     commercial-action-register-v58.json: 74a5271eb70aabc0892c4774c52ece17e3d0fd1d5e0fabce9109ff6d996d3b93
     project-coverage-dashboard-v56.json: 13685a6fcd312b27ea1de2e9b66597751e539035136f2a7b7bb547d0b8feafc8
     consolidated-project-report-v64.md: e86b10c893efde4d2ce11cce19aa3ea182f317db648cb335efdbfee5b81fad4c
-resume_instruction: "V64 verified. Continue exact awards and signed contracts. Inspect unprocessed 2127739/1 XLSB and 2140343/1 HVAC forms if relevant; screen unseen SHA against V41/V52/V58/V59/V60/V62/V63. V64 map, V58 actions, V39 queue, V56 coverage/report. 100 cards, 8288 IDs, 259 BO. Check executor state and natural bridge drain; no duplicate runner and no ungated DB mutation. Nov17 report."
+sionika_v65:
+  status: in_progress
+  completed_stage: "V65: three XLSB originals and all nine sheets parsed, title-level work quantities reconcile exactly to summary BOQ by code and unit. March 5 UPS cabinets and 270 batteries not 275 UPS; August HVAC electrical/automation commissioning counts separated by test stage. One new archive SHA screened no hits. Official exact ID 2140343/1 and mirror retrieved, no award; organizer and time differences recorded. No DB mutation."
+  project_cards: 100
+  priority_union: 8288
+  last_verified_commit: e30a6765
+  artifacts:
+    sionika-aghk-blending-binary-v65.json: 419cea3ecb63b1e4bf9bfae42c770be0c22731f08d2969185460277f795dc81b
+    consolidated-project-map-v65.json: f6e827a1690473b0031c6cd7d58e3d989d82eeb72adf6db312e436b422c0ca6e
+    commercial-outcome-queue-v40.json: 42c7c7c455f5fda2e9741d4405c3489937ceb5a8afa1597becce9d13087f7620
+    commercial-action-register-v59.json: b3a6afc0d16273b9b12d14180f48ef2f8f9a40004b5c1c60bf4dade660ce4c11
+    project-coverage-dashboard-v57.json: 0dc2dc000c08a73b5a94dec713e99e61727e9db6e095ccfb92d3d4c593033937
+    consolidated-project-report-v65.md: 319edb1bb1c06ad513d9f2ef437c15e16006edda86beb79ec3ce21e586870a35
+resume_instruction: "V65 verified. Continue exact awards/contracts, broaden contractor chain search outside blending; screen unseen SHA against V41/V52/V58/V59/V60/V62/V63/V65. V65 map, V59 actions, V40 queue, V57 coverage/report. 100 cards, 8288 IDs, 259 prior BO flags. Check natural automatic queue refresh; no duplicate runner or ungated DB mutation. Nov17 report."
