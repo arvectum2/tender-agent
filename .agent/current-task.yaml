@@ -1971,7 +1971,7 @@ sibur_v75_evidence_review_20261116:
   resume: Continue exact outcomes and evidence validation; monitor unchanged 100/10.
 sibur_v76_pipeline_20261116:
   task_id: TA-SIBUR-PIPELINE-V76
-  status: in_progress
+  status: completed
   goal: Decouple bounded source capture from shared DB lock contention and bound index work by chunks.
   definition_of_done:
     - Keep sequential direct 1.5s requests, 100 URLs per batch, bounded unsynced backlog.
@@ -1979,11 +1979,13 @@ sibur_v76_pipeline_20261116:
     - Limit indexing by total extracted chunks with existing per-document cap and original priority order.
     - Targeted regression tests, commits, safe restart at clean boundaries, live verification.
   completed: Inspected V75 executors, identified shared-lock wait and heavy document batches.
-  current: Code committed, 18 tests passed; collector restarted cleanly; verify first deferred then committed spool and adaptive index chunk budget.
+  current: Live acceptance passed: bounded deferrals, clean gated linkage replay, source hashes and adaptive chunk budget verified.
   last_verified_commit: 5df2f4e6
   collector_pid: 58207
   runner_pid: 52099
   tests: 25 passed (18 archive and 7 runner)
   initial_live_evidence: pipeline-v76-live-initial.json
   initial_live_evidence_sha256: d1260e1b0eb6e74a6f8b027fb79bb443bc44e1a8e2f2c1d3a780e6698599ad70
-  resume_instruction: Leave executors running; verify spool deferral/limit and exact gated replay, new index chunk_budget 200 logs, compare completed cycle rates. ARC only. No duplicate process, ungated writes, global DP config change or model swap.
+  acceptance_evidence: pipeline-v76-acceptance.json
+  acceptance_sha256: de947bd738b2c9693fac21a4f968904de9bd05112248acdae567b9be8babc3bf
+  resume_instruction: Retain V76 settings; continue research; benchmark embedding performance separately without altering shared production config.
