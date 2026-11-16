@@ -1656,4 +1656,16 @@ sionika_v54:
     commercial-action-register-v48.json: 8b5886b3d336fa63215db6fac641aa107d9f1e863d725a2f1c976bf79797795b
     project-coverage-dashboard-v42.json: 1d204e880dfb9912e475e0bfbdb63f9ea863188fd408d91174ae71a172212ce8
     consolidated-project-report-v54.md: 98c7f84cf195db7949627f488b6f945632fac4a24d1c75eb56d11086c80684e1
-resume_instruction: "V54 verified. Prioritize attached historical contract candidates by archive filenames and text, distinguish EDI copies from drafts, exact award linkage and accepted value. Screen unseen SHA against V41/V52. V54 map, V48 actions, V29 queue, V42 coverage. 245 literal budget flags plus eight inherited external flags; independently verify source content before treating them as newly verified. No DB mutation without gate or duplicate runner. Nov17 report."
+sionika_v55:
+  status: blocked
+  completed_stage: "V55: 808 unique archive PDFs screened on EDI markers (633 readable, 175 unreadable/error; priority 491/377/114). No EDI hits in that archive subset. Ten original files separately captured and SHA256 reported; 8 PDF drafts with unfilled supplier; ZIP did not contain named contract, XLSX pending. All 8 external budget flags independently confirmed by visible public indexed text. No new exact awards."
+  last_verified_commit: a92629a6
+  project_cards: 90
+  priority_union: 8268
+  source_directory: "runtime/ta-source-discovery-20261114/sibur-sales-map-20261115/v55-contract-attachment-audit"
+  actual_source_url: "https://t.me/s/siburholdingprocurement"
+  external_budget_ids: ["2143934/1", "2144277/1", "2144840/1", "2144875/1", "2144872/1", "2144854/1", "2145626/1", "2145701/1"]
+  verified_results: "All five edi-results JSON batches returned success, 0 hits; manifest 808. Last batch stat verified 45114 bytes. Manual files captured but no unified V55 artifact/map yet."
+  blocker: "Intermittent ARC commands accessing external SSD return SIGKILL; direct stat succeeds, reading map/snapshot killed. SSD still mounted, memory compressor high, no causal proof. Do not restart or duplicate runners or mutate DB."
+  latest_live_snapshot: "2026-11-16 10:29 MSK, 836 originals / 18402 chunks and embeddings, 5283 archive captures, runner running at MI backup. Later live state not verified."
+resume_instruction: "V55 partial: check SSD file read and runner, confirm SHA of v55-contract-attachment-audit/capture.json, pdf-manifest and five results. If reads stable, create V55 evidence summary, reconcile 2071547/1 and 2097746/1 (drafts, not awards), preserve 8 source-confirmed budget IDs, update map/queue/actions/coverage and commit. Then inspect remaining contract-name leads and unseen SHA outcomes. Do not rerun completed EDI scan; do not mutate DB without gate. Nov17 report."

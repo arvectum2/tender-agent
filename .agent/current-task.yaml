@@ -1865,3 +1865,7 @@ sibur_v54_candidate_closure_20261116:
   checkpoint: .agent/checkpoints/TA-SIBUR-SIONIKA-SALES-MAP-20261115.yaml
   status: in_progress
   resume: V54 verified; historical contract copy found, pursue actual contract attachments and exact outcomes.
+sibur_v55_contract_attachment_audit_20261116:
+  checkpoint: .agent/checkpoints/TA-SIBUR-SIONIKA-SALES-MAP-20261115.yaml
+  status: blocked
+  resume: V55 completed EDI scan; verify SSD readability and finalize artifacts. Do not rerun completed scan.
