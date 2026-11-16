@@ -1722,4 +1722,17 @@ sionika_v57:
   recovery_completion_artifacts:
     sionika-v57-recovery-completion.json: 42148185c01b4fedd7ab5b4aa7bf80a80797d926af42c05c8a7ae1791a16db31
     project-coverage-dashboard-v46.json: 79334a24a3e174e5ada476cac78fae556ae9a0527394559d3f0dd75788ee1ebc
-resume_instruction: "V57 recovery and research verified. Current V57 map, V51 actions, V32 queue, V57 report, V46 coverage. 93 cards, 8269 priority IDs, 255 budget flags. Runner PID19788 and archive PID56279 active at last observation; 841 indexed/synced originals, 18637 matched embeddings, 770 verified TA links. Continue exact awards and verified contracts. Inspect current state first; no duplicate process or ungated DB mutation. Nov17 report."
+sionika_v58:
+  status: in_progress
+  completed_stage: "V58: 35 new SHA originals screened (34 readable, 1 PDF without text, zero outcome hits); 3 new original Nyagan documents verified; 2 new cards and 2 priority IDs; 10 contractor self-report records from visible web content, direct site curl 503. Five plan positions rechecked, no exact links. 95 cards, 8271 IDs, 255 budget flags."
+  project_cards: 95
+  priority_union: 8271
+  last_verified_commit: ead60649
+  artifacts:
+    sionika-reference-nyagan-v58.json: d9bd1b84100992e9c18973536a9d3f174291d0a115fb7fce439f1f61adc1e89d
+    consolidated-project-map-v58.json: e942f55dc70d7be7114deb7445aaf7ffd6589364c54485039568bc70416e263f
+    commercial-outcome-queue-v33.json: 5963139cb61ff2e287bc85ed429cc7908ba1cf7987ca39324a4564d35d41d1d6
+    commercial-action-register-v52.json: d39b5e9432be517aba7007fefe25783be55d5cbc54d8b2a32e32bc29f3fd7862
+    project-coverage-dashboard-v47.json: 8766f787bf4bd91d366f3ab3711ad90050fa167b72b02da3fd47ea34bc82aa09
+    consolidated-project-report-v58.md: 4d2b90d4d21dc1d9a4d2017fd29d16882dbe4ca0a96ab9ba0b2626de9bd588f3
+resume_instruction: "V58 verified. Continue exact contract/award evidence; screen only unseen SHA against V41/V52/V58. Nyagan project STG.11515-56208-OTR seek remaining electrical packages and named roles, 2140688 cabinet specification not obtained. V58 map, V52 actions, V33 queue, V47 coverage and report. 95 cards, 8271 IDs, 255 budget flags. Check current runner state first; no duplicate process or ungated DB mutation. Nov17 report."

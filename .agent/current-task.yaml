@@ -1878,3 +1878,7 @@ sibur_v57_recovery_20261116:
   checkpoint: .agent/checkpoints/TA-SIBUR-SIONIKA-SALES-MAP-20261115.yaml
   status: in_progress
   resume: V57 recovery verified; 841 receipts synced, replay 0 updates; continue exact outcomes; check current runner state before any action.
+sibur_v58_reference_nyagan_20261116:
+  checkpoint: .agent/checkpoints/TA-SIBUR-SIONIKA-SALES-MAP-20261115.yaml
+  status: in_progress
+  resume: V58 verified; continue exact awards and Nyagan residual packages, no repeat of screened SHA.
