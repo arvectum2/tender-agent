@@ -124,3 +124,19 @@ def test_indexed_capped_preview_not_reextracted(tmp_path):
     (tmp_path/"a.dp-result.json").write_text(json.dumps({"source_sha256":sha,"result":{"text":"x"*m.LEGACY_PREVIEW_CAP,"extraction_status":"extracted","chunks":[{}]}}))
     (tmp_path/"persistent-pilot-a.json").write_text(json.dumps({"source_sha256":sha}))
     assert not m.select_batch(tmp_path,{sha:{"sha256":sha,"bytes":1,"references":[]}},set(),"extract",10,100)
+
+
+def test_legacy_sample_alias_only_display_name_can_differ(tmp_path):
+    from scripts.research import process_sibur_document_batch as m
+    sha="a"*64
+    def receipt(name, text="same"):
+        return {"source_sha256":sha,"result":{"canonical_uri":"content-sha256://"+sha,"title":name,
+                   "metadata":{"file_name":name},"text":text,"chunks":[{"text":text}]}}
+    original=tmp_path/(sha+".docx.dp-result.json")
+    alias=tmp_path/"document-sample.docx.dp-result.json"
+    original.write_text(json.dumps(receipt("original")))
+    alias.write_text(json.dumps(receipt("sample")))
+    assert m.load_extraction_receipts(tmp_path)[sha]["result"]["title"]=="original"
+    alias.write_text(json.dumps(receipt("sample","different")))
+    with pytest.raises(ValueError,match="duplicate extraction"):
+        m.load_extraction_receipts(tmp_path)

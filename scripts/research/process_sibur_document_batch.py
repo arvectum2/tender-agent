@@ -103,12 +103,27 @@ def verified_bytes(file, sha):
 
 def load_extraction_receipts(directory):
     receipts = {}
+    canonical = set()
+    def content_identity(v):
+        result = v["result"]
+        # Historical sample aliases may differ only in their local display name.
+        # Every other field (including full text, chunk IDs and coordinates) must match.
+        return {**v, "result": {
+            **{k: val for k, val in result.items() if k not in {"title", "metadata"}},
+            "metadata": {k: val for k, val in result.get("metadata", {}).items() if k != "file_name"},
+        }}
     for f in sorted(directory.glob("*.dp-result.json")):
         v = json.loads(f.read_text())
         sha = v["source_sha256"]
-        if sha in receipts and receipts[sha] != v:
-            raise ValueError("duplicate extraction receipt mismatch")
+        is_canonical = f.name.startswith(sha + ".")
+        if sha in receipts:
+            if content_identity(receipts[sha]) != content_identity(v):
+                raise ValueError("duplicate extraction receipt mismatch")
+            if sha in canonical or not is_canonical:
+                continue
         receipts[sha] = v
+        if is_canonical:
+            canonical.add(sha)
     for f in sorted(directory.glob("full-preflight-*.json")):
         v = json.loads(f.read_text())
         sha = v["source_sha256"]
