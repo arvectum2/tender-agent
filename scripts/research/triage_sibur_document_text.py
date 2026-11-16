@@ -48,8 +48,8 @@ def build(root):
         if hashlib.sha256(original.read_bytes()).hexdigest() != sha:
             raise ValueError("original identity mismatch")
         claims[sha].update(x["external_id"] for x in r["references"])
-    for f in sorted(docs.glob("*.dp-result.json")):
-        row = json.loads(f.read_text())
+    from scripts.research.process_sibur_document_batch import load_extraction_receipts, capped_preview
+    for row in load_extraction_receipts(docs).values():
         sha, result = row["source_sha256"], row["result"]
         if sha not in claims:
             continue
@@ -59,7 +59,7 @@ def build(root):
         record = {"source_sha256": sha, "procedure_ids": sorted(claims[sha]),
                   "document_id": result["document_id"], "extraction_status": result["extraction_status"],
                   "text_sha256": hashlib.sha256(text.encode()).hexdigest(),
-                  "possible_text_cap": len(text) >= 200000,
+                  "possible_text_cap": capped_preview(row),
                   "classification": "LEXICAL_CANDIDATE_REQUIRES_REVIEW",
                   "matches": classify_text(text) if result["extraction_status"] == "extracted" else {}}
         if sha in records and records[sha] != record:

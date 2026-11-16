@@ -91,3 +91,36 @@ def test_recovered_server_resource_suppresses_blind_retry(tmp_path):
     p.write_text("changed")
     with pytest.raises(ValueError, match="export receipt mismatch"):
         select_batch(tmp_path, rows, set(), "index", 1, 5)
+
+
+def test_capped_legacy_preview_requires_full_receipt_before_index(tmp_path):
+    from scripts.research import process_sibur_document_batch as m
+    sha="a"*64
+    rows={sha:{"sha256":sha,"bytes":1,"references":[]}}
+    legacy={"source_sha256":sha,"result":{"canonical_uri":"content-sha256://"+sha,"text":"x"*m.LEGACY_PREVIEW_CAP,"extraction_status":"extracted","chunks":[{}]}}
+    source=tmp_path/(sha+".xlsx.dp-result.json")
+    source.write_text(json.dumps(legacy))
+    before=source.read_bytes()
+    assert m.select_batch(tmp_path,rows,set(),"index",10,100)==[]
+    assert m.select_batch(tmp_path,rows,set(),"extract",10,100)==list(rows.values())
+    full={**legacy,"extraction_max_chars":m.INGEST_TEXT_CAP,"result":{**legacy["result"],"text":"x"*(m.LEGACY_PREVIEW_CAP+1),"chunks":[{}]*101}}
+    f=tmp_path/("full-preflight-"+sha+".json")
+    f.write_text(json.dumps(full))
+    assert m.select_batch(tmp_path,rows,set(),"extract",10,100)==[]
+    assert m.select_batch(tmp_path,rows,set(),"index",10,100)==[]
+    full["result"]["chunks"]=[{}]*99
+    f.write_text(json.dumps(full))
+    assert m.select_batch(tmp_path,rows,set(),"index",10,100)==list(rows.values())
+    assert source.read_bytes()==before
+    full["result"]["canonical_uri"]="bad"
+    f.write_text(json.dumps(full))
+    with pytest.raises(ValueError,match="full preflight"):
+        m.load_extraction_receipts(tmp_path)
+
+
+def test_indexed_capped_preview_not_reextracted(tmp_path):
+    from scripts.research import process_sibur_document_batch as m
+    sha="a"*64
+    (tmp_path/"a.dp-result.json").write_text(json.dumps({"source_sha256":sha,"result":{"text":"x"*m.LEGACY_PREVIEW_CAP,"extraction_status":"extracted","chunks":[{}]}}))
+    (tmp_path/"persistent-pilot-a.json").write_text(json.dumps({"source_sha256":sha}))
+    assert not m.select_batch(tmp_path,{sha:{"sha256":sha,"bytes":1,"references":[]}},set(),"extract",10,100)

@@ -17,6 +17,8 @@ from scripts.research.acquire_sibur_documents import source_refs
 from scripts.research.reconciled_sibur_index import load as load_reconciled
 
 COLLECTION = "tender-agent:sibur-public-research"
+LEGACY_PREVIEW_CAP = 200000
+INGEST_TEXT_CAP = 2000000
 WORKER = """
 import hashlib,json,os,sys
 from arvectum_data_client import DataPlatformClient
@@ -34,7 +36,7 @@ with DataPlatformClient(
     args=dict(collection_id=collection,canonical_uri=uri,title=name,
               filename=name,content=raw,content_type=mime)
     if mode=="extract":
-        response=client.process_document(**args,max_chars=200000)
+        response=client.process_document(**args,max_chars=2000000)
     elif mode=="index":
         owner=client.request_json("GET","/v1/collections/"+collection)
         if owner["owner"]!="tender-agent" or owner["access_policy"]!={"allowed_consumers":["tender-agent"]}:
@@ -44,7 +46,9 @@ with DataPlatformClient(
         raise ValueError("unknown mode")
     if response["canonical_uri"]!=uri or response["collection_id"]!=collection:
         raise ValueError("DP provenance mismatch")
-    print(json.dumps({"source_sha256":sha,"result":response},ensure_ascii=False))
+    receipt={"source_sha256":sha,"result":response}
+    if mode=="extract": receipt["extraction_max_chars"]=2000000
+    print(json.dumps(receipt,ensure_ascii=False))
 """
 
 
@@ -97,11 +101,35 @@ def verified_bytes(file, sha):
     return raw
 
 
-def select_batch(directory, rows, priority, mode, limit, max_chunks, total_chunk_budget=None):
-    extracted = {}
-    for f in directory.glob("*.dp-result.json"):
+def load_extraction_receipts(directory):
+    receipts = {}
+    for f in sorted(directory.glob("*.dp-result.json")):
         v = json.loads(f.read_text())
-        extracted[v["source_sha256"]] = v["result"]
+        sha = v["source_sha256"]
+        if sha in receipts and receipts[sha] != v:
+            raise ValueError("duplicate extraction receipt mismatch")
+        receipts[sha] = v
+    for f in sorted(directory.glob("full-preflight-*.json")):
+        v = json.loads(f.read_text())
+        sha = v["source_sha256"]
+        if (f.name != "full-preflight-" + sha + ".json"
+                or sha not in receipts or v.get("extraction_max_chars") != INGEST_TEXT_CAP
+                or v["result"].get("canonical_uri") != "content-sha256://" + sha):
+            raise ValueError("invalid full preflight receipt")
+        receipts[sha] = v
+    return receipts
+
+
+def capped_preview(receipt):
+    cap = receipt.get("extraction_max_chars", LEGACY_PREVIEW_CAP)
+    if cap not in {LEGACY_PREVIEW_CAP, INGEST_TEXT_CAP}:
+        raise ValueError("unexpected extraction cap")
+    return len(receipt["result"].get("text", "")) >= cap
+
+
+def select_batch(directory, rows, priority, mode, limit, max_chunks, total_chunk_budget=None):
+    receipts = load_extraction_receipts(directory)
+    extracted = {sha: v["result"] for sha, v in receipts.items()}
     indexed = {json.loads(f.read_text())["source_sha256"]
                for f in directory.glob("persistent-pilot-*.json")}
     # A timed-out ingest may have committed server-side. A separate verified
@@ -122,11 +150,17 @@ def select_batch(directory, rows, priority, mode, limit, max_chunks, total_chunk
     result = []
     for sha, row in rows.items():
         if mode == "extract":
-            if sha in extracted:
+            if sha in indexed:
+                continue
+            if sha in receipts and not (
+                receipts[sha].get("extraction_max_chars", LEGACY_PREVIEW_CAP) == LEGACY_PREVIEW_CAP
+                and capped_preview(receipts[sha])
+            ):
                 continue
         else:
             prev = extracted.get(sha)
             if (sha in indexed or not prev or prev["extraction_status"] != "extracted"
+                    or capped_preview(receipts[sha])
                     or not 0 < len(prev["chunks"]) <= max_chunks):
                 continue
         result.append(row)
@@ -155,6 +189,13 @@ def operate(directory, row, mode):
     f = directory / row["file"]
     out = directory / (f.name + ".dp-result.json" if mode == "extract"
                        else "persistent-pilot-" + sha[:12] + ".json")
+    if mode == "extract" and out.exists():
+        prior = json.loads(out.read_text())
+        if (prior.get("source_sha256") != sha
+                or prior.get("extraction_max_chars", LEGACY_PREVIEW_CAP) != LEGACY_PREVIEW_CAP
+                or not capped_preview(prior)):
+            raise ValueError("unexpected repeat extraction")
+        out = directory / ("full-preflight-" + sha + ".json")
     try:
         raw = verified_bytes(f, sha)
         request_timeout = int(os.environ.get("TA_BATCH_REQUEST_TIMEOUT", "25"))
@@ -169,6 +210,8 @@ def operate(directory, row, mode):
         r = data["result"]
         if data["source_sha256"] != sha or r["collection_id"] != COLLECTION:
             raise ValueError("wrong DP receipt")
+        if mode == "extract" and data.get("extraction_max_chars") != INGEST_TEXT_CAP:
+            raise ValueError("wrong extraction cap")
         if mode == "index" and (r["extraction_status"] != "extracted" or not r["embeddings"]):
             raise ValueError("incomplete index receipt")
         temporary = out.with_suffix(".partial")
