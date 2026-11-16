@@ -1993,3 +1993,15 @@ sibur_v77_outcome_increment_20261116:
   checkpoint: .agent/checkpoints/TA-SIBUR-SIONIKA-SALES-MAP-20261115.yaml
   status: in_progress
   resume: Continue exact outcomes and prior evidence verification; V76 accepted, keep settings and benchmark separately.
+sibur_v78_lazy_stage_20261116:
+  task_id: TA-SIBUR-STAGE-V78
+  status: in_progress
+  goal: Avoid rereading entire immutable bridge on each processing batch.
+  definition_of_done:
+    - Verify bridge digest and all reference metadata; verify source and target bytes for every selected original before extraction/index.
+    - Keep gate, locks, backup, replay, chunk budgets and model untouched.
+    - Regression tests, real corpus timing and next live batch verification.
+  completed: Measured 17 index calls median 106.88s, 33 backup calls median 32.49s, 18 extract calls median 7.4s.
+  current: Implement selective staging.
+  last_verified_commit: b718266e
+  resume_instruction: ARC only. Do not duplicate or restart active executors unnecessarily.
