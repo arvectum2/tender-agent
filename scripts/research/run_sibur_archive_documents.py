@@ -288,7 +288,8 @@ with e.connect() as c:
             raise ValueError("invalid pending capture batch count")
         update(archive_batch_size=ARCHIVE_BATCH_SIZE,max_pending_batches=MAX_PENDING_BATCHES)
         attempted=0
-        acquisition_skipped=pending>=MAX_PENDING_BATCHES
+        pilot_only=compressed and not state.get("compressed_pilot_linked")
+        acquisition_skipped=pending>=MAX_PENDING_BATCHES or pilot_only
         if not acquisition_skipped:
             # Reserve before download. A process crash cannot forget a batch
             # of unsynced originals. Capture receipts remain immutable.
@@ -325,6 +326,11 @@ with e.connect() as c:
                 atomic(out/f"sync-{sha}.json",{"result":result,"replay":repeat,"backup":backup})
                 update(inflight=False,sync_sha=sha,links=result,committed_captures=len(rows),pending_batches=0)
         update(captures=len(rows),cycles=state.get("cycles",0)+1,pending_batches=0,committed_captures=len(rows))
+        if pilot_only:
+            if not any(x.get("pilot_receipt_sha256") for x in rows):
+                raise ValueError("V86 pilot unavailable for verified linkage")
+            update(compressed_pilot_linked=True,step="V86 pilot linkage accepted")
+            continue
         if acquisition_skipped:
             # A full spool is backpressure, not proof of a drained source.
             continue
