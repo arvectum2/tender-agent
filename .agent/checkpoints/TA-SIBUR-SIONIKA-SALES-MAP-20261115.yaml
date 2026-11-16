@@ -1761,4 +1761,20 @@ sionika_v60:
     commercial-action-register-v54.json: 72d79b94c8cb162e441f28b70e4090d801c1fa38deb90b8b627af2aef1e2d50f
     project-coverage-dashboard-v49.json: e3c1b9a5d4eab899da3472b92b63c5eb39f1d5edf0560fe00b6ab6513f7fcd6e
     consolidated-project-report-v60.md: cf3bb6a6c1afc8253c31dffaf9eec17f9cc7619f4e8b8afae9b10f65e964e13e
-resume_instruction: "V60 verified. Continue exact signed contracts and awards, screen only unseen SHA against V41/V52/V58/V59/V60. Inspect remaining three GPP cable archives under 2099583/1 or prioritize other site contractor chain evidence; distinguish terminal from existing operation. V60 map, V54 actions, V35 queue, V49 coverage and V60 report. 98 cards, 8286 IDs, 259 budgets incl shorthand. Check runner state, no duplicate process or ungated DB mutation. Nov17 report."
+archive_bridge_refresh_v60:
+  status: in_progress
+  cause: "Fixed V1 bridge: 587 eligible-format candidates, 534 indexed, 53 remaining review/oversize; runner exited exhausted after planned=0 in both modes. Collector continues. New archive receipts not automatically imported into bridge."
+  backlog_at_refresh: "3928 supported unique originals outside prior bridge and index receipts, 1443 linked to priority queue, 764 P0."
+  action: "Prepared 160 P0 originals using read-only DB capture provenance verification, no duplicate SHA and preserved old ready rows. Activated 747 total entries under free executor lock, prior state and bridge backups retained. Read-only local/live counts matched 849 documents and 18975 embeddings. Restarted normal gated executor exactly once."
+  runner_pid: 25142
+  archive_pid: 56279
+  previous_commit: de625d10
+  tests: "7 passed, 1 unrelated Starlette warning"
+  artifacts:
+    archive-index-readiness-v60-increment.json: b5ff4fc0d9cf25a761921985768db44102d9277d6145bffdb3961e4931efa60d
+    archive-index-bridge-v60-prepared.json: 06d2130be1bc267a57f076295f7f2368c06bfce921b3f802acfb5a2c8dce2454
+    archive-index-bridge-before-v60-20261116T081312Z.json: 13899bfe8ade859ff3106ed6527b469ca9d0c58f2b9072b7fc8d0a98732c69f4
+    state-before-v60-queue-refresh-20261116T081312Z.json: 4b9cb11a1b646478312697618ebffdac7aabba799569adfbd663ae36cf7e3cfb
+  observed_state: "Runner active MI backup at 11:13 Moscow; next successful new ingest and link replay not yet observed."
+  remaining: "Verify first newly indexed resources and TA links, then design tested incremental automatic refresh preserving provenance, cap and lock; do not rerun executor while lock held."
+resume_instruction: "V60 research complete for stage, bridge extended and gated executor PID25142 active. Verify new index and linkage first, reconcile if failure. Then implement durable incremental bridge refresh, inspect remaining three GPP cable archives or exact signed outcomes. V60 map, V54 actions, V35 queue, V49 coverage, report V60; 98 cards, 8286 IDs, 259 budgets. Do not rerun screened SHA or mutate DB without gate. Nov17 report."
