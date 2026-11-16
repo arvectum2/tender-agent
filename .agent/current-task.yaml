@@ -2067,3 +2067,15 @@ sibur_v81_research_checkpoint_20261116:
   checkpoint: .agent/checkpoints/TA-SIBUR-SIONIKA-SALES-MAP-20261115.yaml
   status: in_progress
   resume: V81 evidence and coverage saved; continue exact outcomes and heavy singleton acceptance.
+sibur_v82_exact_reuse_20261116:
+  task_id: TA-SIBUR-EXACT-REUSE-V82
+  status: in_progress
+  goal: Prepare opt-in collection-scoped exact-text embedding reuse without deleting chunks or altering production service.
+  definition_of_done:
+    - Quantify repeats and verify stored vector equivalence in read-only DB.
+    - Separate Data Platform worktree, opt-in scope and provider/model/dimension checks, exact text and hash match.
+    - Test cache hits, misses, mismatches, scope and preserved ordering; disabled by default.
+    - Production deployment only after separate shared-service restart acceptance and isolated integration test.
+  current: 12989 pending chunk occurrences, 10009 unique, 2980 repeats; 20 of 20 sampled persisted exact-text vector pairs identical.
+  last_verified_commit: 7c1f14a4
+  resume_instruction: ARC only. Do not restart Data Platform or touch active DB with test writes. Continue V81 production acceptance.
