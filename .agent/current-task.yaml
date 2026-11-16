@@ -1945,3 +1945,16 @@ sibur_v72_tomsk_estimates_20261116:
   checkpoint: .agent/checkpoints/TA-SIBUR-SIONIKA-SALES-MAP-20261115.yaml
   status: in_progress
   resume: V72 verified; reconcile lot boundaries, exact outcomes and prior evidence. ARC only; fallback noproxy.
+sibur_v73_throughput_20261116:
+  task_id: TA-SIBUR-THROUGHPUT-V73
+  status: in_progress
+  goal: Increase archive and index throughput without weakening gates, TLS, locks, or receipt verification.
+  definition_of_done:
+    - Bounded archive batch 100, sequential direct requests unchanged at 1.5s.
+    - Archive index batch 10, sequential writes, fresh gate and timeout bounds.
+    - Relevant regression tests pass; restart only at clean boundary, one process each.
+    - Verify live receipts, backups, link replay and measured throughput after completed batches.
+  completed: Baseline measured; ARC-only access; current collector direct, 15 captures per cycle; index 3 per cycle.
+  current: Implement batch changes and regression tests.
+  last_verified_commit: 73243a80
+  resume_instruction: Inspect actual git and process state before safe restart; do not start duplicates or clear inflight.
