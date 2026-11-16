@@ -1869,3 +1869,8 @@ sibur_v55_contract_attachment_audit_20261116:
   checkpoint: .agent/checkpoints/TA-SIBUR-SIONIKA-SALES-MAP-20261115.yaml
   status: in_progress
   resume: V55 verified; RDC SSH recovered; continue remaining contract attachments and exact outcome evidence.
+
+sibur_v56_comparator_revalidation_20261116:
+  checkpoint: .agent/checkpoints/TA-SIBUR-SIONIKA-SALES-MAP-20261115.yaml
+  status: in_progress
+  resume: V56 verified; continue primary evidence and check runner freshness.

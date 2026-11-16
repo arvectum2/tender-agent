@@ -1669,4 +1669,18 @@ sionika_v55:
     commercial-action-register-v49.json: 99a0f382398fb74b73db49da9b98ffdad9292250a95238714fe328a3243c5ce3
     project-coverage-dashboard-v43.json: 6ba74f1c773e786f0366bcf5d6bacc7195419dd1527f1404b0fd6c05c7095f26
     consolidated-project-report-v55.md: 74af59639a2615c15108dba00781cf9b1260827727ee2e5f7fbdd8fcb9f7aa21
-resume_instruction: "V55 verified. Use RDC MacBook SSH when ARC fails; check current runner state; no duplicate or ungated DB mutation. Review remaining contract-name leads and unseen SHA outcome originals; 175 unreadable PDF excluded from negative conclusions. V55 map, V49 actions, V30 queue, V43 coverage. 255 budget flags (246 archive literal, 9 reverified external). Nov17 report."
+
+sionika_v56:
+  status: in_progress
+  completed_stage: "V56: seven 223-FZ comparator records independently reverified from visible exact-ID secondary web text, six profile sums unchanged, discrepancies and three extra notice leads retained. No direct award or named supplier. 91 cards and 8269 priority IDs unchanged."
+  project_cards: 91
+  priority_union: 8269
+  last_verified_commit: d4e1f30a
+  artifacts:
+    sionika-comparator-revalidation-v56.json: 1b74eb6062457dc18da90ee6fc56b04c2bd41040162d42aa33eada8449b06d6d
+    consolidated-project-map-v56.json: 26b6247edb338a3844e5c617078fcbdc43e616a3bde4009ff27467d2a2b69c1c
+    commercial-outcome-queue-v31.json: ba09b5698bdfc2f9144d141ad57e89c910968d237b25b7f0d679eca16f043b13
+    commercial-action-register-v50.json: a2b132f02ad0428eb9487b8a28b1946d9ec3ba1fb76856b3966adfcf48e1cd63
+    project-coverage-dashboard-v44.json: 3bf7c972cc28f7668bc42464bc8bff8fca114c94b6fb42c22e6d0ad2ffcbf87d
+    consolidated-project-report-v56.md: bc51995f965fc5eaaee8b1e3e5a969a4a6d56bed523a6818991c6534e87f0a96
+resume_instruction: "V56 verified. Continue exact primary award and contract evidence; check runner freshness without duplicate processes or ungated DB mutation. Use RDC MacBook SSH if ARC fails. V56 map, V50 actions, V31 queue, V44 coverage. 255 budget flags; 7 comparator entries secondary only. Nov17 report."
