@@ -1921,4 +1921,17 @@ sionika_v70:
     commercial-action-register-v64.json: f868c713da9561c4b3a56d680d1eef90b98e9c5bb7a1c966cf4b5db9e5afffaf
     project-coverage-dashboard-v62.json: 922913156b47aa40e342e84f42e8c1eb9b1da818697861228565521ba97a6dd4
     consolidated-project-report-v70.md: 34722a7fdbc500b3659cad423b81ddce496d4d43763c2aa530477dd924e56fba
-resume_instruction: "V70 verified. ARC only, RDC only to restore ARC. On public website failure retry same URL with noproxy, keep TLS and PAC settings unchanged. Continue exact procurement outcomes and service opportunities; historical neodymium context not counted. V70 map, V64 actions, V45 queue, V62 coverage/report. Check natural auto refresh and unseen SHA. No duplicate runner or ungated DB mutation. Nov17 report."
+sionika_v71:
+  status: in_progress
+  completed_stage: "V71: ARC only, nine existing near-term procedure IDs verified using returned public source text; seven date/time matches, one date-only, one conflict ZSNH 2145739/1. Three originals verified, missing project-specific BoQ/Pyrolysis contract; WOLONG generic draft. One unseen SHA screened readable zero hits. No exact new signed award, no DB mutation."
+  project_cards: 100
+  priority_union: 8288
+  last_verified_commit: f098334b
+  artifacts:
+    sionika-near-term-opportunities-v71.json: 999c63fc16157b1c09e999be4c22ddae3231caad20495ea69fd69c5b4b3a9dc3
+    consolidated-project-map-v71.json: 4fab17f77acbf2bb39b7c5400194f03c970c2adb57d12551fb71a18318397c2d
+    commercial-outcome-queue-v46.json: 65f26dd49be8211ed4aabf49ac309fe21ee1ec6b0d682464b514b5533e28dfea
+    commercial-action-register-v65.json: 697250cef3eb63cb52ccefb3dbc4b600ffc64adb9f43deb5a9eb6b5bb03a6beb
+    project-coverage-dashboard-v63.json: aee5446ed4196664d41f7f375ad8590a7021c96d0201d5e6ba310e75e978cdd0
+    consolidated-project-report-v71.md: 0cff2aff5983889613cd1d985ea9b156d39ef0d0073c0e3827d10538de39845f
+resume_instruction: "V71 verified. ARC only, RDC solely to restore ARC, on public website failure noproxy retry without disabling TLS or changing PAC. Continue exact signed award research and urgent opportunity review; verify extension 2145739/1 in SAP if accessible. V71 map, V65 actions, V46 queue, V63 coverage/report; screen only unseen SHA including v71-outcome-increment. Check natural auto refresh, no duplicate runner or ungated DB mutation. Nov17 report."
