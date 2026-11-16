@@ -29,13 +29,13 @@ def local_index(docs):
 def verify_dp(h,dp):
     if (not SHA.fullmatch(h) or dp.get('canonical_uri')!='content-sha256://'+h or dp.get('collection_id')!=COLLECTION or dp.get('extraction_status')!='extracted' or type(dp.get('chunks')) is not int or dp['chunks']<=0 or dp['chunks']!=dp.get('embeddings') or not dp.get('resource_id') or not dp.get('document_id')):raise ValueError('invalid index receipt')
 
-def materialize(plan,base,roots,index):
+def materialize(plan,base,roots,index,include_unindexed=False):
     if plan.get('schema')!='sibur_member_index_plan_v1':raise ValueError('plan schema')
     result={};cached={};verified_files=set()
     for row in plan['ready']:
         h=row['sha256'];dp=index.get(h)
-        if dp is None:continue
-        verify_dp(h,dp)
+        if dp is None and not include_unindexed:continue
+        if dp is not None:verify_dp(h,dp)
         if row['folder'] not in LEVELS:raise ValueError('unknown source folder')
         p=base/row['folder']/row['file']
         if p.parent!=base/row['folder'] or p.is_symlink() or p.stem!=h or p.stat().st_size!=row['bytes'] or len(verified_bytes(p,h))!=row['bytes']:raise ValueError('verified member identity mismatch')

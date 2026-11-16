@@ -107,3 +107,13 @@ def test_member_registry_merge_idempotent_and_fail_closed():
     once=merge({}, {h:row});assert merge(once,{h:row})==once
     extra={**row,'links':[{'url':'source','reference':{'external_id':'B'}}]};twice=merge(once,{h:extra});assert len(twice[h]['links'])==2
     with pytest.raises(ValueError,match='receipt changed'):merge(twice,{h:{**row,'dp_index':{'document_id':'2'}}})
+
+
+def test_member_stage_exact_replay(tmp_path):
+    from scripts.research.member_index_batch import stage
+    base=tmp_path/'base';base.mkdir();folder=base/'committed-members';folder.mkdir();docs=tmp_path/'docs';docs.mkdir();p=folder/'a.docx'
+    with zipfile.ZipFile(p,'w') as z:z.writestr('word/document.xml','<document/>')
+    h=hashlib.sha256(p.read_bytes()).hexdigest();p=p.rename(folder/(h+'.docx'));r={'folder':folder.name,'file':p.name,'sha256':h,'bytes':p.stat().st_size}
+    stage(base,docs,r);stage(base,docs,r);assert (docs/p.name).read_bytes()==p.read_bytes()
+    (docs/p.name).write_bytes(b'bad')
+    with pytest.raises(ValueError):stage(base,docs,r)
