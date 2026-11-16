@@ -1995,14 +1995,14 @@ sibur_v77_outcome_increment_20261116:
   resume: Continue exact outcomes and prior evidence verification; V76 accepted, keep settings and benchmark separately.
 sibur_v78_lazy_stage_20261116:
   task_id: TA-SIBUR-STAGE-V78
-  status: in_progress
+  status: completed
   goal: Avoid rereading entire immutable bridge on each processing batch.
   definition_of_done:
     - Verify bridge digest and all reference metadata; verify source and target bytes for every selected original before extraction/index.
     - Keep gate, locks, backup, replay, chunk budgets and model untouched.
     - Regression tests, real corpus timing and next live batch verification.
   completed: Measured 17 index calls median 106.88s, 33 backup calls median 32.49s, 18 extract calls median 7.4s.
-  current: Selective staging committed and live log observed; backup compression benchmark passed; Zstandard default in MI, live gate/replay verification pending.
+  current: Live acceptance passed: selected staging, mirrored Zstandard hashes, gates and zero-update replay verified.
   last_verified_commit: 37a835e9
   mi_commit: aee218b6
   tests: 31 passed (19 archive, 5 backup, 7 runner)
@@ -2010,4 +2010,6 @@ sibur_v78_lazy_stage_20261116:
   initial_live_sha256: 76f26efa9bfac055758a44b814d85fb41124f38f88722facf5f2e11b103ac943
   staging_benchmark_sha256: e47f3d3cd4f46edb44d4e3fba8e18a1bca2a12ec76700d3e04a620bf34be709d
   backup_benchmark_sha256: e5bfdee786de108da76b5433acd140695f8a7b14abea2443ee3b3ba81611225d
-  resume_instruction: ARC only. Existing runners pick up new subprocess code. Verify first Zstandard canonical backup mirrored SHA, gate pass, link replay zero, selected stage logs, and completed-cycle performance. Do not start duplicates. Restore tools must use PostgreSQL 17, host 16 incompatible with existing archive format. Explicit gzip fallback supported. No model or DP service config change.
+  resume_instruction: ARC only. Existing runners pick up new subprocess code. Acceptance passed; monitor completed-cycle performance. Do not start duplicates. Restore tools must use PostgreSQL 17, host 16 incompatible with existing archive format. Explicit gzip fallback supported. No model or DP service config change.
+  acceptance_file: pipeline-v78-acceptance.json
+  acceptance_sha256: 974a9a5c249bc34334feecffee0930a9a25cb750590a6bc7695526b37374aa6b
