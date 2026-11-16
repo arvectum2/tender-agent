@@ -117,3 +117,10 @@ def test_member_stage_exact_replay(tmp_path):
     stage(base,docs,r);stage(base,docs,r);assert (docs/p.name).read_bytes()==p.read_bytes()
     (docs/p.name).write_bytes(b'bad')
     with pytest.raises(ValueError):stage(base,docs,r)
+
+
+def test_queue_classifies_only_terminal_preflight_reviews():
+    from scripts.research.prepare_sibur_member_queue import classify
+    def r(n,text='',status='extracted',cap=2000000):return {'extraction_max_chars':cap,'result':{'chunks':[{}]*n,'text':text,'extraction_status':status}}
+    pending,review=classify({'ok':r(2),'heavy':r(121),'empty':r(0),'oldcap':r(2,'a'*200000,cap=200000),'already':r(0),'review':r(1,status='review')},{'already':{}})
+    assert pending=={'ok'} and set(review)=={'heavy','empty','review'}
