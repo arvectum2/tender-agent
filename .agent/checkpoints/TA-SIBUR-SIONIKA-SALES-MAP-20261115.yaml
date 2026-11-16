@@ -1856,4 +1856,17 @@ sionika_v65:
     commercial-action-register-v59.json: b3a6afc0d16273b9b12d14180f48ef2f8f9a40004b5c1c60bf4dade660ce4c11
     project-coverage-dashboard-v57.json: 0dc2dc000c08a73b5a94dec713e99e61727e9db6e095ccfb92d3d4c593033937
     consolidated-project-report-v65.md: 319edb1bb1c06ad513d9f2ef437c15e16006edda86beb79ec3ce21e586870a35
-resume_instruction: "V65 verified. Continue exact awards/contracts, broaden contractor chain search outside blending; screen unseen SHA against V41/V52/V58/V59/V60/V62/V63/V65. V65 map, V59 actions, V40 queue, V57 coverage/report. 100 cards, 8288 IDs, 259 prior BO flags. Check natural automatic queue refresh; no duplicate runner or ungated DB mutation. Nov17 report."
+sionika_v66:
+  status: in_progress
+  completed_stage: "V66: actual court sources confirm agreed NPS specification price 909099.60 with VAT (not merely debt); no duplicate value. SPK historical terminated DGP2 contract, ENER direct contracts verified court text. TGK16 adjacent 223FZ channel confirmed protocol, two relevant procedures, no signed result; all ten external budget labels actually revalidated at exact IDs. Three original captures verified, one curl timeout; no unseen archive SHA. No DB mutation."
+  project_cards: 100
+  priority_union: 8288
+  last_verified_commit: 09df7de9
+  artifacts:
+    sionika-contract-tgc16-v66.json: 4a5509e1a3504767d01b1ef9c78c9c84d62cf7c2ee254308f9c2f075350111df
+    consolidated-project-map-v66.json: 7eab1b0eec12aa2cb93e2bb704a57175bfab58ab39998a1fb3e9c794cd62be39
+    commercial-outcome-queue-v41.json: a9509c8fab429920a9ba2d587994acec2305da2098a3b386b7322e19b54adb1e
+    commercial-action-register-v60.json: ffd93e3ab4e2f19efb6cdd924487b555b5adfb3204d753fdf7bf35feaa0c8372
+    project-coverage-dashboard-v58.json: e2e106232cda3ead6784303626a8d80c7a88248a43768a481353f616d6b2b2fe
+    consolidated-project-report-v66.md: 5138df94a7839c2d070bf660cbcd437ca18847c1a41c19d52507b70222082eef
+resume_instruction: "V66 verified. Continue exact awards/contracts, TGK16 adjacent results separately, seek signed extension and exact primary 32515478176 registry if available. Do not sum adjacent turnover or double count NPS specification. All ten external budget labels now actually revalidated. Screen unseen SHA against V41/V52/V58/V59/V60/V62/V63/V65/V66. V66 map, V60 actions, V41 queue, V58 coverage/report. Check natural refresh; no duplicate runner or ungated DB mutation. Nov17 report."

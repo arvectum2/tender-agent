@@ -1914,3 +1914,7 @@ sibur_v65_blending_binary_20261116:
   checkpoint: .agent/checkpoints/TA-SIBUR-SIONIKA-SALES-MAP-20261115.yaml
   status: in_progress
   resume: V65 verified; continue exact awards and contractor chains, no repeated SHA screen.
+sibur_v66_contract_tgc16_20261116:
+  checkpoint: .agent/checkpoints/TA-SIBUR-SIONIKA-SALES-MAP-20261115.yaml
+  status: in_progress
+  resume: V66 verified; seek primary outcomes and separate adjacent procurement results.
