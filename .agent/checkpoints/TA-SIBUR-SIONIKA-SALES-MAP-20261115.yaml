@@ -1785,9 +1785,6 @@ automatic_bridge_refresh_v61:
   goal: "Automatically extend drained archive index bridge with committed priority originals, without stopping active work or duplicate indexing."
   definition_of_done: "Read-only candidate preparation, checkpoint-pinned priority source, exact capture provenance, bounded unique append, executor lock and prior state backups, active collector wait, targeted tests, safe live activation and verified first batch."
   completed: "V60 manual extension verified, 160 originals added, live runner PID25142 processing."
-  current: "Implement and test incremental helper and executor integration without interrupting current process."
-  remaining: "Test activation, run read-only production preview, activate new executor at safe boundary, verify next automatic refresh."
-  last_verified_commit: 9f60004e
   implemented: "Read-only bounded refresh, checkpoint-pinned queue, committed exact refs, dedup, prefix-preserving activation with prior bridge and state backups, waiting for live collector; 17 tests passed. Initial filename validation bug fixed. Actual activation extended 747 to 907 under locks, safe rollover new PID27331."
   code_commits: "SIBUR helper 74d4c33d; GPB executor 32dcf106"
   verification: "Live DP three new documents checked in PostgreSQL read-only after code restart, first batch synced: True. Actual future drained-queue trigger not yet observed; tested integration branch."
@@ -1820,4 +1817,17 @@ sionika_v62:
     commercial-action-register-v56.json: 6e7016412bc767d46aa771d3b4db56b7333b6a8ba4aac86ffb0f38a98e94ff80
     project-coverage-dashboard-v54.json: b6634ecce960a37dbeaed7cf6dab1f82cee00aec12a4abfa84326a869c00216a
     consolidated-project-report-v62.md: 39f14e9e76f86ae417a8fe73c078e3950aa590f0adafbd61cba5ae7f85b62c4a
-resume_instruction: "V62 verified. Continue exact case outcomes and signed procurement evidence, screen only SHA unseen across V41/V52/V58/V59/V60/V62 manifests. A04-4926/2025 latest disposition unknown; exclude disputed amounts. V62 map, V56 actions, V37 queue, V54 coverage and report. 99 cards, 8287 IDs, 259 BO. Check PID27331 status; natural automatic refresh condition not yet observed; no duplicate process or ungated DB mutation. Nov17 report."
+sionika_v63:
+  status: in_progress
+  completed_stage: "V63: three unseen readable originals screened no outcomes; Sfera-Stroy public self-report AGHK.4616 2025 and June 2026 quantities; article bodies visible in web index, missing in downloaded HTML. Official contacts captured. A04-4926/2025 third party confirmed, latest outcome unresolved; disputed sums excluded. 99 cards, 8287 IDs, 259 BO unchanged."
+  project_cards: 99
+  priority_union: 8287
+  last_verified_commit: 6e1c073a
+  artifacts:
+    sionika-sfera-contractor-v63.json: 96412e58f7815a1ee10b68a637a305a60af2efb1ec4a1ecb4ff6d4b314cf8db4
+    consolidated-project-map-v63.json: 8f52a7ffdae3b7e12537f1c952884f9f1e83f8354da8a4906cded432ce607405
+    commercial-outcome-queue-v38.json: 7babb2ec59b560d3ae4c1b955b9b028a51bde8682b737884fda1fb351a781002
+    commercial-action-register-v57.json: c3a42feef4481a423a329b082ab3e99c769620f11e35ef6f69048807aad78d80
+    project-coverage-dashboard-v55.json: a782f46bce35a9ef19e76a4c5f31be982dec0f753f9b21d81f64345dc90c2485
+    consolidated-project-report-v63.md: b3fc8fc5acc5ca92e92e928fecf1d5679c21bfe5467a343fff3088f7c02ffde4
+resume_instruction: "V63 verified. Continue exact signed contracts and awards; seek 2142124/1 blending residual work package and 2094105/1 original scope, distinguish contractor self-report from protocol. Screen only unseen SHA across V41/V52/V58/V59/V60/V62/V63 manifests. V63 map, V57 actions, V38 queue, V55 coverage, report V63. 99 cards, 8287 IDs, 259 BO. Check executor state and automatic refresh without forcing drain; no ungated mutation or duplicate runner. Nov17 report."
