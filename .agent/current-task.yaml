@@ -1850,3 +1850,8 @@ sibur_v51_safety_contract_channels_20261116:
   checkpoint: .agent/checkpoints/TA-SIBUR-SIONIKA-SALES-MAP-20261115.yaml
   status: in_progress
   resume: V51 verified; continue contract evidence and prioritized plan reconciliation.
+
+sibur_v52_incremental_outcome_screen_20261116:
+  checkpoint: .agent/checkpoints/TA-SIBUR-SIONIKA-SALES-MAP-20261115.yaml
+  status: in_progress
+  resume: V52 verified; continue primary award evidence and unseen SHA256 original review.

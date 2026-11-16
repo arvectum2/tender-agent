@@ -1614,4 +1614,18 @@ sionika_v51:
     commercial-action-register-v45.json: 7c9c6fa4593a9433a3a2d2e6d4941d51a24b536936d76d8577b9cd1202c9538f
     project-coverage-dashboard-v39.json: 76f6157a121046880475af82a1cdc2fa3c646086aecd0c280080ff167700b507
     consolidated-project-report-v51.md: 4317766a1594a1f02213be6e8f133d8c80ac9f7d623125e008ace1ef48d02e2a
-resume_instruction: "V51 verified. Continue exact awards and signed contracts, external source retrieval first, prioritize plan 817/1002 and current leads; V51 map, V45 actions, V26 queue, V39 coverage. 8246 priority IDs, 247 confirmed budgets and four provisional. No DB mutation without gate or duplicate runner. Nov17 report."
+
+sionika_v52:
+  status: in_progress
+  completed_stage: "V52: 217 unique additional originals screened, 199 readable and 7 non-award hits, 18 PDF unreadable; 5 originals verified, 7 archive IDs and 6 cards added, 249 budget flags including 244 literal archive; no exact new awards."
+  project_cards: 81
+  priority_union: 8253
+  last_verified_commit: ec6c9f8d
+  artifacts:
+    sionika-outcome-scope-v52.json: 3f4cdd4581dcd3f9c3790324368fa0fc2c77f68174737984f40150aa8e2bfbc9
+    consolidated-project-map-v52.json: 185153fe88e0b02d1e920b515a8575f787aa2e91ce286c8b6e96c68f846233a2
+    commercial-outcome-queue-v27.json: aff16fa1ca0ace96175b704d9443cf3d31ee1be4cd25d650d0acbcc5707a486e
+    commercial-action-register-v46.json: 91d4963b37764b0c42355d03289533c273d7796e097ac288c07e16377b4ef1cf
+    project-coverage-dashboard-v40.json: bcc49d96e032d1a24c4365b20ecbc2bc9fbfaf9557abb5b88563a657a0740e59
+    consolidated-project-report-v52.md: fd11ac3c20a9d1ce7f1bc6c27e3e731c0b7cba64eeeb26894a2def3b7ff09c32
+resume_instruction: "V52 verified. Continue primary contract evidence, exact plan 817/1002 and 332/333/823; screen only unseen SHA256 against V41 and V52 manifests. Consider expanding acronym-based priority retrieval systematically; do not count unverified source excerpts as signed contracts. V52 map, V46 actions, V27 queue, V40 coverage. 249 budget flags, 3 provisional external flags. No DB mutation without gate, no duplicate runner. Nov17 report."
