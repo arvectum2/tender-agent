@@ -2076,10 +2076,12 @@ sibur_v82_exact_reuse_20261116:
     - Separate Data Platform worktree, opt-in scope and provider/model/dimension checks, exact text and hash match.
     - Test cache hits, misses, mismatches, scope and preserved ordering; disabled by default.
     - Production deployment only after separate shared-service restart acceptance and isolated integration test.
-  current: Opt-in prototype in separate DP worktree, 24 tests passed; 20 stored pairs identical and two fresh-model vectors float32 exact. No production deployment. Isolated transactional integration and explicit stable-model/restart acceptance pending.
-  last_verified_commit: 9f921fe
+  current: Opt-in prototype in separate DP worktree, 24 tests passed; 20 stored pairs identical and two fresh-model vectors float32 exact. No production deployment. Isolated PostgreSQL 17 transactional integration passed (distinct provenance, exact reuse, zero inference on hit, no cross-collection reuse, idempotent replay). Production activation and stable model identity gate pending.
+  last_verified_commit: 7782d23e17ac907dcb829952c3540e9c16810567
   dp_worktree: /Users/master/ArvectumSafe/worktrees/dp-sibur-exact-reuse-20261116
-  tests: 24 passed
+  tests: 25 passed (24 unit/contract and 1 isolated PostgreSQL integration)
   evidence_file: pipeline-v82-prototype-initial.json
   evidence_sha256: e0c329ba4af7f9f0dda6ce39d203789069b4fa32b4bfb56075a4a2f37d90a231
-  resume_instruction: ARC only. Do not restart Data Platform or touch active DB with test writes. Verify V81 singleton acceptance if pending; isolated DP integration and model identity gate before any shared-service restart. No production rollout without separate acceptance.
+  resume_instruction: ARC only. Do not restart Data Platform or touch active DB with test writes. Verify V81 singleton acceptance if pending; model identity gate and explicit maintenance/restart acceptance before activation. No production rollout without separate acceptance. Recovered late 94-chunk commit with exact full collection evidence; monitor resumed serial ingestion and V81.
+  integration_evidence: pipeline-v82-isolated-integration.json
+  integration_sha256: 6780f657fc7aac2ed7aafbd1f2f2b4c3fc173ebf0002f5c6a69bf0377420b632
