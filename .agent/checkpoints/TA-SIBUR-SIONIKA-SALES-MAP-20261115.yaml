@@ -1600,4 +1600,18 @@ sionika_v50:
     commercial-action-register-v44.json: 90e170e20b99d189381ab2286830405fe9b495552eed8122b9c939f48439e32e
     project-coverage-dashboard-v38.json: 40064164fbacf99691d97dc82636366197652a6cbeec76587133352ec4f37e9f
     consolidated-project-report-v50.md: 3a38a9d8b43931be98fbcaaf17089f9f9dfac3bb45f8692dea42496f076cfd75
-resume_instruction: "V50 verified. Continue exact award and contract evidence, independently retrieve sources; avoid reprocessing prior originals. V50 map, V44 actions, V25 queue, V38 coverage; priority union 8245. 247 budget estimates, four external flags provisional. No DB mutation without gate, no duplicate runner. Nov17 report."
+
+sionika_v51:
+  status: in_progress
+  completed_stage: "V51: eight files verified; 2145739/1 added, 75 cards, 8246 priority IDs; three court texts verify historical rate and adjacent AGHK chain, no exact award; plan 823 no exact linkage. Four extra budget IDs actually verified from public source."
+  project_cards: 75
+  priority_union: 8246
+  last_verified_commit: 0f6d2c56
+  artifacts:
+    sionika-safety-contract-channels-v51.json: ff2ae13616e6ebca9152dcff2a473f7da94c7e9f6111f00a94042b530b6b84cc
+    consolidated-project-map-v51.json: 8b5795616ec22e6f78b613efa436586d926786e0282b74e8801e2da310d42804
+    commercial-outcome-queue-v26.json: 11bd064f9f40a037c61d939133dc2276e0bc5be1ab54219c8f7220435dd87447
+    commercial-action-register-v45.json: 7c9c6fa4593a9433a3a2d2e6d4941d51a24b536936d76d8577b9cd1202c9538f
+    project-coverage-dashboard-v39.json: 76f6157a121046880475af82a1cdc2fa3c646086aecd0c280080ff167700b507
+    consolidated-project-report-v51.md: 4317766a1594a1f02213be6e8f133d8c80ac9f7d623125e008ace1ef48d02e2a
+resume_instruction: "V51 verified. Continue exact awards and signed contracts, external source retrieval first, prioritize plan 817/1002 and current leads; V51 map, V45 actions, V26 queue, V39 coverage. 8246 priority IDs, 247 confirmed budgets and four provisional. No DB mutation without gate or duplicate runner. Nov17 report."
