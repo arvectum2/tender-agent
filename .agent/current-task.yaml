@@ -1922,3 +1922,7 @@ sibur_v67_ets_contract_20261116:
   checkpoint: .agent/checkpoints/TA-SIBUR-SIONIKA-SALES-MAP-20261115.yaml
   status: in_progress
   resume: V67 verified; prioritize exact procurement outcomes and primary signed contracts.
+sibur_v68_outcome_revalidation_20261116:
+  checkpoint: .agent/checkpoints/TA-SIBUR-SIONIKA-SALES-MAP-20261115.yaml
+  status: in_progress
+  resume: V68 verified; seek exact corporate results and primary contracts, preserve proof tiers.
