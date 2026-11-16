@@ -38,3 +38,12 @@ def test_committed_archive_selection_preserves_real_source(tmp_path):
     db=[{'external_id':'A','sha256':h,'raw_meta':{'capture_receipts':[{k:rc[k] for k in ('url','bytes','mime','file')}|{'reference':ref}]}}]
     groups=eligible(tmp_path,db);assert list(groups)==[h]
     dest=tmp_path/'members';dest.mkdir();result=process(tmp_path,dest,groups[h]);assert result['source_receipts'][0]['references']==[ref];assert len(result['members'])==1
+
+
+def test_member_text_screen_and_integrity(tmp_path):
+    from scripts.research.run_sibur_member_text import screen
+    class Engine:
+        def bounded(self,s):return s
+        def matches(self,s):return {'engineering':[]} if 'проектирование' in s else {}
+    p=tmp_path/'a.txt';p.write_text('проектирование; протокол подведения итогов',encoding='utf8');h=hashlib.sha256(p.read_bytes()).hexdigest();r=screen(p,h,Engine());assert r['status']=='extracted' and len(r['outcome_markers'])==1 and r['parts'][0]['matches']=={'engineering':[]}
+    with pytest.raises(ValueError,match='hash mismatch'):screen(p,'0'*64,Engine())
