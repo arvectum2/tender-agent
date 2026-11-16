@@ -2015,19 +2015,21 @@ sibur_v78_lazy_stage_20261116:
   acceptance_sha256: 974a9a5c249bc34334feecffee0930a9a25cb750590a6bc7695526b37374aa6b
 sibur_v79_embedding_probe_20261116:
   task_id: TA-SIBUR-EMBEDDING-V79
-  status: in_progress
+  status: completed
   goal: Measure embedding request batching and safe extraction parallelism; preserve model and output correspondence.
   definition_of_done:
     - Benchmark bounded requests on already extracted public fragments without DB writes.
     - Verify dimension, count, ordering and cosine similarity to single inputs.
     - Apply only evidence-supported scoped optimization; no shared service restart/config changes without separate acceptance.
     - Verify tests and live state; report residual limits.
-  current: Bounded two-worker extraction committed; verify first live two-worker batch and unchanged collection counters.
+  current: Live two-worker extraction accepted; collection counters unchanged.
   last_verified_commit: cfc1b779
   tests: 22 passed
   embedding_probe_sha256: 07c8e760be4ef4d4c93a078788a83c73fbb9d44874e1804ecf59d06b1505ab78
   live_evidence: pipeline-v79-live-initial.json
   live_evidence_sha256: ce3009f481021165dc2ff7fc702dd5fcf6f73519942c3a1b8fbb9a4bbc0cdae4
-  resume_instruction: ARC only. Keep current limits and serial ingest; compare completed extraction and indexing cycles. Embedding probe 4 exact same input chunks, dimensions/order/cosine validated, timing confounded by live load; no global llama config change. Verify first extraction_workers 2, successful batch and equal DP stats before/after extraction; then mark complete.
+  resume_instruction: ARC only. Keep current limits and serial ingest; compare completed extraction and indexing cycles. Embedding probe 4 exact same input chunks, dimensions/order/cosine validated, timing confounded by live load; no global llama config change. Keep serial ingest, monitor chunks/hour and use exact same-input benchmark before shared-model tuning.
   cycle_observation: pipeline-v79-cycle-observation.json
   cycle_observation_sha256: cdf0791549c94449f58ca4a068dcd963be728dcaae6f8b0309643bacd310e4c7
+  acceptance_file: pipeline-v79-acceptance.json
+  acceptance_sha256: 39dc32f3105d5904ce4949189453f462b4830b2cb98e29a2960a73c343e3fa1b
