@@ -2120,7 +2120,9 @@ sibur_v86_archive_expansion:
   completed: Frozen 18544 URLs; 10614 have DB capture receipts; 7930 remain without receipts including 5272 archives and 1283 priority archive URLs. Gap manifest saved.
   current: Pilot completed 3/3 archives (two 7z and one ZIP), 1866128 bytes, SHA-256 readback verified; independent immutable receipts at runtime/sibur-archive-expansion-v86. Safe inspection passed on 3 archives, 26 unique hash-verified members, 3 focused tests passed. Reused established collector with opt-in archive scope; 16 targeted tests passed. Gated pilot linkage required before bulk acquisition. Collector PID 78855 launched with compressed_archive_v86 scope; all 5272 missing archive URLs matched to committed source refs, all 3 pilot bytes adopted without re-download. Running receipt validation and gated pilot linkage; first live linkage not yet accepted. Existing indexer PID 49003 remains unchanged.
   evidence_sha256: ed7265020c235c7f384eaf6f60df70a8760135e1dd31b15737b92382d10d9ce9
-  last_verified_commit: 190aca4f
+  last_verified_commit: 7ea5055b
   collector_pid: 78855
-  tests: 16 focused regression tests passed
-  resume_instruction: ARC only; retain PID 49003, no duplicate executor or ungated DB writes. V86 pilot and member inspection complete, 26 unique members verified. Observe existing collector PID 78855, verify gated pilot linkage and first bounded acquisition batch; preserve shared mutation lock and idempotent replay. Preserve separate member provenance and avoid synthetic public URLs. Do not repeat pilot downloads.
+  tests: 17 focused regression tests passed
+  v87: ARC reachable again (no transport changes); compressed pilot linkage accepted; collector PID 78855 and indexer PID 49003 active; offline member executor PID 87028 started and verified real committed archive processing.
+  v87_snapshot: {"archives_attempted": 1003, "archives_captured": 991, "archive_bytes": 1411771096, "archives_inspected": 55, "inspection_statuses": {"inspected": 54, "review": 1}, "members": 310, "unique_member_hashes": 275, "collection": {"documents": 2218, "chunks": 38585, "embeddings": 38585}, "committed_captures": 11048}
+  resume_instruction: ARC only; observe existing PIDs 49003, 78855 and 87028, no duplicate executor or ungated DB writes. V86 pilot and collector acceptance complete. Continue archive inspection, verify member lineage and extraction coverage, then integrate member text/index through approved gates. Retry review cases separately; do not repeat pilot downloads.
