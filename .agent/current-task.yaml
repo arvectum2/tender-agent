@@ -1874,3 +1874,7 @@ sibur_v56_comparator_revalidation_20261116:
   checkpoint: .agent/checkpoints/TA-SIBUR-SIONIKA-SALES-MAP-20261115.yaml
   status: in_progress
   resume: V56 verified; collection/index runners blocked in file open; reconcile in-flight index and restore access safely before restarting; continue primary evidence independently.
+sibur_v57_recovery_20261116:
+  checkpoint: .agent/checkpoints/TA-SIBUR-SIONIKA-SALES-MAP-20261115.yaml
+  status: in_progress
+  resume: V57 proof saved, executor PID19788; verify gate, receipt sync and next ingest, no duplicate restart.

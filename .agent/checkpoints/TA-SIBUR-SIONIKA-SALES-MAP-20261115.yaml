@@ -1695,4 +1695,15 @@ runner_io_incident_20261116_1042:
   latest_dp_chunks: 18463
   evidence: "Both existing processes sampled repeatedly in macOS __open; autonomous worker blocked in FileIO and main thread awaiting lock. External SSD mounted with 2.6TiB free, internal volume 95GiB free. Exact blocked pathname and root cause unknown."
   safety: "Neither process killed or duplicated; no database mutation. Autonomous index inflight requires receipt reconciliation and MI/TA gate before retry. SSH via RDC MacBook remains accessible."
-resume_instruction: "V56 verified. First check runner state timestamps and live processes. If still stalled, diagnose filesystem open blockage and reconcile autonomous in-flight index against last verified DP receipts (838 originals, 18463 chunks); no duplicate process or ungated DB mutation. Continue exact primary award and contract evidence independently when safe. Use RDC MacBook SSH if ARC fails. V56 map, V50 actions, V31 queue, V44 coverage. 255 budget flags; 7 comparator entries secondary only. Nov17 report."
+runner_recovery_v57:
+  status: in_progress
+  completed_stage: "Archive collector recovered without restart; previous index executor exited on MI backup timeout after successful DP ingest. Read-only API and PostgreSQL counts match 838 documents, 18463 chunks and embeddings; exact two new resources verified with 61 matched chunk identities. Existing executor lock checked, prior state preserved, recovery state written, standard runner restarted once."
+  proof_file: autonomous-runner/v57-readonly-reconciliation-20261116T075213Z.json
+  proof_sha256: 586bce1f7e4fb8171e7393e1e1ae266f043997649ef78230165778a4f68547f8
+  preserved_state: autonomous-runner/state-before-v57-safe-resume-20261116T075228Z.json
+  runner_pid: 19788
+  archive_pid: 56279
+  prior_commit: 8c486303
+  tests: "7 passed, 1 unrelated Starlette deprecation warning"
+  remaining: "Verify MI gate, TA backup and receipt linkage for 838 resources; observe next successful nonrepeated ingest. Root cause of transient filesystem open stalls remains unproven."
+resume_instruction: "V57 partial recovery performed, runner PID19788 active; check latest archive and index state/log and confirm actual sync/next ingest before any retry. Never restart if executor lock held; no ungated DB mutation. V56 map, V50 actions, V31 queue, V44 coverage remain last verified research versions. Nov17 report."
