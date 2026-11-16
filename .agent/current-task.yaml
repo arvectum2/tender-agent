@@ -1906,3 +1906,7 @@ sibur_v63_sfera_contractor_20261116:
   checkpoint: .agent/checkpoints/TA-SIBUR-SIONIKA-SALES-MAP-20261115.yaml
   status: in_progress
   resume: V63 verified; continue exact signed outcomes and blending residual work packages.
+sibur_v64_aghk_blending_20261116:
+  checkpoint: .agent/checkpoints/TA-SIBUR-SIONIKA-SALES-MAP-20261115.yaml
+  status: in_progress
+  resume: V64 verified; continue exact signed contracts and actual residual packages.

@@ -1830,4 +1830,17 @@ sionika_v63:
     commercial-action-register-v57.json: c3a42feef4481a423a329b082ab3e99c769620f11e35ef6f69048807aad78d80
     project-coverage-dashboard-v55.json: a782f46bce35a9ef19e76a4c5f31be982dec0f753f9b21d81f64345dc90c2485
     consolidated-project-report-v63.md: b3fc8fc5acc5ca92e92e928fecf1d5679c21bfe5467a343fff3088f7c02ffde4
-resume_instruction: "V63 verified. Continue exact signed contracts and awards; seek 2142124/1 blending residual work package and 2094105/1 original scope, distinguish contractor self-report from protocol. Screen only unseen SHA across V41/V52/V58/V59/V60/V62/V63 manifests. V63 map, V57 actions, V38 queue, V55 coverage, report V63. 99 cards, 8287 IDs, 259 BO. Check executor state and automatic refresh without forcing drain; no ungated mutation or duplicate runner. Nov17 report."
+sionika_v64:
+  status: in_progress
+  completed_stage: "V64: 8 original attachments, 7 unique verified; five blending procedures grouped into one non-additive child card, one new ID. Original TOR identifies Progress Engineering general designer. September EMR BOQ 32127m LV cable, 13408m instrumentation cable, 1572.9m trays, 115 terminations, 14 equipment, 2 instruments. March staffing/milestones and date contradictions recorded. Public exact-ID mirrors and official channel verified, no winner or price. 100 cards, 8288 IDs, 259 BO."
+  project_cards: 100
+  priority_union: 8288
+  last_verified_commit: 161e9ea1
+  artifacts:
+    sionika-aghk-blending-v64.json: 63a4baeb2c5da249f52ba1ad35810c13249a48a4913289a0a421518881a8a19d
+    consolidated-project-map-v64.json: 9b534b80133f505acd1ca7962084a9bf9179d64aa37e95906da246338b7a7823
+    commercial-outcome-queue-v39.json: 7441a3f2a0ab0f1479c463b235819d7dce67148ba3a85226ae70d619654224e0
+    commercial-action-register-v58.json: 74a5271eb70aabc0892c4774c52ece17e3d0fd1d5e0fabce9109ff6d996d3b93
+    project-coverage-dashboard-v56.json: 13685a6fcd312b27ea1de2e9b66597751e539035136f2a7b7bb547d0b8feafc8
+    consolidated-project-report-v64.md: e86b10c893efde4d2ce11cce19aa3ea182f317db648cb335efdbfee5b81fad4c
+resume_instruction: "V64 verified. Continue exact awards and signed contracts. Inspect unprocessed 2127739/1 XLSB and 2140343/1 HVAC forms if relevant; screen unseen SHA against V41/V52/V58/V59/V60/V62/V63. V64 map, V58 actions, V39 queue, V56 coverage/report. 100 cards, 8288 IDs, 259 BO. Check executor state and natural bridge drain; no duplicate runner and no ungated DB mutation. Nov17 report."
