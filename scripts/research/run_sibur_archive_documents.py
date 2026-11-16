@@ -33,6 +33,8 @@ from scripts.research.run_sibur_archive_import import (
 from scripts.research.triage_sibur_document_text import classify_text
 
 ALLOWED=SUPPORTED | {".pptx"}
+ARCHIVE_BATCH_SIZE=100
+ARCHIVE_BATCH_MAX=100
 RESTRICTED={401,402,403,429,503}
 
 
@@ -110,7 +112,7 @@ def requested_order(out):
 
 
 def acquire(out, refs, priority, limit):
-    if not 1<=limit<=25:
+    if not 1<=limit<=ARCHIVE_BATCH_MAX:
         raise ValueError("bounded archive batch")
     opener=build_opener(ProxyHandler({}),NoRedirect(),HTTPSHandler(context=archive_tls_context()))
     done=[]
@@ -205,7 +207,8 @@ with e.connect() as c:
         update(step="acquire archive documents",verified_db_rows=n,document_urls=len(refs),
                supported_urls=sum(Path(urlsplit(u).path).suffix.lower() in ALLOWED for u in refs),
                source_refs_sha256=digest)
-        attempted=acquire(out,refs,priority,15)
+        update(archive_batch_size=ARCHIVE_BATCH_SIZE)
+        attempted=acquire(out,refs,priority,ARCHIVE_BATCH_SIZE)
         if (out/"STOP").exists():
             update(status="stopped",step="operator STOP before linkage")
             return

@@ -6,6 +6,8 @@ from scripts.research.process_sibur_document_batch import operate, select_batch,
 from scripts.research.prepare_sibur_archive_index import FORMATS
 
 
+ARCHIVE_INDEX_BATCH_MAX = 10
+
 def read(p): return json.loads(p.read_text())
 
 
@@ -38,10 +40,11 @@ def stage(root, digest):
 def main():
     p=argparse.ArgumentParser();p.add_argument('--root',type=Path,required=True);p.add_argument('--digest',required=True);p.add_argument('--mode',choices=['extract','index']);p.add_argument('--gate',type=Path,required=True);p.add_argument('--limit',type=int,default=3);p.add_argument('--cap',type=int,default=100);a=p.parse_args();os.umask(0o077)
     require_prewrite(read(a.gate))
-    if not 1<=a.limit<=5 or not 1<=a.cap<=100:raise ValueError('batch bounds')
+    if not 1<=a.limit<=ARCHIVE_INDEX_BATCH_MAX or not 1<=a.cap<=100:raise ValueError('batch bounds')
     os.environ['TA_BATCH_REQUEST_TIMEOUT']='180'
     rows,priority=stage(a.root,a.digest);dst=a.root/'documents';batch=select_batch(dst,rows,priority,a.mode,a.limit,a.cap)
     for row in batch:
+        require_prewrite(read(a.gate))
         result=operate(dst,row,a.mode);print(*result,flush=True)
         if result[1]=='review':raise SystemExit(2)
     print('planned',len(batch),flush=True)
