@@ -2059,6 +2059,11 @@ sibur_v81_heavy_singleton_20261116:
     - Only after normal index candidates drain, select one eligible 101-120 chunk document (priority first).
     - No truncated or unsupported inputs, unchanged 180s request timeout, gate, lock, backup, replay.
     - Test and verify first actual singleton completion; retain larger items as review.
-  current: 61 heavy documents in bridge, 15 in 101-120 band; 4 P0.
-  last_verified_commit: 36b36f87
+  current: V81 bounded singleton deployed; 26 tests passed. First actual singleton completion pending; verify receipt, counters, backup and link replay. 21 new research originals screened, no outcome.
+  last_verified_commit: fceaa4bd
+  tests: 26 passed
   resume_instruction: ARC only; no duplicate executor; if timeout, fail closed and reconcile exact server identities before retry.
+sibur_v81_research_checkpoint_20261116:
+  checkpoint: .agent/checkpoints/TA-SIBUR-SIONIKA-SALES-MAP-20261115.yaml
+  status: in_progress
+  resume: V81 evidence and coverage saved; continue exact outcomes and heavy singleton acceptance.

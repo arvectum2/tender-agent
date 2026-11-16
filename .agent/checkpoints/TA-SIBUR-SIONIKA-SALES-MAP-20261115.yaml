@@ -1986,4 +1986,17 @@ sionika_v77:
     commercial-action-register-v69.json: 3be55d87bf63690e81294ac70c812a476107bc5ab9fa7506806cc2d5ad8e4703
     project-coverage-dashboard-v67.json: 6f91a20b2aec7da29afca94abd02e06f868d15ec2ea6ad30472fbf6dbf3ce146
     consolidated-project-report-v77.md: e8b4aa1dc5328e47d1e42bb1ae4bbe120330858f1b5809c0cbe5831f60110a37
-resume_instruction: "V77 verified. Keep V76 bounded spool 100x3 and index 10/200. ARC only, RDC solely repair ARC, PAC then noproxy TLS enabled. Continue exact procurement outcomes and evidence validation. V77 map, V69 actions, V50 queue, V67 coverage. Screen unseen SHA including v77-outcome-increment. Benchmark shared embedding server separately before config changes. No duplicate executor or ungated writes."
+sionika_v81:
+  status: in_progress
+  completed_stage: "V78-V80 accepted, 38 legacy previews re-extracted. 21 new originals screened, zero outcome hits. V81 bounded singleton 101-120 chunks deployed and 26 tests passed, actual first cycle acceptance pending."
+  project_cards: 100
+  priority_union: 8288
+  last_verified_commit: fceaa4bd
+  artifacts:
+    sionika-pipeline-outcome-v81.json: 47e67657b004f373b1b679819f3190afcc3fd27e8ba68161291461d272ea6a10
+    consolidated-project-map-v81.json: d5eebcc286ed868facdf8fa5e38c45e51a911ea9d8c92c81d730ca9df9481071
+    commercial-outcome-queue-v51.json: 2144ae07994846b26daf9607cdda1f1e5c6d7ce523c1e0fa62a93ac66ca2dcce
+    commercial-action-register-v70.json: f2c7f2b272bd18945a479312ee82448de1e31f4041f50766bd1b95b8a9ed0176
+    project-coverage-dashboard-v68.json: 1f9e2951e2cd6f2deaec501c3ad853858e00d06e96e1c91fda1983864544d6e3
+    consolidated-project-report-v81.md: 348bc3b0953e47effdbbe14ea57ad4154446a0b0301eeb28b0bcba1e378d14c9
+resume_instruction: "V81 map, V70 actions, V51 queue, V68 coverage/report. Keep ARC only, RDC solely repair ARC; PAC then noproxy TLS enabled. Screen unseen SHA including v81-outcome-increment. Verify first heavy singleton exact canonical receipt, DP counts, gated link replay. Do not increase timeout or caps blindly. If blocked, reconcile before restart. Continue actual outcomes research and evidence verification. No duplicate executors or ungated writes."
