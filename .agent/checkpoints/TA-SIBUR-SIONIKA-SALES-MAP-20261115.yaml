@@ -1869,4 +1869,17 @@ sionika_v66:
     commercial-action-register-v60.json: ffd93e3ab4e2f19efb6cdd924487b555b5adfb3204d753fdf7bf35feaa0c8372
     project-coverage-dashboard-v58.json: e2e106232cda3ead6784303626a8d80c7a88248a43768a481353f616d6b2b2fe
     consolidated-project-report-v66.md: 5138df94a7839c2d070bf660cbcd437ca18847c1a41c19d52507b70222082eef
-resume_instruction: "V66 verified. Continue exact awards/contracts, TGK16 adjacent results separately, seek signed extension and exact primary 32515478176 registry if available. Do not sum adjacent turnover or double count NPS specification. All ten external budget labels now actually revalidated. Screen unseen SHA against V41/V52/V58/V59/V60/V62/V63/V65/V66. V66 map, V60 actions, V41 queue, V58 coverage/report. Check natural refresh; no duplicate runner or ungated DB mutation. Nov17 report."
+sionika_v67:
+  status: in_progress
+  completed_stage: "V67: actual A43-7119/2025 judicial HTML captured and hashed, stage 3 ETS-Proekt/ETS-M/SST subcontract chain, damages not contract value, no exact award. Three public project references retrieved, contacts from published reference. TGK16 32515478176 exact registry number/date and two mirror prices confirmed; primary URLs 404/403, named supplier unknown. Zero new unseen archive SHA. 100 cards, 8288 IDs, 259 inherited budget flags. No DB mutation."
+  project_cards: 100
+  priority_union: 8288
+  last_verified_commit: d8359080
+  artifacts:
+    sionika-ets-contract-v67.json: 618df57bbe06a0ddf0f0c1f06755138735521a7be4058b15f6deaa0e3c0c6c00
+    consolidated-project-map-v67.json: 36d37e9089603ab5b259f68c6a2fcd64f8adb1ac3b98babf43bd866bfbfb5737
+    commercial-outcome-queue-v42.json: 8bf86ce1ebe11c45ae2268f46d8f964b57249c614cf0d775d996717fbb294742
+    commercial-action-register-v61.json: c25dababc13cdb573064060bb55c2af1e6dde70ab8d310d7112e44e3f6dccd27
+    project-coverage-dashboard-v59.json: 78daf29036dcd7f950f183a023dc43790955bc6aa9617ac3eb988ac84693bdc5
+    consolidated-project-report-v67.md: beeb0ab4ed82315e22d0c5c1884fd25d8d13f30245bfdbda8e854f46ae3f36d4
+resume_instruction: "V67 verified. Continue exact signed contracts and awards; seek actual primary 223-FZ registry protocol by 51655189422260000060000 and further electrical contractor chains, no duplicate NPS/ETS stages or adjacent turnover. Screen unseen SHA across V41/V52/V58/V59/V60/V62/V63/V65/V66/V67. V67 map, V61 actions, V42 queue, V59 coverage/report. Check natural refresh, no duplicate process or ungated DB mutation. Nov17 report."
