@@ -1,0 +1,73 @@
+"""Read-only normalized member index plan. No staging, DP write or synthetic URL."""
+import argparse,collections,hashlib,json,os,re,subprocess
+from pathlib import Path
+from scripts.research.run_sibur_archive_members import eligible
+from scripts.research.process_sibur_document_batch import verified_bytes,UnsupportedOriginalStructure,COLLECTION
+from scripts.research.reconciled_sibur_index import load as load_reconciled
+from scripts.research.report_sibur_coverage import QUERY
+from scripts.research.sibur_archive_expansion import sha
+
+LEVELS=('committed-members','nested-members','deep-members')
+FORMATS={'.docx','.xlsx','.pptx','.pdf'}
+
+def build(base,source,db,index,limit):
+    if not 1<=limit<=500:raise ValueError('bounded verification batch')
+    roots=eligible(source,db);groups={};previous={};current={};used=set();reviews=collections.Counter()
+    for level,folder in enumerate(LEVELS):
+        current={}
+        for f in sorted((base/folder).glob('*.inspection.json')):
+            r=json.loads(f.read_text());h=r['archive_sha256']
+            if h!=f.name.split('.')[0] or not re.fullmatch('[a-f0-9]{64}',h):raise ValueError('inspection identity mismatch')
+            if r['status']!='inspected':continue
+            if level==0:
+                if h not in roots:reviews['uncommitted_parent']+=1;continue
+                chains=[{'root_sha256':h,'members':[]}]
+            else:
+                if h not in previous:reviews['missing_outer_membership']+=1;continue
+                chains=previous[h]
+            for m in r['members']:
+                if m.get('status')!='captured_member':continue
+                child=m['sha256'];p=base/folder/m['file']
+                if not re.fullmatch('[a-f0-9]{64}',child) or p.parent!=base/folder or p.is_symlink() or p.stem!=child or p.stat().st_size!=m['bytes']:raise ValueError('member identity mismatch')
+                path={'archive_sha256':h,'member_name':m['name'],'member_sha256':child}
+                lineage=[{'root_sha256':c['root_sha256'],'members':c['members']+[path]} for c in chains]
+                g=groups.setdefault(child,{'sha256':child,'folder':folder,'file':m['file'],'bytes':m['bytes'],'chains':[]})
+                if (g['bytes'],g['file'])!=(m['bytes'],m['file']):raise ValueError('member identity disagreement')
+                for c in lineage:
+                    if c not in g['chains']:g['chains'].append(c)
+                if p.suffix in {'.zip','.7z','.rar'}:current.setdefault(child,[]).extend(lineage)
+        previous=current
+    ready=[];review=[];supported=[]
+    for h,g in groups.items():
+        if Path(g['file']).suffix in FORMATS:supported.append(g)
+        else:reviews['format_review']+=1
+    # Prefer exact reuse, then small originals; never write to DP here.
+    chosen=sorted(supported,key=lambda g:(g['sha256'] not in index,g['bytes'],g['sha256']))[:limit]
+    for g in chosen:
+        h=g['sha256'];p=base/g['folder']/g['file']
+        try:raw=verified_bytes(p,h)
+        except UnsupportedOriginalStructure as exc:review.append({'sha256':h,'reason':str(exc)});continue
+        if len(raw)!=g['bytes']:raise ValueError('member size mismatch')
+        for c in g['chains']:
+            root=c['root_sha256']
+            if root not in used:
+                q=source/roots[root]['file']
+                if q.parent!=source or q.is_symlink() or q.stat().st_size!=roots[root]['bytes'] or sha(q)!=root:raise ValueError('root archive integrity mismatch')
+                used.add(root)
+        dp=index.get(h)
+        if dp is not None and (dp.get('canonical_uri')!='content-sha256://'+h or dp.get('collection_id')!=COLLECTION or dp.get('extraction_status')!='extracted' or not isinstance(dp.get('chunks'),int) or not dp['chunks'] or dp['chunks']!=dp.get('embeddings')):raise ValueError('existing index receipt mismatch')
+        ready.append({**g,'action':'reuse_verified_receipt' if dp else 'extract_preflight','dp_receipt':dp})
+    return {'schema':'sibur_member_index_plan_v1','status':'prepared_read_only','root_sources':{h:roots[h] for h in sorted(used)},'ready':ready,'review':review,'counts':{'unique_members':len(groups),'supported_candidates':len(supported),'existing_index_overlap':sum(g['sha256'] in index for g in supported),'verified_batch':len(ready),'reuse':sum(g['action']=='reuse_verified_receipt' for g in ready),'new_preflight':sum(g['action']=='extract_preflight' for g in ready),'batch_review':len(review),'other_reviews':dict(reviews)}}
+
+def main():
+    p=argparse.ArgumentParser();p.add_argument('--root',type=Path,required=True);p.add_argument('--output',type=Path,required=True);p.add_argument('--limit',type=int,default=200);a=p.parse_args();os.umask(0o077);root=a.root;docs=root/'documents';idx={}
+    for f in docs.glob('persistent-pilot-*.json'):
+        r=json.loads(f.read_text());h=r['source_sha256']
+        if h in idx:raise ValueError('duplicate index receipt')
+        idx[h]=r['result']
+    recovered=load_reconciled(docs)
+    if set(idx)&set(recovered):raise ValueError('duplicate reconciled identity')
+    idx.update(recovered);db=json.loads(subprocess.check_output(['docker','exec','arvectum-local-e2e-api-1','python','-c',QUERY],timeout=60));out=build(root/'sibur-archive-expansion-v86',root/'sibur-archive-discovery/categories/documents',db,idx,a.limit)
+    with a.output.open('x') as f:json.dump(out,f,ensure_ascii=False,indent=2)
+    print(out['counts'],sha(a.output),flush=True)
+if __name__=='__main__':main()

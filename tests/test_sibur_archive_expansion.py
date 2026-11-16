@@ -77,3 +77,25 @@ def test_legacy_sheet_integrity_and_unsupported_format(tmp_path):
     with pytest.raises(ValueError,match='integrity'):read(p,'0'*64)
     p=p.rename(tmp_path/'a.txt')
     with pytest.raises(ValueError,match='unsupported'):read(p,h)
+
+
+def test_member_index_plan_source_chain(tmp_path):
+    import json,zipfile,hashlib
+    from scripts.research.prepare_sibur_member_index import build
+    source=tmp_path/'source';source.mkdir();base=tmp_path/'base';base.mkdir();folder=base/'committed-members';folder.mkdir()
+    raw=folder/'a.docx'
+    with zipfile.ZipFile(raw,'w') as z:z.writestr('word/document.xml','<document/>')
+    h=hashlib.sha256(raw.read_bytes()).hexdigest();p=raw.rename(folder/(h+'.docx'))
+    archive=source/'a.zip'
+    with zipfile.ZipFile(archive,'w') as z:z.write(p,'a.docx')
+    ah=hashlib.sha256(archive.read_bytes()).hexdigest();archive=archive.rename(source/(ah+'.zip'))
+    u='https://www.sibur.ru/upload/tmp/example/a/a.zip';ref={'external_id':'A','source_sha256':'b'*64,'source_row':'1','source_url':'source'}
+    rc={'url':u,'sha256':ah,'file':archive.name,'bytes':archive.stat().st_size,'mime':'application/zip','status':'captured','references':[ref]};(source/(hashlib.sha256(u.encode()).hexdigest()+'.json')).write_text(json.dumps(rc))
+    (folder/(ah+'.inspection.json')).write_text(json.dumps({'archive_sha256':ah,'status':'inspected','members':[{'sha256':h,'file':p.name,'bytes':p.stat().st_size,'name':'a.docx','status':'captured_member'}]}))
+    db=[{'external_id':'A','sha256':ah,'raw_meta':{'capture_receipts':[{k:rc[k] for k in ('url','bytes','mime','file')}|{'reference':ref}]}}]
+    assert build(base,source,[],{},10)['counts']['verified_batch']==0
+    result=build(base,source,db,{},10);assert result['counts']['new_preflight']==1 and result['ready'][0]['chains'][0]['root_sha256']==ah
+    idx={h:{'canonical_uri':'content-sha256://'+h,'collection_id':'tender-agent:sibur-public-research','extraction_status':'extracted','chunks':1,'embeddings':1}}
+    assert build(base,source,db,idx,10)['counts']['reuse']==1
+    archive.write_bytes(b'bad')
+    with pytest.raises(ValueError,match='root archive integrity'):build(base,source,db,idx,10)
