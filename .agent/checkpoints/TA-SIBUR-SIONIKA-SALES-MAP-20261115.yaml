@@ -1586,4 +1586,18 @@ sionika_v49:
     commercial-action-register-v43.json: 4391e4b5a5bc2a4b39af3373d8f997bd8488b597f420d868792e42bd56b207dd
     project-coverage-dashboard-v37.json: bb1b2ccebf179bb6a5188cb144a3d9f5bfafb94c3bad3012b23cd4ab048ebeb2
     consolidated-project-report-v49.md: 313e3eb1461e56d7a59a20a40281fc3b7b02c4c7d29741380cdc7d70c8189d25
-resume_instruction: "V49 verified. Continue original-document analysis and exact outcomes; prioritize independent evidence and avoid duplicate downloads. V49 map, V43 actions, V24 queue, V37 coverage. 245 confirmed budget estimates, five other external claims provisional. No DB mutation without gate, no duplicate runner. Nov17 report."
+
+sionika_v50:
+  status: in_progress
+  completed_stage: "V50: four original files verified; two independent project cards, one previously omitted archive ID added to priority union; 247 budget leads, four provisional external flags; no new exact award."
+  project_cards: 74
+  priority_union: 8245
+  last_verified_commit: 1874f10d
+  artifacts:
+    sionika-process-control-valve-v50.json: 7afdcc2c5413e34cf77d54a0218b63c2ed74411fd87dd14018d88953e425d115
+    consolidated-project-map-v50.json: 2cbf29a7d1315f5f4e5486171195291d31f92e352ff9d1d57853a73719fde777
+    commercial-outcome-queue-v25.json: 2f9e1c6c850395d7ac4c25205086b3a63effaf9fa37545659b03b6aa7f1f6f19
+    commercial-action-register-v44.json: 90e170e20b99d189381ab2286830405fe9b495552eed8122b9c939f48439e32e
+    project-coverage-dashboard-v38.json: 40064164fbacf99691d97dc82636366197652a6cbeec76587133352ec4f37e9f
+    consolidated-project-report-v50.md: 3a38a9d8b43931be98fbcaaf17089f9f9dfac3bb45f8692dea42496f076cfd75
+resume_instruction: "V50 verified. Continue exact award and contract evidence, independently retrieve sources; avoid reprocessing prior originals. V50 map, V44 actions, V25 queue, V38 coverage; priority union 8245. 247 budget estimates, four external flags provisional. No DB mutation without gate, no duplicate runner. Nov17 report."

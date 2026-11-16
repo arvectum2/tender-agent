@@ -1840,3 +1840,8 @@ sibur_v49_court_proof_20261116:
   checkpoint: .agent/checkpoints/TA-SIBUR-SIONIKA-SALES-MAP-20261115.yaml
   status: in_progress
   resume: V49 verified; continue exact awards and original evidence.
+
+sibur_v50_apc_valves_20261116:
+  checkpoint: .agent/checkpoints/TA-SIBUR-SIONIKA-SALES-MAP-20261115.yaml
+  status: in_progress
+  resume: V50 verified; continue exact award evidence and new originals.
