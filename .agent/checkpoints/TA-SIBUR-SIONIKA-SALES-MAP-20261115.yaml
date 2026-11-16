@@ -1642,4 +1642,18 @@ sionika_v53:
     commercial-action-register-v47.json: 8e04963355346187e7d922ae4889e3d9983d92d70366fb5ee9c6e544d328e30e
     project-coverage-dashboard-v41.json: 8d8a3798aa4e101b73e3d90805543ee277bbcdbadc7a86ae25bf2bb6e75f9a78
     consolidated-project-report-v53.md: e0db2da9548ccb0d809ca09becb6853304f82d354d84f98d509bd307fbbad32b
-resume_instruction: "V53 verified. Review 16 pending acronym candidates, exact plan linkage 817/1002/332/333/823, seek signed contracts, screen unseen originals. V53 map, V47 actions, V28 queue, V41 coverage. 252 budgets 244 literal +8 confirmed public excerpts. No DB mutation without gate, no duplicate runner. Nov17 report."
+
+sionika_v54:
+  status: in_progress
+  completed_stage: "V54: 16 remaining candidates classified, 9 added and 7 adjacent/outside core retained in evidence; 10 originals verified; historical KOS/NPP ASIS contract copy with bilateral EDI marks, 12000 gross specification, not award of 2026 budget. 90 project cards, 8268 priority IDs."
+  project_cards: 90
+  priority_union: 8268
+  last_verified_commit: ef5f71c9
+  artifacts:
+    sionika-candidate-closure-v54.json: 3367cab39ecab4eb73f4fe9c33f0fb175230462cf0d982d194e82974ea2978f5
+    consolidated-project-map-v54.json: ebbf587fdecaa0e0404fd4bd87e9cdeba92dade87f8ed40c83e5d5ab60932b41
+    commercial-outcome-queue-v29.json: 4861ec43f1bc4b4bb50ce30d94e1c5197d01b4339e20da7340c365bd2d49e9b7
+    commercial-action-register-v48.json: 8b5886b3d336fa63215db6fac641aa107d9f1e863d725a2f1c976bf79797795b
+    project-coverage-dashboard-v42.json: 1d204e880dfb9912e475e0bfbdb63f9ea863188fd408d91174ae71a172212ce8
+    consolidated-project-report-v54.md: 98c7f84cf195db7949627f488b6f945632fac4a24d1c75eb56d11086c80684e1
+resume_instruction: "V54 verified. Prioritize attached historical contract candidates by archive filenames and text, distinguish EDI copies from drafts, exact award linkage and accepted value. Screen unseen SHA against V41/V52. V54 map, V48 actions, V29 queue, V42 coverage. 245 literal budget flags plus eight inherited external flags; independently verify source content before treating them as newly verified. No DB mutation without gate or duplicate runner. Nov17 report."

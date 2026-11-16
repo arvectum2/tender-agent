@@ -1860,3 +1860,8 @@ sibur_v53_industrial_recall_20261116:
   checkpoint: .agent/checkpoints/TA-SIBUR-SIONIKA-SALES-MAP-20261115.yaml
   status: in_progress
   resume: V53 verified; 16 pending candidates and exact contract evidence.
+
+sibur_v54_candidate_closure_20261116:
+  checkpoint: .agent/checkpoints/TA-SIBUR-SIONIKA-SALES-MAP-20261115.yaml
+  status: in_progress
+  resume: V54 verified; historical contract copy found, pursue actual contract attachments and exact outcomes.
