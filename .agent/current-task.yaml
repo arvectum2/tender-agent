@@ -1877,4 +1877,4 @@ sibur_v56_comparator_revalidation_20261116:
 sibur_v57_recovery_20261116:
   checkpoint: .agent/checkpoints/TA-SIBUR-SIONIKA-SALES-MAP-20261115.yaml
   status: in_progress
-  resume: V57 proof saved, executor PID19788; verify gate, receipt sync and next ingest, no duplicate restart.
+  resume: V57 map/report verified; existing 838 receipts synced; inspect next index batch and continue exact outcomes without duplicate restart.
