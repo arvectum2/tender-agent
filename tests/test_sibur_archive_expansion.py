@@ -47,3 +47,18 @@ def test_member_text_screen_and_integrity(tmp_path):
         def matches(self,s):return {'engineering':[]} if 'проектирование' in s else {}
     p=tmp_path/'a.txt';p.write_text('проектирование; протокол подведения итогов',encoding='utf8');h=hashlib.sha256(p.read_bytes()).hexdigest();r=screen(p,h,Engine());assert r['status']=='extracted' and len(r['outcome_markers'])==1 and r['parts'][0]['matches']=={'engineering':[]}
     with pytest.raises(ValueError,match='hash mismatch'):screen(p,'0'*64,Engine())
+
+
+def test_nested_member_keeps_outer_source(tmp_path):
+    import json
+    from scripts.research.run_sibur_nested_members import nested_groups,process
+    from scripts.research.run_sibur_member_text import inventory
+    source=tmp_path/'source';source.mkdir();dest=tmp_path/'nested';dest.mkdir()
+    p=source/'inner.zip'
+    with zipfile.ZipFile(p,'w') as z:z.writestr('scope.txt','test')
+    h=hashlib.sha256(p.read_bytes()).hexdigest();p=p.rename(source/(h+'.zip'))
+    outer='a'*64;rc={'url':'https://www.sibur.ru/a.7z','references':[{'external_id':'A'}]}
+    (source/(outer+'.inspection.json')).write_text(json.dumps({'archive_sha256':outer,'status':'inspected','source_receipts':[rc],'members':[{'name':'folder/inner.zip','file':p.name,'bytes':p.stat().st_size,'sha256':h,'status':'captured_member'}]}))
+    groups=nested_groups(source);assert list(groups)==[h]
+    result=process(source,dest,h,groups[h]);assert result['depth']==1 and result['source_receipts']==[rc] and result['outer_members'][0]['archive_sha256']==outer
+    (dest/(h+'.inspection.json')).write_text(json.dumps(result));g=next(iter(inventory(dest).values()));assert g['parents'][0]['outer_members'][0]['member_name']=='folder/inner.zip'
