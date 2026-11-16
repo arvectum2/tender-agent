@@ -1960,4 +1960,17 @@ sionika_v74:
     commercial-action-register-v67.json: 44421000d6cb4a8e7a4c1043dfb37bc9b4862f0a908331ba7eaf1fc6c6265ef0
     project-coverage-dashboard-v65.json: 57f6764cb786e4c5c4948f017839ca53ece93e43f922ea8cf540e96ea85abba2
     consolidated-project-report-v74.md: fdfa8080bc6fd5530e4fc541cade6ab77ef952da42a6f08ba128691edd2efb7b
-resume_instruction: "V74 verified. ARC only; RDC solely to restore ARC. Normal PAC then noproxy, TLS unchanged. Keep acquisition/index limits 100/10; monitor completed cycles and replay without further tuning. V74 map, V67 actions, V48 queue, V65 coverage/report. Screen unseen SHA including v74-tomsk-lots. Continue exact awards and service opportunities, verify external evidence before use. Nov17 report; no duplicate runner or ungated DB mutation."
+sionika_v75:
+  status: in_progress
+  completed_stage: "V75 real web-source revalidation of V63 Sfera and V64 contact; new May report; two unseen SHA screened, no award. First full collector cycle and three index cycles verified including replay, unchanged 100/10. No additional tuning."
+  project_cards: 100
+  priority_union: 8288
+  last_verified_commit: cb15c226
+  artifacts:
+    sionika-evidence-throughput-v75.json: 54df163cd25788cc3d110f4f660b7c92742f2d1e09de1677834c77038bad7151
+    consolidated-project-map-v75.json: d475323dcc053952fd2dba4b822180ecfd0691f134882a7b83a5c6df603b9c9e
+    commercial-outcome-queue-v49.json: 47edeab7cc20a72e666c08391075e0a5d1b2713ea9b1ee67a9a92a5fc06cfaf0
+    commercial-action-register-v68.json: fee2c8c0c67d5a1c560d3e6c2bd12d702b88a7efce5572b1225c0f657fb260cc
+    project-coverage-dashboard-v66.json: 7119a116a0c6b7bccb71bd41c59becf4202886a6e7e07821968aadff7713c0d2
+    consolidated-project-report-v75.md: faad301b5938ee70394357652f004c87571140d819e3f4e7941e6759f0008d8c
+resume_instruction: "V75 verified. Keep 100/10 unchanged and monitor full cycles. ARC only, RDC only to repair ARC; PAC then noproxy, TLS enabled. V75 map, V68 actions, V49 queue, V66 coverage/report. Screen unseen SHA including v75-evidence-review; continue exact awards, primary contracts, evidence validation. No duplicate process or ungated DB mutation. Nov17 report."

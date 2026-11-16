@@ -1947,7 +1947,7 @@ sibur_v72_tomsk_estimates_20261116:
   resume: V72 verified; reconcile lot boundaries, exact outcomes and prior evidence. ARC only; fallback noproxy.
 sibur_v73_throughput_20261116:
   task_id: TA-SIBUR-THROUGHPUT-V73
-  status: in_progress
+  status: completed
   goal: Increase archive and index throughput without weakening gates, TLS, locks, or receipt verification.
   definition_of_done:
     - Bounded archive batch 100, sequential direct requests unchanged at 1.5s.
@@ -1955,13 +1955,17 @@ sibur_v73_throughput_20261116:
     - Relevant regression tests pass; restart only at clean boundary, one process each.
     - Verify live receipts, backups, link replay and measured throughput after completed batches.
   completed: Baseline measured; ARC-only access; current collector direct, 15 captures per cycle; index 3 per cycle.
-  current: Both executors gracefully restarted from reconciled state; measure first completed larger batches and verify replay.
+  current: Initial live acceptance passed: 99 successful captures/100 attempts, 30 indexed across 3 cycles, replay clean; ongoing monitoring under V75.
   last_verified_commit: 876f258109002f88d14e5bdc82f6868f1fb467bb
   runner_commit: b0ac97a3afcf4d542db2124eb5eca67ef9b90deb
   runner_pid: 52099
   collector_pid: 52224
-  resume_instruction: Both executors restarted. Do not stop or start duplicates. Verify first complete 100-capture batch and 10-index batch vs pre-switch baselines 5821 captures and 1071 indexed documents; then report measured rate.
+  resume_instruction: Keep settings 100/10 unchanged; monitor under research task. First cycle rates 742.6 and 173.7 per hour, 21 tests passed. Evidence sionika-evidence-throughput-v75.json.
 sibur_v74_lot_reconciliation_20261116:
   checkpoint: .agent/checkpoints/TA-SIBUR-SIONIKA-SALES-MAP-20261115.yaml
   status: in_progress
   resume: V74 verified; keep 100/10 limits, monitor current executors, continue procurement outcomes.
+sibur_v75_evidence_review_20261116:
+  checkpoint: .agent/checkpoints/TA-SIBUR-SIONIKA-SALES-MAP-20261115.yaml
+  status: in_progress
+  resume: Continue exact outcomes and evidence validation; monitor unchanged 100/10.
