@@ -1989,3 +1989,7 @@ sibur_v76_pipeline_20261116:
   acceptance_evidence: pipeline-v76-acceptance.json
   acceptance_sha256: de947bd738b2c9693fac21a4f968904de9bd05112248acdae567b9be8babc3bf
   resume_instruction: Retain V76 settings; continue research; benchmark embedding performance separately without altering shared production config.
+sibur_v77_outcome_increment_20261116:
+  checkpoint: .agent/checkpoints/TA-SIBUR-SIONIKA-SALES-MAP-20261115.yaml
+  status: in_progress
+  resume: Continue exact outcomes and prior evidence verification; V76 accepted, keep settings and benchmark separately.

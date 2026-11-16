@@ -1973,4 +1973,17 @@ sionika_v75:
     commercial-action-register-v68.json: fee2c8c0c67d5a1c560d3e6c2bd12d702b88a7efce5572b1225c0f657fb260cc
     project-coverage-dashboard-v66.json: 7119a116a0c6b7bccb71bd41c59becf4202886a6e7e07821968aadff7713c0d2
     consolidated-project-report-v75.md: faad301b5938ee70394357652f004c87571140d819e3f4e7941e6759f0008d8c
-resume_instruction: "V75 verified. Keep 100/10 unchanged and monitor full cycles. ARC only, RDC only to repair ARC; PAC then noproxy, TLS enabled. V75 map, V68 actions, V49 queue, V66 coverage/report. Screen unseen SHA including v75-evidence-review; continue exact awards, primary contracts, evidence validation. No duplicate process or ungated DB mutation. Nov17 report."
+sionika_v77:
+  status: in_progress
+  completed_stage: "V76 live acceptance passed, 25 tests. Seven unseen SHA read, no outcome hits. No global model or config change. Old external evidence not revalidated."
+  project_cards: 100
+  priority_union: 8288
+  last_verified_commit: 95b2b9e0
+  artifacts:
+    sionika-pipeline-outcome-v77.json: b3a3c373aa838b3c2b6ff9cbdcf78bd2c198b03409f70703f8f141e661536c40
+    consolidated-project-map-v77.json: b45b3f759f869f4bdc19a8c56dee145a4576897d0b2d9edbe8b9b554efe6c424
+    commercial-outcome-queue-v50.json: dd8ef88fc671be15b8f0de333e14009ea26cc9b471c22beca503df67a87076af
+    commercial-action-register-v69.json: 3be55d87bf63690e81294ac70c812a476107bc5ab9fa7506806cc2d5ad8e4703
+    project-coverage-dashboard-v67.json: 6f91a20b2aec7da29afca94abd02e06f868d15ec2ea6ad30472fbf6dbf3ce146
+    consolidated-project-report-v77.md: e8b4aa1dc5328e47d1e42bb1ae4bbe120330858f1b5809c0cbe5831f60110a37
+resume_instruction: "V77 verified. Keep V76 bounded spool 100x3 and index 10/200. ARC only, RDC solely repair ARC, PAC then noproxy TLS enabled. Continue exact procurement outcomes and evidence validation. V77 map, V69 actions, V50 queue, V67 coverage. Screen unseen SHA including v77-outcome-increment. Benchmark shared embedding server separately before config changes. No duplicate executor or ungated writes."
