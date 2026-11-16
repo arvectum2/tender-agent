@@ -2085,3 +2085,15 @@ sibur_v82_exact_reuse_20261116:
   resume_instruction: ARC only. Do not restart Data Platform or touch active DB with test writes. Verify V81 singleton acceptance if pending; model identity gate and explicit maintenance/restart acceptance before activation. No production rollout without separate acceptance. Recovered late 94-chunk commit with exact full collection evidence; monitor resumed serial ingestion and V81.
   integration_evidence: pipeline-v82-isolated-integration.json
   integration_sha256: 6780f657fc7aac2ed7aafbd1f2f2b4c3fc173ebf0002f5c6a69bf0377420b632
+sibur_v83_refresh_review_20261116:
+  task_id: TA-SIBUR-REFRESH-V83
+  status: in_progress
+  goal: Resume automatic queue refresh after structurally unsupported but hash-valid OOXML; preserve integrity failures as blocking.
+  definition_of_done:
+    - Reconcile V81 singleton receipts and close acceptance.
+    - Separate unsupported container structure from source integrity errors; retain review identity.
+    - Persist bounded review-only refresh progress and exclude structural reviews on future selection.
+    - Test real corpus refresh and safely restart reconciled executor.
+  current: Collector finished 10156 successful of 10188 attempts; index 1494 docs and 30071 embeddings. Refresh blocked before mutation on OOXML validation.
+  last_verified_commit: 107e2250
+  resume_instruction: ARC only; no duplicate executor or ungated database writes. Production DP restart remains separately gated.
