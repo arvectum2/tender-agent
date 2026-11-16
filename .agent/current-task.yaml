@@ -2051,3 +2051,14 @@ sibur_v80_full_preflight_20261116:
   resume_instruction: ARC only; no duplicate executor, no shared service change. Review oversized documents separately; full preflight accepted. Retain original preview receipts and full receipt hashes; no automatic cap increase. Continue actual outcomes research after acceptance.
   acceptance_file: pipeline-v80-acceptance.json
   acceptance_sha256: 9d03632d3f6f2f5bef948628e215579a7b337ceda1d83a270d1224e10952a838
+sibur_v81_heavy_singleton_20261116:
+  task_id: TA-SIBUR-HEAVY-V81
+  status: in_progress
+  goal: Recover moderate oversized documents through bounded singleton fallback without expanding normal batch budget.
+  definition_of_done:
+    - Only after normal index candidates drain, select one eligible 101-120 chunk document (priority first).
+    - No truncated or unsupported inputs, unchanged 180s request timeout, gate, lock, backup, replay.
+    - Test and verify first actual singleton completion; retain larger items as review.
+  current: 61 heavy documents in bridge, 15 in 101-120 band; 4 P0.
+  last_verified_commit: 36b36f87
+  resume_instruction: ARC only; no duplicate executor; if timeout, fail closed and reconcile exact server identities before retry.
