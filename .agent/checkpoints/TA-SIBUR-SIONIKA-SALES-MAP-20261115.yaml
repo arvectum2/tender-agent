@@ -1908,4 +1908,17 @@ sionika_v69:
     commercial-action-register-v63.json: 0131a7e012bac5e7d839d904e7bb233445b216cad421bece4240b775977a0fa5
     project-coverage-dashboard-v61.json: dfc05dc39c963335ba43f512b4a2ad5329d988e3e6f4895909071effbb674ccd
     consolidated-project-report-v69.md: 61e1e1b736520d12cc754a6efef5fb84b4b3fcfa92d413ba1b80fc1e1e585e8e
-resume_instruction: "V69 verified. ARC only; RDC exclusively to restore unavailable ARC, never for routine work. Continue exact corporate outcomes and service opportunities; do not count commissioned PГУ or historic references as new orders. V69 map, V63 actions, V44 queue, V61 coverage/report. Screen unseen SHA, check natural refresh, no duplicate process or ungated DB mutation. Nov17 report."
+sionika_v70:
+  status: in_progress
+  completed_stage: "ARC only. PAC normal first, per-request noproxy retry on site failure, TLS stays enabled. AGENTS.md rule committed. Actual returned ASU Engineering/GEM/SO sources revalidate earlier references, all ten external budget labels rechecked. Two historical neodymium IDs outside period, 2 originals and 2 nested generic forms checked, no signed award. No DB mutation."
+  project_cards: 100
+  priority_union: 8288
+  last_verified_commit: 6e15ecc4
+  artifacts:
+    sionika-public-reference-closure-v70.json: 90d6ae827177c084f7de5d72bc45a8b6919ab9987000faf8e15b2cbfaf6546f7
+    consolidated-project-map-v70.json: fa8dc41bb940b1aa92f612341d5b874b4b9e979e3a21117ff64d804a340bc6d9
+    commercial-outcome-queue-v45.json: f0c3d845b6684f43d5ea545059e3c8191d1090e31361665fe4338231ed661100
+    commercial-action-register-v64.json: f868c713da9561c4b3a56d680d1eef90b98e9c5bb7a1c966cf4b5db9e5afffaf
+    project-coverage-dashboard-v62.json: 922913156b47aa40e342e84f42e8c1eb9b1da818697861228565521ba97a6dd4
+    consolidated-project-report-v70.md: 34722a7fdbc500b3659cad423b81ddce496d4d43763c2aa530477dd924e56fba
+resume_instruction: "V70 verified. ARC only, RDC only to restore ARC. On public website failure retry same URL with noproxy, keep TLS and PAC settings unchanged. Continue exact procurement outcomes and service opportunities; historical neodymium context not counted. V70 map, V64 actions, V45 queue, V62 coverage/report. Check natural auto refresh and unseen SHA. No duplicate runner or ungated DB mutation. Nov17 report."

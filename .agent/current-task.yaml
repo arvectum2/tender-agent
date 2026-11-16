@@ -1931,3 +1931,9 @@ sibur_v69_arc_and_kos_pgu_20261116:
   status: in_progress
   remote_access_policy: ARC only; RDC solely to restore unavailable ARC.
   resume: V69 verified; continue exact procurement outcomes and operation/service packages.
+sibur_v70_pac_fallback_20261116:
+  checkpoint: .agent/checkpoints/TA-SIBUR-SIONIKA-SALES-MAP-20261115.yaml
+  status: in_progress
+  remote_access_policy: ARC only; RDC solely to restore unavailable ARC.
+  public_fetch_policy: Normal PAC route first; on failure retry same public URL via noproxy; TLS verification remains enabled.
+  resume: V70 verified; continue exact procurement outcomes; historical context separate.
