@@ -1825,3 +1825,8 @@ sibur_v46_source_revalidation_20261116:
   checkpoint: .agent/checkpoints/TA-SIBUR-SIONIKA-SALES-MAP-20261115.yaml
   status: in_progress
   resume: V46 verified; reconcile partial index failure safely; continue exact outcomes and evidence.
+
+sibur_v47_index_recovery_20261116:
+  checkpoint: .agent/checkpoints/TA-SIBUR-SIONIKA-SALES-MAP-20261115.yaml
+  status: in_progress
+  resume: V47 recovered, next batch committed successfully; monitor existing runner and continue primary evidence.

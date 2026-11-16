@@ -1544,8 +1544,18 @@ index_late_commit_recovery_20261116_0609:
   reason: Late DP commit after 180s request timeout; 20 chunks in pre-extract, 161 in committed index. Exact original
     and all persisted embedding identities verified. Preserve prior proof hashes. TA sync pending. Do not increase
     chunk cap or timeout blindly.
-resume_instruction: 'V46 verified. First reconcile blocked indexing batch read-only and resume existing runner only
-  after gate; continue exact outcomes, active leads and new originals. V46 map, V40 actions, V21 queue, V33 coverage.
-  Nov17 report. No DB mutation without gate, no duplicate workers. 249 budget leads; uninspected historical external
-  claims provisional. Index late commit reconciled: 774 originals/16129 embeddings; check existing PID87788 progress,
-  do not repeat ingestion or reset unexplained mismatches. Gemma paused.'
+
+sionika_v47:
+  status: in_progress
+  completed_stage: "Index late commit recovered; next batch actually indexed 3 documents and 59 chunks. Seven tests passed. Four captured court HTML documents confirm three cases; source provenance corrected and six external-only budget markers provisional."
+  project_cards: 71
+  priority_union: 8244
+  last_verified_commit: 85d24951
+  artifacts:
+    sionika-recovery-provenance-v47.json: b7b74b9a93cb1d29f2ad4add9e594395517ef321e6acb1851b096316aefadae1
+    consolidated-project-map-v47.json: 1f9b2668abae7a849bc23ceedbf2357103520b741f2dd82037180cc78304b06e
+    commercial-outcome-queue-v22.json: 6f82a8c21bb7c0cbc136ba214f552e1a29fdce361e0ed6857176e415e478a902
+    commercial-action-register-v41.json: 462df1428e49d253f4ca2bc55264169162b44d81691ccc923680acec1d02d0d7
+    project-coverage-dashboard-v35.json: 44a4dc4e315307e63392b95a00d505cef53beadeb570d6c2a107ed4c0cad68f0
+    consolidated-project-report-v47.md: c7a4948eb1312b6f99f4272088cbd5dfbecc1624ec59c781b4f1bcff4acdbb48
+resume_instruction: "V47 verified. Check existing PID87788 and TA sync, do not duplicate or replay uncertain commits. V47 map, V41 actions, V22 queue, V35 coverage. Continue exact awards and original documents; 243 literal budgets, six provisional external leads. V46 external-only assertions require actual source retrieval; three court cases independently proven by saved HTML. Nov17 report. No DB mutation without gate."
