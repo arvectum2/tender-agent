@@ -2118,9 +2118,7 @@ sibur_v86_archive_expansion:
     - Verify pilot hashes, then implement safe bounded archive inspection and gated linkage before scaled capture.
     - Track unsupported or unavailable files separately; never claim entire market coverage from public source inventory.
   completed: Frozen 18544 URLs; 10614 have DB capture receipts; 7930 remain without receipts including 5272 archives and 1283 priority archive URLs. Gap manifest saved.
-  current: Pilot completed 3/3 archives (two 7z and one ZIP), 1866128 bytes, SHA-256 readback verified; independent immutable receipts at runtime/sibur-archive-expansion-v86. Safe inspection passed on 3 archives, 26 unique hash-verified members, 3 focused tests passed. Gated original linkage still pending. Existing indexer remains unchanged.
-  last_verified_commit: d63c02d5
+  current: Pilot completed 3/3 archives (two 7z and one ZIP), 1866128 bytes, SHA-256 readback verified; independent immutable receipts at runtime/sibur-archive-expansion-v86. Safe inspection passed on 3 archives, 26 unique hash-verified members, 3 focused tests passed. Reused established collector with opt-in archive scope; 16 targeted tests passed. Gated pilot linkage required before bulk acquisition. Existing indexer remains unchanged.
   evidence_sha256: ed7265020c235c7f384eaf6f60df70a8760135e1dd31b15737b92382d10d9ce9
-  blocker: ARC rejected combined archive-runner creation command with HTTP 400 bad_command; verified no runner file or state was created. Pilot originals and members intact. No DB write or mass capture attempted through an alternate path.
-  last_verified_commit: 9faf4425
-  resume_instruction: ARC only; retain PID 49003, no duplicate executor or ungated DB writes. V86 pilot and member inspection complete, 26 unique members verified. Resolve ARC command acceptance and implement bounded capture/linkage with fresh MI gate, TA backup, shared mutation lock and idempotent replay. Preserve separate member provenance and avoid synthetic public URLs. Do not repeat pilot downloads.
+  last_verified_commit: 5ca7645f
+  resume_instruction: ARC only; retain PID 49003, no duplicate executor or ungated DB writes. V86 pilot and member inspection complete, 26 unique members verified. Launch existing collector with --compressed-archives, verify gated pilot linkage and first bounded acquisition batch; preserve shared mutation lock and idempotent replay. Preserve separate member provenance and avoid synthetic public URLs. Do not repeat pilot downloads.
