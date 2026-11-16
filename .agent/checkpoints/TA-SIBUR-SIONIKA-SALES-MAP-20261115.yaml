@@ -2000,3 +2000,16 @@ sionika_v81:
     project-coverage-dashboard-v68.json: 1f9e2951e2cd6f2deaec501c3ad853858e00d06e96e1c91fda1983864544d6e3
     consolidated-project-report-v81.md: 348bc3b0953e47effdbbe14ea57ad4154446a0b0301eeb28b0bcba1e378d14c9
 resume_instruction: "V81 map, V70 actions, V51 queue, V68 coverage/report. Keep ARC only, RDC solely repair ARC; PAC then noproxy TLS enabled. Screen unseen SHA including v81-outcome-increment. Verify first heavy singleton exact canonical receipt, DP counts, gated link replay. Do not increase timeout or caps blindly. If blocked, reconcile before restart. Continue actual outcomes research and evidence verification. No duplicate executors or ungated writes."
+
+sionika_v84:
+  status: in_progress
+  completed_stage: "V83 fixed and live accepted; coverage V69; 80 unseen priority originals screened, 79 readable and 1 no text, 269 linked procedure IDs, zero literal outcome hits; no new verified award. New court search revalidates previously counted A50-24548/2025, not incremental. Continue beyond literal screening; no unsupported market totals."
+  project_cards: 100
+  priority_union: 8288
+  last_verified_commit: a2255a00
+  artifacts:
+    project-coverage-dashboard-v69.json: 81f28fd28ee6b347fb777dfd2fafe5860f7272b7f3248cbf4c9f16628754b431
+    v84-outcome-increment/manifest.json: 4f31c77a5a7107ad4ff8cf5ca1dccbbb1665a501d441d72f1a63751ed9ac93bc
+    v84-outcome-increment/results.json: 3a1d0d18aa6a289c6b07e5cc6cef6bb0a23b6ec04938f03280efb057c0f62ccc
+    sionika-progress-v84.json: 55bf3ce251a7ea067810aec3d69992fc669e91c88d0ca6e38e94e39d33afe588
+  resume_instruction: "Keep existing executor PID 49003, no duplicates, verify updated live counters and coverage; continue unseen SHA and exact externally sourced outcomes, retain no-text and structural review items separately."
