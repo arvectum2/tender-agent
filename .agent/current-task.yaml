@@ -2118,7 +2118,7 @@ sibur_v86_archive_expansion:
     - Verify pilot hashes, then implement safe bounded archive inspection and gated linkage before scaled capture.
     - Track unsupported or unavailable files separately; never claim entire market coverage from public source inventory.
   completed: Frozen 18544 URLs; 10614 have DB capture receipts; 7930 remain without receipts including 5272 archives and 1283 priority archive URLs. Gap manifest saved.
-  current: Bounded capture-only pilot; do not modify active indexer.
+  current: Pilot completed 3/3 archives (two 7z and one ZIP), 1866128 bytes, SHA-256 readback verified; independent immutable receipts at runtime/sibur-archive-expansion-v86. Safe container inspection and gated linkage still pending. Existing indexer remains unchanged.
   last_verified_commit: d63c02d5
   evidence_sha256: ed7265020c235c7f384eaf6f60df70a8760135e1dd31b15737b92382d10d9ce9
-  resume_instruction: ARC only; retain PID 49003, no duplicate executor or ungated DB writes. Continue V86 archive pilot and validate compressed container signatures, immutable originals and source references before safe extraction/linkage.
+  resume_instruction: ARC only; retain PID 49003, no duplicate executor or ungated DB writes. V86 pilot 3/3 complete. Next implement bounded archive metadata inspection and safe extraction with member provenance; verify tests and gate linkage before extending capture. Do not repeat pilot downloads.
