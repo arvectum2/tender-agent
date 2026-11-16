@@ -1748,4 +1748,17 @@ sionika_v59:
     commercial-action-register-v53.json: d5942954bbfcdc7c2d35b69d46c64678f6c21060087416b4c2ac242a0cfddfd5
     project-coverage-dashboard-v48.json: 0f8bd3d1bc7ed040db49b2d20db8ffd44b4e4c6de892acdb3595dc0053ab6c54
     consolidated-project-report-v59.md: e469218b48d1d4c3e902bbde3dd80fdb3a077a3ea3f1c20ec6b1561aec734b5c
-resume_instruction: "V59 verified. Continue exact awards/contracts, screen only unseen SHA against V41/V52/V58/V59. Seek Nyagan 8000061 updated electrical packages and counterparties, do not treat related 2024 budget versions or survey estimates as awards. V59 map, V53 actions, V34 queue, V48 coverage/report. 95 cards, 8280 project-context priority IDs (two Oct2024 context-only), 258 budget flags. Check current runner state before action, no duplicate process or ungated DB mutation. Nov17 report."
+sionika_v60:
+  status: in_progress
+  completed_stage: "V60: 8 originals and 4 nested TOR verified, 12 unseen SHA screened readable no outcome hits, 3 new cards, 6 new priority/context IDs, 2 existing mapped, 1 shorthand budget independently confirmed in mirror. Existing NGP cable 10kV vs new Nyagan terminal separated. No exact awards."
+  project_cards: 98
+  priority_union: 8286
+  last_verified_commit: a9cc6dd2
+  artifacts:
+    sionika-nyagan-integration-v60.json: f379d7f7facceec844c28fba64ca9bbd2d8c9cd66b840ba5aab2e176fd72e5aa
+    consolidated-project-map-v60.json: 5a2711711fd4d87111b662ff1b94f98aff714d13c69705d51c11dd9ef51f8095
+    commercial-outcome-queue-v35.json: f58261f976298cb7ddc21dbae1ba3e1b1b5753223d6bd1c68b73802feb3ac3fd
+    commercial-action-register-v54.json: 72d79b94c8cb162e441f28b70e4090d801c1fa38deb90b8b627af2aef1e2d50f
+    project-coverage-dashboard-v49.json: e3c1b9a5d4eab899da3472b92b63c5eb39f1d5edf0560fe00b6ab6513f7fcd6e
+    consolidated-project-report-v60.md: cf3bb6a6c1afc8253c31dffaf9eec17f9cc7619f4e8b8afae9b10f65e964e13e
+resume_instruction: "V60 verified. Continue exact signed contracts and awards, screen only unseen SHA against V41/V52/V58/V59/V60. Inspect remaining three GPP cable archives under 2099583/1 or prioritize other site contractor chain evidence; distinguish terminal from existing operation. V60 map, V54 actions, V35 queue, V49 coverage and V60 report. 98 cards, 8286 IDs, 259 budgets incl shorthand. Check runner state, no duplicate process or ungated DB mutation. Nov17 report."

@@ -1886,3 +1886,7 @@ sibur_v59_nyagan_package_history_20261116:
   checkpoint: .agent/checkpoints/TA-SIBUR-SIONIKA-SALES-MAP-20261115.yaml
   status: in_progress
   resume: V59 verified; continue exact outcomes and updated electrical packages, no duplicate SHA screening.
+sibur_v60_nyagan_integration_20261116:
+  checkpoint: .agent/checkpoints/TA-SIBUR-SIONIKA-SALES-MAP-20261115.yaml
+  status: in_progress
+  resume: V60 verified; continue exact awards and remaining nested cable packages without duplicate SHA screening.
