@@ -97,6 +97,20 @@ def test_member_index_plan_source_chain(tmp_path):
     result=build(base,source,db,{},10);assert result['counts']['new_preflight']==1 and result['ready'][0]['chains'][0]['root_sha256']==ah
     idx={h:{'canonical_uri':'content-sha256://'+h,'collection_id':'tender-agent:sibur-public-research','extraction_status':'extracted','chunks':1,'embeddings':1}}
     assert build(base,source,db,idx,10)['counts']['reuse']==1
+    from scripts.research.prepare_sibur_member_index import has_new_lineage
+    chain=result['ready'][0]['chains'][0]
+    link={'root_sha256':ah,'url':u,'reference':ref,'members':chain['members']}
+    registry={h:{'sha256':h,'dp_index':idx[h],'links':[link]}}
+    assert build(base,source,db,idx,10,registry=registry)['counts']['verified_batch']==0
+    ref2={**ref,'external_id':'B'};rc['references'].append(ref2)
+    (source/(hashlib.sha256(u.encode()).hexdigest()+'.json')).write_text(json.dumps(rc))
+    # Uncommitted references never trigger refresh.
+    assert build(base,source,db,idx,10,registry=registry)['counts']['verified_batch']==0
+    db.append({'external_id':'B','sha256':ah,'raw_meta':{'capture_receipts':[{k:rc[k] for k in ('url','bytes','mime','file')}|{'reference':ref2}]}})
+    refreshed=build(base,source,db,idx,10,registry=registry)
+    assert refreshed['counts']['registered_lineage_refresh_candidates']==1 and refreshed['counts']['reuse']==1
+    registry[h]['links'].append({**link,'reference':ref2})
+    assert build(base,source,db,idx,10,registry=registry)['counts']['verified_batch']==0
     archive.write_bytes(b'bad')
     with pytest.raises(ValueError,match='root archive integrity'):build(base,source,db,idx,10)
 

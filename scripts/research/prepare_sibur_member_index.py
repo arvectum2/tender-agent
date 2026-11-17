@@ -10,7 +10,15 @@ from scripts.research.sibur_archive_expansion import sha
 LEVELS=('committed-members','nested-members','deep-members')
 FORMATS={'.docx','.xlsx','.pptx','.pdf'}
 
-def build(base,source,db,index,limit,exclude=frozenset(),pending=frozenset()):
+def has_new_lineage(group,roots,registered):
+    """Compare current committed root references, retaining the full member path."""
+    def key(link):return json.dumps(link,sort_keys=True,ensure_ascii=False,separators=(',',':'))
+    old={key(x) for x in registered['links']}
+    return any(key({'root_sha256':c['root_sha256'],'url':rc['url'],'reference':ref,'members':c['members']}) not in old
+               for c in group['chains'] for rc in roots[c['root_sha256']]['receipts'] for ref in rc['references'])
+
+
+def build(base,source,db,index,limit,exclude=frozenset(),pending=frozenset(),registry=None):
     if not 1<=limit<=500:raise ValueError('bounded verification batch')
     roots=eligible(source,db);groups={};previous={};current={};used=set();reviews=collections.Counter()
     for level,folder in enumerate(LEVELS):
@@ -45,7 +53,16 @@ def build(base,source,db,index,limit,exclude=frozenset(),pending=frozenset()):
         elif Path(g['file']).suffix in FORMATS:supported.append(g)
         else:reviews['format_review']+=1
     # Prefer exact reuse, then small originals; never write to DP here.
-    chosen=sorted((g for g in supported if g['sha256'] not in exclude),key=lambda g:(g['sha256'] not in index,g['sha256'] not in pending,g['bytes'],g['sha256']))[:limit]
+    registry=registry or {};candidates=[];refresh_count=0
+    for g in supported:
+        h=g['sha256']
+        if h in exclude:continue
+        if h in registry:
+            if h not in index or registry[h]['dp_index']!=index[h]:raise ValueError('registered index receipt mismatch')
+            if not has_new_lineage(g,roots,registry[h]):continue
+            refresh_count+=1
+        candidates.append(g)
+    chosen=sorted(candidates,key=lambda g:(g['sha256'] not in index,g['sha256'] not in pending,g['bytes'],g['sha256']))[:limit]
     for g in chosen:
         h=g['sha256'];p=base/g['folder']/g['file']
         try:raw=verified_bytes(p,h)
@@ -60,7 +77,7 @@ def build(base,source,db,index,limit,exclude=frozenset(),pending=frozenset()):
         dp=index.get(h)
         if dp is not None and (dp.get('canonical_uri')!='content-sha256://'+h or dp.get('collection_id')!=COLLECTION or dp.get('extraction_status')!='extracted' or not isinstance(dp.get('chunks'),int) or not dp['chunks'] or dp['chunks']!=dp.get('embeddings')):raise ValueError('existing index receipt mismatch')
         ready.append({**g,'action':'reuse_verified_receipt' if dp else 'extract_preflight','dp_receipt':dp})
-    return {'schema':'sibur_member_index_plan_v1','status':'prepared_read_only','root_sources':{h:roots[h] for h in sorted(used)},'ready':ready,'review':review,'counts':{'unique_members':len(groups),'supported_candidates':len(supported),'eligible_after_exclusion':sum(g['sha256'] not in exclude for g in supported),'existing_index_overlap':sum(g['sha256'] in index for g in supported),'verified_batch':len(ready),'reuse':sum(g['action']=='reuse_verified_receipt' for g in ready),'new_preflight':sum(g['action']=='extract_preflight' for g in ready),'batch_review':len(review),'other_reviews':dict(reviews)}}
+    return {'schema':'sibur_member_index_plan_v1','status':'prepared_read_only','root_sources':{h:roots[h] for h in sorted(used)},'ready':ready,'review':review,'counts':{'unique_members':len(groups),'supported_candidates':len(supported),'eligible_after_exclusion':len(candidates),'registered_lineage_refresh_candidates':refresh_count,'existing_index_overlap':sum(g['sha256'] in index for g in supported),'verified_batch':len(ready),'reuse':sum(g['action']=='reuse_verified_receipt' for g in ready),'new_preflight':sum(g['action']=='extract_preflight' for g in ready),'batch_review':len(review),'other_reviews':dict(reviews)}}
 
 def main():
     p=argparse.ArgumentParser();p.add_argument('--root',type=Path,required=True);p.add_argument('--output',type=Path,required=True);p.add_argument('--limit',type=int,default=200);a=p.parse_args();os.umask(0o077);root=a.root;docs=root/'documents';idx={}
