@@ -24,8 +24,25 @@ def classify(receipts,index):
         else:pending.add(h)
     return pending,review
 
+def collector_waiting(root):
+    """Yield the shared lock via the executor's existing idle branch.
+
+    The collector must be explicitly waiting on a nonempty unsynced spool.
+    Merely downloading documents is not a reason to throttle indexing.
+    """
+    path=root/'sibur-archive-discovery/categories/documents/state.json'
+    if not path.exists():return False
+    state=json.loads(path.read_text())
+    return (state.get('status')=='running' and state.get('step')=='wait shared mutation lock'
+            and type(state.get('pending_batches')) is int and state['pending_batches']>0
+            and bool(state.get('pending_sha')) and state['pending_sha']!=state.get('sync_sha'))
+
+
 def main():
     p=argparse.ArgumentParser();p.add_argument('--root',required=True,type=Path);p.add_argument('--limit',type=int,default=10);a=p.parse_args();os.umask(0o077);root=a.root;docs=root/'documents';base=root/'sibur-archive-expansion-v86';folder=root/'sibur-sales-map-20261115';reg=base/'member-index-registry-v1.json';ledger=base/'member-index-queue-reviews-v1.json'
+    if collector_waiting(root):
+        print(json.dumps({'file':None,'digest':None,'new_review':0,'deferred':'collector_waiting_for_shared_mutation_lock'}),flush=True)
+        return
     idx=local_index(docs);registry=json.loads(reg.read_text())['rows'] if reg.exists() else {};old=json.loads(ledger.read_text())['rows'] if ledger.exists() else {};pending,dp_review=classify(load_extraction_receipts(docs),idx)
     # Structural reviews durable. DP-derived reviews recomputed from current receipts.
     known_review={h:r for h,r in old.items() if h not in idx};exclude=set(registry)|set(known_review)|set(dp_review)

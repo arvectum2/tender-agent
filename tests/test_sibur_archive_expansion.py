@@ -124,3 +124,17 @@ def test_queue_classifies_only_terminal_preflight_reviews():
     def r(n,text='',status='extracted',cap=2000000):return {'extraction_max_chars':cap,'result':{'chunks':[{}]*n,'text':text,'extraction_status':status}}
     pending,review=classify({'ok':r(2),'heavy':r(121),'empty':r(0),'oldcap':r(2,'a'*200000,cap=200000),'already':r(0),'review':r(1,status='review')},{'already':{}})
     assert pending=={'ok'} and set(review)=={'heavy','empty','review'}
+
+
+def test_member_queue_yields_only_for_unsynced_waiting_collector(tmp_path,monkeypatch,capsys):
+    import json,sys
+    from scripts.research import prepare_sibur_member_queue as m
+    d=tmp_path/'sibur-archive-discovery/categories/documents';d.mkdir(parents=True);p=d/'state.json'
+    assert not m.collector_waiting(tmp_path)
+    state={'status':'running','step':'wait shared mutation lock','pending_batches':3,'pending_sha':'new','sync_sha':'old'}
+    p.write_text(json.dumps(state));assert m.collector_waiting(tmp_path)
+    monkeypatch.setattr(m,'local_index',lambda _:pytest.fail('must yield before index planning'))
+    monkeypatch.setattr(sys,'argv',['planner','--root',str(tmp_path)])
+    m.main();result=json.loads(capsys.readouterr().out);assert result['file'] is None and result['new_review']==0 and result['deferred']=='collector_waiting_for_shared_mutation_lock'
+    for patch in ({'step':'acquire archive documents'},{'pending_batches':0},{'sync_sha':'new'},{'status':'finished'}):
+        p.write_text(json.dumps({**state,**patch}));assert not m.collector_waiting(tmp_path)
