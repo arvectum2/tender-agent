@@ -109,6 +109,9 @@ def test_member_index_plan_source_chain(tmp_path):
     db.append({'external_id':'B','sha256':ah,'raw_meta':{'capture_receipts':[{k:rc[k] for k in ('url','bytes','mime','file')}|{'reference':ref2}]}})
     refreshed=build(base,source,db,idx,10,registry=registry)
     assert refreshed['counts']['registered_lineage_refresh_candidates']==1 and refreshed['counts']['reuse']==1
+    ranked=build(base,source,db,idx,10,registry=registry,priorities={'B':{'p0':True,'project_ids':['AGHK']}})
+    assert ranked['ready'][0]['commercial_priority_rank']==0 and ranked['counts']['verified_priority_tiers']=={'0':1}
+    assert build(base,source,db,idx,10,registry=registry,priorities={'X':{'p0':True,'project_ids':['AGHK']}})['ready'][0]['commercial_priority_rank']==4
     registry[h]['links'].append({**link,'reference':ref2})
     assert build(base,source,db,idx,10,registry=registry)['counts']['verified_batch']==0
     archive.write_bytes(b'bad')
