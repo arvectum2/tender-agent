@@ -52,7 +52,7 @@ def report(v):
     lines+=['','## Портфель 2027 — не утвержденный план закупок']
     for x in v['pipeline_2027']['rows']:lines.append(f"- {x['priority']} | {x['unit']} | {x['project_name']}: {x['timing_evidence']}; {x['category']}; {x['next_action']}")
     lines+=['','## Карта предприятий, филиалов и проектных потребностей']
-    kinds=['official_industrial_or_infrastructure_entity','production_branch','corporate_service_or_function','plan_or_organizer_pending_legal_resolution','nonindustrial_subsidiary','geographic_or_cross_site_label_not_legal_entity'];labels=['Промышленные и инфраструктурные предприятия','Производственные филиалы','Корпоративные функции','Организаторы с неразрешенной юридической атрибуцией','Непрофильная дочерняя организация','Территориальные и межплощадочные обозначения']
+    kinds=['official_industrial_or_infrastructure_entity','production_branch','corporate_service_or_function','plan_or_organizer_pending_legal_resolution','nonindustrial_subsidiary','documented_legal_procurement_entity_perimeter_unverified','geographic_or_cross_site_label_not_legal_entity'];labels=['Промышленные и инфраструктурные предприятия','Производственные филиалы','Корпоративные функции','Организаторы с неразрешенной юридической атрибуцией','Непрофильная дочерняя организация','Документированные юридические покупатели вне подтвержденного периметра владения','Территориальные и межплощадочные обозначения']
     for kind,label in zip(kinds,labels):
         lines+=['',f'### {label}']
         for u in sorted((x for x in v['units'] if x['kind']==kind),key=lambda x:(-sum(p['priority']=='P0' for p in groups[x['site_label']]),x['site_label'])):
