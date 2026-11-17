@@ -11,12 +11,18 @@ from scripts.research.refresh_sibur_archive_index import approved_queue
 from scripts.research.capture_sibur_archive import atomic
 
 EMAIL=re.compile(r'[a-z0-9._%+\-]+@(?:[a-z0-9\-]+\.)*sibur\.ru',re.I)
+# Separate organizer-bound corporate domains corroborated by public notices.
+ORGANIZER_DOMAINS={'амурский гхк':'amur-gcc.ru','новые ресурсы':'newresources.ru'}
 LANDLINE=re.compile(r'\+7\s*\([348]\d{2}\)\s*\d[\d\- ]{5,12}(?:\s*доб\.\s*\d{1,8})?')
 NAME=re.compile(r'[А-ЯЁA-Z][А-ЯЁа-яёA-Za-z\-]+(?:\s+[А-ЯЁA-Z][А-ЯЁа-яёA-Za-z\-]+){1,3}')
 
 def contacts(cells):
     name,phone,email=cells[8:11]
-    if not NAME.fullmatch(name) or not EMAIL.fullmatch(email):return None
+    organizer=re.sub(r'[^а-яёa-z0-9 ]','',cells[6].casefold())
+    organizer=' '.join(organizer.split()).removeprefix('ооо ')
+    domain=ORGANIZER_DOMAINS.get(organizer)
+    extra_ok=bool(domain and re.fullmatch(r'[a-z0-9._%+\-]+@'+re.escape(domain),email,re.I))
+    if not NAME.fullmatch(name) or not (EMAIL.fullmatch(email) or extra_ok):return None
     return {'name_as_published':name,'email':email.lower(),'phone':phone if LANDLINE.fullmatch(phone) else None}
 
 def receipt_rows(path,receipt,priority):
