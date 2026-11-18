@@ -44,7 +44,7 @@ def main():
     if collector_waiting(root):
         print(json.dumps({'file':None,'digest':None,'new_review':0,'deferred':'collector_waiting_for_shared_mutation_lock'}),flush=True)
         return
-    idx=local_index(docs);registry=json.loads(reg.read_text())['rows'] if reg.exists() else {};old=json.loads(ledger.read_text())['rows'] if ledger.exists() else {};pending,dp_review=classify(load_extraction_receipts(docs),idx)
+    idx=local_index(docs);registry=json.loads(reg.read_text())['rows'] if reg.exists() else {};old=json.loads(ledger.read_text())['rows'] if ledger.exists() else {};pending,dp_review=classify(load_extraction_receipts(docs,queue_indexed=idx),idx)
     # Structural reviews durable. DP-derived reviews recomputed from current receipts.
     known_review={h:r for h,r in old.items() if h not in idx};exclude=set(known_review)|set(dp_review)
     priority_file,priority_sha=approved_queue(Path(__file__).resolve().parents[2]/'.agent/checkpoints/TA-SIBUR-SIONIKA-SALES-MAP-20261115.yaml',folder)

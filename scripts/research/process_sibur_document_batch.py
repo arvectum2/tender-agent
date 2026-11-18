@@ -7,6 +7,7 @@ import io
 import json
 import mimetypes
 import os
+import re
 import subprocess
 import zipfile
 from concurrent.futures import ThreadPoolExecutor
@@ -116,7 +117,19 @@ def verified_bytes(file, sha):
     return raw
 
 
-def load_extraction_receipts(directory):
+def load_extraction_receipts(directory, *, queue_indexed=None, queue_candidates=None):
+    """Full audit by default; queue mode reads only relevant unindexed sources.
+
+    The caller supplies the independently verified index identities. Only
+    strict SHA-named files are skipped without opening. Historical aliases
+    are always decoded; relevant duplicates and full receipts retain the
+    full validation path. Original/index evidence is never modified.
+    """
+    if queue_candidates is not None and queue_indexed is None:
+        raise ValueError("queue filtering requires index identities")
+    def wanted(h):
+        return (queue_indexed is None or (h not in queue_indexed and
+                (queue_candidates is None or h in queue_candidates)))
     receipts = {}
     canonical = set()
     def content_identity(v):
@@ -128,8 +141,15 @@ def load_extraction_receipts(directory):
             "metadata": {k: val for k, val in result.get("metadata", {}).items() if k != "file_name"},
         }}
     for f in sorted(directory.glob("*.dp-result.json")):
+        match = re.fullmatch(r"([0-9a-f]{64})\.(?:docx|xlsx|pptx|pdf)\.dp-result\.json", f.name)
+        if match and not wanted(match[1]):
+            continue
         v = json.loads(f.read_text())
         sha = v["source_sha256"]
+        if match and match[1] != sha:
+            raise ValueError("canonical extraction receipt identity mismatch")
+        if not wanted(sha):
+            continue
         is_canonical = f.name.startswith(sha + ".")
         if sha in receipts:
             if content_identity(receipts[sha]) != content_identity(v):
@@ -140,8 +160,15 @@ def load_extraction_receipts(directory):
         if is_canonical:
             canonical.add(sha)
     for f in sorted(directory.glob("full-preflight-*.json")):
+        match = re.fullmatch(r"full-preflight-([0-9a-f]{64})\.json", f.name)
+        if match and not wanted(match[1]):
+            continue
         v = json.loads(f.read_text())
         sha = v["source_sha256"]
+        if f.name != "full-preflight-" + sha + ".json":
+            raise ValueError("full preflight identity mismatch")
+        if not wanted(sha):
+            continue
         if (f.name != "full-preflight-" + sha + ".json"
                 or sha not in receipts or v.get("extraction_max_chars") != INGEST_TEXT_CAP
                 or v["result"].get("canonical_uri") != "content-sha256://" + sha):
@@ -157,11 +184,12 @@ def capped_preview(receipt):
     return len(receipt["result"].get("text", "")) >= cap
 
 
-def select_batch(directory, rows, priority, mode, limit, max_chunks, total_chunk_budget=None, heavy_fallback_max=None, extraction_receipts=None):
-    receipts = load_extraction_receipts(directory) if extraction_receipts is None else extraction_receipts
-    extracted = {sha: v["result"] for sha, v in receipts.items()}
-    indexed = {json.loads(f.read_text())["source_sha256"]
-               for f in directory.glob("persistent-pilot-*.json")}
+def known_indexed_sources(directory, verified_index=None):
+    # Full runner/index audit remains independent; callers with a validated
+    # local index can reuse those exact identities rather than reread receipts.
+    indexed = (set(verified_index) if verified_index is not None else
+               {json.loads(f.read_text())["source_sha256"]
+                for f in directory.glob("persistent-pilot-*.json")})
     # A timed-out ingest may have committed server-side. A separate verified
     # read-only export receipt suppresses blind retries without claiming that
     # per-document embedding completion has been proven.
@@ -176,7 +204,15 @@ def select_batch(directory, rows, priority, mode, limit, max_chunks, total_chunk
         if hashlib.sha256(original_export.read_bytes()).hexdigest() != receipt["export_sha256"]:
             raise ValueError("recovered export receipt mismatch")
         indexed.add(receipt["source_sha256"])
-    indexed.update(load_reconciled(directory))
+    if verified_index is None:
+        indexed.update(load_reconciled(directory))
+    return indexed
+
+
+def select_batch(directory, rows, priority, mode, limit, max_chunks, total_chunk_budget=None, heavy_fallback_max=None, extraction_receipts=None, indexed_sources=None):
+    indexed = known_indexed_sources(directory) if indexed_sources is None else indexed_sources
+    receipts = load_extraction_receipts(directory) if extraction_receipts is None else extraction_receipts
+    extracted = {sha: v["result"] for sha, v in receipts.items()}
     if heavy_fallback_max is not None and (
         mode != "index" or type(heavy_fallback_max) is not int
         or total_chunk_budget is None or not max_chunks < heavy_fallback_max <= total_chunk_budget
