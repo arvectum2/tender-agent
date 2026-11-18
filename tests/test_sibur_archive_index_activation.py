@@ -118,3 +118,20 @@ def test_heavy_fallback_singleton_only_after_normal_drains(tmp_path):
     assert choose()==[]
     with pytest.raises(ValueError,match="fallback"):
         select_batch(tmp_path,rows,{"P"},"index",10,100,total_chunk_budget=200,heavy_fallback_max=201)
+
+
+def test_direct_queue_skips_durable_file_review_without_touching_bridge(tmp_path):
+    import json
+    from scripts.research.archive_index_batch import active_bridge_rows
+    src = tmp_path / "sibur-archive-expansion-v86"
+    src.mkdir()
+    ledger = src / "member-index-queue-reviews-v1.json"
+    a,b = "a"*64,"b"*64
+    rows = {a: {"sha256":a}, b:{"sha256":b}}
+    assert active_bridge_rows(tmp_path,rows) == rows
+    ledger.write_text(json.dumps({"schema":"sibur_member_queue_structural_reviews_v1","rows":{a:{"sha256":a,"reason":"auto_deferred_file_processing_failure"}}}))
+    assert active_bridge_rows(tmp_path,rows) == {b:rows[b]}
+    assert set(rows) == {a,b}
+    ledger.write_text(json.dumps({"schema":"sibur_member_queue_structural_reviews_v1","rows":{a:{"sha256":b}}}))
+    with pytest.raises(ValueError, match="identity mismatch"):
+        active_bridge_rows(tmp_path,rows)

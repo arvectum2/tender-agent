@@ -86,12 +86,26 @@ def execute_selected(dst, batch, mode, gate):
                 if any(r[1]=='review' for r in results):raise SystemExit(2)
 
 
+def active_bridge_rows(root, rows):
+    """Apply the existing SHA-bound review ledger to direct archive originals."""
+    path = root / "sibur-archive-expansion-v86/member-index-queue-reviews-v1.json"
+    if not path.exists():
+        return rows
+    ledger = read(path)
+    if ledger.get("schema") != "sibur_member_queue_structural_reviews_v1" or not isinstance(ledger.get("rows"), dict):
+        raise ValueError("review ledger schema mismatch")
+    for h, row in ledger["rows"].items():
+        if len(h) != 64 or any(c not in "0123456789abcdef" for c in h) or row.get("sha256") != h:
+            raise ValueError("review ledger identity mismatch")
+    return {h: row for h, row in rows.items() if h not in ledger["rows"]}
+
+
 def main():
     p=argparse.ArgumentParser();p.add_argument('--root',type=Path,required=True);p.add_argument('--digest',required=True);p.add_argument('--mode',choices=['extract','index']);p.add_argument('--gate',type=Path,required=True);p.add_argument('--limit',type=int,default=3);p.add_argument('--cap',type=int,default=100);a=p.parse_args();os.umask(0o077)
     require_prewrite(read(a.gate))
     if not 1<=a.limit<=ARCHIVE_INDEX_BATCH_MAX or not 1<=a.cap<=100:raise ValueError('batch bounds')
     os.environ['TA_BATCH_REQUEST_TIMEOUT']='180'
-    rows,priority=bridge_rows(a.root,a.digest);dst=a.root/'documents';batch=select_batch(dst,rows,priority,a.mode,a.limit,a.cap,total_chunk_budget=ARCHIVE_INDEX_CHUNK_BUDGET,heavy_fallback_max=ARCHIVE_HEAVY_SINGLETON_MAX if a.mode=="index" and a.cap==100 else None)
+    rows,priority=bridge_rows(a.root,a.digest);rows=active_bridge_rows(a.root,rows);dst=a.root/'documents';batch=select_batch(dst,rows,priority,a.mode,a.limit,a.cap,total_chunk_budget=ARCHIVE_INDEX_CHUNK_BUDGET,heavy_fallback_max=ARCHIVE_HEAVY_SINGLETON_MAX if a.mode=="index" and a.cap==100 else None)
     stage_selected(a.root,batch)
     print("staged_selected",len(batch),"of",len(rows),flush=True)
     if a.mode=="index":
