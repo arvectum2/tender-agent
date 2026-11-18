@@ -2,7 +2,7 @@
 import argparse,hashlib,json,os,shutil,subprocess
 from pathlib import Path
 from scripts.research.link_sibur_member_index import materialize,local_index,LEVELS
-from scripts.research.process_sibur_document_batch import require_prewrite,select_batch,verified_bytes
+from scripts.research.process_sibur_document_batch import require_prewrite,select_batch,verified_bytes,bounded_adaptive_index_batch
 from scripts.research.archive_index_batch import execute_selected
 from scripts.research.run_sibur_archive_members import eligible
 from scripts.research.report_sibur_coverage import QUERY
@@ -34,6 +34,7 @@ def main():
         h=r['sha256'];refs=[x['reference'] for x in links[h]['links']];rows[h]={**r,'references':refs};priority.update(x['external_id'] for x in refs)
     os.environ['TA_BATCH_REQUEST_TIMEOUT']='180'
     selected=select_batch(docs,rows,priority,a.mode,a.limit,100,total_chunk_budget=200,heavy_fallback_max=120 if a.mode=='index' else None)
+    if a.mode=="index":selected=bounded_adaptive_index_batch(docs,selected)
     for r in selected:stage(base,docs,r)
     execute_selected(docs,selected,a.mode,a.gate);print('planned',len(selected),flush=True)
 if __name__=='__main__':main()

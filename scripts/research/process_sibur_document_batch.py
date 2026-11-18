@@ -19,6 +19,13 @@ from scripts.research.reconciled_sibur_index import load as load_reconciled
 COLLECTION = "tender-agent:sibur-public-research"
 LEGACY_PREVIEW_CAP = 200000
 INGEST_TEXT_CAP = 2000000
+# Guarded serial index batches: at most 120 source chunks, 5 documents.
+# With an 8s/chunk allowance plus request overhead this remains inside
+# the runner's 2,050s subprocess limit and the 45-minute prewrite lease.
+ADAPTIVE_INDEX_MAX_CHUNKS = 120
+ADAPTIVE_INDEX_MAX_FILES = 5
+ADAPTIVE_INDEX_MAX_TIMEOUT = 1050
+ADAPTIVE_INDEX_BATCH_TIMEOUT_BUDGET = 1750
 WORKER = """
 import hashlib,json,os,sys
 from arvectum_data_client import DataPlatformClient
@@ -222,6 +229,38 @@ def select_batch(directory, rows, priority, mode, limit, max_chunks, total_chunk
     return selected
 
 
+def adaptive_index_timeout(chunks):
+    if type(chunks) is not int or not 1 <= chunks <= ADAPTIVE_INDEX_MAX_CHUNKS:
+        raise ValueError("invalid adaptive index chunk count")
+    return max(180, 90 + 8 * chunks)
+
+
+def bounded_adaptive_index_batch(directory, batch):
+    """Attach verified extraction sizes and keep cumulative timeout bounded."""
+    receipts = load_extraction_receipts(directory)
+    selected = []
+    budget = ADAPTIVE_INDEX_BATCH_TIMEOUT_BUDGET
+    chunks_left = ADAPTIVE_INDEX_MAX_CHUNKS
+    for row in batch:
+        h = row["sha256"]
+        r = receipts.get(h)
+        if (not r or r.get("source_sha256") != h or
+                r["result"].get("collection_id") != COLLECTION or
+                r["result"].get("canonical_uri") != "content-sha256://" + h or
+                r["result"].get("extraction_status") != "extracted" or capped_preview(r)):
+            raise ValueError("verified adaptive preflight required")
+        chunks = len(r["result"]["chunks"])
+        timeout = adaptive_index_timeout(chunks)
+        if len(selected) >= ADAPTIVE_INDEX_MAX_FILES or chunks > chunks_left or timeout + 10 > budget:
+            break
+        selected.append({**row, "adaptive_timeout_seconds": timeout, "expected_chunks": chunks})
+        chunks_left -= chunks
+        budget -= timeout + 10
+    if batch and not selected:
+        raise ValueError("adaptive index batch could not fit")
+    return selected
+
+
 def operate(directory, row, mode):
     sha = row["sha256"]
     f = directory / row["file"]
@@ -238,7 +277,15 @@ def operate(directory, row, mode):
         raw = verified_bytes(f, sha)
         request_timeout = int(os.environ.get("TA_BATCH_REQUEST_TIMEOUT", "25"))
         if not 25 <= request_timeout <= 180:
-            raise ValueError("invalid request timeout")
+            raise ValueError("invalid base request timeout")
+        if "adaptive_timeout_seconds" in row:
+            if mode != "index":
+                raise ValueError("adaptive timeout requires index mode")
+            expected = row["expected_chunks"]
+            request_timeout = row["adaptive_timeout_seconds"]
+            if request_timeout != adaptive_index_timeout(expected) or request_timeout > ADAPTIVE_INDEX_MAX_TIMEOUT:
+                raise ValueError("invalid adaptive request timeout")
+            print("adaptive_index_timeout", sha[:12], expected, request_timeout, flush=True)
         proc = subprocess.run(
             ["docker", "exec", "-i", "arvectum-local-e2e-api-1", "python", "-c", WORKER,
              mode, f.name, mimetypes.guess_type(f.name)[0] or "application/octet-stream", sha, str(request_timeout)],
@@ -252,6 +299,9 @@ def operate(directory, row, mode):
             raise ValueError("wrong extraction cap")
         if mode == "index" and (r["extraction_status"] != "extracted" or not r["embeddings"]):
             raise ValueError("incomplete index receipt")
+        if "expected_chunks" in row and (r.get("chunks") != row["expected_chunks"] or
+                                         r.get("embeddings") != row["expected_chunks"]):
+            raise ValueError("adaptive preflight/index chunk count mismatch")
         temporary = out.with_suffix(".partial")
         with temporary.open("xb") as stream:
             stream.write(proc.stdout)
