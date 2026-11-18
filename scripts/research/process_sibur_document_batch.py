@@ -157,8 +157,8 @@ def capped_preview(receipt):
     return len(receipt["result"].get("text", "")) >= cap
 
 
-def select_batch(directory, rows, priority, mode, limit, max_chunks, total_chunk_budget=None, heavy_fallback_max=None):
-    receipts = load_extraction_receipts(directory)
+def select_batch(directory, rows, priority, mode, limit, max_chunks, total_chunk_budget=None, heavy_fallback_max=None, extraction_receipts=None):
+    receipts = load_extraction_receipts(directory) if extraction_receipts is None else extraction_receipts
     extracted = {sha: v["result"] for sha, v in receipts.items()}
     indexed = {json.loads(f.read_text())["source_sha256"]
                for f in directory.glob("persistent-pilot-*.json")}
@@ -235,9 +235,9 @@ def adaptive_index_timeout(chunks):
     return max(180, 90 + 8 * chunks)
 
 
-def bounded_adaptive_index_batch(directory, batch):
+def bounded_adaptive_index_batch(directory, batch, extraction_receipts=None):
     """Attach verified extraction sizes and keep cumulative timeout bounded."""
-    receipts = load_extraction_receipts(directory)
+    receipts = load_extraction_receipts(directory) if extraction_receipts is None else extraction_receipts
     selected = []
     budget = ADAPTIVE_INDEX_BATCH_TIMEOUT_BUDGET
     chunks_left = ADAPTIVE_INDEX_MAX_CHUNKS

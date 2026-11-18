@@ -71,3 +71,12 @@ def test_forged_timeout_rejected_before_transport(tmp_path,monkeypatch):
     monkeypatch.setattr(m.subprocess,"run",proc)
     assert m.operate(tmp_path,row,"index")== (h[:12],"review","ValueError")
     proc.assert_not_called()
+
+
+def test_reuses_existing_validated_preflight_receipts(tmp_path,monkeypatch):
+    h="a"*64
+    monkeypatch.setattr(m,"load_extraction_receipts",Mock(side_effect=AssertionError("unnecessary repeat scan")))
+    receipts={h:receipt(h,36)}
+    rows={h:{"sha256":h,"bytes":1,"references":[]}}
+    selected=m.select_batch(tmp_path,rows,set(),"index",10,100,extraction_receipts=receipts)
+    assert m.bounded_adaptive_index_batch(tmp_path,selected,receipts)[0]["expected_chunks"]==36

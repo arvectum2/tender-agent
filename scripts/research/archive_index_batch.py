@@ -3,7 +3,7 @@ from __future__ import annotations
 import argparse, hashlib, json, os, shutil
 from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor
-from scripts.research.process_sibur_document_batch import operate, select_batch, require_prewrite, verified_bytes, bounded_adaptive_index_batch
+from scripts.research.process_sibur_document_batch import operate, select_batch, require_prewrite, verified_bytes, bounded_adaptive_index_batch, load_extraction_receipts
 from scripts.research.prepare_sibur_archive_index import FORMATS
 
 
@@ -105,8 +105,8 @@ def main():
     require_prewrite(read(a.gate))
     if not 1<=a.limit<=ARCHIVE_INDEX_BATCH_MAX or not 1<=a.cap<=100:raise ValueError('batch bounds')
     os.environ['TA_BATCH_REQUEST_TIMEOUT']='180'
-    rows,priority=bridge_rows(a.root,a.digest);rows=active_bridge_rows(a.root,rows);dst=a.root/'documents';batch=select_batch(dst,rows,priority,a.mode,a.limit,a.cap,total_chunk_budget=ARCHIVE_INDEX_CHUNK_BUDGET,heavy_fallback_max=ARCHIVE_HEAVY_SINGLETON_MAX if a.mode=="index" and a.cap==100 else None)
-    if a.mode == "index":batch=bounded_adaptive_index_batch(dst,batch)
+    rows,priority=bridge_rows(a.root,a.digest);rows=active_bridge_rows(a.root,rows);dst=a.root/'documents';receipts=load_extraction_receipts(dst);batch=select_batch(dst,rows,priority,a.mode,a.limit,a.cap,total_chunk_budget=ARCHIVE_INDEX_CHUNK_BUDGET,heavy_fallback_max=ARCHIVE_HEAVY_SINGLETON_MAX if a.mode=="index" and a.cap==100 else None,extraction_receipts=receipts)
+    if a.mode == "index":batch=bounded_adaptive_index_batch(dst,batch,receipts)
     stage_selected(a.root,batch)
     print("staged_selected",len(batch),"of",len(rows),flush=True)
     if a.mode=="index":
