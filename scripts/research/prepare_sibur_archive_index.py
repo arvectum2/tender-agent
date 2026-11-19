@@ -18,6 +18,8 @@ from scripts.research.reconciled_sibur_index import load as load_reconciled
 
 SHA = re.compile(r'[0-9a-f]{64}')
 FORMATS = {'.docx', '.xlsx', '.pptx'}
+# Explicit fresh-source admission may use the existing verified PDF handler.
+ADMITTED_FORMATS = FORMATS | {'.pdf'}
 QUERY = '''import json,os
 from sqlalchemy import create_engine,text
 with create_engine(os.environ['AI_CORP_DATABASE_URL']).connect() as c:
@@ -34,7 +36,9 @@ def key(url, ref):
     return (ref['external_id'], url, ref['source_sha256'], ref['source_row'])
 
 
-def prepare(queue, source, db_rows, indexed):
+def prepare(queue, source, db_rows, indexed, *, formats=FORMATS):
+    if not set(formats) <= ADMITTED_FORMATS:
+        raise ValueError("unsupported admission format")
     known = {}
     for r in db_rows:
         k = (r['external_id'], r['sha256'])
@@ -66,7 +70,7 @@ def prepare(queue, source, db_rows, indexed):
         p = source / row['file']
         if p.parent != source or p.is_symlink() or p.name != sha+p.suffix:
             raise ValueError('invalid original path')
-        if p.suffix not in FORMATS:
+        if p.suffix not in formats:
             review.append({'sha256':sha,'reason':'format_review'})
             continue
         structure_review = None

@@ -4,7 +4,7 @@ import argparse, hashlib, json, os, shutil
 from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor
 from scripts.research.process_sibur_document_batch import operate, select_batch, require_prewrite, verified_bytes, bounded_adaptive_index_batch, load_extraction_receipts, known_indexed_sources
-from scripts.research.prepare_sibur_archive_index import FORMATS
+from scripts.research.prepare_sibur_archive_index import ADMITTED_FORMATS as FORMATS
 
 
 ARCHIVE_INDEX_BATCH_MAX = 10
