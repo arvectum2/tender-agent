@@ -100,6 +100,12 @@ def verified_bytes(file, sha):
         if not raw.startswith(b"%PDF-") or b"%%EOF" not in raw[-4096:]:
             raise ValueError("PDF signature or EOF mismatch")
         return raw
+    if file.suffix == ".doc":
+        # The deployed extractor uses fixed legacy text converters, never
+        # Word/Office. Keep the genuine OLE original and enforce identity.
+        if not raw.startswith(bytes.fromhex("d0cf11e0a1b11ae1")):
+            raise UnsupportedOriginalStructure("legacy Word signature mismatch")
+        return raw
     try:
         archive = zipfile.ZipFile(io.BytesIO(raw))
     except zipfile.BadZipFile as exc:
@@ -107,7 +113,7 @@ def verified_bytes(file, sha):
     with archive as z:
         infos = z.infolist()
         names = {i.filename for i in infos}
-        required = {".docx": "word/document.xml", ".xlsx": "xl/workbook.xml",
+        required = {".docx": "word/document.xml", ".xlsx": "xl/workbook.xml", ".xlsm": "xl/workbook.xml",
                     ".pptx": "ppt/presentation.xml"}.get(file.suffix)
         if required is None:
             raise ValueError("unsupported processing extension")
@@ -141,7 +147,7 @@ def load_extraction_receipts(directory, *, queue_indexed=None, queue_candidates=
             "metadata": {k: val for k, val in result.get("metadata", {}).items() if k != "file_name"},
         }}
     for f in sorted(directory.glob("*.dp-result.json")):
-        match = re.fullmatch(r"([0-9a-f]{64})\.(?:docx|xlsx|pptx|pdf)\.dp-result\.json", f.name)
+        match = re.fullmatch(r"([0-9a-f]{64})\.(?:docx|xlsx|pptx|pdf|doc|xlsm)\.dp-result\.json", f.name)
         if match and not wanted(match[1]):
             continue
         v = json.loads(f.read_text())

@@ -19,7 +19,7 @@ from scripts.research.reconciled_sibur_index import load as load_reconciled
 SHA = re.compile(r'[0-9a-f]{64}')
 FORMATS = {'.docx', '.xlsx', '.pptx'}
 # Explicit fresh-source admission may use the existing verified PDF handler.
-ADMITTED_FORMATS = FORMATS | {'.pdf'}
+ADMITTED_FORMATS = FORMATS | {'.pdf', '.doc', '.xlsm'}
 QUERY = '''import json,os
 from sqlalchemy import create_engine,text
 with create_engine(os.environ['AI_CORP_DATABASE_URL']).connect() as c:

@@ -39,4 +39,4 @@ def test_pdf_explicit_admission_and_verified_staging(tmp_path):
 
 
 def test_format_not_supported_cannot_be_enabled(tmp_path):
-    with pytest.raises(ValueError,match='unsupported admission'):prepare({},tmp_path,[],set(),formats={'.xlsm'})
+    with pytest.raises(ValueError,match='unsupported admission'):prepare({},tmp_path,[],set(),formats={'.xlsb'})
