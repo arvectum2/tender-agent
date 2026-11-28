@@ -345,3 +345,17 @@ def test_public_223_original_uses_restricted_binary_transport(tmp_path, monkeypa
         assert not _cache_path(tmp_path).exists()
     assert len(calls) == (0 if scenario in {"foreign", "unsupported_archive"} else 1)
     session.close()
+
+
+def test_7z_explicit_review_transport_does_not_enable_native_ingestion(monkeypatch):
+    doc = SimpleNamespace(file_url=_PUBLIC_223_URL, file_name="sample.7z")
+    raw = b"7z\xbc\xaf\x27\x1cfixture"
+    def opener(*args, **kwargs):
+        stream = io.BytesIO(raw)
+        stream.status = 200
+        stream.headers = {"Content-Type": "application/octet-stream"}
+        return SimpleNamespace(open=lambda *a, **k: stream)
+    monkeypatch.setattr(document_store, "create_urllib_opener", opener)
+    with pytest.raises(ValueError, match="format requires review"):
+        document_store._read_public_223_original(doc, 1024)
+    assert document_store._read_public_223_original(doc, 1024, archive_review_only=True) == raw

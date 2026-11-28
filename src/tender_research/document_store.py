@@ -26,7 +26,7 @@ def _is_public_223_review_document(doc) -> bool:
             and meta["raw"].get("revision_review_required") is True)
 
 
-def _read_public_223_original(doc, max_bytes: int) -> bytes:
+def _read_public_223_original(doc, max_bytes: int, *, archive_review_only: bool = False) -> bytes:
     """Restricted public fallback: no redirects, no unverified HTML as original."""
     if not is_official_223_file_url(doc.file_url):
         raise ValueError("223-FZ public original URL rejected")
@@ -38,6 +38,8 @@ def _read_public_223_original(doc, max_bytes: int) -> bytes:
         ".docx": (b"PK\x03\x04",), ".xlsx": (b"PK\x03\x04",),
         ".zip": (b"PK\x03\x04",),
     }
+    if archive_review_only:
+        signatures = {".7z": (b"7z\xbc\xaf\x27\x1c",)}
     expected = signatures.get(Path(doc.file_name).suffix.lower())
     if not expected:
         raise ValueError("223-FZ public original format requires review")
