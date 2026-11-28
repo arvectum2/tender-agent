@@ -1402,7 +1402,7 @@ geh_importer_repair_2026_11_27:
   task_id: TA-GEH-IMPORTER-REPAIR-20261127
   status: in_progress
   checkpoint: .agent/checkpoints/TA-GEH-IMPORTER-REPAIR-20261127.yaml
-  current_stage: executable_recurrence_candidate_verified_live_admission_denied_owner_gate
+  current_stage: historical_extraction_evidence_audit_offline_reprojection_candidate
   last_verified_commit: 703fc4eec2673553d637ebc592755aa5bc3b692e
 
 
