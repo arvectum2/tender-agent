@@ -12,7 +12,7 @@ from contextlib import ExitStack
 from scripts.ops import geh_technical_recurrence as host
 
 REVIEW_REPO = host.SAFE / 'worktrees/ta-geh-technical-extraction-20261128'
-REVIEW_SHA = '7873b1fbf2a3aa586364f6a1720e0f81eff26c4c'
+REVIEW_SHA = 'f8114719271eb5bd9ce881d0bff20c7a7d95c39a'
 OUTPUT_ROOT = host.SAFE / 'reprojection-candidates'
 MAX_BATCH = 3
 MAX_SECONDS = 30
