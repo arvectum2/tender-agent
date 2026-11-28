@@ -66,13 +66,13 @@ def main():
     p.add_argument('--source',type=Path,required=True)
     p.add_argument('--sha256',required=True)
     p.add_argument('--output',type=Path,required=True)
-    p.add_argument('--nested-zip-review',action='store_true')
+    p.add_argument('--nested-archive-review','--nested-zip-review',dest='nested_archive_review',action='store_true')
     a=p.parse_args()
     source=a.source.resolve(strict=True)
     output=a.output.resolve()
     if output.is_relative_to(source) or a.output.is_symlink():
         raise ValueError('output must be outside live evidence')
-    if a.nested_zip_review:
+    if a.nested_archive_review:
         from scripts.research.nested_technical_review import extract as nested_extract
 
         result=compare(source,a.sha256,extractor=nested_extract)

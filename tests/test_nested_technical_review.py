@@ -73,3 +73,30 @@ def test_symlink_member_rejected(tmp_path):
     info=zipfile.ZipInfo('link.docx');info.create_system=3;info.external_attr=(stat.S_IFLNK|0o777)<<16
     with pytest.raises(ValueError,match='unsafe'):
         run(tmp_path,zipped([(info,b'outside')]))
+
+
+@pytest.mark.parametrize('extension,signature',[('.rar',b'Rar!\x1a\x07\x00'),('.7z',b'7z\xbc\xaf\x27\x1c')])
+def test_nested_external_chain(tmp_path,monkeypatch,extension,signature):
+    doc=office(); raw=signature+b'x'*1024; name='file with spaces.docx'
+    outputs=iter([(name+'\n').encode(),f'-rw-r--r--  0 0 0 {len(doc)} Nov 28 21:51 {name}\n'.encode(),doc])
+    monkeypatch.setattr(m.base,'archive_stream',lambda *args,**kwargs:next(outputs))
+    r=run(tmp_path,zipped([('inner'+extension,raw)]))
+    assert r['status']=='extracted' and r['entry_count']==2
+    assert r['parts'][0]['member_chain']==[{'name':'inner'+extension,'sha256':hashlib.sha256(raw).hexdigest()},
+                                         {'name':name,'sha256':hashlib.sha256(doc).hexdigest()}]
+
+
+@pytest.mark.parametrize('verbose',['-rw-r--r-- 0 0 0 1 Nov 28 21:51 other.docx',
+    '-rw-r--r-- 0 0 0 1 Nov 28 21:51 a.docx link to b.docx',
+    'lrwxrwxrwx 0 0 0 1 Nov 28 21:51 a.docx -> target'])
+def test_external_listing_rejects_unbound_or_special(tmp_path,monkeypatch,verbose):
+    values=iter([b'a.docx\n',(verbose+'\n').encode()]);monkeypatch.setattr(m.base,'archive_stream',lambda *a,**k:next(values))
+    r=run(tmp_path,zipped([('inner.7z',b'7z\xbc\xaf\x27\x1c'+b'x'*100)]))
+    assert r['status']=='partial_review' and not r['parts']
+
+
+def test_external_budget_before_member_stream(tmp_path,monkeypatch):
+    values=iter([b'a.docx\n',b'-rw-r--r-- 0 0 0 99999999 Nov 28 21:51 a.docx\n'])
+    monkeypatch.setattr(m.base,'archive_stream',lambda *a,**k:next(values))
+    r=run(tmp_path,zipped([('inner.7z',b'7z\xbc\xaf\x27\x1c'+b'x'*100)]))
+    assert r['status']=='partial_review' and not r['parts']
