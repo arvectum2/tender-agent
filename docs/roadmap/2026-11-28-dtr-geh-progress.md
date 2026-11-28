@@ -21,3 +21,25 @@ Canonical scope remains in [MASTER_ROADMAP.md](MASTER_ROADMAP.md). This is an op
 - Exact predecessor `f6756ed0` CI 10/10, clean merge state; Draft, no merge. Follow-up `20ee23bf` adds restricted public-review download guard and fixes artifact regime. Unsupported formats require review before network.
 - Real isolated 32616625021: 2/2 originals downloaded by native Tender Research with matching SHA; DOCX and DOC extracted 133845 chars, 103 offline chunks. SOAP stubbed to recorded not_found; SQLite memory, disposable files, no live index. 32616627352: 7z requires review; no auto extraction. Other two cases' binaries untested.
 - 192 targeted tests pass; Ruff on guard/provider and changed tests passes, pipeline.py retains 22 unchanged baseline findings. Criterion check passes. Exact successor CI pending.
+
+## Bounded archive and remaining Office evidence
+
+- Exact predecessor `409fa506` CI 10/10, Draft CLEAN. New code `3ac56e61` reuses the native RAR reader and GEH streaming pattern for explicit review-only 7z; streaming cap before allocation, bounded size, signature, timeouts, unsafe path and normalized duplicate refusal. 213 focused tests pass; Ruff on four changed files, structural criterion and diff check pass. No automatic 7z ingestion.
+- 32616627352 archive SHA256 `c97279a75ba7db41feaba79c145c17a4a85df330928c4eba18954f3a517dd8eb`, 672946 bytes, 9 streamed members / 747793 bytes. First three DOCX SHA256 `7100de6608cf48dce2e58e268c5ea9f0d848ef88b9a645240a5fcab85ddec555`, `e3de5a94e2aa19795b3185756e6d43d6b5eb70016a6e3435ee9ac06401fc6b6f`, `a1c197d1bc595954234cdd28754dff218ea778d021a8ba7f34cf72972f0b1133`; 223349 chars, 173 offline chunks. Six members not text-extracted.
+- 32616630166 native isolated pipeline three source originals (DOC, XLS, DOCX), 23237 chars, 19 offline chunks. SHA256 and bytes below.
+- 32616626565 direct guarded reads across two observations: seven distinct SHA256, 327392 chars, 254 offline chunks. Same observed count and format ordering, but no persisted UID manifest across observations. Not a claim of immutable whole inventory or active revision.
+
+| Notice | Format | Bytes | SHA256 | Text chars | Offline chunks |
+|---|---|---:|---|---:|---:|
+|32616630166|DOC|121856|8fa2c51f509394b6da4023d37ef3e5c22a313308ed09b7143c99510fcf38f187|19004|15|
+|32616630166|XLS|47616|4a2d43aaceecce79bd61dc1e89725ea9cc32b0cee24ed7459d434ea2c1822315|2400|2|
+|32616630166|DOCX|19986|7417a613e300f1d2b7eefccad1faed66c4271b977cfdc00fd020db4f46c376d6|1833|2|
+|32616626565|DOCX|195210|42a031627dec4ee38cee0b94a139c4d88db116d0ed3ea54e010afc8a568e7bb3|77471|60|
+|32616626565|DOCX|198196|d97d19b21578a89966a9c68017eafb97cb8e7a55fcf4b6beadb16ae7d1b4a23a|77508|60|
+|32616626565|DOCX|595559|56dec901d586471a4790a4d69ff81087c0ea13e39bf6216c950280c69da95ff5|113304|88|
+|32616626565|XLSX|82740|56a5d2914cab27e2647416f3d162e827beaff5f2a67b8a24c07e5dd8bb8ab369|1518|1|
+|32616626565|DOCX|89023|aac7890ad0f1cee498ea16248eb75836990eff678c17f6b06148d332f3aa4921|1872|2|
+|32616626565|DOCX|237109|a169a64e4707634929bd735161148450f94ca7294da89a332dd530d4cea59aea|15412|12|
+|32616626565|DOCX|134170|8af4ae865a097e271153b7d5402a7bc2ca661c9c6acc9786cfefd8584a791d9a|40307|31|
+
+Total historical isolated checks: 14 outer objects captured (13 Office documents and one archive), 13 Office texts plus three archive member texts, 549 observed offline chunks (one earlier DOC had no chunk count). All temporary originals removed. No live index, no live replay or production acceptance.
