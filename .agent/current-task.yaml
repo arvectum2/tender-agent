@@ -1410,5 +1410,5 @@ dtr_dual_profile_diagnostics_2026_11_28:
   task_id: TA-DTR-DUAL-PROFILE-DIAGNOSTICS-20261128
   status: in_progress
   checkpoint: .agent/checkpoints/TA-DTR-DUAL-PROFILE-DIAGNOSTICS-20261128.yaml
-  current_stage: all_five_sampled_archive_review_only_successor_ci_pending
-  last_verified_commit: 3ac56e61d409633e10796687144e68a5c1c4b548
+  current_stage: complete_archive_review_evidence_durable_registration_in_progress
+  last_verified_commit: 7612a47df52ea1a13693b71ede2fcf431d59378b
