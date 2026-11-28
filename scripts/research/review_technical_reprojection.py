@@ -66,12 +66,18 @@ def main():
     p.add_argument('--source',type=Path,required=True)
     p.add_argument('--sha256',required=True)
     p.add_argument('--output',type=Path,required=True)
+    p.add_argument('--nested-zip-review',action='store_true')
     a=p.parse_args()
     source=a.source.resolve(strict=True)
     output=a.output.resolve()
     if output.is_relative_to(source) or a.output.is_symlink():
         raise ValueError('output must be outside live evidence')
-    result=compare(source,a.sha256)
+    if a.nested_zip_review:
+        from scripts.research.nested_technical_review import extract as nested_extract
+
+        result=compare(source,a.sha256,extractor=nested_extract)
+    else:
+        result=compare(source,a.sha256)
     with a.output.open('x',encoding='utf8') as f:
         json.dump(result,f,ensure_ascii=False,indent=2)
     print(json.dumps({k:v for k,v in result.items() if k!='candidate_evidence'}))

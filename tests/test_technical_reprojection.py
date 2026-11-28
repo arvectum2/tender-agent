@@ -48,3 +48,19 @@ def test_concurrent_change_blocks_result(saved):
         (out/'capture-receipts.json').write_text('[]')
         return {'source_sha256':sha}
     with pytest.raises(ValueError,match='changed during'):compare(out,sha,extractor=fake)
+
+
+def test_plan_is_read_only_and_exclusion_is_explicit(saved):
+    from scripts.research.plan_technical_reprojection import plan
+    out,sha=saved;before={p:p.read_bytes() for p in out.rglob('*') if p.is_file()}
+    result=plan(out)
+    assert result['tasks'][0]['action']=='small_office_pdf'
+    assert result['original_hashes_verified'] is False and result['production_authorized'] is False
+    assert plan(out,exclude=frozenset({sha}))['tasks'][0]['action']=='previously_verified'
+    assert before=={p:p.read_bytes() for p in out.rglob('*') if p.is_file()}
+
+
+def test_plan_rejects_conflicting_source(saved):
+    from scripts.research.plan_technical_reprojection import plan
+    out,_=saved;p=out/'capture-receipts.json';rows=json.loads(p.read_text());rows.append({**rows[0],'bytes':999});p.write_text(json.dumps(rows))
+    with pytest.raises(ValueError,match='conflicting'):plan(out)
