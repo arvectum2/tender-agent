@@ -43,3 +43,9 @@ Canonical scope remains in [MASTER_ROADMAP.md](MASTER_ROADMAP.md). This is an op
 |32616626565|DOCX|134170|8af4ae865a097e271153b7d5402a7bc2ca661c9c6acc9786cfefd8584a791d9a|40307|31|
 
 Total historical isolated checks: 14 outer objects captured (13 Office documents and one archive), 13 Office texts plus three archive member texts, 549 observed offline chunks (one earlier DOC had no chunk count). All temporary originals removed. No live index, no live replay or production acceptance.
+
+## Explicit review registration
+
+- Previous archive receipt `2026-11-28-223-7z-review-evidence.json` records all 9 extracted members, 399627 chars and 310 offline chunks from exact archive SHA; active revision and live index unverified.
+- `7612a47d` and checkpoint `fc8121b5` published. `6b7b3ad8` + lint correction `00d92dc2` add explicit `TenderResearchPipeline.register_public_223_archive_review`, using retained verified notice artifact, exact parent source identity, expected archive digest and storage admission. Persisted as `public_223_archive_review` raw artifact, all member identities remain NEEDS_REVIEW, index_authorized false. No searchable documents/chunks or DP calls. Metadata inventory only, originals not retained by registration. Normal ingestion unchanged, no API exposure.
+- 238 targeted tests passed; 25 archive review tests rerun after import formatting correction; 22 baseline pipeline lint findings unchanged, new files Ruff PASS. Structural criterion and YAML checks PASS. Successor exact CI and release remain pending.
