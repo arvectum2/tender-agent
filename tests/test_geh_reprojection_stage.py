@@ -41,3 +41,44 @@ def test_denied_admission_no_stage(monkeypatch,tmp_path):
     monkeypatch.setattr(m.host,'preflight',denied)
     with pytest.raises(RuntimeError):m.run_stage(p,(sha,),expected_plan_sha256=m.plan_digest(p),stage_id='test')
     assert not m.OUTPUT_ROOT.exists()
+
+
+@pytest.mark.parametrize('fail',['none','changed_plan','child_failure'])
+def test_stage_orchestration(tmp_path,monkeypatch,fail):
+    import json
+    from pathlib import Path
+
+    root=tmp_path.resolve();out=root/'candidates';out.mkdir(mode=0o700)
+    worker=root/'worker';worker.mkdir();(worker/'executor.lock').touch(mode=0o600)
+    monkeypatch.setattr(m,'OUTPUT_ROOT',out)
+    monkeypatch.setattr(m.host,'worker_dir',lambda *_:worker)
+    monkeypatch.setattr(m.host,'cooperation_paths',lambda *_:())
+    monkeypatch.setattr(m.host,'preflight',lambda *_:None)
+    monkeypatch.setattr(m.host,'checked_head',lambda *_:None)
+    p=plan();p['capture_receipt_sha256']='a'*64;task=p['tasks'][0];sha=task['sha256']
+    calls=[]
+    def fake(args,*,fds,cwd,stdout=None):
+        assert len(fds)==1
+        calls.append(args[1])
+        if 'plan_technical_reprojection' in args[1]:
+            observed={**p,'production_authorized':True} if fail=='changed_plan' else p
+            stdout.write(json.dumps(observed).encode())
+        else:
+            if fail=='child_failure':raise RuntimeError('child failed')
+            result={'schema':'technical_reprojection_review_v1','source_sha256':sha,
+                'prior_evidence_sha256':task['prior_evidence_sha256'],'capture_receipt_sha256':'a'*64,
+                'production_authorized':False,'lexical_hits_confirmed_scope':False,
+                'candidate_evidence':{'source_sha256':sha},'before':{},'after':{}}
+            Path(args[-1]).write_text(json.dumps(result))
+    monkeypatch.setattr(m,'run_child',fake)
+    kwargs={'expected_plan_sha256':m.plan_digest(p),'stage_id':'first'}
+    if fail=='none':
+        r=m.run_stage(p,(sha,),**kwargs);assert r['status']=='review_only' and len(calls)==2
+        assert not (out/'first/inflight.json').exists()
+        with pytest.raises(ValueError,match='already reviewed'):
+            m.run_stage(p,(sha,),**{**kwargs,'stage_id':'another'})
+    else:
+        with pytest.raises((ValueError,RuntimeError)):m.run_stage(p,(sha,),**kwargs)
+        assert (out/'first/inflight.json').exists() and not (out/'first/receipt.json').exists()
+        with pytest.raises(ValueError,match='unreconciled'):
+            m.run_stage(p,(sha,),**{**kwargs,'stage_id':'another'})

@@ -16,6 +16,7 @@ REVIEW_SHA = '7873b1fbf2a3aa586364f6a1720e0f81eff26c4c'
 OUTPUT_ROOT = host.SAFE / 'reprojection-candidates'
 MAX_BATCH = 3
 MAX_SECONDS = 30
+MAX_STAGES = 256
 VERIFIED = frozenset({'d684aaf3fe566f43d6beac31c83da516ccd7bcd7c3604634f71c271efe64bf09',
                       '7a5113665d563caeed893574a08067d381c60d42065ad3615eb3d36b919f5a9a'})
 
@@ -89,6 +90,19 @@ def run_stage(plan: dict, requested: tuple[str,...], *, expected_plan_sha256: st
         st=OUTPUT_ROOT.stat()
         if st.st_uid!=os.getuid() or st.st_mode&0o077:
             raise ValueError('unsafe stage root')
+        previous=list(OUTPUT_ROOT.iterdir())
+        if len(previous)>MAX_STAGES:
+            raise ValueError('stage inventory exceeds bound')
+        for old in previous:
+            if not old.is_dir() or old.is_symlink() or old.resolve()!=old:
+                raise ValueError('unexpected prior stage path')
+            if host._present(old/'inflight.json'):
+                raise ValueError('unreconciled previous stage')
+            receipt=host._json(old/'receipt.json',65536)
+            if receipt.get('status')!='review_only' or receipt.get('production_authorized') is not False:
+                raise ValueError('unverified prior stage receipt')
+            if set(requested)&{x['sha256'] for x in receipt['results']}:
+                raise ValueError('already reviewed in prior stage')
         stage=OUTPUT_ROOT/stage_id
         stage.mkdir(mode=0o700,exist_ok=False)
         host._write_new(stage/'inflight.json',{'plan_sha256':expected_plan_sha256,'requested':list(requested),
