@@ -73,3 +73,12 @@ def test_retained_pin_and_no_text_gate(tmp_path):
         e.write_text('{}');return fake(path,sha,page)
     with pytest.raises(ValueError,match='source changed'):
         m.review_retained_page(tmp_path,sha,1,**kwargs,reviewer=changed)
+
+
+def test_character_error_distance():
+    from scripts.research.ocr_synthetic_acceptance import edit_distance
+
+    assert edit_distance('УКРМ 400', 'УКРМ 400')==0
+    assert edit_distance('УКРМ 400', 'УКРМ 40')==1
+    assert edit_distance('STATCOM', 'STATKOM')==1
+    assert edit_distance('', '10')==2
