@@ -837,7 +837,9 @@ class TenderResearchPipeline:
         expected_page_sha256: str, expected_archive_sha256: str,
     ) -> dict:
         """Explicit review-only operation; never called by normal ingestion."""
-        from src.tender_research.archive_review_store import register_public_archive_review
+        from src.tender_research.archive_review_store import (
+            register_public_archive_review,
+        )
 
         artifact = register_public_archive_review(
             self._repo, self._config.data_dir, tender_id=tender_id,
