@@ -98,3 +98,22 @@ def test_cli_exclusive_output(tmp_path,monkeypatch):
     monkeypatch.setattr(sys,'argv',sys.argv[:-1]+[str(source/'forbidden.json')])
     with pytest.raises(ValueError):m.main()
     assert calls==[1]
+
+
+def test_degraded_acceptance_checks_critical_exactly():
+    from scripts.research.ocr_degraded_acceptance import REFERENCE, assess
+
+    assert assess(REFERENCE)['passed']
+    r=assess(REFERENCE.replace('400','401'))
+    assert r['cer']<0.05 and not r['passed'] and not r['critical_exact']['400']
+    assert not assess(REFERENCE.replace('0,95','0.95'))['passed']
+    assert not assess('')['passed']
+
+
+@pytest.mark.parametrize('case',['low_resolution','low_contrast','skew','jpeg'])
+def test_degraded_fixture_is_bounded(case):
+    from scripts.research.ocr_degraded_acceptance import fixture
+
+    image=fixture(case)
+    assert image.size==(1200,480) and image.mode=='RGB'
+    assert image.tobytes()==fixture(case).tobytes()
