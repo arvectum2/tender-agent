@@ -809,7 +809,7 @@ class TenderResearchPipeline:
             self._repo.upsert_artifact({
                 "tender_id": tender.id,
                 "artifact_type": artifact_type,
-                "source": "external_public_44fz",
+                "source": "external_public_223fz" if detail.law_type == "223fz" else "external_public_44fz",
                 "local_path": str(local_path),
                 "sha256": hashlib.sha256(html_content.encode("utf-8")).hexdigest(),
                 "size_bytes": local_path.stat().st_size,

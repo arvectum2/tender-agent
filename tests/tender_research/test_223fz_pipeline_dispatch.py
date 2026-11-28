@@ -1,10 +1,11 @@
 from __future__ import annotations
 
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, select
 from sqlalchemy.orm import sessionmaker
 
 from src.shared.db.base import Base
 from src.tender_research.config import TenderResearchConfig
+from src.tender_research.models import ProcurementRawArtifact
 from src.tender_research.pipeline import TenderResearchPipeline
 from src.tender_research.providers.public_44fz_search import (
     PublicDocumentLink,
@@ -85,6 +86,7 @@ def test_223fz_pipeline_dispatch_and_repeated_ingest_are_idempotent(
         card_url=discovered.card_url,
         source_url=discovered.card_url,
         network_status=PublicSearchStatus.SUCCESS,
+        common_info_html="<html>synthetic 223 notice</html>",
         document_links=[
             PublicDocumentLink(
                 title="ТЗ", file_name="tz.pdf",
@@ -120,3 +122,7 @@ def test_223fz_pipeline_dispatch_and_repeated_ingest_are_idempotent(
     assert tender2.law_type == "223fz"
     rows = pipeline._public_documents_to_rows(detail)
     assert rows[0]["raw_meta"]["source"] == "external_public_223fz_detail"
+
+    artifacts = session.scalars(select(ProcurementRawArtifact)).all()
+    assert len(artifacts) == 1
+    assert artifacts[0].source == "external_public_223fz"

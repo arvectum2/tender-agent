@@ -49,7 +49,7 @@ def source_bound_223_documents_url(card_url: str, number: str) -> str | None:
     return f"https://zakupki.gov.ru{_NOTICE_PREFIX}documents.html?{params}"
 
 
-def _official_223_file_url(url: str) -> bool:
+def is_official_223_file_url(url: str) -> bool:
     """Only the observed 223-FZ file endpoints, never arbitrary link targets."""
     try:
         parts = urlsplit(url)
@@ -345,7 +345,7 @@ class Public223FzSearchProvider(Public44FzSearchProvider):
             detail.raw["requires_review"] = True
             detail.raw["review_reasons"].append("public_notice_revision_unverified")
             detail.error_message = "; ".join(detail.raw["review_reasons"])
-            detail.document_links = [link for link in detail.document_links if _official_223_file_url(link.url)]
+            detail.document_links = [link for link in detail.document_links if is_official_223_file_url(link.url)]
             if detail.raw.get("revision_status") == "ambiguous":
                 detail.document_links = []
             for link in detail.document_links:

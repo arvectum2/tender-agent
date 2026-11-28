@@ -309,3 +309,39 @@ def test_direct_analysis_source_gate_accepts_verified_original_bytes(tmp_path):
     assert source_originals_not_ready(tender, max_bytes=1024) is None
     file.unlink()
     assert "integrity" in source_originals_not_ready(tender, max_bytes=1024).lower()
+
+
+_PUBLIC_223_URL = "https://zakupki.gov.ru/223/filestore/public/1.0/download/fz223/file.html?uid=" + "a" * 32
+
+
+@pytest.mark.parametrize("scenario", ["valid", "html", "wrong_magic", "redirect", "foreign", "empty", "oversized", "unsupported_archive"])
+def test_public_223_original_uses_restricted_binary_transport(tmp_path, monkeypatch, scenario):
+    url = _PUBLIC_223_URL if scenario != "foreign" else _PUBLIC_223_URL.replace("zakupki.gov.ru", "evil.example")
+    session, repo, tender, doc, cfg, _ = _case(tmp_path, file_url=url)
+    doc.raw_meta = {"source": "external_public_223fz_detail", "raw": {"revision_review_required": True}}
+    if scenario == "unsupported_archive":
+        doc.file_name = "synthetic.7z"
+    session.flush()
+    body = {"html": b"<html>error</html>", "wrong_magic": b"not PDF", "empty": b"", "oversized": b"%PDF-" + b"x" * (1024 * 1024)}.get(scenario, b"%PDF-1.5\nfixture")
+    calls = []
+
+    def opener(url, **kwargs):
+        calls.append(url)
+        assert kwargs == {"follow_redirects": False, "source_direct_connection": True}
+        stream = io.BytesIO(body)
+        stream.status = 302 if scenario == "redirect" else 200
+        stream.headers = {"Content-Type": "text/html" if scenario == "html" else "application/octet-stream"}
+        return SimpleNamespace(open=lambda *_args, **_kw: stream)
+
+    monkeypatch.setattr(document_store, "create_urllib_opener", opener)
+    monkeypatch.setattr(document_store, "_build_url_opener", lambda *_: pytest.fail("unsafe legacy path"))
+    summary = document_store.download_tender_documents(repo, tender, cfg)
+    if scenario == "valid":
+        assert summary == {"downloaded": 1, "failed": 0}
+        assert Path(doc.local_path).read_bytes() == body
+        assert doc.sha256 == hashlib.sha256(body).hexdigest()
+    else:
+        assert summary == {"downloaded": 0, "failed": 1}
+        assert not _cache_path(tmp_path).exists()
+    assert len(calls) == (0 if scenario in {"foreign", "unsupported_archive"} else 1)
+    session.close()
