@@ -10,7 +10,7 @@ from scripts.ops import geh_reprojection_stage as offline
 from scripts.ops import geh_technical_recurrence as host
 
 OCR_REPO = host.SAFE / 'worktrees/ta-geh-ocr-review-20261128'
-OCR_SHA = '2a751e66eef793015ae35cfbfe98b653fe270180'
+OCR_SHA = '6170745a3373823d0a8e83508c960288b86cbbb6'
 OUTPUT_ROOT = host.SAFE / 'ocr-review-candidates'
 
 
