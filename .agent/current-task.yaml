@@ -1412,3 +1412,10 @@ dtr_dual_profile_diagnostics_2026_11_28:
   checkpoint: .agent/checkpoints/TA-DTR-DUAL-PROFILE-DIAGNOSTICS-20261128.yaml
   current_stage: review_only_registration_and_geh_candidate_verified_ci_release_gate
   last_verified_commit: 00d92dc29839f86f6b2e04dfa11341e1bc805fb1
+
+resource_optimization_2026_11_28:
+  task_id: TA-RESOURCE-OPTIMIZATION-20261128
+  status: in_progress
+  checkpoint: .agent/checkpoints/TA-RESOURCE-OPTIMIZATION-20261128.yaml
+  current_stage: light_work_policy_candidate
+  last_verified_commit: 43357e37df44e4ba2344558b874831727a263147

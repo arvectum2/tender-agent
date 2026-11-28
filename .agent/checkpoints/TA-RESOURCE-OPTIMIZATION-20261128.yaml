@@ -1,0 +1,16 @@
+task_id: TA-RESOURCE-OPTIMIZATION-20261128
+status: in_progress
+goal: Identify resource pressure contributors and prepare a narrow safe light-work admission policy without weakening active full-work gates.
+definition_of_done:
+  - Read-only resource and service inventory verified.
+  - Candidate policy and regression tests verified.
+  - Service lifecycle decisions and activation remain explicitly separate.
+completed:
+  - Confirmed historical memory_pressure and recovery hysteresis, current normal/10.
+  - Confirmed Safari Web Content PID21807; exact tab not identified.
+  - Classified Docker services and identified AWM migration and restore drill candidates, no stop performed.
+current_stage: light_work_policy_candidate
+remaining: [candidate_tests, record_service_shutdown_decision, separate_activation]
+last_verified_commit: 43357e37df44e4ba2344558b874831727a263147
+results: read_only_inventory_verified
+resume_instruction: Prepare conservative source-only light admission, no live governor change or service stop. Preserve GEH OCR inflight and existing stage receipts.
