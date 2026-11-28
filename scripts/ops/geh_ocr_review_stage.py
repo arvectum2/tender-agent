@@ -25,6 +25,11 @@ def verify_result(result, sha, page, capture_sha, prior_sha):
     for k in ('raster_sha256','text_sha256'):
         if not re.fullmatch(r'[a-f0-9]{64}',result.get(k,'')):
             raise ValueError('OCR digest missing')
+    languages=result.get('languages')
+    if (not isinstance(result.get('engine'),str) or not re.fullmatch(r'tesseract [0-9]+\.[0-9]+\.[0-9]+(?:[-+][a-zA-Z0-9.]+)?',result['engine'])
+            or not isinstance(languages,dict) or set(languages)!={'rus','eng'}
+            or any(not isinstance(v,str) or not re.fullmatch(r'[a-f0-9]{64}',v) for v in languages.values())):
+        raise ValueError('OCR engine or language evidence missing')
     w,h=result.get('width'),result.get('height')
     if (type(w) is not int or type(h) is not int or min(w,h)<1 or w*h>4_000_000
             or result.get('dpi')!=150 or not page<=result.get('pages',0)<=20):
@@ -32,6 +37,18 @@ def verify_result(result, sha, page, capture_sha, prior_sha):
     words=result.get('words')
     if not isinstance(words,list) or len(words)!=result.get('word_count') or len(words)>20000:
         raise ValueError('OCR word count mismatch')
+    for word in words:
+        if not isinstance(word,dict):
+            raise TypeError('invalid OCR word')
+        box,line,confidence,token=(word.get(k) for k in ('box','line','confidence','text'))
+        if (not isinstance(box,list) or len(box)!=4 or any(type(x) is not int for x in box)
+                or not isinstance(line,list) or len(line)!=3 or any(type(x) is not int or x<1 for x in line)
+                or type(confidence) not in (int,float) or not 0<=confidence<=100
+                or not isinstance(token,str) or not token.strip() or any(ord(c)<32 for c in token)):
+            raise ValueError('invalid OCR word evidence')
+        x,y,bw,bh=box
+        if min(x,y)<0 or min(bw,bh)<1 or x+bw>w or y+bh>h:
+            raise ValueError('OCR word outside raster')
     text=' '.join(x['text'] for x in words)
     if (len(text)!=result.get('chars') or len(text)>100000
             or hashlib.sha256(text.encode()).hexdigest()!=result['text_sha256']

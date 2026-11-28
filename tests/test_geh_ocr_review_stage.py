@@ -16,7 +16,8 @@ def candidate():
             'capture_receipt_sha256':CAPTURE,'prior_evidence_sha256':PRIOR,'status':'needs_review',
             'production_authorized':False,'complete_extraction':False,'dpi':150,'width':100,'height':100,
             'raster_sha256':'d'*64,'text_sha256':hashlib.sha256(b'400').hexdigest(),
-            'words':[{'text':'400','confidence':90}],'word_count':1,'chars':3,'low_confidence_words':0}
+            'engine':'tesseract 5.5.4','languages':{'rus':'e'*64,'eng':'f'*64},
+            'words':[{'text':'400','confidence':90,'box':[0,0,10,10],'line':[1,1,1]}],'word_count':1,'chars':3,'low_confidence_words':0}
 
 
 @pytest.mark.parametrize('change',[{'complete_extraction':True},{'production_authorized':True},
@@ -43,3 +44,10 @@ def test_admission_and_exclusive_receipt(tmp_path,monkeypatch):
     r=m.run_stage(**kw);assert r['status']=='review_only' and r['chars']==3
     assert not (out/'stage/inflight.json').exists()
     with pytest.raises(ValueError,match='already reviewed'):m.run_stage(**{**kw,'stage_id':'second'})
+
+
+@pytest.mark.parametrize('change',[{'engine':'unknown'},{'languages':{'rus':'e'*64}},
+    {'words':[{'text':'400','confidence':float('nan'),'box':[0,0,10,10],'line':[1,1,1]}]},
+    {'words':[{'text':'400','confidence':90,'box':[99,0,10,10],'line':[1,1,1]}]}])
+def test_rejects_missing_or_invalid_word_provenance(change):
+    with pytest.raises(ValueError):m.verify_result({**candidate(),**change},SHA,1,CAPTURE,PRIOR)
