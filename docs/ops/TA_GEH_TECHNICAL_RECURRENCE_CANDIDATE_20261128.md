@@ -10,3 +10,11 @@ Design only, not installed or authorized. Existing technical GPB LaunchAgent has
 - Before future activation snapshot original plist/hash, validate candidate using plutil, verify one label and no active worker. Restore exact original on verification failure. No unrelated restart. Verify first normal receipt. Existing hourly Watchdog stays single.
 
 Policies: TA_RESOURCE_ADMISSION_POLICY_2026-11-25.md and TA_DTR_RESOURCE_ADMISSION_2026-11-24.md. Checkpoint TA-GEH-IMPORTER-REPAIR-20261127.
+
+## Executable candidate (not installed)
+
+Code `703fc4ee`: `scripts/ops/geh_technical_recurrence.py`. Reuse strict normal/10 governor gate, existing nonblocking locks, inherited descriptors, exact pinned research source `e7a7679c`, worker's own lock, 10-attempt limit, 900-second maximum child lifetime, append-only receipts and persistent reconciliation marker. Default invocation only reads preflight. Successful receipt blocks another batch the same local day. Timeout targets only newly spawned child group; unverified operation retains marker. No automatic retries. Existing worker retains its original source validation and lexical review limits. Before installation exclude independent legacy invocation; live lock behavior, full worker and duration are not yet accepted.
+
+Actual storage alias resolves to `/Volumes/ArvectumSSD/Arvectum/storage/tender-agent-safe-20261115/ta-source-discovery-20261114`, not the previously proposed internal root. Pin both alias and exact target; no relocation or weakened path checks. Existing receipt inventory 750 unique, 104 captured, 646 review, finished. Actual preflight refused admission with governor reduced/3. No runtime writes, no lock acquisition on actual preflight, no schedule change. Existing plist SHA256 `dfbe5c3e9ef4db89778a4d6399bb8567fe978cbc152007b1f79e055aa8d8f867`. Candidate plist generated for exact code commit in disposable directory, plutil PASS, SHA256 `9fb31266d61cd64bb0587cc70bb472a0716adfac9fa1325b8fc8ef26444a047a`; regenerate for exact approved immutable checkout.
+
+60 focused tests PASS, including actual child lock inheritance on disposable file, denied admission, unsafe alias, busy lock, repeat same day, historical mutation, access stop, uncertain state and plist shape. First production execution, exact rollback and recurring activation remain separately gated.
