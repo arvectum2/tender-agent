@@ -85,3 +85,116 @@ def test_registration_plan_stable_and_review_only(detail):
     assert all(x["status"] == "NEEDS_REVIEW" and x["index_authorized"] is False for x in rows)
     with pytest.raises(ValueError):
         review.build_review_registration_plan(manifest, members[:1], expected_manifest_sha256=pinned)
+
+
+@pytest.fixture
+def registration(detail, session, tmp_path, monkeypatch):
+    from src.tender_research import archive_review_store
+    monkeypatch.setattr(archive_review_store, "check_ingestion_allowed", lambda: None)
+    from src.tender_research.config import TenderResearchConfig
+    from src.tender_research.pipeline import TenderResearchPipeline
+    from src.tender_research.repository import TenderRepository
+
+    repo = TenderRepository(session)
+    pipe = TenderResearchPipeline(session, config=TenderResearchConfig(data_dir=str(tmp_path)))
+    tender = repo.upsert_tender({"source": "eis", "external_id": NUMBER, "registry_number": NUMBER,
+                                 "title": "Synthetic notice", "law_type": "223fz"})
+    parent = repo.upsert_document({**pipe._public_documents_to_rows(detail)[0], "tender_id": tender.id})
+    pipe._save_public_detail_artifacts(tender, detail)
+    session.commit()
+    return pipe, repo, tender, parent, hashlib.sha256(detail.common_info_html.encode()).hexdigest()
+
+
+def _register(registration, **overrides):
+    pipe, _, tender, parent, digest = registration
+    args = {"tender_id": tender.id, "parent_document_id": parent.id,
+            "expected_page_sha256": digest, "expected_archive_sha256": SHA}
+    return pipe.register_public_223_archive_review(**{**args, **overrides})
+
+
+def test_pipeline_registers_review_artifact_not_searchable_documents(registration):
+    import json
+    from pathlib import Path
+
+    from sqlalchemy import select
+
+    from src.tender_research.models import ProcurementRawArtifact
+
+    _, repo, tender, parent, _ = registration
+    before = repo.count_documents()
+    first = _register(registration)
+    again = _register(registration)
+    assert first == again
+    assert first["status"] == "NEEDS_REVIEW" and first["index_authorized"] is False
+    assert first["member_count"] == 2 and repo.count_artifacts() == 2
+    assert repo.count_documents() == before == 1 and not repo.list_document_chunks(parent.id)
+    assert parent.download_status == "pending" and parent.text_extraction_status == "pending"
+    stored = repo._session.scalars(select(ProcurementRawArtifact).where(ProcurementRawArtifact.id == first["artifact_id"])).one()
+    data = Path(stored.local_path).read_bytes()
+    assert hashlib.sha256(data).hexdigest() == stored.sha256 == first["sha256"]
+    payload = json.loads(data)
+    assert payload["tender_id"] == tender.id and payload["parent_document_id"] == parent.id
+    assert all(x["index_authorized"] is False for x in payload["members"])
+
+
+@pytest.mark.parametrize("change", ["wrong_tender", "wrong_parent", "wrong_page_digest", "wrong_archive_digest", "page_tamper", "parent_marker", "parent_hash"])
+def test_registration_refuses_unbound_parent_or_source(registration, change, monkeypatch):
+    from pathlib import Path
+
+    from sqlalchemy import select
+
+    from src.tender_research.models import ProcurementRawArtifact
+
+    _, repo, _, parent, _ = registration
+    overrides = {}
+    if change == "wrong_tender":
+        overrides["tender_id"] = "not-found"
+    elif change == "wrong_parent":
+        overrides["parent_document_id"] = "not-found"
+    elif change == "wrong_page_digest":
+        overrides["expected_page_sha256"] = "0" * 64
+    elif change == "wrong_archive_digest":
+        overrides["expected_archive_sha256"] = "0" * 64
+    elif change == "page_tamper":
+        page = repo._session.scalars(select(ProcurementRawArtifact)).one()
+        Path(page.local_path).write_text("changed", encoding="utf-8")
+    elif change == "parent_marker":
+        parent.raw_meta = {**parent.raw_meta, "raw": {"revision_review_required": False}}
+    else:
+        parent.sha256 = "0" * 64
+    repo._session.flush()
+    monkeypatch.setattr(review, "inspect_public_223_7z_members", lambda *_: pytest.fail("must not inspect"))
+    with pytest.raises(ValueError):
+        _register(registration, **overrides)
+    assert repo.count_artifacts() == 1 and repo.count_documents() == 1
+
+
+def test_registration_refuses_modified_existing_artifact(registration):
+    from pathlib import Path
+
+    from sqlalchemy import select
+
+    from src.tender_research.models import ProcurementRawArtifact
+
+    _, repo, _, _, _ = registration
+    first = _register(registration)
+    artifact = repo._session.scalars(select(ProcurementRawArtifact).where(ProcurementRawArtifact.id == first["artifact_id"])).one()
+    path = Path(artifact.local_path)
+    path.write_bytes(b"tampered")
+    with pytest.raises(ValueError, match="changed"):
+        _register(registration)
+    assert path.read_bytes() == b"tampered" and repo.count_artifacts() == 2
+
+
+def test_review_registration_respects_storage_protection(registration, monkeypatch):
+    from src.shared.storage.gate import IngestionBlockedError, IngestionBlockedReason
+    from src.tender_research import archive_review_store
+
+    _, repo, _, _, _ = registration
+    def blocked():
+        raise IngestionBlockedError(IngestionBlockedReason.STORAGE_STATE_UNKNOWN)
+    monkeypatch.setattr(archive_review_store, "check_ingestion_allowed", blocked)
+    monkeypatch.setattr(review, "_read_public_223_original", lambda *a, **k: pytest.fail("must not download"))
+    with pytest.raises(IngestionBlockedError):
+        _register(registration)
+    assert repo.count_artifacts() == 1 and repo.count_documents() == 1

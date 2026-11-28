@@ -832,6 +832,22 @@ class TenderResearchPipeline:
         self._session.commit()
         return result
 
+    def register_public_223_archive_review(
+        self, tender_id: str, *, parent_document_id: str,
+        expected_page_sha256: str, expected_archive_sha256: str,
+    ) -> dict:
+        """Explicit review-only operation; never called by normal ingestion."""
+        from src.tender_research.archive_review_store import register_public_archive_review
+
+        artifact = register_public_archive_review(
+            self._repo, self._config.data_dir, tender_id=tender_id,
+            parent_document_id=parent_document_id, expected_page_sha256=expected_page_sha256,
+            expected_archive_sha256=expected_archive_sha256,
+        )
+        result = {"artifact_id": artifact.id, "sha256": artifact.sha256, **artifact.raw_meta}
+        self._session.commit()
+        return result
+
     # ── Step 3: Build search queries ──
 
     def build_search_queries(self, tender_id: str) -> int:
