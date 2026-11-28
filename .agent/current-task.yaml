@@ -1402,8 +1402,8 @@ geh_importer_repair_2026_11_27:
   task_id: TA-GEH-IMPORTER-REPAIR-20261127
   status: in_progress
   checkpoint: .agent/checkpoints/TA-GEH-IMPORTER-REPAIR-20261127.yaml
-  current_stage: first_stage_accepted_ocr_host_candidate_verified_next_stage_pending_admission
-  last_verified_commit: 5067d93f505c698587fc823ec090a1ac7777d3b3
+  current_stage: next_archive_and_first_pdf_approved_resource_denied_degraded_fixtures_ready
+  last_verified_commit: 1fbc9fafadf58fff6dc6c64109bd32b2b08afba7
 
 
 dtr_dual_profile_diagnostics_2026_11_28:
