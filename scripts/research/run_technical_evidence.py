@@ -18,7 +18,7 @@ from collections import Counter
 from pathlib import Path
 from xml.etree import ElementTree as ET
 
-from scripts.research.acquire_gpb_documents import capture, references
+from scripts.research.acquire_gpb_documents import capture, capture_failure, references
 from scripts.research.capture_gpb_history_partitions import atomic
 from scripts.research.technical_document_evidence import extract
 
@@ -71,7 +71,7 @@ def gpb(root,out,limit):
         try:
             rc=capture(out,r)
         except (OSError,ValueError) as exc:
-            rc={**r,"capture_status":"review","error":type(exc).__name__,"http_status":getattr(exc,"code",None)}
+            rc=capture_failure(r,exc)
         rows.append(rc)
         atomic(manifest,rows)
         if rc.get("http_status") in {401,402,403,429,503}:

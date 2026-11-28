@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import http.client
 import io
 import json
 import os
@@ -10,6 +11,7 @@ import ssl
 import time
 import zipfile
 from pathlib import Path
+from urllib.error import HTTPError, URLError
 from urllib.request import (
     HTTPRedirectHandler,
     HTTPSHandler,
@@ -28,6 +30,32 @@ SUPPORTED = {".pdf", ".docx", ".xlsx", ".png", ".jpg", ".doc", ".xls", ".rar", "
 class NoRedirect(HTTPRedirectHandler):
     def redirect_request(self, req, fp, code, msg, headers, newurl):
         return None
+
+
+class CaptureRejected(ValueError):
+    """Stable reason code, never raw response or URL."""
+
+    def __init__(self, reason):
+        super().__init__(reason)
+        self.reason_code = reason
+
+
+def capture_failure(row, exc):
+    if isinstance(exc, CaptureRejected):
+        reason = exc.reason_code
+    elif isinstance(exc, HTTPError):
+        reason = "http_status"
+    elif isinstance(exc, http.client.RemoteDisconnected):
+        reason = "remote_disconnected"
+    elif isinstance(exc, (TimeoutError, URLError)):
+        reason = "transport_timeout_or_url_error"
+    elif isinstance(exc, OSError):
+        reason = "os_error_unclassified"
+    else:
+        reason = "validation_unclassified"
+    code = getattr(exc, "code", None)
+    return {**row, "capture_status": "review", "error": type(exc).__name__,
+            "http_status": code if type(code) is int else None, "failure_reason": reason}
 
 
 def valid_bytes(raw, ext):
@@ -74,10 +102,16 @@ def capture(root, row):
     with op.open(Request(url, headers={"User-Agent": "Mozilla/5.0"}), timeout=15) as res:
         raw = res.read(MAX_BYTES + 1)
         if res.status != 200 or res.geturl() != url:
-            raise ValueError("unexpected source response")
+            raise CaptureRejected("unexpected_source_response")
         mime = res.headers.get("Content-Type", "")
+    if not raw:
+        raise CaptureRejected("empty_response")
+    if len(raw) > MAX_BYTES:
+        raise CaptureRejected("response_size_limit")
+    if mime.lower().split(";", 1)[0].strip() in {"text/html", "application/xhtml+xml"}:
+        raise CaptureRejected("html_response")
     if not valid_bytes(raw, ext):
-        raise ValueError("signature, format or size rejected")
+        raise CaptureRejected("invalid_signature_or_format")
     sha = hashlib.sha256(raw).hexdigest()
     name = sha + ext
     file = root / "originals" / name
@@ -87,7 +121,7 @@ def capture(root, row):
             f.flush()
             os.fsync(f.fileno())
     if file.is_symlink() or hashlib.sha256(file.read_bytes()).hexdigest() != sha:
-        raise ValueError("saved original hash mismatch")
+        raise CaptureRejected("saved_original_hash_mismatch")
     return {**row, "capture_status": "captured", "sha256": sha, "bytes": len(raw),
             "file": name, "mime": mime}
 
@@ -116,8 +150,7 @@ def main():
         try:
             rc = capture(root, row)
         except (OSError, ValueError) as exc:
-            rc = {**row, "capture_status": "review", "error": type(exc).__name__,
-                  "http_status": getattr(exc, "code", None)}
+            rc = capture_failure(row, exc)
         old.append(rc)
         tmp = manifest.with_suffix(".partial")
         with tmp.open("w") as f:
