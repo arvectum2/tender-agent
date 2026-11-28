@@ -1,9 +1,11 @@
 """Candidate one-page local OCR projection. No automatic caller or live writes."""
 from __future__ import annotations
 
+import argparse
 import hashlib
 import json
 import math
+import os
 import re
 import tempfile
 import time
@@ -149,3 +151,28 @@ def review_retained_page(source: Path, sha: str, page: int, *, capture_sha: str,
             or read_pinned(original,MAX_ORIGINAL)!=original_bytes):
         raise ValueError('retained source changed')
     return {**result,'capture_receipt_sha256':capture_sha,'prior_evidence_sha256':prior_sha}
+
+
+def main():
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--source',type=Path,required=True)
+    parser.add_argument('--sha256',required=True)
+    parser.add_argument('--capture-sha',required=True)
+    parser.add_argument('--prior-sha',required=True)
+    parser.add_argument('--page',type=int,required=True)
+    parser.add_argument('--output',type=Path,required=True)
+    a=parser.parse_args()
+    source=a.source.resolve(strict=True)
+    output=a.output.absolute()
+    if output.resolve()!=output or output.is_relative_to(source) or not output.parent.is_dir():
+        raise ValueError('dedicated output required')
+    if output.exists():
+        raise FileExistsError('candidate already exists')
+    result=review_retained_page(source,a.sha256,a.page,capture_sha=a.capture_sha,prior_sha=a.prior_sha)
+    fd=os.open(output,os.O_WRONLY|os.O_CREAT|os.O_EXCL|os.O_NOFOLLOW,0o600)
+    with os.fdopen(fd,'w',encoding='utf8') as f:
+        json.dump(result,f,ensure_ascii=False,sort_keys=True)
+        f.flush();os.fsync(f.fileno())
+
+
+if __name__=='__main__':main()

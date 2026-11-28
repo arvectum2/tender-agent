@@ -82,3 +82,19 @@ def test_character_error_distance():
     assert edit_distance('УКРМ 400', 'УКРМ 40')==1
     assert edit_distance('STATCOM', 'STATKOM')==1
     assert edit_distance('', '10')==2
+
+
+def test_cli_exclusive_output(tmp_path,monkeypatch):
+    import sys
+    source=tmp_path/'source';source.mkdir();output=tmp_path/'output.json'
+    monkeypatch.setattr(sys,'argv',['ocr','--source',str(source),'--sha256','a'*64,'--capture-sha','b'*64,'--prior-sha','c'*64,'--page','1','--output',str(output)])
+    calls=[]
+    def fake(*args,**kwargs):
+        calls.append(1);return {'status':'needs_review'}
+    monkeypatch.setattr(m,'review_retained_page',fake)
+    m.main();assert output.stat().st_mode&0o777==0o600
+    with pytest.raises(FileExistsError):m.main()
+    assert calls==[1]
+    monkeypatch.setattr(sys,'argv',sys.argv[:-1]+[str(source/'forbidden.json')])
+    with pytest.raises(ValueError):m.main()
+    assert calls==[1]
