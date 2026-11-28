@@ -1,0 +1,151 @@
+"""Candidate one-page local OCR projection. No automatic caller or live writes."""
+from __future__ import annotations
+
+import hashlib
+import json
+import math
+import re
+import tempfile
+import time
+from pathlib import Path
+
+from scripts.research import technical_document_evidence as base
+from scripts.research.review_technical_reprojection import (
+    MAX_ORIGINAL,
+    MAX_RECEIPT,
+    read_pinned,
+)
+
+PDFINFO = '/opt/homebrew/bin/pdfinfo'
+RENDER = '/opt/homebrew/bin/pdftoppm'
+OCR = '/opt/homebrew/bin/tesseract'
+LANG_DIR = Path('/opt/homebrew/share/tessdata')
+DPI = 150
+MAX_PIXELS = 4_000_000
+MAX_PAGES = 20
+MAX_TEXT = 100_000
+MAX_TSV = 2 * 1024**2
+
+
+def parse_metadata(raw: str, page: int) -> tuple[int,int,int]:
+    pages = re.findall(r'^Pages:\s*(\d+)\s*$',raw,re.MULTILINE)
+    encrypted = re.findall(r'^Encrypted:\s*(\w+).*$',raw,re.MULTILINE)
+    sizes = re.findall(r'^Page\s+(\d+)\s+size:\s*([\d.]+) x ([\d.]+) pts(?:\s+.*)?$',raw,re.MULTILINE)
+    rotations = re.findall(r'^Page\s+(\d+)\s+rot:\s*(-?\d+)\s*$',raw,re.MULTILINE)
+    if (len(pages)!=1 or encrypted!=['no'] or len(sizes)!=1 or len(rotations)!=1
+            or int(sizes[0][0])!=page or int(rotations[0][0])!=page or int(rotations[0][1])!=0):
+        raise ValueError('PDF metadata ambiguous, encrypted or rotated')
+    total=int(pages[0]);w,h=map(float,sizes[0][1:])
+    if not 1<=page<=total<=MAX_PAGES or not all(math.isfinite(n) and 0<n<=3000 for n in (w,h)):
+        raise ValueError('PDF page metadata outside bounds')
+    width,height=math.ceil(w*DPI/72),math.ceil(h*DPI/72)
+    if width*height>MAX_PIXELS:
+        raise ValueError('raster pixel budget')
+    return total,width,height
+
+
+def parse_ppm(raw: bytes, expected: tuple[int,int]) -> tuple[int,int]:
+    # pdftoppm emits binary P6, fixed three-channel eight-bit pixels.
+    m=re.match(rb'P6\n([0-9]{1,6}) ([0-9]{1,6})\n255\n',raw)
+    if not m:
+        raise ValueError('unexpected raster header')
+    w,h=map(int,m.groups())
+    if (w,h)!=expected or w*h>MAX_PIXELS or len(raw)-m.end()!=3*w*h:
+        raise ValueError('raster dimensions or length mismatch')
+    return w,h
+
+
+def parse_tsv(raw: bytes, width: int, height: int) -> dict:
+    text=raw.decode('utf8',errors='strict')
+    header='level\tpage_num\tblock_num\tpar_num\tline_num\tword_num\tleft\ttop\twidth\theight\tconf\ttext'
+    lines=text.splitlines()
+    if not lines or lines[0]!=header or len(lines)>20000:
+        raise ValueError('unexpected OCR TSV')
+    words=[];chars=0
+    for line in lines[1:]:
+        f=line.split('\t',11)
+        if len(f)!=12:
+            raise ValueError('invalid OCR TSV row')
+        if f[0]!='5':
+            continue
+        page,block,para,ln,word,x,y,w,h=map(int,f[1:10]);confidence=float(f[10]);token=f[11]
+        if (page!=1 or min(block,para,ln,word)<1 or min(x,y)<0 or min(w,h)<1
+                or x+w>width or y+h>height or not 0<=confidence<=100 or not token.strip()):
+            raise ValueError('invalid OCR word geometry or confidence')
+        chars+=len(token)+1
+        if chars>MAX_TEXT:
+            raise ValueError('OCR text budget')
+        words.append({'text':token,'confidence':confidence,'box':[x,y,w,h],'line':[block,para,ln]})
+    value=' '.join(w['text'] for w in words)
+    return {'text_sha256':base.digest(value.encode()),'chars':len(value),'word_count':len(words),
+            'low_confidence_words':sum(w['confidence']<80 for w in words),
+            'words':words,'matches':base.matches(value)}
+
+
+def review_page(path: Path, expected_sha: str, page: int, *, stream=base.archive_stream) -> dict:
+    """Explicit direct PDF only; host admission and immutable output are external gates."""
+    if type(page) is not int or not 1<=page<=MAX_PAGES or path.suffix.lower()!='.pdf':
+        raise ValueError('one explicit PDF page required')
+    raw=read_pinned(path,MAX_ORIGINAL)
+    if base.digest(raw)!=expected_sha or not raw.startswith(b'%PDF-') or b'%%EOF' not in raw[-4096:]:
+        raise ValueError('original identity or format mismatch')
+    deadline=time.monotonic()+25
+    def call(args,cap):
+        left=deadline-time.monotonic()
+        if left<=0:
+            raise ValueError('OCR deadline')
+        return stream(args,cap,timeout=min(12,left))
+    languages={}
+    for name in ('rus','eng'):
+        data=read_pinned((LANG_DIR/(name+'.traineddata')).resolve(strict=True),64*1024**2)
+        languages[name]=hashlib.sha256(data).hexdigest()
+    version=call([OCR,'--version'],4096).decode('utf8').splitlines()[0]
+    with tempfile.TemporaryDirectory(prefix='ta-ocr-review-') as tmp:
+        pdf=Path(tmp)/'source.pdf';pdf.write_bytes(raw)
+        info=call([PDFINFO,'-f',str(page),'-l',str(page),str(pdf)],32768).decode('utf8')
+        total,w,h=parse_metadata(info,page)
+        raster=call([RENDER,'-f',str(page),'-l',str(page),'-r',str(DPI),'-singlefile',str(pdf)],MAX_PIXELS*3+128)
+        parse_ppm(raster,(w,h))
+        image=Path(tmp)/'page.ppm';image.write_bytes(raster)
+        result=parse_tsv(call([OCR,str(image),'stdout','--tessdata-dir',str(LANG_DIR),'-l','rus+eng','--psm','6','tsv'],MAX_TSV),w,h)
+    if read_pinned(path,MAX_ORIGINAL)!=raw:
+        raise ValueError('original changed during OCR')
+    return {'schema':'technical_ocr_page_review_v1','source_sha256':expected_sha,'page':page,'pages':total,
+            'dpi':DPI,'width':w,'height':h,'raster_sha256':base.digest(raster),
+            'engine':version,'languages':languages,'status':'needs_review',
+            'production_authorized':False,'complete_extraction':False,**result}
+
+
+def review_retained_page(source: Path, sha: str, page: int, *, capture_sha: str, prior_sha: str, reviewer=review_page) -> dict:
+    """Require exact retained original, receipt and no-text evidence; no write."""
+    if not all(re.fullmatch(r'[0-9a-f]{64}', x) for x in (sha, capture_sha, prior_sha)):
+        raise ValueError('exact digest pins required')
+    source=source.resolve(strict=True)
+    inventory=source/'capture-receipts.json'
+    prior_path=source/(sha+'.evidence.json')
+    raw=read_pinned(inventory,MAX_RECEIPT)
+    prior_raw=read_pinned(prior_path,MAX_RECEIPT)
+    if base.digest(raw)!=capture_sha or base.digest(prior_raw)!=prior_sha:
+        raise ValueError('source receipt pin mismatch')
+    rows=[r for r in json.loads(raw) if r.get('capture_status')=='captured' and r.get('sha256')==sha]
+    original=source/'originals'/(sha+'.pdf')
+    if not rows or original.resolve()!=original or any(r.get('file')!=original.name for r in rows):
+        raise ValueError('direct PDF source identity mismatch')
+    original_bytes=read_pinned(original,MAX_ORIGINAL)
+    if base.digest(original_bytes)!=sha or any(r.get('bytes')!=len(original_bytes) for r in rows):
+        raise ValueError('original bytes mismatch')
+    prior=json.loads(prior_raw)
+    if (prior.get('source_sha256')!=sha or prior.get('parts')!=[]
+            or prior.get('status')!='partial_review'
+            or prior.get('review')!=[{'member':None,'reason':'no text layer'}]):
+        raise ValueError('exact no-text review required')
+    result=reviewer(original,sha,page)
+    if (result.get('source_sha256')!=sha or result.get('page')!=page
+            or result.get('schema')!='technical_ocr_page_review_v1'
+            or result.get('production_authorized') is not False
+            or result.get('complete_extraction') is not False or result.get('status')!='needs_review'):
+        raise ValueError('OCR result identity or authority mismatch')
+    if (read_pinned(inventory,MAX_RECEIPT)!=raw or read_pinned(prior_path,MAX_RECEIPT)!=prior_raw
+            or read_pinned(original,MAX_ORIGINAL)!=original_bytes):
+        raise ValueError('retained source changed')
+    return {**result,'capture_receipt_sha256':capture_sha,'prior_evidence_sha256':prior_sha}
