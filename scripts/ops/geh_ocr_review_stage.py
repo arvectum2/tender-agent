@@ -1,0 +1,88 @@
+"""Explicit single retained-page OCR stage, no automatic invocation or live writes."""
+from __future__ import annotations
+
+import hashlib
+import os
+import re
+from contextlib import ExitStack
+
+from scripts.ops import geh_reprojection_stage as offline
+from scripts.ops import geh_technical_recurrence as host
+
+OCR_REPO = host.SAFE / 'worktrees/ta-geh-ocr-review-20261128'
+OCR_SHA = '2a751e66eef793015ae35cfbfe98b653fe270180'
+OUTPUT_ROOT = host.SAFE / 'ocr-review-candidates'
+
+
+def verify_result(result, sha, page, capture_sha, prior_sha):
+    if (result.get('schema')!='technical_ocr_page_review_v1'
+            or result.get('source_sha256')!=sha or result.get('page')!=page
+            or result.get('capture_receipt_sha256')!=capture_sha
+            or result.get('prior_evidence_sha256')!=prior_sha
+            or result.get('status')!='needs_review' or result.get('production_authorized') is not False
+            or result.get('complete_extraction') is not False):
+        raise ValueError('OCR identity or authority mismatch')
+    for k in ('raster_sha256','text_sha256'):
+        if not re.fullmatch(r'[a-f0-9]{64}',result.get(k,'')):
+            raise ValueError('OCR digest missing')
+    w,h=result.get('width'),result.get('height')
+    if (type(w) is not int or type(h) is not int or min(w,h)<1 or w*h>4_000_000
+            or result.get('dpi')!=150 or not page<=result.get('pages',0)<=20):
+        raise ValueError('OCR raster bounds')
+    words=result.get('words')
+    if not isinstance(words,list) or len(words)!=result.get('word_count') or len(words)>20000:
+        raise ValueError('OCR word count mismatch')
+    text=' '.join(x['text'] for x in words)
+    if (len(text)!=result.get('chars') or len(text)>100000
+            or hashlib.sha256(text.encode()).hexdigest()!=result['text_sha256']
+            or sum(x['confidence']<80 for x in words)!=result.get('low_confidence_words')):
+        raise ValueError('OCR text reconciliation failed')
+    return {k:result[k] for k in ('source_sha256','page','chars','word_count','low_confidence_words','raster_sha256','text_sha256')}
+
+
+def run_stage(*, sha, page, capture_sha, prior_sha, stage_id):
+    """Requires explicit approval of exact retained PDF/page and private output root."""
+    if (not all(re.fullmatch(r'[a-f0-9]{64}',x) for x in (sha,capture_sha,prior_sha))
+            or type(page) is not int or not 1<=page<=20
+            or not re.fullmatch(r'[a-zA-Z0-9_-]{1,64}',stage_id)):
+        raise ValueError('exact OCR stage identity required')
+    host.preflight(host.ROOT,host.RESOURCE,host.DAILY_ROOT,host.DEPLOY)
+    host.checked_head(OCR_REPO,OCR_SHA)
+    out=host.worker_dir(host.ROOT)
+    with ExitStack() as stack:
+        paths=(*host.cooperation_paths(host.ROOT,host.RESOURCE,host.DAILY_ROOT),out/'executor.lock')
+        fds=tuple(stack.enter_context(host.existing_lease(p)) for p in paths)
+        host.preflight(host.ROOT,host.RESOURCE,host.DAILY_ROOT,host.DEPLOY)
+        if not OUTPUT_ROOT.is_dir() or OUTPUT_ROOT.resolve()!=OUTPUT_ROOT or OUTPUT_ROOT.is_symlink():
+            raise ValueError('private OCR root must be provisioned separately')
+        st=OUTPUT_ROOT.stat()
+        if st.st_uid!=os.getuid() or st.st_mode&0o077:
+            raise ValueError('unsafe OCR root')
+        previous=list(OUTPUT_ROOT.iterdir())
+        if len(previous)>=256:
+            raise ValueError('OCR stage inventory limit')
+        for old in previous:
+            if not old.is_dir() or old.is_symlink() or old.resolve()!=old or host._present(old/'inflight.json'):
+                raise ValueError('unreconciled or unsafe OCR stage')
+            r=host._json(old/'receipt.json',65536)
+            if r.get('status')!='review_only' or r.get('production_authorized') is not False:
+                raise ValueError('invalid prior OCR receipt')
+            if r.get('source_sha256')==sha and r.get('page')==page:
+                raise ValueError('OCR page already reviewed')
+        stage=OUTPUT_ROOT/stage_id
+        stage.mkdir(mode=0o700,exist_ok=False)
+        host._write_new(stage/'inflight.json',{'source_sha256':sha,'page':page,'capture_receipt_sha256':capture_sha,
+            'prior_evidence_sha256':prior_sha,'research_sha':OCR_SHA,'production_authorized':False})
+        target=stage/'candidate.json'
+        offline.run_child(['-m','scripts.research.ocr_page_review','--source',str(out),'--sha256',sha,
+                           '--capture-sha',capture_sha,'--prior-sha',prior_sha,'--page',str(page),
+                           '--output',str(target)],fds=fds,cwd=OCR_REPO)
+        summary=verify_result(host._json(target),sha,page,capture_sha,prior_sha)
+        host.checked_head(OCR_REPO,OCR_SHA)
+        with target.open('rb') as f:
+            candidate_sha=hashlib.file_digest(f,'sha256').hexdigest()
+        receipt={**summary,'status':'review_only','production_authorized':False,'research_sha':OCR_SHA,
+                 'capture_receipt_sha256':capture_sha,'prior_evidence_sha256':prior_sha,'candidate_sha256':candidate_sha}
+        host._write_new(stage/'receipt.json',receipt)
+        (stage/'inflight.json').unlink()
+        return receipt
