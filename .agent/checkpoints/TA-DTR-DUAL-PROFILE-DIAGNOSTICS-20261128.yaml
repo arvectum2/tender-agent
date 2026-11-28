@@ -21,10 +21,15 @@ completed:
 - Restored canonical master roadmap exactly; dated progress separated. Structural criterion check and 8 tests PASS.
 - Isolated real DOC 32616630657 downloaded 438272 bytes SHA256 8ab9dee31bc8415a0cd6bbd44ad0e8bc3eea2d89fd36caa9514e35b858b3fb3b; local DP extractor 38322fd5 extracted 77738 chars. Temporary original removed; other binaries and live index untested.
 - Additional 51 RAG tests PASS. Existing hourly Watchdog confirmed; no duplicate.
-current: criterion gate repaired and one real original extracted; successor CI and full processing pending
+- Exact predecessor f6756ed052217deabd787668003d17d87106fe77 CI completed success and 10/10 PR checks passed; merge state CLEAN, Draft. No merge or deploy.
+- Follow-up source review found native original downloader weaker than isolated attachment helper and wrong 223 HTML artifact regime. Scoped guard for new review-only public 223 documents now rejects unapproved URL, redirects, HTML, empty/oversized bytes, unsupported formats and invalid magic. Legacy paths unchanged. HTML artifacts correctly tagged 223fz.
+- Real isolated native pipeline 32616625021: two documents downloaded, SHA verified (DOCX 75756 bytes 9905c88a418a2adafa41578ce5e6664846113016d42da99008be21e15c53a8b3; DOC 313856 bytes ef877f495a54005228f61ed842acd6468c94488c2e1fbb4dff204b101e69dd8f), offline DP extracted 65266 + 68579 chars and 50 + 53 chunks. SQLite in memory, temp originals removed. SOAP stubbed to recorded not_found; no live index.
+- Isolated native 32616627352 page yielded one 7z; unsupported review, not processed. Successor rejects unsupported format before network; do not retry blindly. First harness failed before ingest due to missing model registrations; corrected via shared models import. Other cases not yet binary-verified.
+- 192 targeted tests PASS, 22 inherited runtime warnings; Ruff on four changed modules/tests PASS. pipeline.py has 22 unchanged baseline Ruff findings (one provenance line modified); structural criterion and diff checks PASS.
+current: native guarded download candidate verified on two actual Office originals; new exact CI, remaining archive support and live release pending
 remaining: [protected_ci_and_review, authorized_successor_release_and_full_223_document_processing, verify_geh_technical_worker_after_separately_admitted_execution]
-last_verified_commit: 6cff8e9c94d8a4e8eb23a4a66759959244d12e11
-test_results: 113_focused_pass_51_additional_rag_pass_8_criterion_pass_ruff_pass_diff_check_pass
-real_public_probe: {cases: 5, successful: 5, links: 14, requires_review: 5, isolated_downloaded: 1, isolated_extracted: 1, live_indexed: 0}
+last_verified_commit: 20ee23bf6c1828045085a44735a7e794576c7465
+test_results: 192_targeted_pass_22_inherited_warnings_criterion_pass_ruff_changed_guard_modules_pass_pipeline_baseline_22_unchanged
+real_public_probe: {cases: 5, successful: 5, links: 14, requires_review: 5, isolated_downloaded: 3, isolated_extracted: 3, native_chunks: 103, live_indexed: 0}
 review_pr: 765
-resume_instruction: Resume PR765 exact successor; verify protected CI and review. Routing root cause and five public page probes already verified. Do not repeat those probes without a new reason. One isolated DOC downloaded and extracted; do not repeat. Remaining original processing and live index unverified. Before a separately approved release, preserve production gates; full document download, DP indexing and actual DTR acceptance remain unverified. GEH technical worker lacks recurrence; separately decide its execution/schedule, no blind restart or historical replay.
+resume_instruction: Resume PR765 successor after exact CI; predecessor f6756ed0 had 10/10. No repeat of verified page or Office samples. Investigate reusable bounded 7z extraction from GEH and source-specific proof for 223 public archive members; no fabricated active revision or blind download. Remaining 32616626565 and 32616630166 binaries not tested. Before any production deploy, obtain owner approval and exact resource/rollback checks. GEH recurrence design only, separate activation gate. No historical replay or live index write without admission.

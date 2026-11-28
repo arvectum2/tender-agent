@@ -15,3 +15,9 @@ Canonical scope remains in [MASTER_ROADMAP.md](MASTER_ROADMAP.md). This is an op
 - Isolated probe 32616630657: DOC 438272 bytes, SHA256 `8ab9dee31bc8415a0cd6bbd44ad0e8bc3eea2d89fd36caa9514e35b858b3fb3b`, local DP extractor `38322fd5f1cbec2d377c478d9980cae2382366a0` extracted 77738 characters. Temporary original removed. One sample only, not production downloader/index acceptance or verified active revision.
 - 51 additional preparation/projection/index receipt/recovery tests pass. No live index write or replay.
 - [GEH recurrence candidate](../ops/TA_GEH_TECHNICAL_RECURRENCE_CANDIDATE_20261128.md). Existing hourly Watchdog confirmed, no duplicate.
+
+## Native original integrity follow-up
+
+- Exact predecessor `f6756ed0` CI 10/10, clean merge state; Draft, no merge. Follow-up `20ee23bf` adds restricted public-review download guard and fixes artifact regime. Unsupported formats require review before network.
+- Real isolated 32616625021: 2/2 originals downloaded by native Tender Research with matching SHA; DOCX and DOC extracted 133845 chars, 103 offline chunks. SOAP stubbed to recorded not_found; SQLite memory, disposable files, no live index. 32616627352: 7z requires review; no auto extraction. Other two cases' binaries untested.
+- 192 targeted tests pass; Ruff on guard/provider and changed tests passes, pipeline.py retains 22 unchanged baseline findings. Criterion check passes. Exact successor CI pending.
