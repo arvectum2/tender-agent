@@ -1,0 +1,87 @@
+import hashlib
+
+import pytest
+
+from src.tender_research.providers import public_223_archive_review as review
+from src.tender_research.providers.public_223fz_search import Public223FzSearchProvider
+from src.tender_research.providers.ri223_rar_members import Ri223RarMember
+
+NUMBER = "12345678901"
+PAGE = "https://zakupki.gov.ru/epz/order/notice/notice223/documents.html?purchaseNoticeNumber=" + NUMBER + "&noticeGuid=aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"
+FILE = "https://zakupki.gov.ru/223/filestore/public/1.0/download/fz223/file.html?uid=" + "a" * 32
+RAW = b"7z\xbc\xaf\x27\x1cfixture"
+SHA = hashlib.sha256(RAW).hexdigest()
+MEMBERS = (Ri223RarMember("x/a.docx", "a.docx", b"first"), Ri223RarMember("y/b.pdf", "b.pdf", b"second"))
+
+
+@pytest.fixture
+def detail(monkeypatch):
+    provider = Public223FzSearchProvider()
+    monkeypatch.setattr(provider, "_fetch_page", lambda *_: {"status": "success", "html": f'{NUMBER}<a href="{FILE}">sample.7z</a>'})
+    monkeypatch.setattr(review, "_read_public_223_original", lambda *a, **k: RAW)
+    monkeypatch.setattr(review, "inspect_public_223_7z_members", lambda p: MEMBERS)
+    return provider.fetch_detail(card_url=PAGE, registry_number=NUMBER)
+
+
+def test_bound_manifest_stable_and_complete(detail):
+    manifest, members = review.capture_review_inventory(detail, FILE, expected_archive_sha256=SHA)
+    assert manifest["member_count"] == 2 and manifest["member_bytes"] == 11
+    assert manifest["archive_sha256"] == SHA
+    assert manifest["index_authorized"] is False and manifest["active_revision_verified"] is False
+    assert review.capture_review_inventory(detail, FILE, expected_archive_sha256=SHA)[0] == manifest
+    review.verify_review_inventory(manifest, members[::-1], expected_manifest_sha256=manifest["manifest_sha256"])
+
+
+@pytest.mark.parametrize("change", ["number", "page", "html", "link", "ambiguous", "marker", "digest"])
+def test_source_or_digest_mismatch_fails_closed(detail, monkeypatch, change):
+    digest = SHA
+    if change == "number":
+        detail.registry_number = "12345678902"
+    elif change == "page":
+        detail.card_url = "https://evil.example/"
+    elif change == "html":
+        detail.common_info_html = NUMBER
+    elif change == "link":
+        detail.document_links[0].file_name = "other.7z"
+    elif change == "ambiguous":
+        detail.raw["revision_status"] = "ambiguous"
+    elif change == "marker":
+        detail.document_links[0].raw["revision_review_required"] = False
+    else:
+        digest = "0" * 64
+    monkeypatch.setattr(review, "inspect_public_223_7z_members", lambda *_: pytest.fail("must not inspect"))
+    with pytest.raises(ValueError):
+        review.capture_review_inventory(detail, FILE, expected_archive_sha256=digest)
+
+
+@pytest.mark.parametrize("change", ["missing", "extra", "bytes", "path", "filename", "permission"])
+def test_tampered_inventory_rejected(detail, change):
+    manifest, members = review.capture_review_inventory(detail, FILE, expected_archive_sha256=SHA)
+    pinned = manifest["manifest_sha256"]
+    if change == "missing":
+        members = members[:1]
+    elif change == "extra":
+        members += (members[0],)
+    elif change == "bytes":
+        members = (Ri223RarMember("x/a.docx", "a.docx", b"altered"), members[1])
+    elif change == "path":
+        members = (Ri223RarMember("z/a.docx", "a.docx", b"first"), members[1])
+    elif change == "filename":
+        members = (Ri223RarMember("x/a.docx", "other.docx", b"first"), members[1])
+    else:
+        manifest["index_authorized"] = True
+    with pytest.raises(ValueError):
+        review.verify_review_inventory(manifest, members, expected_manifest_sha256=pinned)
+
+
+def test_registration_plan_stable_and_review_only(detail):
+    manifest, members = review.capture_review_inventory(detail, FILE, expected_archive_sha256=SHA)
+    pinned = manifest["manifest_sha256"]
+    rows = review.build_review_registration_plan(manifest, members, expected_manifest_sha256=pinned)
+    assert rows == review.build_review_registration_plan(manifest, members[::-1], expected_manifest_sha256=pinned)
+    assert len({x["review_member_id"] for x in rows}) == 2
+    assert len({x["parent_review_id"] for x in rows}) == 1
+    assert all(x["archive_sha256"] == SHA and x["manifest_sha256"] == pinned for x in rows)
+    assert all(x["status"] == "NEEDS_REVIEW" and x["index_authorized"] is False for x in rows)
+    with pytest.raises(ValueError):
+        review.build_review_registration_plan(manifest, members[:1], expected_manifest_sha256=pinned)
