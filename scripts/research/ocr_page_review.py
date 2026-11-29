@@ -7,8 +7,10 @@ import json
 import math
 import os
 import re
+import struct
 import tempfile
 import time
+import zlib
 from pathlib import Path
 
 from scripts.research import technical_document_evidence as base
@@ -57,6 +59,30 @@ def parse_ppm(raw: bytes, expected: tuple[int,int]) -> tuple[int,int]:
     return w,h
 
 
+def encode_png(raw: bytes, expected: tuple[int,int]) -> bytes:
+    """Lossless bounded RGB re-encoding of an already validated P6 raster."""
+    w,h=parse_ppm(raw,expected)
+    offset=raw.index(b'\n',raw.index(b'\n',raw.index(b'\n')+1)+1)+1
+    pixels=memoryview(raw)[offset:]
+    def chunk(kind,data):
+        return struct.pack('>I',len(data))+kind+data+struct.pack('>I',zlib.crc32(kind+data)&0xffffffff)
+    compressor=zlib.compressobj(level=1)
+    compressed=bytearray();stride=w*3
+    for row in range(h):
+        compressed.extend(compressor.compress(b'\x00'+pixels[row*stride:(row+1)*stride].tobytes()))
+    compressed.extend(compressor.flush())
+    if len(compressed)>MAX_PIXELS*3+MAX_PIXELS//100+65536:
+        raise ValueError('PNG byte budget')
+    return (b'\x89PNG\r\n\x1a\n'+chunk(b'IHDR',struct.pack('>IIBBBBB',w,h,8,2,0,0,0))
+            +chunk(b'IDAT',bytes(compressed))+chunk(b'IEND',b''))
+
+
+class OCRStepError(ValueError):
+    def __init__(self,step: str):
+        self.step=step
+        super().__init__('OCR step failed: '+step)
+
+
 def parse_tsv(raw: bytes, width: int, height: int) -> dict:
     text=raw.decode('utf8',errors='strict')
     header='level\tpage_num\tblock_num\tpar_num\tline_num\tword_num\tleft\ttop\twidth\theight\tconf\ttext'
@@ -84,37 +110,44 @@ def parse_tsv(raw: bytes, width: int, height: int) -> dict:
             'words':words,'matches':base.matches(value)}
 
 
-def review_page(path: Path, expected_sha: str, page: int, *, stream=base.archive_stream) -> dict:
+def review_page(path: Path, expected_sha: str, page: int, *, stream=base.archive_stream, raster_format='ppm') -> dict:
     """Explicit direct PDF only; host admission and immutable output are external gates."""
     if type(page) is not int or not 1<=page<=MAX_PAGES or path.suffix.lower()!='.pdf':
         raise ValueError('one explicit PDF page required')
+    if raster_format not in ('ppm','png'):
+        raise ValueError('explicit supported raster format required')
     raw=read_pinned(path,MAX_ORIGINAL)
     if base.digest(raw)!=expected_sha or not raw.startswith(b'%PDF-') or b'%%EOF' not in raw[-4096:]:
         raise ValueError('original identity or format mismatch')
     deadline=time.monotonic()+25
-    def call(args,cap):
+    def call(step,args,cap):
         left=deadline-time.monotonic()
         if left<=0:
             raise ValueError('OCR deadline')
-        return stream(args,cap,timeout=min(12,left))
+        try:
+            return stream(args,cap,timeout=min(12,left))
+        except (OSError,ValueError,RuntimeError) as exc:
+            raise OCRStepError(step) from exc
     languages={}
     for name in ('rus','eng'):
         data=read_pinned((LANG_DIR/(name+'.traineddata')).resolve(strict=True),64*1024**2)
         languages[name]=hashlib.sha256(data).hexdigest()
-    version=call([OCR,'--version'],4096).decode('utf8').splitlines()[0]
+    version=call('engine_version',[OCR,'--version'],4096).decode('utf8').splitlines()[0]
     with tempfile.TemporaryDirectory(prefix='ta-ocr-review-') as tmp:
         pdf=Path(tmp)/'source.pdf';pdf.write_bytes(raw)
-        info=call([PDFINFO,'-f',str(page),'-l',str(page),str(pdf)],32768).decode('utf8')
+        info=call('pdf_metadata',[PDFINFO,'-f',str(page),'-l',str(page),str(pdf)],32768).decode('utf8')
         total,w,h=parse_metadata(info,page)
-        raster=call([RENDER,'-f',str(page),'-l',str(page),'-r',str(DPI),'-singlefile',str(pdf)],MAX_PIXELS*3+128)
+        raster=call('pdf_render',[RENDER,'-f',str(page),'-l',str(page),'-r',str(DPI),'-singlefile',str(pdf)],MAX_PIXELS*3+128)
         parse_ppm(raster,(w,h))
-        image=Path(tmp)/'page.ppm';image.write_bytes(raster)
-        result=parse_tsv(call([OCR,str(image),'stdout','--tessdata-dir',str(LANG_DIR),'-l','rus+eng','--psm','6','tsv'],MAX_TSV),w,h)
+        engine_input=encode_png(raster,(w,h)) if raster_format=='png' else raster
+        image=Path(tmp)/('page.'+raster_format);image.write_bytes(engine_input)
+        result=parse_tsv(call('engine_recognition',[OCR,str(image),'stdout','--tessdata-dir',str(LANG_DIR),'-l','rus+eng','--psm','6','tsv'],MAX_TSV),w,h)
     if read_pinned(path,MAX_ORIGINAL)!=raw:
         raise ValueError('original changed during OCR')
     return {'schema':'technical_ocr_page_review_v1','source_sha256':expected_sha,'page':page,'pages':total,
             'dpi':DPI,'width':w,'height':h,'raster_sha256':base.digest(raster),
-            'engine':version,'languages':languages,'status':'needs_review',
+            'engine':version,'languages':languages,'raster_format':raster_format,
+            'engine_input_sha256':base.digest(engine_input),'status':'needs_review',
             'production_authorized':False,'complete_extraction':False,**result}
 
 

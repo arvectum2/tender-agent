@@ -117,3 +117,33 @@ def test_degraded_fixture_is_bounded(case):
     image=fixture(case)
     assert image.size==(1200,480) and image.mode=='RGB'
     assert image.tobytes()==fixture(case).tobytes()
+
+
+def test_png_roundtrip_is_lossless():
+    import io
+
+    from PIL import Image
+
+    pixels=bytes(range(18));raw=b'P6\n2 3\n255\n'+pixels
+    encoded=m.encode_png(raw,(2,3))
+    with Image.open(io.BytesIO(encoded)) as image:
+        assert image.size==(2,3) and image.mode=='RGB' and image.tobytes()==pixels
+    assert m.encode_png(raw,(2,3))==encoded
+    with pytest.raises(ValueError):m.encode_png(raw[:-1],(2,3))
+
+
+def test_engine_step_failure_is_typed(tmp_path,monkeypatch):
+    p=tmp_path/'original.pdf';raw=b'%PDF-1.7\n%%EOF';p.write_bytes(raw)
+    for lang in ('rus','eng'):(tmp_path/(lang+'.traineddata')).write_bytes(lang.encode())
+    monkeypatch.setattr(m,'LANG_DIR',tmp_path)
+    def stream(args,cap,timeout):
+        if args[0]==m.OCR and '--version' in args:return b'tesseract fixture\n'
+        if args[0]==m.PDFINFO:return INFO.encode()
+        if args[0]==m.RENDER:return b'P6\n150 150\n255\n'+b'x'*(150*150*3)
+        assert args[1].endswith('.png')
+        with open(args[1],'rb') as f:
+            assert f.read(8)==b'\x89PNG\r\n\x1a\n'
+        raise ValueError('private engine output')
+    with pytest.raises(m.OCRStepError,match='engine_recognition') as exc:
+        m.review_page(p,hashlib.sha256(raw).hexdigest(),1,stream=stream,raster_format='png')
+    assert 'private engine output' not in str(exc.value)
