@@ -36,3 +36,32 @@ class StageGate(unittest.TestCase):
 
     def test_missing_task_link(self):
         self.assertTrue(gate.validate_package(self.spec, '- [ ] T1', 'candidate'))
+
+    def test_duplicate_receipt(self):
+        self.data['criteria'].append(self.data['criteria'][0].copy())
+        self.assertTrue(gate.validate_package(self.spec, self.tasks, 'closed', self.data))
+
+    def test_invalid_digest(self):
+        self.data['criteria'][0]['artifact_sha256'] = 'missing'
+        self.assertTrue(gate.validate_package(self.spec, self.tasks, 'closed', self.data))
+
+
+class IndexGate(unittest.TestCase):
+    row = '| Core | [004](004-core/spec.md) | candidate | existing scope |\n'
+
+    def test_valid(self):
+        self.assertFalse(gate.validate_index(self.row, {'004-core'})[1])
+
+    def test_omitted_package(self):
+        self.assertTrue(gate.validate_index(self.row, {'004-core', '005-other'})[1])
+
+    def test_bad_identity(self):
+        self.assertTrue(gate.validate_index(self.row.replace('[004]', '[005]'), {'004-core'})[1])
+
+    def test_duplicate_track(self):
+        other = self.row.replace('004', '005').replace('005-core', '005-other')
+        self.assertTrue(gate.validate_index(self.row + other, {'004-core', '005-other'})[1])
+
+    def test_successor_after_closed(self):
+        other = self.row.replace('004', '005').replace('005-core', '005-other')
+        self.assertFalse(gate.validate_index(self.row.replace('candidate', 'closed') + other, {'004-core', '005-other'})[1])

@@ -6,7 +6,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1] / 'specs'
 AC = re.compile(r'^- ((?:TA-\d{3}|LC)-AC\d{2}):', re.M)
 TASK = re.compile(r'^- \[([ xX])\] (\S+)', re.M)
-ROW = re.compile(r'^\|[^|]+\| \[\d{3}\]\(([^/]+)/spec\.md\) \| ([^|]+) \|', re.M)
+ROW = re.compile(r'^\| ([^|]+?) \| \[(\d{3})\]\(([^/]+)/spec\.md\) \| ([^|]+?) \|', re.M)
+PACKAGE = re.compile(r'\d{3}-[a-z0-9-]+')
 
 
 def validate_package(spec, tasks, state, acceptance=None):
@@ -41,18 +42,39 @@ def validate_package(spec, tasks, state, acceptance=None):
     return errors
 
 
-def main():
-    rows = ROW.findall((ROOT / 'STAGES.md').read_text())
-    if not rows or len({d for d, _ in rows}) != len(rows):
-        raise SystemExit('missing or duplicate stage mapping')
+def validate_index(index, packages):
+    rows = ROW.findall(index)
     errors = []
-    for d, state in rows:
+    dirs = [d for _, _, d, _ in rows]
+    if set(dirs) != set(packages) or len(set(dirs)) != len(dirs):
+        errors.append('missing, foreign or duplicate stage mapping')
+    if any(not PACKAGE.fullmatch(d) or label != d[:3] for _, label, d, _ in rows):
+        errors.append('invalid stage identity')
+    active_tracks = [track for track, _, _, state in rows if state != 'closed']
+    if len(set(active_tracks)) != len(active_tracks):
+        errors.append('multiple active stages for track')
+    if len({d[:3] for d in dirs}) != len(dirs):
+        errors.append('duplicate stage number')
+    return rows, errors
+
+
+def main():
+    packages = {p.name for p in ROOT.iterdir() if p.is_dir() and PACKAGE.fullmatch(p.name)}
+    rows, errors = validate_index((ROOT / 'STAGES.md').read_text(), packages)
+    for _, _, d, state in rows:
+        if not PACKAGE.fullmatch(d):
+            continue
         p = ROOT / d
         if not all((p / f).is_file() for f in ('spec.md', 'plan.md', 'tasks.md')):
             errors.append(d + ': missing package file')
             continue
         if int(d[:3]) < 3:  # original native criteria have their own pinned checker
+            expected = {'001': 'existing in progress', '002': 'existing open'}
+            if state != expected[d[:3]]:
+                errors.append(d + ': native status change requires native review integration')
             continue
+        if state == 'closed' and not (p / 'acceptance.md').is_file():
+            errors.append(d + ': missing human-readable acceptance')
         a = p / 'acceptance.json'
         data = json.loads(a.read_text()) if a.is_file() else None
         errors.extend(d + ': ' + e for e in validate_package((p/'spec.md').read_text(), (p/'tasks.md').read_text(), state.strip(), data))
