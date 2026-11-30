@@ -1,0 +1,10 @@
+task_id: TA-ROADMAP-SYNC-20261130
+status: completed
+goal: Reconcile dated roadmap while preserving historical scope and parent task.
+definition_of_done: [verify_sources, write_overlay, verify_document_diff]
+completed: [remote_main_verified, nov23_nov24_nov27_nov29_evidence_read, health_200]
+current_stage: verified
+remaining: []
+test_results: [remote_main_match, http_200, source_read, staged_diff_check_pass, parent_and_master_unchanged]
+last_verified_commit: fe936c8172c1395531a32c2feb2aaaf5407917e5
+resume_instruction: Overlay complete; integration separate; resume existing parent gates.
