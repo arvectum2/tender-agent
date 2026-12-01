@@ -23,6 +23,8 @@ from src.modules.tender_operator_agent_demo.procurement_schemas import (
 )
 from src.tender_research.providers.public_223fz_search import (
     Public223FzSearchProvider,
+    bound_223_page_identity,
+    is_official_223_file_url,
     source_bound_223_documents_url,
 )
 
@@ -88,14 +90,14 @@ def acquire(*, registry_number: str, target_root: Path,
     detail = provider.fetch_detail(card_url=docs_url, registry_number=registry_number)
     page_html = detail.common_info_html or ""
     if (str(detail.network_status) != "success"
-            or registry_number not in page_html):
+            or not bound_223_page_identity(page_html, docs_url, registry_number)[0]):
         return {"registry_number": registry_number,
                 "status": "documents_page_unavailable_or_mismatch", "files_saved": 0}
     page_sha = hashlib.sha256(page_html.encode("utf-8")).hexdigest()
     attachments = []
     seen = set()
     for row in detail.document_links[:100]:
-        digest = _public_filestore_digest(row.url or "")
+        digest = _public_filestore_digest(row.url or "") if is_official_223_file_url(row.url or "") else None
         if not digest or digest in seen or not row.file_name:
             continue
         seen.add(digest)
