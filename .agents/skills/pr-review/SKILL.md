@@ -59,3 +59,15 @@ Do not self-certify an author review or treat a new chat as human/organizational
 For repeatable skill improvement: first candidate branch only, synthetic negative-case trial,
 then independent evaluation and explicit owner promotion decision. Distinguish author self-test,
 separate-model review, human acceptance and production activation in all receipts.
+
+### Observed ARC GUI handoff (TA-007 candidate trial, 2026-12-01)
+
+A separate Safari tab on MacBook Air was successfully used for the project review.
+ARC screenshots may be scaled relative to the reported logical display; map coordinates
+from current screenshot to that display, never reuse fixed screen positions. Verify each
+state transition and that the prompt is actually submitted; do not blindly send twice.
+After the reviewer finishes, copy only the exact review response using its Copy control.
+Validate expected report identity and bounded size before reading the copied text; hash
+its exact bytes and verify the same digest when preserving it in the candidate repository.
+Keep the original chat intact. The first actual documentary handoff succeeded; this is
+operational workflow evidence, not a comparative evaluation or protected skill release.
