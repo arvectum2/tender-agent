@@ -1,0 +1,17 @@
+task_id: TA-STAGE-BATCH-20261130
+status: in_progress
+goal: Complete finite Spec Kit integration and current admitted operations checks.
+definition_of_done: [PR766 protected integration, three fresh 223 failures diagnosed and candidate verified, DP V2 approved cutover and natural refresh, continue admitted research gates]
+completed:
+- PR766 exact 775e6422 11/11 protected checks; marked ready after technical author review and ordinary merge without bypass; main 62f9d3f8a39d345f2ee9f6df2da8fa4ba7bcb80a. Verified merged files; existing master, native specs and parent unchanged.
+- PR765 exact ba035a041f9da9a532055cafbe963b3fb02f6ebf 10/10 CI SUCCESS, draft CLEAN. No runtime deployment.
+- 30-Nov failures: read-only PG evidence confirms 3/3 SOAP not_found, public detail parse_error, zero document links and documents/chunks, all discovery links exact official signature-modal number+GUID.
+- Exact PR765 resolver validated 3/3 offline; three bounded public detail probes 1-Dec on candidate succeeded, links 6/5/6, requires_review true and revision_status unknown for each. No binary downloads, live indexing or DB writes. Existing five earlier probes not repeated.
+- DP V2 prior exact isolated patch preflight 5/5, fresh 1-Dec TA/DP maintenance health pass; receiver active both. DP exact cutover not performed pending specific operational consent and fresh under-lock gate.
+- SIBUR technical worker state finished at 05:00:29 UTC, eligible 15310, processed_new 0; this is technical-evidence inventory not indexing coverage. One worker observed, no duplicate launch.
+- GEH OCR 8129cf9f remains pending; governor reduced/3 memory_pressure at 05:12 UTC. No heavy stage or replay. 1-Dec DTR 44fz RUNNING/ANALYZE, no intervention.
+current_stage: governance_acceptance_record_and_runtime_release_gate
+remaining: [integrate technical stage acceptance record, PR765 security/release review and separate rollout consent, verify current original revision and actual binary/index readiness for 223, DP V2 exact cutover consent and natural refresh, current SIBUR source-to-index reconciliation, GEH normal admission]
+last_verified_commit: 62f9d3f8a39d345f2ee9f6df2da8fa4ba7bcb80a
+test_results: [PR766_11_of_11, PR765_10_of_10, 21_local_spec_tests_pass, three_resolvers_pass, 3_public_detail_probes_success_17_links, read_only_PG_rollback]
+resume_instruction: Finish governance acceptance follow-up; verify exact head CI before normal protected merge. Continue SPEC004/006 with already tested PR765, no duplicate full DTR replay; verify 1-Dec scheduled receipts. DP cutover only with explicit exact consent and fresh preconditions. Respect reduced governor and existing leases, no new watchdog or production mutation.
