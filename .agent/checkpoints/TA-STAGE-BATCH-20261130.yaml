@@ -10,11 +10,11 @@ completed:
 - DP V2 prior exact isolated patch preflight 5/5, fresh 1-Dec TA/DP maintenance health pass; receiver active both. DP exact cutover not performed pending specific operational consent and fresh under-lock gate.
 - SIBUR technical worker state finished at 05:00:29 UTC, eligible 15310, processed_new 0; this is technical-evidence inventory not indexing coverage. One worker observed, no duplicate launch.
 - GEH OCR 8129cf9f remains pending; governor reduced/3 memory_pressure at 05:12 UTC. No heavy stage or replay. 1-Dec DTR 44fz RUNNING/ANALYZE, no intervention.
-current_stage: sibur_verdict_summary_recovered_original_report_pending
+current_stage: sibur_documentary_stage_closed_spec006_review_pending
 remaining: [ PR765 security/release review and separate rollout consent, verify current original revision and actual binary/index readiness for 223, DP V2 exact cutover consent and natural refresh, full SIBUR queue profile under admission and remaining cohort reconciliation, GEH normal admission]
 last_verified_commit: cff4c3cf306a6387035a23c73ffa693ab1201a72
 test_results: [PR766_11_of_11, PR765_10_of_10, 21_local_spec_tests_pass, three_resolvers_pass, 3_public_detail_probes_success_17_links, read_only_PG_rollback]
-resume_instruction: Obtain original final review report from existing separate MacBook Air ChatGPT reviewer chat for packet 91837631; retrieved conversation summary reports documentary GO but original report bytes and F10-F13 details still unavailable. Do not close SPEC007 or duplicate submission until full report is obtained and bound. In parallel verify PR765 exact dc1065c8 CI and arrange independent review; no production changes.
+resume_instruction: SPEC007 documentary acceptance closed on docs branch; do not repeat frozen cohort review. Continue exact PR765 CI and independent review. Residual SIBUR indexing requires separate bounded admission and production decision. DP weekly SLO UNKNOWN; DP V2 and GEH gates unchanged.
 
 latest_batch_20261201:
   - PR767 exact 63984201 CI11/11, merged protected main cff4c3cf; accepted 003 and verified exact merged files.
@@ -150,3 +150,7 @@ spec006_bound_attachment_conflict_20261201:
 weekly_slo_evidence_gap_20261201:
   - Exact PR765 dc1065c89a21ad675464961c23f9216edb355c4b observed 9/10 hosted SUCCESS, quality IN_PROGRESS, draft BLOCKED, no reviews. No merge or runtime activation. MacBook Air still wallpaper; original SPEC007 report not recovered via contextual search. No duplicate reviewer submission or GUI unlock.
   - Exact deployed DP ec6cac92fa42897df8a908f4b7c3d5a3d292febe source confirms rolling 256 process-local latencies, no timestamped event history in readiness. Billing usage mapping excludes ingest, consumer headers required, 401/403 excluded and idempotent request identity. Read-only usage table query 2026-12-01T18:24:34.985696Z, bound 25 Nov to 2 Dec UTC (future endpoint), total0/search0/ingest0. Bounded stdout tail3485 lines, search212/ingest2845, no matched duration fields or timestamp prefixes; not exhaustive historical audit. New receipt specs/004-runtime-dtr-acceptance/weekly-slo-evidence-gap-20261201.json SHA de7a334c6d538fb06c578b6ae0d3ce8b2335214ec4f40fe8fa4372f9a94c2d80. AC03 UNKNOWN, not a weekly production SLO failure or pass. Proposed next DP need: evaluate existing complete timestamped telemetry or separately admit durable bounded privacy-preserving operation observations, no new worker/deployment by TA spec. No synthetic load, replay, operational changes or aggregate percentile arithmetic.
+
+sibur_final_documentary_acceptance_20261201:
+  - Original separate reviewer report 14821 bytes SHA256 efe45002ba2d1c8e69682164455dd926bc065dd680ad3f17e935902dd1693ba4 copied from MacBook Air and verified on Mac mini, preserved at specs/007-sibur-coverage/independent-final-review-20261201.md. AC01-03 documentary PASS; exact source c21b8694 GO, production HOLD. Independent ledger recount and both ARC job receipts confirmed. F01/F03/F05 closed; F02/F04 accepted limitations; F10-F13 LOW nonblocking. No independent replay of experiments.
+  - Original SPEC007 scope accepted; acceptance.json/md, tasks and stage index updated; child checkpoint completed. Parent remains in_progress for other gates. Residual pending6879 blocked163, #686 OPEN. No successor spec or operational authority.

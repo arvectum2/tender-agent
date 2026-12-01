@@ -1,6 +1,6 @@
 # Tender Agent — текущие этапы
 
-30.11.2026. One stage per track, not an executor queue. Native and canonical source records prevail; candidate specs do not grant admission. Existing active checkpoints continue without duplicate jobs. Status `candidate` means prepared but not accepted; `gated` means prerequisites/authority unresolved. No new product-stage criterion is closed by this index.
+30.11.2026. One stage per track, not an executor queue. Native and canonical source records prevail; candidate specs do not grant admission. Existing active checkpoints continue without duplicate jobs. Status `candidate` means prepared but not accepted; `gated` means prerequisites/authority unresolved. Closure requires stage-specific acceptance evidence; this index grants no execution authority.
 
 | Track | Current bounded stage | State | Existing scope |
 |---|---|---|---|
@@ -8,7 +8,7 @@
 | TA core / DTR / DP integration | [004](004-runtime-dtr-acceptance/spec.md) | candidate | APR03/07, TA-EIS-COVERAGE-20261127, DP #133/#137 |
 | Recovery / PITR | [005](005-pitr-v2-closure/spec.md) | candidate | APR03, ops/dp-logical-retention-20261128 |
 | EIS / document quality | [006](006-original-recovery/spec.md) | candidate | APR03B, #679, TA-DTR-IMMUTABLE-PREWRITE-20261125 |
-| SIBUR | [007](007-sibur-coverage/spec.md) | candidate | TA-SIBUR-GEH-CLOSURE-20261123, #527/#686 |
+| SIBUR | [007](007-sibur-coverage/spec.md) | closed | TA-SIBUR-GEH-CLOSURE-20261123, #527/#686 |
 | GEH | [008](008-geh-document-closure/spec.md) | candidate | TA-GEH-IMPORTER-REPAIR-20261127 |
 | Workspace / company / iPhone / SaaS | [009](009-internal-pilot/spec.md) | gated | APR03B/04/05, MOB1–4; dependencies 004/006 |
 | Quality / Evidence Copilot / PRICE-01 | [010](010-commercial-quality/spec.md) | gated | APR06/07/08, ARV057; live inputs 004/006, human review |
