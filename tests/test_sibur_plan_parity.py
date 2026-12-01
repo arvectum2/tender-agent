@@ -1,0 +1,47 @@
+import hashlib,json,zipfile
+from pathlib import Path
+import pytest
+from scripts.research import compare_sibur_queue_plans as m
+
+
+def test_snapshot_replays_exact_bytes_and_rejects_new_paths(tmp_path):
+    p=tmp_path/'a.json';p.write_bytes(b'{"x": 1}\r\n');s=m.Snapshot(tmp_path);f=s.path(p)
+    assert f.read_text()=='{"x": 1}\n'
+    assert list(s.path(tmp_path).glob('*.json'))==[f]
+    assert f.stat().st_size==10
+    s.replay=True;p.write_bytes(b'changed');q=tmp_path/'b.json';q.write_text('new')
+    assert f.read_bytes()==b'{"x": 1}\r\n' and list(s.path(tmp_path).glob('*.json'))==[f]
+    with pytest.raises(ValueError,match='uncaptured'):s.path(q).read_bytes()
+    with pytest.raises(ValueError,match='scope'):s.path(tmp_path.parent/'x').read_bytes()
+    with pytest.raises(ValueError,match='binary read'):f.open('wb')
+
+
+def test_snapshot_bounds_and_symlink(tmp_path):
+    p=tmp_path/'a';p.write_bytes(b'abc');q=tmp_path/'b';q.symlink_to(p)
+    s=m.Snapshot(tmp_path,max_bytes=2)
+    with pytest.raises(ValueError,match='bound'):s.path(p).read_bytes()
+    with pytest.raises(ValueError,match='regular'):s.path(q).read_bytes()
+
+
+def test_actual_pinned_planners_same_full_plan(tmp_path):
+    base=tmp_path/'sibur-archive-expansion-v86/committed-members';base.mkdir(parents=True)
+    source=tmp_path/'sibur-archive-discovery/categories/documents';source.mkdir(parents=True)
+    member=base/'x.docx'
+    with zipfile.ZipFile(member,'w') as z:z.writestr('word/document.xml','<document/>')
+    h=hashlib.sha256(member.read_bytes()).hexdigest();member=member.rename(base/(h+'.docx'))
+    archive=source/'x.zip'
+    with zipfile.ZipFile(archive,'w') as z:z.write(member,'x.docx')
+    ah=hashlib.sha256(archive.read_bytes()).hexdigest();archive=archive.rename(source/(ah+'.zip'))
+    u='https://example.invalid/a.zip';ref={'external_id':'A','source_row':'1','source_sha256':'a'*64,'source_url':'source'}
+    rc={'url':u,'bytes':archive.stat().st_size,'mime':'application/zip','file':archive.name,'status':'captured','sha256':ah,'references':[ref]}
+    (source/(hashlib.sha256(u.encode()).hexdigest()+'.json')).write_text(json.dumps(rc))
+    rec={'sha256':h,'file':member.name,'bytes':member.stat().st_size,'name':'тест.docx','status':'captured_member'}
+    (base/(ah+'.inspection.json')).write_text(json.dumps({'archive_sha256':ah,'status':'inspected','members':[rec,rec]}))
+    db=[{'external_id':'A','sha256':ah,'raw_meta':{'capture_receipts':[{k:rc[k] for k in ('url','bytes','mime','file')}|{'reference':ref}]}}]
+    before={p:p.read_bytes() for p in tmp_path.rglob('*') if p.is_file()}
+    result=m.compare(tmp_path,Path(__file__).resolve().parents[1],db,{},{},{},set(),{}, {'A':{'p0':True,'project_ids':['X']}},{'file':'priority.json','sha256':'b'*64})
+    assert result['exact_ordered_bytes_equal'] and result['plan_sha256']['baseline']==result['plan_sha256']['candidate']
+    assert result['counts']['verified_batch']==1 and result['counts']['new_preflight']==1
+    assert result['counts']['verified_priority_tiers']=={'0':1}
+    assert not result['published'] and not result['production_authorized']
+    assert {p:p.read_bytes() for p in tmp_path.rglob('*') if p.is_file()}==before

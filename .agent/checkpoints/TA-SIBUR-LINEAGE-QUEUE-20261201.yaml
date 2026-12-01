@@ -1,14 +1,17 @@
 task_id: TA-SIBUR-LINEAGE-QUEUE-20261201
-status: completed
+status: in_progress
 goal: Reduce bounded queue planning lineage deduplication cost without changing plan semantics.
 definition_of_done: [synthetic_reproduction, preserve_order_and_lineage, targeted_tests, benchmark, commit_candidate]
 completed: [live_registry_8094_of_8094_matched, identified_quadratic_list_membership_in_pinned_planner]
-current_stage: synthetic_candidate_verified
-remaining: []
+current_stage: narrow_independent_review_go_full_parity_pending
+remaining: [frozen_input_full_plan_parity, independent_review_of_full_plan_evidence]
 test_results: [20_focused_pass_1_inherited_warning, compile_pass, diff_check_pass, synthetic_4000_input_3000_unique_exact_equal]
 benchmark: {baseline_seconds: 0.117109, candidate_seconds: 0.002150, ratio: 54.5, scope: lineage_dedup_only}
 followup_gate: Full queue preparation profile remains open; no assertion that the 180s operational timeout is fixed.
-last_verified_commit: 2af672dcdc3970ff78634aa4c8326422e3385aad
+last_verified_commit: e179fc6cec280b44ecbc2081661785fded52194d
 resume_instruction: Candidate source only; no live queue replay, registry change, runtime pin change or governor override.
 
 profile_preparation: Check-only mode computes exactly the same plan without ledger or plan file publication; synthetic normal-vs-check-only exact plan SHA and byte-unchanged tree PASS; 21 focused tests PASS, 1 inherited warning. Phase timings local_index, registry, preflight_receipts, priorities, db_readonly, build. Full live profile requires existing admission and leases; never use check-only as authority or automatic runner receipt.
+
+independent_documentary_review: {reviewed_commit: e179fc6cec280b44ecbc2081661785fded52194d, result: narrow_source_GO, report_sha256: e1a25db5d40d4a266b49711daa4649b73da29113233dd34edd436b5d20cba21c, full_plan_parity: HOLD, production: HOLD}
+parity_harness_preflight: 24 targeted tests PASS (one inherited warning); exact old/new build on synthetic archive, frozen read-once input, no-write and negative path checks. Actual full cohort parity pending.
