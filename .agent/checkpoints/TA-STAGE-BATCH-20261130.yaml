@@ -10,7 +10,7 @@ completed:
 - DP V2 prior exact isolated patch preflight 5/5, fresh 1-Dec TA/DP maintenance health pass; receiver active both. DP exact cutover not performed pending specific operational consent and fresh under-lock gate.
 - SIBUR technical worker state finished at 05:00:29 UTC, eligible 15310, processed_new 0; this is technical-evidence inventory not indexing coverage. One worker observed, no duplicate launch.
 - GEH OCR 8129cf9f remains pending; governor reduced/3 memory_pressure at 05:12 UTC. No heavy stage or replay. 1-Dec DTR 44fz RUNNING/ANALYZE, no intervention.
-current_stage: bound_notice_redirect_hardened_exact_ci_pending
+current_stage: exact_ci_passed_dual_profile_result_and_resource_leases
 remaining: [ PR765 security/release review and separate rollout consent, verify current original revision and actual binary/index readiness for 223, DP V2 exact cutover consent and natural refresh, full SIBUR queue profile under admission and remaining cohort reconciliation, GEH normal admission]
 last_verified_commit: cff4c3cf306a6387035a23c73ffa693ab1201a72
 test_results: [PR766_11_of_11, PR765_10_of_10, 21_local_spec_tests_pass, three_resolvers_pass, 3_public_detail_probes_success_17_links, read_only_PG_rollback]
@@ -42,3 +42,8 @@ ci_and_slo_20261201:
 latest_review_20261201:
   - PR765 exact 4a8d43cc CI10/10 after failed-only retry, no dependency change. Author security review found inherited redirects on GUID-bound notice HTML route. Successor ad9504f4164d519ae66f5d35ccf348b5c72a13d9 disallows redirects specifically on that route, default 44-FZ transport preserved. 100 focused tests PASS (12 inherited warnings), Ruff/diff PASS. Three new bounded public metadata probes succeeded, 6/5/6 links, revision unknown and review required. No downloads of original documents, indexing, DB writes or production rollout. New exact CI and review required before protected integration.
   - DTR 1-Dec 44fz RUNNING/INDEX_DATA_PLATFORM: 6 manager-ready, 1 processing, 1 shortlisted, 21 screened out, 3 duplicates. Governor reduced/3 with memory/GPU pressure; no full SIBUR profile or GEH OCR.
+
+latest_acceptance_20261201_0745:
+  - PR765 exact ad9504f4164d519ae66f5d35ccf348b5c72a13d9 CI10/10 CLEAN draft, no reviews; author review not independent. Preserve draft until focused independent review and integration decision; separate explicit runtime cutover consent required.
+  - DTR 44fz DTR-20261201T050010Z-6047b439 WAITING_HUMAN: 32 discovered, 3 duplicates, 21 screened, 8 deep analyzed and manager-ready NEEDS_REVIEW, 0 failures. 223fz DTR-20261201T072755Z-d3a9f658 COMPLETED_WITH_ERRORS: 9 discovered, 1 duplicate, 3 screened, 5 failed, 0 deep analyzed; read-only all five same INDEX_DATA_PLATFORM/soap not_found/public parse_error/zero docs and zero links. Exact ad9504f4 offline resolver admits 5/5 new discovery URLs. No replay or original download; old live release unchanged.
+  - Governor normal/10 at 07:43:58 UTC, fresh TA/DP PITR pass receiver active. GEH synthetic explicit PNG attempted under nine leases exact 8129cf9f; minimal Python lacks PIL (no OCR invoked), existing MI venv Pillow13.0.0 available. Follow-up admission refused busy lease (BlockingIOError), no forced lock or retained source processing. Next synthetic PNG use existing MI venv with strict env, exact head, fresh normal/10 and all nine leases; if admitted, verify receipt before retained raster diagnosis. Full SIBUR profiling also waits for cooperative leases; do not start concurrent compute. No production mutations.
