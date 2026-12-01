@@ -6,6 +6,7 @@ import os
 import re
 from contextlib import ExitStack
 
+from scripts.ops import geh_ocr_reconciliation as reconciliation
 from scripts.ops import geh_reprojection_stage as offline
 from scripts.ops import geh_technical_recurrence as host
 
@@ -59,8 +60,8 @@ def verify_result(result, sha, page, capture_sha, prior_sha):
     return {k:result[k] for k in ('source_sha256','page','chars','word_count','low_confidence_words','raster_sha256','engine_input_sha256','raster_format','engine_transport','text_sha256')}
 
 
-def run_stage(*, sha, page, capture_sha, prior_sha, stage_id):
-    """Requires explicit approval of exact retained PDF/page and private output root."""
+def run_stage(*, sha, page, capture_sha, prior_sha, stage_id, retry_decision=None):
+    """Explicit owner approval required; retry decision hashes bind, not authenticate."""
     if (not all(re.fullmatch(r'[a-f0-9]{64}',x) for x in (sha,capture_sha,prior_sha))
             or type(page) is not int or not 1<=page<=20
             or not re.fullmatch(r'[a-zA-Z0-9_-]{1,64}',stage_id)):
@@ -80,7 +81,13 @@ def run_stage(*, sha, page, capture_sha, prior_sha, stage_id):
         previous=list(OUTPUT_ROOT.iterdir())
         if len(previous)>=256:
             raise ValueError('OCR stage inventory limit')
+        retry_claim=None
+        if retry_decision is not None:
+            retry_claim=reconciliation.verify_retry_decision(OUTPUT_ROOT,decision=retry_decision,sha=sha,page=page,
+                capture_sha=capture_sha,prior_sha=prior_sha,research_sha=OCR_SHA,stage_id=stage_id)
         for old in previous:
+            if retry_claim is not None and old.name==retry_decision['old_stage_id']:
+                continue
             if not old.is_dir() or old.is_symlink() or old.resolve()!=old or host._present(old/'inflight.json'):
                 raise ValueError('unreconciled or unsafe OCR stage')
             r=host._json(old/'receipt.json',65536)
@@ -89,6 +96,16 @@ def run_stage(*, sha, page, capture_sha, prior_sha, stage_id):
             if r.get('source_sha256')==sha and r.get('page')==page:
                 raise ValueError('OCR page already reviewed')
         stage=OUTPUT_ROOT/stage_id
+        if retry_claim is not None:
+            if host._present(stage):
+                raise ValueError('retry target already exists')
+            old=OUTPUT_ROOT/retry_decision['old_stage_id']
+            host._write_new(old/'retry-claim.json',retry_claim)
+            fd=os.open(old,os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW)
+            try:os.fsync(fd)
+            finally:os.close(fd)
+            if host._json(old/'retry-claim.json',65536)!=retry_claim:
+                raise ValueError('retry claim readback mismatch')
         stage.mkdir(mode=0o700,exist_ok=False)
         host._write_new(stage/'inflight.json',{'source_sha256':sha,'page':page,'capture_receipt_sha256':capture_sha,
             'prior_evidence_sha256':prior_sha,'research_sha':OCR_SHA,'production_authorized':False})
@@ -104,6 +121,8 @@ def run_stage(*, sha, page, capture_sha, prior_sha, stage_id):
                  'capture_receipt_sha256':capture_sha,'prior_evidence_sha256':prior_sha,'candidate_sha256':candidate_sha,
                  'quality_status':'no_text' if summary['word_count']==0 else ('low_confidence_present' if summary['low_confidence_words'] else 'human_review_required'),
                  'index_authorized':False}
+        if retry_claim is not None:
+            receipt['retry_claim_sha256']=reconciliation.canonical_sha(retry_claim)
         host._write_new(stage/'receipt.json',receipt)
         (stage/'inflight.json').unlink()
         return receipt
