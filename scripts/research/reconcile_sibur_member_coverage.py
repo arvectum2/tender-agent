@@ -106,7 +106,7 @@ def main():
     from scripts.research.compare_sibur_queue_plans import phase,Snapshot
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('--root',required=True,type=Path);p.add_argument('--private-output',required=True,type=Path);a=p.parse_args()
     root=a.root.resolve();out=a.private_output;repo=Path(__file__).resolve().parents[2]
-    private=Path('/Volumes/ArvectumSSD/Arvectum/private/tender-agent')
+    private=Path('/Volumes/ArvectumSSD/Arvectum/private/tender-agent/sibur-coverage-evidence')
     st=private.lstat()
     if not stat.S_ISDIR(st.st_mode) or st.st_uid!=os.getuid() or st.st_mode&0o077:raise ValueError('private evidence directory unsafe')
     if out.parent!=private or private.resolve()!=private or not re.fullmatch(r'sibur-ac02-coverage-[0-9]{8}T[0-9]{6}Z\.json',out.name) or out.exists() or out.is_symlink():raise ValueError('unsafe evidence destination')
