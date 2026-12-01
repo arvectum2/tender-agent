@@ -22,6 +22,8 @@ def has_new_lineage(group,roots,registered):
 def append_unique_chains(chains, seen, lineage):
     """Deduplicate generated lineage in original encounter order (string fields only)."""
     for chain in lineage:
+        if any(not isinstance(m['member_name'], str) for m in chain['members']):
+            raise ValueError('invalid lineage member name type')
         identity = (chain['root_sha256'], tuple(
             (m['archive_sha256'], m['member_name'], m['member_sha256'])
             for m in chain['members']))

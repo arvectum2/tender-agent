@@ -37,3 +37,12 @@ def test_live_adapter_keeps_broken_embedding_visible():
     g={A:group(A)}
     r=m.reconcile(g,list(g.values()),[],[],[],index={A:dp(A)},registry={},live_dp=m.normalize_live_dp([row|{'embedded':2}]),structural_reviews={},dp_reviews={},pending=set())
     assert r['unexplained']==1
+
+
+@pytest.mark.parametrize('name',[None,1,True,1.0,[],{}])
+def test_lineage_rejects_nonstring_member_names(name):
+    from scripts.research.prepare_sibur_member_index import append_unique_chains
+    chains=[];seen=set()
+    with pytest.raises(ValueError,match='member name type'):
+        append_unique_chains(chains,seen,[{'root_sha256':A,'members':[{'archive_sha256':A,'member_name':name,'member_sha256':B}]}])
+    assert not chains and not seen
