@@ -76,3 +76,30 @@ def test_reuse_index_does_not_change_selection(tmp_path):
     indexed=batch.known_indexed_sources(tmp_path)
     filtered=batch.load_extraction_receipts(tmp_path,queue_indexed=indexed,queue_candidates=rows)
     assert batch.select_batch(tmp_path,rows,set(),"index",5,100,extraction_receipts=full)==batch.select_batch(tmp_path,rows,set(),"index",5,100,extraction_receipts=filtered,indexed_sources=indexed)
+
+
+def test_check_only_plan_matches_publish_without_writes(tmp_path, monkeypatch, capsys):
+    from scripts.research import prepare_sibur_member_queue as queue
+    from hashlib import sha256
+    base = tmp_path/'sibur-archive-expansion-v86'
+    folder = tmp_path/'sibur-sales-map-20261115'
+    base.mkdir(); folder.mkdir()
+    priority = folder/'priority.json'; priority.write_text('{"rows": []}')
+    registry = base/'member-index-registry-v1.json'; registry.write_text('{"rows": {}}')
+    ledger = base/'member-index-queue-reviews-v1.json'; ledger.write_text('{"rows": {}}')
+    monkeypatch.setattr(queue,'local_index',lambda _: {})
+    monkeypatch.setattr(queue,'load_extraction_receipts',lambda *a,**k: {})
+    monkeypatch.setattr(queue,'approved_queue',lambda *a: (priority,'a'*64))
+    monkeypatch.setattr(queue.subprocess,'check_output',lambda *a,**k: b'[]')
+    monkeypatch.setattr(queue,'build',lambda *a: {'ready':[{'sha256':'b'*64}], 'review':[{'sha256':'c'*64,'reason':'test'}], 'counts':{'verified_batch':1}})
+    before={p:p.read_bytes() for p in tmp_path.rglob('*') if p.is_file()}
+    queue.main(['--root',str(tmp_path),'--limit','3','--check-only'])
+    result=json.loads(capsys.readouterr().out)
+    assert result['check_only'] is True and result['file'] is None and result['digest'] is None
+    assert result['counts']=={'verified_batch':1} and result['new_review']==1
+    assert set(result['phase_seconds'])=={'local_index','registry','preflight_receipts','priorities','db_readonly','build'}
+    assert {p:p.read_bytes() for p in tmp_path.rglob('*') if p.is_file()}==before
+    queue.main(['--root',str(tmp_path),'--limit','3'])
+    published=json.loads(capsys.readouterr().out)
+    assert published['digest']==result['plan_sha256']==sha256((folder/published['file']).read_bytes()).hexdigest()
+    assert ledger.read_bytes()!=before[ledger]

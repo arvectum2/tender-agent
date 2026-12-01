@@ -10,3 +10,5 @@ benchmark: {baseline_seconds: 0.117109, candidate_seconds: 0.002150, ratio: 54.5
 followup_gate: Full queue preparation profile remains open; no assertion that the 180s operational timeout is fixed.
 last_verified_commit: 2af672dcdc3970ff78634aa4c8326422e3385aad
 resume_instruction: Candidate source only; no live queue replay, registry change, runtime pin change or governor override.
+
+profile_preparation: Check-only mode computes exactly the same plan without ledger or plan file publication; synthetic normal-vs-check-only exact plan SHA and byte-unchanged tree PASS; 21 focused tests PASS, 1 inherited warning. Phase timings local_index, registry, preflight_receipts, priorities, db_readonly, build. Full live profile requires existing admission and leases; never use check-only as authority or automatic runner receipt.

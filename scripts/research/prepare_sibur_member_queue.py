@@ -2,6 +2,7 @@
 import argparse,hashlib,json,os,subprocess
 from datetime import UTC,datetime
 from pathlib import Path
+from time import perf_counter
 from scripts.research.prepare_sibur_member_index import build
 from scripts.research.refresh_sibur_archive_index import approved_queue
 from scripts.research.link_sibur_member_index import local_index
@@ -39,22 +40,31 @@ def collector_waiting(root):
             and bool(state.get('pending_sha')) and state['pending_sha']!=state.get('sync_sha'))
 
 
-def main():
-    p=argparse.ArgumentParser();p.add_argument('--root',required=True,type=Path);p.add_argument('--limit',type=int,default=10);a=p.parse_args();os.umask(0o077);root=a.root;docs=root/'documents';base=root/'sibur-archive-expansion-v86';folder=root/'sibur-sales-map-20261115';reg=base/'member-index-registry-v1.json';ledger=base/'member-index-queue-reviews-v1.json'
+def main(argv=None):
+    p=argparse.ArgumentParser();p.add_argument('--root',required=True,type=Path);p.add_argument('--limit',type=int,default=10);p.add_argument('--check-only',action='store_true',help='Compute plan and timings without publishing files; external admission still required');a=p.parse_args(argv);os.umask(0o077);root=a.root;docs=root/'documents';base=root/'sibur-archive-expansion-v86';folder=root/'sibur-sales-map-20261115';reg=base/'member-index-registry-v1.json';ledger=base/'member-index-queue-reviews-v1.json'
     if collector_waiting(root):
         print(json.dumps({'file':None,'digest':None,'new_review':0,'deferred':'collector_waiting_for_shared_mutation_lock'}),flush=True)
         return
-    idx=local_index(docs);registry=json.loads(reg.read_text())['rows'] if reg.exists() else {};old=json.loads(ledger.read_text())['rows'] if ledger.exists() else {};pending,dp_review=classify(load_extraction_receipts(docs,queue_indexed=idx),idx)
+    started=perf_counter(); phases={}
+    idx=local_index(docs);phases['local_index']=perf_counter()-started
+    t=perf_counter();registry=json.loads(reg.read_text())['rows'] if reg.exists() else {};old=json.loads(ledger.read_text())['rows'] if ledger.exists() else {};phases['registry']=perf_counter()-t
+    t=perf_counter();pending,dp_review=classify(load_extraction_receipts(docs,queue_indexed=idx),idx);phases['preflight_receipts']=perf_counter()-t
     # Structural reviews durable. DP-derived reviews recomputed from current receipts.
     known_review={h:r for h,r in old.items() if h not in idx};exclude=set(known_review)|set(dp_review)
-    priority_file,priority_sha=approved_queue(Path(__file__).resolve().parents[2]/'.agent/checkpoints/TA-SIBUR-SIONIKA-SALES-MAP-20261115.yaml',folder)
+    t=perf_counter();priority_file,priority_sha=approved_queue(Path(__file__).resolve().parents[2]/'.agent/checkpoints/TA-SIBUR-SIONIKA-SALES-MAP-20261115.yaml',folder)
     priorities={x['external_id']:x for x in json.loads(priority_file.read_text())['rows']}
-    db=json.loads(subprocess.check_output(['docker','exec','arvectum-local-e2e-api-1','python','-c',QUERY],timeout=60));plan=build(base,root/'sibur-archive-discovery/categories/documents',db,idx,a.limit,exclude,pending,registry,priorities)
+    phases['priorities']=perf_counter()-t
+    t=perf_counter();db=json.loads(subprocess.check_output(['docker','exec','arvectum-local-e2e-api-1','python','-c',QUERY],timeout=60));phases['db_readonly']=perf_counter()-t
+    t=perf_counter();plan=build(base,root/'sibur-archive-discovery/categories/documents',db,idx,a.limit,exclude,pending,registry,priorities);phases['build']=perf_counter()-t
     plan['priority_source']={'file':priority_file.name,'sha256':priority_sha}
     structure={x['sha256']:x for x in plan['review']};merged={**known_review,**structure}
-    if merged!=old:atomic(ledger,{'schema':'sibur_member_queue_structural_reviews_v1','rows':merged})
+    if not a.check_only and merged!=old:atomic(ledger,{'schema':'sibur_member_queue_structural_reviews_v1','rows':merged})
     plan['queue']={'structural_review_total':len(merged),'dp_review_total':len(dp_review),'already_registered':len(registry),'pending_preflight_receipts':len(pending),'dp_reviews':list(dp_review.values())}
     path=None;digest=None
+    if a.check_only:
+        data=json.dumps(plan,ensure_ascii=False,indent=2).encode()
+        print(json.dumps({'file':None,'digest':None,'check_only':True,'plan_sha256':hashlib.sha256(data).hexdigest(),'counts':plan['counts'],'new_review':len(structure),'structural_review_total':len(merged),'dp_review_total':len(dp_review),'phase_seconds':{k:round(v,6) for k,v in phases.items()},'total_seconds':round(perf_counter()-started,6)}),flush=True)
+        return
     if plan['ready']:
         stamp=datetime.now(UTC).strftime('%Y%m%dT%H%M%S%fZ');path=folder/('member-index-auto-'+stamp+'.json')
         with path.open('x') as f:json.dump(plan,f,ensure_ascii=False,indent=2);f.flush();os.fsync(f.fileno())
