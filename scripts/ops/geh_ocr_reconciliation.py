@@ -44,3 +44,60 @@ def prepare_unpublished(root: Path, *, stage_id: str, marker_sha: str, source_sh
     return {'schema':'geh_ocr_unpublished_reconciliation_proposal_v1','stage_id':stage_id,
             'marker_sha256':marker_sha,**expected,'status':'retirement_decision_required',
             'historical_exit_verified':False,'retry_authorized':False,'index_authorized':False,'marker_preserved':True}
+
+
+def canonical_sha(payload: dict) -> str:
+    return hashlib.sha256(json.dumps(payload,sort_keys=True).encode()).hexdigest()
+
+
+def retire_unpublished(root: Path, *, proposal_sha: str, decision: dict, **identity) -> dict:
+    """Append one retirement receipt, retaining the old marker forever.
+
+    The operator must independently authorize this exact decision before calling.
+    Decision digests bind evidence; they are not credentials or authentication.
+    This operation never authorizes a retry or an index write.
+    """
+    import tempfile
+    from contextlib import ExitStack
+
+    if (not isinstance(decision,dict) or set(decision)!={'schema','proposal_sha256','decision','approval_ref_sha256'}
+            or decision.get('schema')!='geh_ocr_retirement_decision_v1'
+            or decision.get('decision')!='retire_unpublished_preserve_marker'
+            or decision.get('proposal_sha256')!=proposal_sha
+            or not re.fullmatch(r'[a-f0-9]{64}',proposal_sha)
+            or not isinstance(decision.get('approval_ref_sha256'),str)
+            or not re.fullmatch(r'[a-f0-9]{64}',decision['approval_ref_sha256'])):
+        raise ValueError('exact external retirement decision required')
+    host.preflight(host.ROOT,host.RESOURCE,host.DAILY_ROOT,host.DEPLOY)
+    with ExitStack() as stack:
+        paths=(*host.cooperation_paths(host.ROOT,host.RESOURCE,host.DAILY_ROOT),host.worker_dir(host.ROOT)/'executor.lock')
+        for path in paths:
+            stack.enter_context(host.existing_lease(path))
+        host.preflight(host.ROOT,host.RESOURCE,host.DAILY_ROOT,host.DEPLOY)
+        proposal=prepare_unpublished(root,**identity)
+        if canonical_sha(proposal)!=proposal_sha:
+            raise ValueError('proposal digest mismatch')
+        stage=root/proposal['stage_id'];target=stage/'retirement.json'
+        receipt={'schema':'geh_ocr_retirement_receipt_v1','proposal':proposal,'proposal_sha256':proposal_sha,
+                 'decision':decision,'decision_sha256':canonical_sha(decision),'status':'retired_unpublished',
+                 'historical_exit_verified':False,'marker_preserved':True,'retry_authorized':False,
+                 'index_authorized':False,'production_authorized':False}
+        raw=json.dumps(receipt,sort_keys=True).encode()
+        # Atomic publication without replacement; a crash leaving a temp file
+        # blocks future attempts instead of treating an incomplete record as success.
+        with tempfile.NamedTemporaryFile(dir=stage,prefix='.retire-',delete=False) as stream:
+            tmp=Path(stream.name)
+            try:
+                stream.write(raw);stream.flush();os.fsync(stream.fileno())
+            except BaseException:
+                tmp.unlink(missing_ok=True);raise
+        try:
+            os.link(tmp,target,follow_symlinks=False)
+        finally:
+            tmp.unlink(missing_ok=True)
+        directory=os.open(stage,os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW)
+        try:os.fsync(directory)
+        finally:os.close(directory)
+        if host._json(target,65536)!=receipt or hashlib.sha256((stage/'inflight.json').read_bytes()).hexdigest()!=proposal['marker_sha256']:
+            raise ValueError('retirement readback mismatch; stop for reconciliation')
+        return receipt
