@@ -10,8 +10,8 @@ completed:
 - DP V2 prior exact isolated patch preflight 5/5, fresh 1-Dec TA/DP maintenance health pass; receiver active both. DP exact cutover not performed pending specific operational consent and fresh under-lock gate.
 - SIBUR technical worker state finished at 05:00:29 UTC, eligible 15310, processed_new 0; this is technical-evidence inventory not indexing coverage. One worker observed, no duplicate launch.
 - GEH OCR 8129cf9f remains pending; governor reduced/3 memory_pressure at 05:12 UTC. No heavy stage or replay. 1-Dec DTR 44fz RUNNING/ANALYZE, no intervention.
-current_stage: governance_closed_sibur_queue_timeout_localized
-remaining: [ PR765 security/release review and separate rollout consent, verify current original revision and actual binary/index readiness for 223, DP V2 exact cutover consent and natural refresh, current SIBUR source-to-index reconciliation, GEH normal admission]
+current_stage: sibur_registry_reconciled_lineage_candidate_verified
+remaining: [ PR765 security/release review and separate rollout consent, verify current original revision and actual binary/index readiness for 223, DP V2 exact cutover consent and natural refresh, full SIBUR queue profile under admission and remaining cohort reconciliation, GEH normal admission]
 last_verified_commit: cff4c3cf306a6387035a23c73ffa693ab1201a72
 test_results: [PR766_11_of_11, PR765_10_of_10, 21_local_spec_tests_pass, three_resolvers_pass, 3_public_detail_probes_success_17_links, read_only_PG_rollback]
 resume_instruction: SPEC003 accepted and merged via PR767; no successor governance spec. Continue SPEC004/006 with already tested PR765, no duplicate full DTR replay; verify 1-Dec scheduled receipts. DP cutover only with explicit exact consent and fresh preconditions. Respect reduced governor and existing leases, no new watchdog or production mutation.
@@ -22,3 +22,9 @@ latest_batch_20261201:
   - DTR 1-Dec 44fz RUNNING/ANALYZE observed 32 items (3 duplicate, 2 manager-ready, 1 processing, 21 screened out, 5 shortlisted); 223 not yet started at observation. No interruption.
   - SIBUR PG16 30632 unique source IDs; GEH 29473 unique source IDs. SIBUR technical evidence state finished 15310 eligible, processed_new 0. Distinct autonomous DP indexing runner state stale since 25-Nov; saved PID1197 absent; lane blocked since 24-Nov at prepare member queue timeout180s. Last persisted member registry 8094 rows, 54MB, 32 structural review rows. Historical state DP aggregate 10263 docs/115663 chunks/115663 embeddings is not live coverage. Need exact source pin, reconcile registry and DP receipts before retry.
   - Governor reduced/3 memory_pressure and gpu_sustained_high; GEH normal-only gate HOLD. TA/DP HTTP200. No runtime writes, restart, new worker or cutoff.
+
+latest_batch_sibur_candidate_20261201:
+  - Read-only DP exact live query matched 8094/8094 registry rows on URI, resource/document IDs, extraction state and chunk/embedding counts; collection 10263 distinct URIs/documents, no missing/ambiguous/mismatched rows. Registry SHA256 2c1c53494b317c1e5dc465d603588d4fa13abeeef77290d269959b43af3bb1b3 unchanged.
+  - Pinned SIBUR source 2af672dc already includes previous c1a11656 queue optimization; newly identified linear list scan per lineage. Candidate 2bc99dcdadb76e4f7e674a14b6a50055ebbe8f13 in existing ta-sibur-queue-speed-20261119 worktree, branch fix/sibur-lineage-queue-20261201. 20 focused tests PASS, 1 inherited warning, compile/diff PASS. Synthetic 4000 input/3000 unique output identical in order/content: 0.117109s baseline vs 0.002150s candidate (54.5x microbenchmark). Full planning timeout root cause not established; no live queue execution or pin change.
+  - PR765 merged current main cff4c3cf into candidate branch without app code/scripts/tests changes; exact successor 4a8d43cc153be31c28b2848e8dc527a23bbdcf19 pushed, Spec Kit 13 tests and both structural checks PASS. Prior CI10/10 belongs to previous head; new CI pending.
+  - 1-Dec DTR still RUNNING/ANALYZE, 2 manager-ready; governor reduced/3 with memory/GPU pressure, GEH heavy work HOLD.
