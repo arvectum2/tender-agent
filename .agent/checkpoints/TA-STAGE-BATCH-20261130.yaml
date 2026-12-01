@@ -10,11 +10,11 @@ completed:
 - DP V2 prior exact isolated patch preflight 5/5, fresh 1-Dec TA/DP maintenance health pass; receiver active both. DP exact cutover not performed pending specific operational consent and fresh under-lock gate.
 - SIBUR technical worker state finished at 05:00:29 UTC, eligible 15310, processed_new 0; this is technical-evidence inventory not indexing coverage. One worker observed, no duplicate launch.
 - GEH OCR 8129cf9f remains pending; governor reduced/3 memory_pressure at 05:12 UTC. No heavy stage or replay. 1-Dec DTR 44fz RUNNING/ANALYZE, no intervention.
-current_stage: pr765_f01_f06_author_candidates_f07_f08_open
+current_stage: pr765_f01_f08_author_candidates_ready_for_rereview
 remaining: [ PR765 security/release review and separate rollout consent, verify current original revision and actual binary/index readiness for 223, DP V2 exact cutover consent and natural refresh, full SIBUR queue profile under admission and remaining cohort reconciliation, GEH normal admission]
 last_verified_commit: cff4c3cf306a6387035a23c73ffa693ab1201a72
 test_results: [PR766_11_of_11, PR765_10_of_10, 21_local_spec_tests_pass, three_resolvers_pass, 3_public_detail_probes_success_17_links, read_only_PG_rollback]
-resume_instruction: Continue F07 local archive reconciliation and F08 monotonic deadlines from exact 667dc5b0; F01-F06 author corrections published, old review SHA5cedbe3e authoritative. Check residual scope and CI; seek separate independent exact successor review before merge, no runtime activation or SPEC006 closure.
+resume_instruction: Verify exact PR765 1c57c863 CI, submit/obtain separate re-review of independent-rereview-pr765-20261202.md SHA 1fb0a9c6b97ee5824522c2f9d20c5b30bd2163ef912238f31d5ac772c93bafb2; address residual findings and review entire PR scope. Do not merge or deploy without applicable gates. SPEC006 AC01-03 remain open, SPEC007 closed documentary.
 
 latest_batch_20261201:
   - PR767 exact 63984201 CI11/11, merged protected main cff4c3cf; accepted 003 and verified exact merged files.
@@ -173,3 +173,6 @@ pr765_f03_f06_author_candidates_20261201:
 pr765_f04_f05_author_candidates_20261202:
   - 892577c3 F04 exact source correction published; content addressed 223 HTML, bounded verify/create-exclusive link and fsync, GUID/file identity, preserve first-page proof and processing status, reject conflicting SHA provenance. Five reproduced negative cases before respective fixes, 237 focused PASS,51 inherited warnings; Ruff changed new module/archive/tests and diff PASS. Legacy absent page SHA and ancestor replacement risk remain.
   - 667dc5b0 F05 exact source published; six baseline failures, strict official HTTPS endpoint source_regime223, no redirect and response identity/HTTP200, manual review, native RI223/PQ structured page identity and always unverified revision; custom injected transport trusted boundary; untagged legacy callers not accepted. 278 combined focused PASS,51 inherited warnings, final81 PASS, Ruff/diff PASS. Previous30ea30dd CI10/10. New head CI not yet checked. F07/F08 open. No live fetch, indexing, production changes or merge.
+
+pr765_f07_f08_author_candidates_20261202:
+  - Exact e3c783bf published F07 separate pinned offline receipt reconciliation, clean session, source/parent/manifest/rows and metadata verification, explicit no original/member byte proof; 44 PASS. Exact 1c57c863 published F08 shared monotonic90s archive inspection and separate45s trusted child network timeout; synthetic clock and actual sleeping child/invalid request tested. 316 combined tests PASS across18 suites,58 inherited warnings, targeted Ruff/diff PASS. No actual EIS success proof, live requests, DB/service change. F01-F08 author corrections complete for tested scope; independent rereview and exact CI open. New packet specs/006-original-recovery/independent-rereview-pr765-20261202.md SHA 1fb0a9c6b97ee5824522c2f9d20c5b30bd2163ef912238f31d5ac772c93bafb2. Previous report preserved.
