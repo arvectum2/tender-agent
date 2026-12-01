@@ -182,3 +182,21 @@ def test_stream_stdin_retains_output_and_exit_bounds(tmp_path):
         m.base.archive_stream(args,2,timeout=3,stdin=f)
     with p.open('rb') as f, pytest.raises(ValueError,match='read failed'):
         m.base.archive_stream([sys.executable,'-c','raise SystemExit(1)'],3,timeout=3,stdin=f)
+
+
+def test_retained_cli_binds_explicit_transport(tmp_path,monkeypatch):
+    import sys
+
+    source=tmp_path/'source';source.mkdir();output=tmp_path/'out.json';calls=[]
+    def fake(*args,**kwargs):
+        calls.append(kwargs['reviewer'].keywords)
+        return {'status':'needs_review'}
+    monkeypatch.setattr(m,'review_retained_page',fake)
+    argv=['ocr','--source',str(source),'--sha256','a'*64,'--capture-sha','b'*64,'--prior-sha','c'*64,'--page','1','--output',str(output),'--engine-transport','stdin']
+    monkeypatch.setattr(sys,'argv',argv)
+    with pytest.raises(ValueError,match='explicit PNG'):
+        m.main()
+    assert not calls and not output.exists()
+    monkeypatch.setattr(sys,'argv',argv+['--raster-format','png'])
+    m.main()
+    assert calls==[{'raster_format':'png','engine_transport':'stdin'}]

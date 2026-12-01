@@ -11,6 +11,7 @@ import struct
 import tempfile
 import time
 import zlib
+from functools import partial
 from pathlib import Path
 
 from scripts.research import technical_document_evidence as base
@@ -202,6 +203,8 @@ def main():
     parser.add_argument('--prior-sha',required=True)
     parser.add_argument('--page',type=int,required=True)
     parser.add_argument('--output',type=Path,required=True)
+    parser.add_argument('--raster-format',choices=('ppm','png'),default='ppm')
+    parser.add_argument('--engine-transport',choices=('file','stdin'),default='file')
     a=parser.parse_args()
     source=a.source.resolve(strict=True)
     output=a.output.absolute()
@@ -209,7 +212,10 @@ def main():
         raise ValueError('dedicated output required')
     if output.exists():
         raise FileExistsError('candidate already exists')
-    result=review_retained_page(source,a.sha256,a.page,capture_sha=a.capture_sha,prior_sha=a.prior_sha)
+    if a.engine_transport=='stdin' and a.raster_format!='png':
+        raise ValueError('explicit PNG stdin transport required')
+    reviewer=partial(review_page,raster_format=a.raster_format,engine_transport=a.engine_transport)
+    result=review_retained_page(source,a.sha256,a.page,capture_sha=a.capture_sha,prior_sha=a.prior_sha,reviewer=reviewer)
     fd=os.open(output,os.O_WRONLY|os.O_CREAT|os.O_EXCL|os.O_NOFOLLOW,0o600)
     with os.fdopen(fd,'w',encoding='utf8') as f:
         json.dump(result,f,ensure_ascii=False,sort_keys=True)

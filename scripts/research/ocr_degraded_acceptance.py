@@ -51,13 +51,18 @@ def assess(text):
 
 
 def main():
-    p=argparse.ArgumentParser(description=__doc__);p.add_argument('--case',choices=CASES,required=True);a=p.parse_args()
+    p=argparse.ArgumentParser(description=__doc__);p.add_argument('--case',choices=CASES,required=True)
+    p.add_argument('--raster-format',choices=('ppm','png'),default='ppm')
+    p.add_argument('--engine-transport',choices=('file','stdin'),default='file');a=p.parse_args()
+    if a.engine_transport=='stdin' and a.raster_format!='png':
+        raise ValueError('explicit PNG stdin transport required')
     with tempfile.TemporaryDirectory(prefix='ta-ocr-degraded-') as tmp:
         path=Path(tmp)/'fixture.pdf';image=fixture(a.case);image.save(path,'PDF',resolution=150.0)
-        sha=digest(path.read_bytes());r=review_page(path,sha,1)
+        sha=digest(path.read_bytes());r=review_page(path,sha,1,raster_format=a.raster_format,engine_transport=a.engine_transport)
         text=' '.join(w['text'] for w in r['words'])
         result={'schema':'synthetic_ocr_degraded_acceptance_v1','case':a.case,'source_sha256':sha,
-                'raster_sha256':r['raster_sha256'],'engine':r['engine'],'languages':r['languages'],
+                'raster_sha256':r['raster_sha256'],'raster_format':r['raster_format'],
+                'engine_transport':r['engine_transport'],'engine_input_sha256':r['engine_input_sha256'],'engine':r['engine'],'languages':r['languages'],
                 'low_confidence_words':r['low_confidence_words'],'word_count':r['word_count'],
                 'recognized_synthetic_text':text,'production_authorized':False,**assess(text)}
         print(json.dumps(result,ensure_ascii=False))
