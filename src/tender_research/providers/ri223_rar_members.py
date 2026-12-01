@@ -24,6 +24,7 @@ MAX_ENTRIES = 128
 MAX_EXPANSION_RATIO = 200
 LIST_TIMEOUT_SECONDS = 20
 MEMBER_TIMEOUT_SECONDS = 25
+INSPECTION_TIMEOUT_SECONDS = 90
 
 
 class Ri223RarError(ValueError):
@@ -64,8 +65,11 @@ def _safe_member_path(value: str) -> PurePosixPath:
     return path
 
 
-def _bounded_stdout(args: list[str], limit: int, timeout: int) -> bytes:
+def _bounded_stdout(args: list[str], limit: int, timeout: float) -> bytes:
     """Cap stdout during reads, not after subprocess termination."""
+    if timeout <= 0:
+        raise Ri223RarError("Archive inspection deadline exhausted")
+    deadline = time.monotonic() + timeout
     try:
         proc = subprocess.Popen(
             args, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
@@ -75,7 +79,6 @@ def _bounded_stdout(args: list[str], limit: int, timeout: int) -> bytes:
     except OSError as exc:
         raise Ri223RarError("Archive streaming backend unavailable") from exc
     assert proc.stdout is not None
-    deadline = time.monotonic() + timeout
     data = bytearray()
     try:
         while True:
@@ -88,7 +91,10 @@ def _bounded_stdout(args: list[str], limit: int, timeout: int) -> bytes:
             data.extend(chunk)
             if len(data) > limit:
                 raise Ri223RarError("Archive stdout exceeds safety limit")
-        if proc.wait(timeout=max(0.1, deadline - time.monotonic())) != 0:
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            raise Ri223RarError("Archive inspection deadline exhausted")
+        if proc.wait(timeout=remaining) != 0:
             raise Ri223RarError("Archive streaming failed")
         return bytes(data)
     except (OSError, subprocess.SubprocessError) as exc:
@@ -100,16 +106,23 @@ def _bounded_stdout(args: list[str], limit: int, timeout: int) -> bytes:
         proc.stdout.close()
 
 
-def _run_listing(args: list[str]) -> list[str]:
+def _remaining(deadline: float, cap: float) -> float:
+    remaining = min(cap, deadline - time.monotonic())
+    if remaining <= 0:
+        raise Ri223RarError("Archive inspection deadline exhausted")
+    return remaining
+
+
+def _run_listing(args: list[str], deadline: float) -> list[str]:
     try:
-        return _bounded_stdout(args, 256000, LIST_TIMEOUT_SECONDS).decode("utf-8").splitlines()
+        return _bounded_stdout(args, 256000, _remaining(deadline, LIST_TIMEOUT_SECONDS)).decode("utf-8").splitlines()
     except UnicodeError as exc:
         raise Ri223RarError("Archive listing encoding invalid") from exc
 
 
-def _stream_member(archive: Path, name: str, expected_bytes: int) -> bytes:
+def _stream_member(archive: Path, name: str, expected_bytes: int, deadline: float) -> bytes:
     data = _bounded_stdout(["bsdtar", "-xOf", str(archive), "--", name],
-                           min(MAX_MEMBER_BYTES, expected_bytes), MEMBER_TIMEOUT_SECONDS)
+                           min(MAX_MEMBER_BYTES, expected_bytes), _remaining(deadline, MEMBER_TIMEOUT_SECONDS))
     if len(data) != expected_bytes:
         raise Ri223RarError("Archive member size mismatch")
     return data
@@ -130,6 +143,7 @@ def inspect_public_223_7z_members(archive: Path) -> tuple[Ri223RarMember, ...]:
 
 
 def _extract_bounded_members(archive: Path, *, archive_type: str) -> tuple[Ri223RarMember, ...]:
+    deadline = time.monotonic() + INSPECTION_TIMEOUT_SECONDS
     archive = Path(archive)
     if archive.is_symlink():
         raise Ri223RarError("Archive symlink rejected")
@@ -143,8 +157,8 @@ def _extract_bounded_members(archive: Path, *, archive_type: str) -> tuple[Ri223
         raise Ri223RarError("Invalid archive signature")
     if not shutil.which("bsdtar"):
         raise Ri223RarError("libarchive bsdtar unavailable; manual review required")
-    names = _run_listing(["bsdtar", "-tf", str(archive)])
-    verbose = _run_listing(["bsdtar", "-tvf", str(archive)])
+    names = _run_listing(["bsdtar", "-tf", str(archive)], deadline)
+    verbose = _run_listing(["bsdtar", "-tvf", str(archive)], deadline)
     if len(names) != len(verbose) or len(names) > MAX_ENTRIES or not names:
         raise Ri223RarError("RAR member count or listing mismatch")
 
@@ -178,8 +192,10 @@ def _extract_bounded_members(archive: Path, *, archive_type: str) -> tuple[Ri223
     if not accepted:
         raise Ri223RarError("RAR contains no supported regular documents")
 
-    return tuple(
-        Ri223RarMember(path=name, filename=PurePosixPath(name).name,
-                       content=_stream_member(archive, name, size))
-        for name, size in accepted
-    )
+    members = []
+    for name, size in accepted:
+        _remaining(deadline, MEMBER_TIMEOUT_SECONDS)
+        members.append(Ri223RarMember(path=name, filename=PurePosixPath(name).name,
+                                    content=_stream_member(archive, name, size, deadline)))
+    _remaining(deadline, MEMBER_TIMEOUT_SECONDS)
+    return tuple(members)

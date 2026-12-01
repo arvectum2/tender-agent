@@ -6,10 +6,9 @@ import json
 import re
 import tempfile
 from pathlib import Path, PurePosixPath
-from types import SimpleNamespace
 
-from src.tender_research.document_store import _read_public_223_original
 from src.tender_research.providers.public_44fz_search import PublicTenderDetail
+from src.tender_research.providers.public_223_archive_fetch import fetch_review_archive
 from src.tender_research.providers.public_223fz_search import (
     bound_223_page_identity,
     is_official_223_file_url,
@@ -66,10 +65,7 @@ def capture_review_inventory(
             or Path(links[0].file_name or "").suffix.lower() != ".7z"
             or links[0].raw.get("revision_review_required") is not True):
         raise ValueError("Archive link not bound to observed source page")
-    raw = _read_public_223_original(
-        SimpleNamespace(file_url=file_url, file_name=links[0].file_name),
-        max_bytes, archive_review_only=True,
-    )
+    raw = fetch_review_archive(file_url, max_bytes)
     if len(raw) > max_bytes or _sha(raw) != expected_archive_sha256:
         raise ValueError("Pinned archive bytes changed; new review required")
     with tempfile.TemporaryDirectory(prefix="ta-public-223-review-") as root:

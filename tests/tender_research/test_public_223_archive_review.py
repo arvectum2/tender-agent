@@ -18,7 +18,7 @@ MEMBERS = (Ri223RarMember("x/a.docx", "a.docx", b"first"), Ri223RarMember("y/b.p
 def detail(monkeypatch):
     provider = Public223FzSearchProvider()
     monkeypatch.setattr(provider, "_fetch_page", lambda *_, **kw: {"status": "success", "html": f'<div class="data-block__title">Номер закупки</div><div class="data-block__value">{NUMBER}</div><a href="{FILE}">sample.7z</a>'})
-    monkeypatch.setattr(review, "_read_public_223_original", lambda *a, **k: RAW)
+    monkeypatch.setattr(review, "fetch_review_archive", lambda *a, **k: RAW)
     monkeypatch.setattr(review, "inspect_public_223_7z_members", lambda p: MEMBERS)
     return provider.fetch_detail(card_url=PAGE, registry_number=NUMBER)
 
@@ -194,7 +194,7 @@ def test_review_registration_respects_storage_protection(registration, monkeypat
     def blocked():
         raise IngestionBlockedError(IngestionBlockedReason.STORAGE_STATE_UNKNOWN)
     monkeypatch.setattr(archive_review_store, "check_ingestion_allowed", blocked)
-    monkeypatch.setattr(review, "_read_public_223_original", lambda *a, **k: pytest.fail("must not download"))
+    monkeypatch.setattr(review, "fetch_review_archive", lambda *a, **k: pytest.fail("must not download"))
     with pytest.raises(IngestionBlockedError):
         _register(registration)
     assert repo.count_artifacts() == 1 and repo.count_documents() == 1
@@ -202,7 +202,7 @@ def test_review_registration_respects_storage_protection(registration, monkeypat
 
 def test_archive_review_reparses_conflicting_name_before_download(detail, monkeypatch):
     detail.common_info_html += f'<a href="{FILE}">different.pdf</a>'
-    monkeypatch.setattr(review, '_read_public_223_original', lambda *a, **k: pytest.fail('conflicting inventory must not download'))
+    monkeypatch.setattr(review, 'fetch_review_archive', lambda *a, **k: pytest.fail('conflicting inventory must not download'))
     with pytest.raises(ValueError, match='not bound'):
         review.capture_review_inventory(detail, FILE, expected_archive_sha256=SHA)
 
@@ -210,14 +210,14 @@ def test_archive_review_reparses_conflicting_name_before_download(detail, monkey
 def test_archive_review_reparses_aliased_conflicting_name_before_download(detail, monkeypatch):
     alias = FILE.replace('zakupki.gov.ru', 'zakupki.gov.ru:443')
     detail.common_info_html += f'<a href="{alias}">different.pdf</a>'
-    monkeypatch.setattr(review, '_read_public_223_original', lambda *a, **k: pytest.fail('conflicting inventory must not download'))
+    monkeypatch.setattr(review, 'fetch_review_archive', lambda *a, **k: pytest.fail('conflicting inventory must not download'))
     with pytest.raises(ValueError, match='not bound'):
         review.capture_review_inventory(detail, FILE, expected_archive_sha256=SHA)
 
 
 def test_archive_review_refuses_number_only_in_comment_before_download(detail, monkeypatch):
     detail.common_info_html = '<!-- '+detail.common_info_html+' --><a href="'+FILE+'">sample.7z</a>'
-    monkeypatch.setattr(review, '_read_public_223_original', lambda *a, **k: pytest.fail('weak page identity must not download'))
+    monkeypatch.setattr(review, 'fetch_review_archive', lambda *a, **k: pytest.fail('weak page identity must not download'))
     with pytest.raises(ValueError, match='Unbound'):
         review.capture_review_inventory(detail, FILE, expected_archive_sha256=SHA)
 
@@ -299,7 +299,7 @@ def test_archive_parent_cannot_be_rebound_to_new_page_observation(registration, 
     pipe, _, tender, _, _ = registration
     detail.common_info_html += '<div>other observation</div>'
     pipe._save_public_detail_artifacts(tender, detail)
-    monkeypatch.setattr(review, '_read_public_223_original', lambda *a, **k: pytest.fail('must not download'))
+    monkeypatch.setattr(review, 'fetch_review_archive', lambda *a, **k: pytest.fail('must not download'))
     with pytest.raises(ValueError, match='differs from registered provenance'):
         _register(registration, expected_page_sha256=hashlib.sha256(detail.common_info_html.encode()).hexdigest())
 
@@ -359,7 +359,7 @@ def test_reconcile_exact_receipt_without_network_extraction_or_ingestion(registr
     first = _register(registration)
     _, repo, _, parent, _ = registration
     forbidden = lambda *a, **kw: pytest.fail('local reconciliation cannot perform mutation or retrieval')
-    monkeypatch.setattr(review, '_read_public_223_original', forbidden)
+    monkeypatch.setattr(review, 'fetch_review_archive', forbidden)
     monkeypatch.setattr(review, 'inspect_public_223_7z_members', forbidden)
     monkeypatch.setattr(archive_review_store, 'check_ingestion_allowed', forbidden)
     monkeypatch.setattr(repo, 'upsert_artifact', forbidden)
@@ -394,7 +394,7 @@ def test_local_reconciliation_rejects_mismatched_evidence(registration, monkeypa
         overrides['parent_document_id'] = 'missing'
     else:
         overrides['expected_review_sha256'] = '0'*64
-    monkeypatch.setattr(review,'_read_public_223_original', lambda *a, **kw: pytest.fail('must not download'))
+    monkeypatch.setattr(review,'fetch_review_archive', lambda *a, **kw: pytest.fail('must not download'))
     with pytest.raises(ValueError):
         _reconcile(registration, first, **overrides)
 
