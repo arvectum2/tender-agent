@@ -1,7 +1,7 @@
 """Inspect committed compressed originals offline; preserve URL and member lineage."""
 import argparse, collections, fcntl, hashlib, json, os, re, shutil, subprocess, time, zipfile
 from pathlib import Path
-from scripts.research.sibur_archive_expansion import inspect, Review, sha
+from scripts.research.sibur_archive_expansion import inspect, Review
 from scripts.research.capture_sibur_archive import atomic
 from scripts.research.report_sibur_coverage import QUERY
 
@@ -11,14 +11,15 @@ def eligible(source, db):
     known={(x['external_id'],x['sha256']):x['raw_meta'] or {} for x in db}; groups={}
     for f in sorted(source.glob('*.json')):
         if not re.fullmatch('[a-f0-9]{64}',f.stem):continue
-        x=json.loads(f.read_text())
+        # Parse and attest the same bytes; do not reopen the receipt to hash it.
+        raw=f.read_bytes();x=json.loads(raw.decode('utf-8'))
         if x.get('status')!='captured' or Path(x['file']).suffix.lower() not in FORMATS:continue
         if hashlib.sha256(x['url'].encode()).hexdigest()!=f.stem:raise ValueError('URL receipt identity mismatch')
         refs=[r for r in x['references'] if {'url':x['url'],'bytes':x['bytes'],'mime':x['mime'],'file':x['file'],'reference':r} in known.get((r['external_id'],x['sha256']),{}).get('capture_receipts',[])]
         if not refs:continue
         h=x['sha256']; g=groups.setdefault(h,{'file':x['file'],'sha256':h,'bytes':x['bytes'],'receipts':[]})
         if g['file']!=x['file'] or g['bytes']!=x['bytes']:raise ValueError('original identity disagreement')
-        g['receipts'].append({'url':x['url'],'references':refs,'receipt_sha256':sha(f)})
+        g['receipts'].append({'url':x['url'],'references':refs,'receipt_sha256':hashlib.sha256(raw).hexdigest()})
     return groups
 
 def process(source,dest,group):

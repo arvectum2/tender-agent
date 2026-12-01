@@ -1,5 +1,5 @@
 """Read-only normalized member index plan. No staging, DP write or synthetic URL."""
-import argparse,collections,hashlib,json,os,re,subprocess
+import argparse,collections,hashlib,json,os,re,stat,subprocess
 from pathlib import Path
 from time import perf_counter
 from scripts.research.run_sibur_archive_members import eligible
@@ -46,8 +46,8 @@ def build(base,source,db,index,limit,exclude=frozenset(),pending=frozenset(),reg
         if trace is not None:trace({'event':'phase_end','phase':name,'seconds':round(perf_counter()-t,6)})
     t=begin('build.eligible');roots=eligible(source,db);end('build.eligible',t);groups={};seen_chains={};previous={};current={};used=set();reviews=collections.Counter()
     for level,folder in enumerate(LEVELS):
-        phase='build.'+folder;t=begin(phase);current={}
-        for f in sorted((base/folder).glob('*.inspection.json')):
+        phase='build.'+folder;t=begin(phase);current={};directory=base/folder
+        for f in sorted(directory.glob('*.inspection.json')):
             r=json.loads(f.read_text());h=r['archive_sha256']
             if h!=f.name.split('.')[0] or not re.fullmatch('[a-f0-9]{64}',h):raise ValueError('inspection identity mismatch')
             if r['status']!='inspected':continue
@@ -59,8 +59,11 @@ def build(base,source,db,index,limit,exclude=frozenset(),pending=frozenset(),reg
                 chains=previous[h]
             for m in r['members']:
                 if m.get('status')!='captured_member':continue
-                child=m['sha256'];p=base/folder/m['file']
-                if not re.fullmatch('[a-f0-9]{64}',child) or p.parent!=base/folder or p.is_symlink() or p.stem!=child or p.stat().st_size!=m['bytes']:raise ValueError('member identity mismatch')
+                child=m['sha256'];p=directory/m['file']
+                if not re.fullmatch('[a-f0-9]{64}',child) or p.parent!=directory or p.stem!=child:raise ValueError('member identity mismatch')
+                # One no-follow metadata lookup, preserving size and symlink checks.
+                st=p.lstat()
+                if not stat.S_ISREG(st.st_mode) or st.st_size!=m['bytes']:raise ValueError('member identity mismatch')
                 path={'archive_sha256':h,'member_name':m['name'],'member_sha256':child}
                 lineage=[{'root_sha256':c['root_sha256'],'members':c['members']+[path]} for c in chains]
                 g=groups.setdefault(child,{'sha256':child,'folder':folder,'file':m['file'],'bytes':m['bytes'],'chains':[]})

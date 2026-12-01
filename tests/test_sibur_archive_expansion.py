@@ -33,10 +33,14 @@ def test_committed_archive_selection_preserves_real_source(tmp_path):
     h=hashlib.sha256(p.read_bytes()).hexdigest();p=p.rename(tmp_path/(h+'.zip'))
     u='https://www.sibur.ru/upload/tmp/example/a/a.zip';ref={'external_id':'A','source_sha256':'a'*64,'source_row':'1','source_url':'source'}
     rc={'url':u,'sha256':h,'file':p.name,'bytes':p.stat().st_size,'mime':'application/zip','status':'captured','references':[ref]}
-    (tmp_path/(hashlib.sha256(u.encode()).hexdigest()+'.json')).write_text(json.dumps(rc))
+    receipt=tmp_path/(hashlib.sha256(u.encode()).hexdigest()+'.json')
+    rc['references'][0]['label']='Техническая документация'
+    raw_receipt=(json.dumps(rc,ensure_ascii=False,indent=2).replace('\n','\r\n')+'\r\n').encode('utf-8')
+    receipt.write_bytes(raw_receipt)
     assert eligible(tmp_path,[])=={}
     db=[{'external_id':'A','sha256':h,'raw_meta':{'capture_receipts':[{k:rc[k] for k in ('url','bytes','mime','file')}|{'reference':ref}]}}]
     groups=eligible(tmp_path,db);assert list(groups)==[h]
+    assert groups[h]['receipts'][0]['receipt_sha256']==hashlib.sha256(raw_receipt).hexdigest()
     dest=tmp_path/'members';dest.mkdir();result=process(tmp_path,dest,groups[h]);assert result['source_receipts'][0]['references']==[ref];assert len(result['members'])==1
 
 
@@ -118,6 +122,11 @@ def test_member_index_plan_source_chain(tmp_path):
     assert build(base,source,db,idx,10,registry=registry,priorities={'X':{'p0':True,'project_ids':['AGHK']}})['ready'][0]['commercial_priority_rank']==4
     registry[h]['links'].append({**link,'reference':ref2})
     assert build(base,source,db,idx,10,registry=registry)['counts']['verified_batch']==0
+    saved=p.read_bytes();p.unlink();alternate=folder/'other.docx';alternate.write_bytes(saved);p.symlink_to(alternate)
+    with pytest.raises(ValueError,match='member identity mismatch'):build(base,source,db,idx,10)
+    p.unlink();p.write_bytes(saved+b'x')
+    with pytest.raises(ValueError,match='member identity mismatch'):build(base,source,db,idx,10)
+    p.write_bytes(saved)
     archive.write_bytes(b'bad')
     with pytest.raises(ValueError,match='root archive integrity'):build(base,source,db,idx,10)
 
