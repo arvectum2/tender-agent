@@ -213,7 +213,9 @@ def parse_223fz_detail(html_str: str, source_url: str, registry_number: str | No
     publication = _first_pair(pairs, ("дата размещения", "дата публикации"))
     deadline = _first_pair(pairs, ("окончание подачи", "дата окончания подачи"))
     links: list[PublicDocumentLink] = []
-    seen: set[str] = set()
+    seen: dict[str, str | None] = {}
+    conflicting_names = False
+    bound = source_bound_223_documents_url(source_url, resolved_registry or "") == source_url
     parser = _223FzDocumentAnchorParser()
     parser.feed(html_str)
     for href, tooltip_filename, label in parser.links:
@@ -223,17 +225,24 @@ def parse_223fz_detail(html_str: str, source_url: str, registry_number: str | No
         if "/epz/order/notice/notice223/documents.html" in lowered:
             continue
         url = urljoin(source_url, href)
+        name = tooltip_filename or label
         if url in seen:
+            if bound and is_official_223_file_url(url) and seen[url] != name:
+                conflicting_names = True
             continue
-        seen.add(url)
+        seen[url] = name
         links.append(PublicDocumentLink(
             title=label or tooltip_filename,
-            file_name=tooltip_filename or label,
+            file_name=name,
             url=url,
             raw={"source_regime": "223fz", "filename_from_official_tooltip": bool(tooltip_filename)},
         ))
     review_reasons: list[str] = []
     unsupported_layout = not any((title, customer, publication, deadline, links))
+    if conflicting_names:
+        # Do not present a partial inventory as a trustworthy notice attachment set.
+        links = []
+        review_reasons.append("conflicting_public_223_attachment_names")
     if unsupported_layout:
         review_reasons.append("unrecognized_223fz_detail_layout")
     if not customer:

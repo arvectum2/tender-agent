@@ -198,3 +198,10 @@ def test_review_registration_respects_storage_protection(registration, monkeypat
     with pytest.raises(IngestionBlockedError):
         _register(registration)
     assert repo.count_artifacts() == 1 and repo.count_documents() == 1
+
+
+def test_archive_review_reparses_conflicting_name_before_download(detail, monkeypatch):
+    detail.common_info_html += f'<a href="{FILE}">different.pdf</a>'
+    monkeypatch.setattr(review, '_read_public_223_original', lambda *a, **k: pytest.fail('conflicting inventory must not download'))
+    with pytest.raises(ValueError, match='not bound'):
+        review.capture_review_inventory(detail, FILE, expected_archive_sha256=SHA)

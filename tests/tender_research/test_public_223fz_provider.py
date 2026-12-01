@@ -177,3 +177,22 @@ def test_bound_notice_redirect_rejected_before_following(monkeypatch):
     assert opener.open.call_count == 1
     assert detail.network_status != PublicSearchStatus.SUCCESS
     assert not detail.document_links
+
+
+@pytest.mark.parametrize('first,second', [('one.pdf','two.7z'),('two.7z','one.pdf'),('one.pdf','other.pdf')])
+def test_bound_notice_conflicting_duplicate_filename_blocks_inventory(monkeypatch,first,second):
+    body = _NUMBER + _pair('Заказчик','АО Тест') + f'<a href="{_FILE}">{first}</a><a href="{_FILE}">{second}</a><a href="{_FILE}">{first}</a>'
+    body += '<a href="'+_FILE.replace('a'*32,'b'*32)+'">unrelated.pdf</a>'
+    provider=Public223FzSearchProvider()
+    monkeypatch.setattr(provider,'_fetch_page',lambda *a,**kw:{'status':PublicSearchStatus.SUCCESS,'html':body})
+    detail=provider.fetch_detail(card_url=_DOCS,registry_number=_NUMBER)
+    assert detail.raw['requires_review'] is True
+    assert 'conflicting_public_223_attachment_names' in detail.raw['review_reasons']
+    assert detail.document_links==[]
+
+
+def test_bound_notice_duplicate_same_tooltip_keeps_single_link():
+    body=_NUMBER+f'<a href="{_FILE}" data-tooltip="one.pdf">Download</a><a href="{_FILE}" data-tooltip="one.pdf">one.pdf</a>'
+    detail=parse_223fz_detail(body,_DOCS,_NUMBER)
+    assert [x.file_name for x in detail.document_links]==['one.pdf']
+    assert 'conflicting_public_223_attachment_names' not in detail.raw['review_reasons']
