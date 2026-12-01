@@ -4,7 +4,7 @@
 
 | Track | Current bounded stage | State | Existing scope |
 |---|---|---|---|
-| Governance | [003](003-stage-lifecycle/spec.md) | in progress | 002 traceability retained |
+| Governance | [003](003-stage-lifecycle/spec.md) | closed | 002 traceability retained |
 | TA core / DTR / DP integration | [004](004-runtime-dtr-acceptance/spec.md) | candidate | APR03/07, TA-EIS-COVERAGE-20261127, DP #133/#137 |
 | Recovery / PITR | [005](005-pitr-v2-closure/spec.md) | candidate | APR03, ops/dp-logical-retention-20261128 |
 | EIS / document quality | [006](006-original-recovery/spec.md) | candidate | APR03B, #679, TA-DTR-IMMUTABLE-PREWRITE-20261125 |
