@@ -220,3 +220,124 @@ def test_archive_review_refuses_number_only_in_comment_before_download(detail, m
     monkeypatch.setattr(review, '_read_public_223_original', lambda *a, **k: pytest.fail('weak page identity must not download'))
     with pytest.raises(ValueError, match='Unbound'):
         review.capture_review_inventory(detail, FILE, expected_archive_sha256=SHA)
+
+
+def test_new_notice_observation_preserves_old_html_bytes(registration, detail):
+    from pathlib import Path
+
+    from sqlalchemy import select
+
+    from src.tender_research.models import ProcurementRawArtifact
+    pipe, repo, tender, _, _ = registration
+    first = repo._session.scalars(select(ProcurementRawArtifact)).one()
+    old_bytes = Path(first.local_path).read_bytes()
+    detail.common_info_html += '<div>new observation</div>'
+    pipe._save_public_detail_artifacts(tender, detail)
+    pages = repo._session.scalars(select(ProcurementRawArtifact)).all()
+    assert len(pages) == 2 and len({p.local_path for p in pages}) == 2
+    assert Path(first.local_path).read_bytes() == old_bytes
+    assert all(hashlib.sha256(Path(p.local_path).read_bytes()).hexdigest() == p.sha256 for p in pages)
+
+
+def test_guid_change_does_not_rebind_original(registration, detail):
+    pipe, repo, tender, parent, _ = registration
+    parent.sha256 = SHA
+    parent.download_status = 'downloaded'
+    parent.text_extraction_status = 'extracted'
+    repo._session.flush()
+    old_meta = dict(parent.raw_meta)
+    detail.card_url = detail.source_url = PAGE.replace('aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee','11111111-2222-3333-4444-555555555555')
+    row = {**pipe._public_documents_to_rows(detail)[0], 'tender_id':tender.id}
+    second = repo.upsert_document(row)
+    assert second.id != parent.id
+    assert parent.raw_meta == old_meta and parent.sha256 == SHA
+    assert parent.download_status == 'downloaded' and parent.text_extraction_status == 'extracted'
+
+
+def test_same_bound_metadata_observation_preserves_processing_state(registration, detail):
+    pipe, repo, tender, parent, _ = registration
+    parent.sha256 = SHA
+    parent.download_status = 'downloaded'
+    parent.text_extraction_status = 'extracted'
+    repo._session.flush()
+    second = repo.upsert_document({**pipe._public_documents_to_rows(detail)[0], 'tender_id':tender.id})
+    assert second.id == parent.id and second.download_status == 'downloaded' and second.text_extraction_status == 'extracted'
+
+
+def test_page_digest_collision_across_notice_scopes_refuses_rebinding(registration, detail):
+    from pathlib import Path
+
+    from sqlalchemy import select
+
+    from src.tender_research.models import ProcurementRawArtifact
+    pipe, repo, tender, _, _ = registration
+    page = repo._session.scalars(select(ProcurementRawArtifact)).one()
+    old = Path(page.local_path).read_bytes()
+    detail.card_url = detail.source_url = PAGE.replace('aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee','11111111-2222-3333-4444-555555555555')
+    with pytest.raises(ValueError, match='provenance conflict'):
+        pipe._save_public_detail_artifacts(tender, detail)
+    assert repo.count_artifacts() == 1 and page.raw_meta['card_url'] == PAGE
+    assert Path(page.local_path).read_bytes() == old
+
+
+def test_retained_page_tampering_is_never_repaired_by_overwrite(registration, detail):
+    from pathlib import Path
+
+    from sqlalchemy import select
+
+    from src.tender_research.models import ProcurementRawArtifact
+    pipe, repo, tender, _, _ = registration
+    page = repo._session.scalars(select(ProcurementRawArtifact)).one()
+    path = Path(page.local_path)
+    path.write_bytes(b'tampered')
+    with pytest.raises(ValueError, match='evidence changed'):
+        pipe._save_public_detail_artifacts(tender, detail)
+    assert path.read_bytes() == b'tampered'
+
+
+def test_archive_parent_cannot_be_rebound_to_new_page_observation(registration, detail, monkeypatch):
+    pipe, _, tender, _, _ = registration
+    detail.common_info_html += '<div>other observation</div>'
+    pipe._save_public_detail_artifacts(tender, detail)
+    monkeypatch.setattr(review, '_read_public_223_original', lambda *a, **k: pytest.fail('must not download'))
+    with pytest.raises(ValueError, match='differs from registered provenance'):
+        _register(registration, expected_page_sha256=hashlib.sha256(detail.common_info_html.encode()).hexdigest())
+
+
+def test_same_original_sha_across_guid_scopes_refuses_merge(registration, detail):
+    from src.tender_research.errors import DocumentIdentityConflictError
+    pipe, repo, tender, parent, _ = registration
+    parent.sha256 = SHA
+    repo._session.flush()
+    detail.card_url = detail.source_url = PAGE.replace('aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee','11111111-2222-3333-4444-555555555555')
+    row = {**pipe._public_documents_to_rows(detail)[0], 'tender_id': tender.id, 'sha256': SHA}
+    with pytest.raises(DocumentIdentityConflictError, match='revision provenance'):
+        repo.upsert_document(row)
+    assert repo.count_documents() == 1 and parent.raw_meta['card_url'] == PAGE
+
+
+def test_same_sha_cannot_rebind_page_provenance(registration, detail):
+    from src.tender_research.errors import DocumentIdentityConflictError
+
+    pipe, repo, tender, parent, _ = registration
+    parent.sha256 = SHA
+    repo._session.flush()
+    old_meta = dict(parent.raw_meta)
+    detail.common_info_html += '<div>new observation</div>'
+    row = {**pipe._public_documents_to_rows(detail)[0], 'tender_id': tender.id, 'sha256': SHA}
+    with pytest.raises(DocumentIdentityConflictError, match='provenance'):
+        repo.upsert_document(row)
+    assert parent.raw_meta == old_meta
+
+
+def test_same_sha_different_file_identity_in_same_guid_cannot_merge(registration, detail):
+    from src.tender_research.errors import DocumentIdentityConflictError
+
+    pipe, repo, tender, parent, _ = registration
+    parent.sha256 = SHA
+    repo._session.flush()
+    row = {**pipe._public_documents_to_rows(detail)[0], 'tender_id': tender.id, 'sha256': SHA}
+    row['source_document_id'] += '-different'
+    with pytest.raises(DocumentIdentityConflictError, match='provenance'):
+        repo.upsert_document(row)
+    assert repo.count_documents() == 1

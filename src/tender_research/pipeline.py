@@ -31,7 +31,11 @@ from src.tender_research.errors import (
     classify_eis_error,
 )
 from src.tender_research.ingest_checkpoint import IngestCheckpointStore
-from src.tender_research.providers.public_223fz_search import Public223FzSearchProvider
+from src.tender_research.providers.public_223fz_search import (
+    Public223FzSearchProvider,
+    official_223_file_identity,
+    source_bound_223_documents_url,
+)
 from src.tender_research.providers.public_44fz_search import (
     Public44FzSearchProvider,
     PublicTenderDetail,
@@ -754,6 +758,16 @@ class TenderResearchPipeline:
         rows: list[dict[str, Any]] = []
         for link in detail.document_links:
             source_document_id = (link.raw or {}).get("uid")
+            bound_meta = {}
+            page = detail.card_url or ""
+            if detail.law_type == "223fz" and source_bound_223_documents_url(page, detail.registry_number) == page:
+                identity = official_223_file_identity(link.url)
+                if identity is None or link.raw.get("revision_review_required") is not True or not detail.common_info_html:
+                    raise ValueError("Unbound public 223 document provenance")
+                source_document_id = ":".join(identity)
+                bound_meta = {"revision": "public_guid_unverified", "revision_source_url": page,
+                              "active_revision_verified": False,
+                              "source_page_sha256": hashlib.sha256(detail.common_info_html.encode()).hexdigest()}
             rows.append({
                 "source_document_id": source_document_id or link.url,
                 "file_name": link.file_name or link.title or _derive_doc_name_from_url(link.url),
@@ -767,6 +781,7 @@ class TenderResearchPipeline:
                     "title": link.title,
                     "card_url": detail.card_url,
                     "raw": link.raw,
+                    **bound_meta,
                 },
             })
         return rows
@@ -796,13 +811,25 @@ class TenderResearchPipeline:
             / _safe_dirname(tender.external_id)
             / "raw"
         )
-        raw_dir.mkdir(parents=True, exist_ok=True)
+        if detail.law_type != "223fz":
+            raw_dir.mkdir(parents=True, exist_ok=True)
         artifacts = [
             ("public_detail_common_info", detail.common_info_html, "public_detail_common_info.html"),
             ("public_detail_documents", detail.documents_html, "public_detail_documents.html"),
         ]
         for artifact_type, html_content, file_name in artifacts:
             if not html_content:
+                continue
+            if detail.law_type == "223fz":
+                from src.tender_research.retained_public_page import store_public_223_page
+
+                root = Path(self._config.data_dir).resolve()
+                directory = root / "tenders" / "eis" / _safe_dirname(tender.external_id) / "raw"
+                store_public_223_page(self._repo, root, directory, tender_id=tender.id,
+                    artifact_type=artifact_type, data=html_content.encode("utf-8"), raw_meta={
+                        "registry_number": detail.registry_number, "card_url": detail.card_url,
+                        "source_url": detail.source_url,
+                    })
                 continue
             local_path = raw_dir / file_name
             local_path.write_text(html_content, encoding="utf-8")

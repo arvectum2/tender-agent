@@ -69,6 +69,8 @@ def register_public_archive_review(
             or not parent.file_url or not is_official_223_file_url(parent.file_url)
             or (parent.sha256 and parent.sha256 != expected_archive_sha256)):
         raise ValueError("Review parent document identity mismatch")
+    if "source_page_sha256" in meta and meta["source_page_sha256"] != expected_page_sha256:
+        raise ValueError("Review source page digest differs from registered provenance")
     page_url = meta.get("card_url")
     if not isinstance(page_url, str) or source_bound_223_documents_url(page_url, tender.registry_number) != page_url:
         raise ValueError("Review notice identity mismatch")
