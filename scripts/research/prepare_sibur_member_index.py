@@ -37,7 +37,7 @@ def priority_rank(row):
     return 3
 
 
-def build(base,source,db,index,limit,exclude=frozenset(),pending=frozenset(),registry=None,priorities=None,*,trace=None):
+def build(base,source,db,index,limit,exclude=frozenset(),pending=frozenset(),registry=None,priorities=None,*,trace=None,coverage_observer=None):
     if not 1<=limit<=500:raise ValueError('bounded verification batch')
     def begin(name):
         if trace is not None:trace({'event':'phase_start','phase':name})
@@ -113,6 +113,8 @@ def build(base,source,db,index,limit,exclude=frozenset(),pending=frozenset(),reg
         if dp is not None and (dp.get('canonical_uri')!='content-sha256://'+h or dp.get('collection_id')!=COLLECTION or dp.get('extraction_status')!='extracted' or not isinstance(dp.get('chunks'),int) or not dp['chunks'] or dp['chunks']!=dp.get('embeddings')):raise ValueError('existing index receipt mismatch')
         ready.append({**g,'action':'reuse_verified_receipt' if dp else 'extract_preflight','dp_receipt':dp})
     end('build.verify',t)
+    if coverage_observer is not None:
+        coverage_observer(groups, supported, candidates, ready, review)
     return {'schema':'sibur_member_index_plan_v1','status':'prepared_read_only','root_sources':{h:roots[h] for h in sorted(used)},'ready':ready,'review':review,'counts':{'unique_members':len(groups),'supported_candidates':len(supported),'eligible_after_exclusion':len(candidates),'registered_lineage_refresh_candidates':refresh_count,'eligible_priority_tiers':dict(collections.Counter(str(g['commercial_priority_rank']) for g in candidates)),'verified_priority_tiers':dict(collections.Counter(str(g['commercial_priority_rank']) for g in ready)),'existing_index_overlap':sum(g['sha256'] in index for g in supported),'verified_batch':len(ready),'reuse':sum(g['action']=='reuse_verified_receipt' for g in ready),'new_preflight':sum(g['action']=='extract_preflight' for g in ready),'batch_review':len(review),'other_reviews':dict(reviews)}}
 
 def main():
