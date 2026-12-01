@@ -27,7 +27,7 @@ _SIGNATURE_PATH = _NOTICE_PREFIX + "signview/listModal.html"
 _GUID = re.compile(r"[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}")
 
 
-def source_bound_223_documents_url(card_url: str, number: str) -> str | None:
+def source_bound_223_documents_url(card_url: str, number: str | None) -> str | None:
     """Resolve a public notice GUID, never infer it from a registry number."""
     try:
         parts = urlsplit(card_url)
@@ -42,31 +42,39 @@ def source_bound_223_documents_url(card_url: str, number: str) -> str | None:
         return None
     numbers = query.get("purchaseNoticeNumber", []) + query.get("regNumber", [])
     guids = query.get("purchaseNoticeGuid", []) + query.get("noticeGuid", [])
-    if (not re.fullmatch(r"[0-9]{11}", number) or numbers != [number]
+    if number is None and len(numbers) == 1:
+        number = numbers[0]
+    if (number is None or not re.fullmatch(r"[0-9]{11}", number) or numbers != [number]
             or len(guids) != 1 or not _GUID.fullmatch(guids[0])):
         return None
     params = urlencode({"purchaseNoticeNumber": number, "noticeGuid": guids[0]})
     return f"https://zakupki.gov.ru{_NOTICE_PREFIX}documents.html?{params}"
 
 
-def is_official_223_file_url(url: str) -> bool:
-    """Only the observed 223-FZ file endpoints, never arbitrary link targets."""
+def official_223_file_identity(url: str) -> tuple[str, str] | None:
+    """Validate the endpoint and identify its file independently of URL spelling."""
     try:
         parts = urlsplit(url)
         if (parts.scheme != "https" or parts.hostname != "zakupki.gov.ru"
                 or parts.username is not None or parts.password is not None
                 or parts.fragment or parts.port not in (None, 443)):
-            return False
+            return None
         query = parse_qs(parts.query, keep_blank_values=True, strict_parsing=True)
     except ValueError:
-        return False
+        return None
     if parts.path == "/223/filestore/public/1.0/download/fz223/file.html":
         key, pattern = "uid", r"[0-9a-fA-F]{32}"
     elif parts.path == "/223/purchase/public/download/download.html":
         key, pattern = "id", r"[0-9]{1,12}"
     else:
-        return False
-    return set(query) == {key} and len(query[key]) == 1 and bool(re.fullmatch(pattern, query[key][0]))
+        return None
+    if set(query) != {key} or len(query[key]) != 1 or not re.fullmatch(pattern, query[key][0]):
+        return None
+    return parts.path, query[key][0].lower() if key == "uid" else query[key][0]
+
+
+def is_official_223_file_url(url: str) -> bool:
+    return official_223_file_identity(url) is not None
 
 
 def _clean_text(value: str | None) -> str | None:
@@ -213,7 +221,7 @@ def parse_223fz_detail(html_str: str, source_url: str, registry_number: str | No
     publication = _first_pair(pairs, ("дата размещения", "дата публикации"))
     deadline = _first_pair(pairs, ("окончание подачи", "дата окончания подачи"))
     links: list[PublicDocumentLink] = []
-    seen: dict[str, str | None] = {}
+    seen: dict[str | tuple[str, str], str | None] = {}
     conflicting_names = False
     bound = source_bound_223_documents_url(source_url, resolved_registry or "") == source_url
     parser = _223FzDocumentAnchorParser()
@@ -226,11 +234,13 @@ def parse_223fz_detail(html_str: str, source_url: str, registry_number: str | No
             continue
         url = urljoin(source_url, href)
         name = tooltip_filename or label
-        if url in seen:
-            if bound and is_official_223_file_url(url) and seen[url] != name:
+        identity = official_223_file_identity(url) if bound else None
+        key = identity if identity is not None else url
+        if key in seen:
+            if identity is not None and seen[key] != name:
                 conflicting_names = True
             continue
-        seen[url] = name
+        seen[key] = name
         links.append(PublicDocumentLink(
             title=label or tooltip_filename,
             file_name=name,
@@ -323,14 +333,17 @@ class Public223FzSearchProvider(Public44FzSearchProvider):
         # It is not a detail page, but its exact source number/GUID can authorize
         # the documented public attachment route (not an active-revision proof).
         try:
-            path = urlsplit(resolved_url).path
-            modal = path == _SIGNATURE_PATH or (
-                path == _NOTICE_PREFIX + "documents.html" and resolved_registry is not None
+            parts = urlsplit(resolved_url)
+            path = parts.path
+            query = parse_qs(parts.query, keep_blank_values=True)
+            modal = path in {_SIGNATURE_PATH, _NOTICE_PREFIX + "documents.html"} or (
+                path == _NOTICE_PREFIX + "common-info.html"
+                and bool({"noticeGuid", "purchaseNoticeGuid"} & query.keys())
             )
         except ValueError:
             modal = True
         if modal:
-            documents_url = source_bound_223_documents_url(resolved_url, resolved_registry or "")
+            documents_url = source_bound_223_documents_url(resolved_url, resolved_registry)
             if documents_url is None:
                 return PublicTenderDetail(
                     registry_number=resolved_registry, law_type="223fz",
@@ -339,6 +352,7 @@ class Public223FzSearchProvider(Public44FzSearchProvider):
                     raw={"source_regime": "223fz", "requires_review": True},
                 )
             resolved_url = documents_url
+            resolved_registry = parse_qs(urlsplit(documents_url).query)["purchaseNoticeNumber"][0]
         fetched = (self._fetch_page(resolved_url, follow_redirects=False) if modal
                    else self._fetch_page(resolved_url))
         if fetched.get("status") != PublicSearchStatus.SUCCESS or fetched.get("html") is None:

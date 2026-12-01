@@ -196,3 +196,34 @@ def test_bound_notice_duplicate_same_tooltip_keeps_single_link():
     detail=parse_223fz_detail(body,_DOCS,_NUMBER)
     assert [x.file_name for x in detail.document_links]==['one.pdf']
     assert 'conflicting_public_223_attachment_names' not in detail.raw['review_reasons']
+
+
+@pytest.mark.parametrize('url',[_DOCS,_MODAL,_DOCS.replace('documents.html','common-info.html')])
+def test_guid_route_without_separate_registry_is_strict(monkeypatch,url):
+    fetch=Mock(return_value={'status':PublicSearchStatus.SUCCESS,'html':_NUMBER+_pair('Заказчик','АО Тест')+f'<a href="{_FILE}">one.pdf</a>'})
+    provider=Public223FzSearchProvider();monkeypatch.setattr(provider,'_fetch_page',fetch)
+    detail=provider.fetch_detail(card_url=url)
+    fetch.assert_called_once_with(_DOCS,follow_redirects=False)
+    assert detail.registry_number==_NUMBER and detail.raw['requires_review'] is True
+    assert detail.document_links[0].raw['revision_review_required'] is True
+
+
+@pytest.mark.parametrize('url',[_DOCS.split('&')[0],_DOCS.replace(_GUID,''),_DOCS+'&regNumber='+_NUMBER,_DOCS.replace('https:','http:'),_DOCS.replace('documents.html','common-info.html').replace(_GUID,'bad')])
+def test_incomplete_guid_route_refused_without_registry(monkeypatch,url):
+    provider=Public223FzSearchProvider();fetch=Mock(return_value={'status':PublicSearchStatus.NETWORK_ERROR});monkeypatch.setattr(provider,'_fetch_page',fetch)
+    detail=provider.fetch_detail(card_url=url)
+    fetch.assert_not_called();assert not detail.document_links
+
+
+@pytest.mark.parametrize('alias',[_FILE.replace('zakupki.gov.ru','zakupki.gov.ru:443'),_FILE.replace('uid=a','uid=%61'),_FILE.replace('a'*32,'A'*32)])
+def test_equivalent_official_file_urls_conflicting_names_refused(alias):
+    body=_NUMBER+_pair('Заказчик','АО Тест')+f'<a href="{_FILE}">one.pdf</a><a href="{alias}">two.7z</a>'
+    detail=parse_223fz_detail(body,_DOCS,_NUMBER)
+    assert not detail.document_links and 'conflicting_public_223_attachment_names' in detail.raw['review_reasons']
+
+
+def test_equivalent_file_urls_same_name_keep_first_observed_url():
+    alias=_FILE.replace('zakupki.gov.ru','zakupki.gov.ru:443')
+    body=_NUMBER+_pair('Заказчик','АО Тест')+f'<a href="{alias}">one.pdf</a><a href="{_FILE}">one.pdf</a>'
+    detail=parse_223fz_detail(body,_DOCS,_NUMBER)
+    assert [x.url for x in detail.document_links]==[alias]
