@@ -44,6 +44,16 @@ def test_actual_pinned_planners_same_full_plan(tmp_path):
     assert result['counts']['verified_batch']==1 and result['counts']['new_preflight']==1
     assert result['counts']['verified_priority_tiers']=={'0':1}
     assert not result['published'] and not result['production_authorized']
+    from scripts.research.prepare_sibur_member_index import build
+    from scripts.research.reconcile_sibur_member_coverage import reconcile
+    ledgers=[]
+    def observe(groups,supported,candidates,ready,review):
+        ledgers.append(reconcile(groups,supported,candidates,ready,review,index={},registry={},live_dp={},structural_reviews={},dp_reviews={},pending=set()))
+    args=(base.parent,source,db,{},10)
+    plain=build(*args);observed=build(*args,coverage_observer=observe)
+    assert m.encoded(plain)==m.encoded(observed)
+    assert len(ledgers)==1 and ledgers[0]['counts']=={'pending':1}
+    assert ledgers[0]['rows'][0]['sha256']==h and ledgers[0]['unexplained']==0
     assert {p:p.read_bytes() for p in tmp_path.rglob('*') if p.is_file()}==before
 
 

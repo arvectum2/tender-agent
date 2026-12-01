@@ -13,6 +13,8 @@ from scripts.research.prepare_sibur_member_index import FORMATS,COLLECTION
 SHA=re.compile('[a-f0-9]{64}')
 DP_FIELDS=('resource_id','document_id','canonical_uri','collection_id','extraction_status','chunks','embeddings')
 DP_REASONS={'dp_extraction_review','dp_extraction_capped','dp_no_chunks','dp_chunk_cap'}
+STRUCTURAL_REASONS={'invalid OOXML archive','OOXML validation failed','auto_deferred_file_processing_failure'}
+SELECTED_REASONS=STRUCTURAL_REASONS-{'auto_deferred_file_processing_failure'}
 
 
 def sha(value):
@@ -24,6 +26,16 @@ def valid_dp(h,d):
             and d.get('collection_id')==COLLECTION and d.get('extraction_status')=='extracted'
             and type(d.get('chunks')) is int and d['chunks']>0 and type(d.get('embeddings')) is int
             and d['chunks']==d['embeddings'] and all(isinstance(d.get(k),str) and d[k] for k in ('resource_id','document_id')))
+
+
+def valid_review(h,x,source):
+    allowed={'dp':DP_REASONS,'structural':STRUCTURAL_REASONS,'selected':SELECTED_REASONS}[source]
+    if not isinstance(x,dict) or x.get('sha256')!=h or not isinstance(x.get('reason'),str) or x['reason'] not in allowed:return False
+    if x['reason']=='auto_deferred_file_processing_failure':
+        return (x.get('review_required') is True and x.get('source_preserved') is True and x.get('scope')=='member'
+                and type(x.get('attempts')) is int and x['attempts']>0 and x.get('phase') in {'extract','index','preflight'}
+                and isinstance(x.get('plan_sha256'),str) and bool(SHA.fullmatch(x['plan_sha256'])))
+    return True
 
 
 def reconcile(groups,supported,candidates,ready,selected_reviews,*,index,registry,live_dp,structural_reviews,dp_reviews,pending):
@@ -48,6 +60,8 @@ def reconcile(groups,supported,candidates,ready,selected_reviews,*,index,registr
         local=index.get(h);live=live_dp.get(h);reg=registry.get(h)
         if h not in supported:
             row.update(state='excluded',reason='empty_member' if not g['bytes'] else 'extension_alias_review' if g.get('extension_alias_review') else 'unsupported_format')
+        elif (h in candidates and (h in dp_reviews or h in structural_reviews)) or (h in pending and h in dp_reviews) or (h in index and h in selected):
+            row['reason']='contradictory_planning_or_review_state'
         elif local is not None or live is not None or reg is not None:
             if (valid_dp(h,local) and valid_dp(h,live) and all(local[k]==live[k] for k in DP_FIELDS)
                     and live.get('source_binding_verified') is True
@@ -55,13 +69,14 @@ def reconcile(groups,supported,candidates,ready,selected_reviews,*,index,registr
                 row.update(state='indexed',reason='verified_dp_identity',dp_identity={k:live[k] for k in DP_FIELDS},lineage_pending=h in candidates)
             else:row['reason']='index_or_registry_binding_mismatch'
         elif h in dp_reviews or h in structural_reviews or h in selected:
-            reasons=[]
+            reasons=[];valid=True
             for source,mapping in [('dp',dp_reviews),('structural',structural_reviews),('selected',selected)]:
                 if h in mapping:
-                    x=mapping[h];reason=x.get('reason')
-                    if x.get('sha256')!=h or not isinstance(reason,str) or not reason or (source=='dp' and reason not in DP_REASONS):raise ValueError('invalid blocking receipt')
-                    reasons.append({'source':source,'reason':reason,'receipt_sha256':sha(x)})
-            row.update(state='blocked',reason='documented_review',review_receipts=reasons)
+                    x=mapping[h]
+                    if not valid_review(h,x,source):valid=False;continue
+                    reasons.append({'source':source,'reason':x['reason'],'receipt_sha256':sha(x)})
+            if valid:row.update(state='blocked',reason='documented_review',review_receipts=reasons)
+            else:row['reason']='unverified_blocking_receipt'
         elif h in candidates:
             row.update(state='pending',reason='selected_verified_preflight' if h in ready else 'extraction_receipt_pending_index' if h in pending else 'awaiting_bounded_preflight')
         rows.append(row)
@@ -79,7 +94,7 @@ def normalize_live_dp(rows):
             raise ValueError('unexpected or duplicate live collection identity')
         item={k:x[k] for k in DP_FIELDS};n=item['chunks']
         item['source_binding_verified']=(x['content_hash']==h and type(n) is int and n>0
-            and n==item['embeddings']==x['embedded']==x['ordinals']==x['hashed_chunks']==x['expected_embeddings'])
+            and all(type(v) is int and v==n for v in (item['embeddings'],x['embedded'],x['ordinals'],x['hashed_chunks'],x['expected_embeddings'])))
         result[h]=item
     return result
 
