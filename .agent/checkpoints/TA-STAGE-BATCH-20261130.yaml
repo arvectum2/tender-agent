@@ -10,11 +10,11 @@ completed:
 - DP V2 prior exact isolated patch preflight 5/5, fresh 1-Dec TA/DP maintenance health pass; receiver active both. DP exact cutover not performed pending specific operational consent and fresh under-lock gate.
 - SIBUR technical worker state finished at 05:00:29 UTC, eligible 15310, processed_new 0; this is technical-evidence inventory not indexing coverage. One worker observed, no duplicate launch.
 - GEH OCR 8129cf9f remains pending; governor reduced/3 memory_pressure at 05:12 UTC. No heavy stage or replay. 1-Dec DTR 44fz RUNNING/ANALYZE, no intervention.
-current_stage: spec006_pr765_independent_review_submitted
+current_stage: pr765_independent_hold_r1_r2_author_candidate
 remaining: [ PR765 security/release review and separate rollout consent, verify current original revision and actual binary/index readiness for 223, DP V2 exact cutover consent and natural refresh, full SIBUR queue profile under admission and remaining cohort reconciliation, GEH normal admission]
 last_verified_commit: cff4c3cf306a6387035a23c73ffa693ab1201a72
 test_results: [PR766_11_of_11, PR765_10_of_10, 21_local_spec_tests_pass, three_resolvers_pass, 3_public_detail_probes_success_17_links, read_only_PG_rollback]
-resume_instruction: Retrieve independent PR765 review from new separate Tender Agent chat on MacBook Air, exact dc1065c8, packet at 3a6605e0 SHA3325c305. Do not duplicate. Address findings; distinguish source merge from SPEC006 original recovery and production activation. SPEC007 documentary scope already closed; DP and GEH gates unchanged.
+resume_instruction: Read preserved independent PR765 report SHA5cedbe3e; continue F03-F08 narrow corrections from exact 5941a170, preserving all old evidence and no live calls. Validate F01/F02 residual alias and caller boundaries; run relevant tests and exact CI, seek independent re-review after complete repair. Keep merge/activation/SPEC006 HOLD; SPEC007 closed documentary.
 
 latest_batch_20261201:
   - PR767 exact 63984201 CI11/11, merged protected main cff4c3cf; accepted 003 and verified exact merged files.
@@ -161,3 +161,7 @@ spec006_pr765_independent_handoff_20261201:
 
 spec006_original_scope_reconciled_20261201:
   - Reopened exact existing immutable prewrite and coordinated release checkpoints, recovery source and SPEC006. Frozen five target attachments belong to older 44-FZ recovery, not newer five 223 metadata probes. Fresh read-only aggregate one target tender, five stored document rows, five distinct nonempty SHA fields. Not proof of current revision, bytes or index. Dedicated verifier clean exact d632b81d; pin repair 6f034ac2 in baseline ancestry and retained by candidate. Existing recovery admission strictly 44fz/public_eis_html_44fz. No new source call, journal, apply or DB write. Preserve distinction; next fresh approved target identity/plan and current revision before one-document recovery, AC01-03 remain open.
+
+pr765_independent_hold_r1_r2_20261201:
+  - Actual separate reviewer report retrieved through ARC MacBook Air existing chat and byte-verified on Mac mini: 32399 bytes SHA256 5cedbe3ef686e06fd3de8510497b9ab3aedf14e32c6c237e4d1ac479ae076c80, preserved specs/006-original-recovery/independent-review-pr765-20261201.md. Exact dc1065c8 HOLD, F01-F05 HIGH, F06-F08 MEDIUM; no independent tests. Spec006 AC01-03 OPEN, production HOLD. Shared MacBook GUI unreserved, other project chat not interrupted while generating; copied only final reviewer output.
+  - Author reproduced 12/12 failures on exact dc1065c8; published successor 5941a1701fa64f95b72609d808195a1348cbb6a5. F01 strict route binding even without separate registry; F02 file identity dedup and conflict including port/encoding/hex aliases; archive reparse rejects conflict before download. 201 focused PASS,38 inherited warnings, Ruff/diff PASS. Decimal leading-zero semantics unknown, F03-F08 open; no independent closure, no merge, no live source or runtime changes. Next fix F03/F06 (revision uncertainty and structured page binding), F04 immutable HTML/document provenance, F05 other callers transport, F07/F08 local replay and deadline; exact CI/re-review.
