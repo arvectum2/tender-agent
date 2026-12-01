@@ -10,7 +10,7 @@ from scripts.ops import geh_reprojection_stage as offline
 from scripts.ops import geh_technical_recurrence as host
 
 OCR_REPO = host.SAFE / 'worktrees/ta-geh-ocr-review-20261128'
-OCR_SHA = '6170745a3373823d0a8e83508c960288b86cbbb6'
+OCR_SHA = '981b0791c25a8d05091469ff79d9a82aaca269b6'
 OUTPUT_ROOT = host.SAFE / 'ocr-review-candidates'
 
 
@@ -22,7 +22,9 @@ def verify_result(result, sha, page, capture_sha, prior_sha):
             or result.get('status')!='needs_review' or result.get('production_authorized') is not False
             or result.get('complete_extraction') is not False):
         raise ValueError('OCR identity or authority mismatch')
-    for k in ('raster_sha256','text_sha256'):
+    if result.get('raster_format')!='png' or result.get('engine_transport')!='stdin':
+        raise ValueError('OCR transport identity mismatch')
+    for k in ('raster_sha256','engine_input_sha256','text_sha256'):
         if not re.fullmatch(r'[a-f0-9]{64}',result.get(k,'')):
             raise ValueError('OCR digest missing')
     languages=result.get('languages')
@@ -54,7 +56,7 @@ def verify_result(result, sha, page, capture_sha, prior_sha):
             or hashlib.sha256(text.encode()).hexdigest()!=result['text_sha256']
             or sum(x['confidence']<80 for x in words)!=result.get('low_confidence_words')):
         raise ValueError('OCR text reconciliation failed')
-    return {k:result[k] for k in ('source_sha256','page','chars','word_count','low_confidence_words','raster_sha256','text_sha256')}
+    return {k:result[k] for k in ('source_sha256','page','chars','word_count','low_confidence_words','raster_sha256','engine_input_sha256','raster_format','engine_transport','text_sha256')}
 
 
 def run_stage(*, sha, page, capture_sha, prior_sha, stage_id):
@@ -93,13 +95,15 @@ def run_stage(*, sha, page, capture_sha, prior_sha, stage_id):
         target=stage/'candidate.json'
         offline.run_child(['-m','scripts.research.ocr_page_review','--source',str(out),'--sha256',sha,
                            '--capture-sha',capture_sha,'--prior-sha',prior_sha,'--page',str(page),
-                           '--output',str(target)],fds=fds,cwd=OCR_REPO)
+                           '--raster-format','png','--engine-transport','stdin','--output',str(target)],fds=fds,cwd=OCR_REPO)
         summary=verify_result(host._json(target),sha,page,capture_sha,prior_sha)
         host.checked_head(OCR_REPO,OCR_SHA)
         with target.open('rb') as f:
             candidate_sha=hashlib.file_digest(f,'sha256').hexdigest()
         receipt={**summary,'status':'review_only','production_authorized':False,'research_sha':OCR_SHA,
-                 'capture_receipt_sha256':capture_sha,'prior_evidence_sha256':prior_sha,'candidate_sha256':candidate_sha}
+                 'capture_receipt_sha256':capture_sha,'prior_evidence_sha256':prior_sha,'candidate_sha256':candidate_sha,
+                 'quality_status':'no_text' if summary['word_count']==0 else ('low_confidence_present' if summary['low_confidence_words'] else 'human_review_required'),
+                 'index_authorized':False}
         host._write_new(stage/'receipt.json',receipt)
         (stage/'inflight.json').unlink()
         return receipt

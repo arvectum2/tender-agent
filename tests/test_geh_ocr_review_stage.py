@@ -15,7 +15,7 @@ def candidate():
     return {'schema':'technical_ocr_page_review_v1','source_sha256':SHA,'page':1,'pages':1,
             'capture_receipt_sha256':CAPTURE,'prior_evidence_sha256':PRIOR,'status':'needs_review',
             'production_authorized':False,'complete_extraction':False,'dpi':150,'width':100,'height':100,
-            'raster_sha256':'d'*64,'text_sha256':hashlib.sha256(b'400').hexdigest(),
+            'raster_sha256':'d'*64,'raster_format':'png','engine_transport':'stdin','engine_input_sha256':'1'*64,'text_sha256':hashlib.sha256(b'400').hexdigest(),
             'engine':'tesseract 5.5.4','languages':{'rus':'e'*64,'eng':'f'*64},
             'words':[{'text':'400','confidence':90,'box':[0,0,10,10],'line':[1,1,1]}],'word_count':1,'chars':3,'low_confidence_words':0}
 
@@ -39,14 +39,16 @@ def test_admission_and_exclusive_receipt(tmp_path,monkeypatch):
     assert not list(out.iterdir())
     monkeypatch.setattr(m.host,'preflight',lambda *_:None)
     def child(args,*,fds,cwd):
-        assert len(fds)==1;Path(args[-1]).write_text(json.dumps(candidate()))
+        assert len(fds)==1
+        assert args[-6:-2]==['--raster-format','png','--engine-transport','stdin']
+        Path(args[-1]).write_text(json.dumps(candidate()))
     monkeypatch.setattr(m.offline,'run_child',child)
-    r=m.run_stage(**kw);assert r['status']=='review_only' and r['chars']==3
+    r=m.run_stage(**kw);assert r['status']=='review_only' and r['chars']==3 and r['index_authorized'] is False and r['quality_status']=='human_review_required'
     assert not (out/'stage/inflight.json').exists()
     with pytest.raises(ValueError,match='already reviewed'):m.run_stage(**{**kw,'stage_id':'second'})
 
 
-@pytest.mark.parametrize('change',[{'engine':'unknown'},{'languages':{'rus':'e'*64}},
+@pytest.mark.parametrize('change',[{'raster_format':'ppm'},{'engine_transport':'file'},{'engine_input_sha256':'bad'},{'engine':'unknown'},{'languages':{'rus':'e'*64}},
     {'words':[{'text':'400','confidence':float('nan'),'box':[0,0,10,10],'line':[1,1,1]}]},
     {'words':[{'text':'400','confidence':90,'box':[99,0,10,10],'line':[1,1,1]}]}])
 def test_rejects_missing_or_invalid_word_provenance(change):
