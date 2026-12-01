@@ -18,6 +18,17 @@ def has_new_lineage(group,roots,registered):
                for c in group['chains'] for rc in roots[c['root_sha256']]['receipts'] for ref in rc['references'])
 
 
+def append_unique_chains(chains, seen, lineage):
+    """Deduplicate generated lineage in original encounter order (string fields only)."""
+    for chain in lineage:
+        identity = (chain['root_sha256'], tuple(
+            (m['archive_sha256'], m['member_name'], m['member_sha256'])
+            for m in chain['members']))
+        if identity not in seen:
+            seen.add(identity)
+            chains.append(chain)
+
+
 def priority_rank(row):
     """Commercial scope only, not evidence of an award."""
     if row.get('p0') is True:return 0 if row.get('project_ids') else 1
@@ -27,7 +38,7 @@ def priority_rank(row):
 
 def build(base,source,db,index,limit,exclude=frozenset(),pending=frozenset(),registry=None,priorities=None):
     if not 1<=limit<=500:raise ValueError('bounded verification batch')
-    roots=eligible(source,db);groups={};previous={};current={};used=set();reviews=collections.Counter()
+    roots=eligible(source,db);groups={};seen_chains={};previous={};current={};used=set();reviews=collections.Counter()
     for level,folder in enumerate(LEVELS):
         current={}
         for f in sorted((base/folder).glob('*.inspection.json')):
@@ -49,8 +60,7 @@ def build(base,source,db,index,limit,exclude=frozenset(),pending=frozenset(),reg
                 g=groups.setdefault(child,{'sha256':child,'folder':folder,'file':m['file'],'bytes':m['bytes'],'chains':[]})
                 if g['bytes']!=m['bytes']:raise ValueError('member size disagreement')
                 if g['file']!=m['file']:g['extension_alias_review']=True
-                for c in lineage:
-                    if c not in g['chains']:g['chains'].append(c)
+                append_unique_chains(g['chains'],seen_chains.setdefault(child,set()),lineage)
                 if p.suffix in {'.zip','.7z','.rar'}:current.setdefault(child,[]).extend(lineage)
         previous=current
     ready=[];review=[];supported=[]

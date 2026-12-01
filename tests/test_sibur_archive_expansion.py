@@ -155,3 +155,22 @@ def test_member_queue_yields_only_for_unsynced_waiting_collector(tmp_path,monkey
     m.main();result=json.loads(capsys.readouterr().out);assert result['file'] is None and result['new_review']==0 and result['deferred']=='collector_waiting_for_shared_mutation_lock'
     for patch in ({'step':'acquire archive documents'},{'pending_batches':0},{'sync_sha':'new'},{'status':'finished'}):
         p.write_text(json.dumps({**state,**patch}));assert not m.collector_waiting(tmp_path)
+
+
+def test_member_lineage_dedup_preserves_order_and_full_path():
+    from scripts.research.prepare_sibur_member_index import append_unique_chains
+    def chain(root, name, inner=None):
+        members = [{'archive_sha256': root, 'member_name': name, 'member_sha256': 'b'*64}]
+        if inner is not None:
+            members.append({'archive_sha256': 'b'*64, 'member_name': inner, 'member_sha256': 'c'*64})
+        return {'root_sha256': root, 'members': members}
+    first = chain('a'*64, 'А.docx')
+    rows = [first, chain('d'*64, 'А.docx'), chain('a'*64, 'а.docx'), chain('a'*64, 'А.docx', 'nested'), first]
+    expected = []
+    for row in rows:
+        if row not in expected:
+            expected.append(row)
+    actual, seen = [], set()
+    append_unique_chains(actual, seen, rows[:3])
+    append_unique_chains(actual, seen, rows[3:])
+    assert actual == expected and len(seen) == 4
