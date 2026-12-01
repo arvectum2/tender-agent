@@ -110,22 +110,24 @@ def parse_tsv(raw: bytes, width: int, height: int) -> dict:
             'words':words,'matches':base.matches(value)}
 
 
-def review_page(path: Path, expected_sha: str, page: int, *, stream=base.archive_stream, raster_format='ppm') -> dict:
+def review_page(path: Path, expected_sha: str, page: int, *, stream=base.archive_stream, raster_format='ppm', engine_transport='file') -> dict:
     """Explicit direct PDF only; host admission and immutable output are external gates."""
     if type(page) is not int or not 1<=page<=MAX_PAGES or path.suffix.lower()!='.pdf':
         raise ValueError('one explicit PDF page required')
     if raster_format not in ('ppm','png'):
         raise ValueError('explicit supported raster format required')
+    if engine_transport not in ('file','stdin') or (engine_transport=='stdin' and raster_format!='png'):
+        raise ValueError('explicit PNG stdin transport required')
     raw=read_pinned(path,MAX_ORIGINAL)
     if base.digest(raw)!=expected_sha or not raw.startswith(b'%PDF-') or b'%%EOF' not in raw[-4096:]:
         raise ValueError('original identity or format mismatch')
     deadline=time.monotonic()+25
-    def call(step,args,cap):
+    def call(step,args,cap,**kwargs):
         left=deadline-time.monotonic()
         if left<=0:
             raise ValueError('OCR deadline')
         try:
-            return stream(args,cap,timeout=min(12,left))
+            return stream(args,cap,timeout=min(12,left),**kwargs)
         except (OSError,ValueError,RuntimeError) as exc:
             raise OCRStepError(step) from exc
     languages={}
@@ -141,13 +143,19 @@ def review_page(path: Path, expected_sha: str, page: int, *, stream=base.archive
         parse_ppm(raster,(w,h))
         engine_input=encode_png(raster,(w,h)) if raster_format=='png' else raster
         image=Path(tmp)/('page.'+raster_format);image.write_bytes(engine_input)
-        result=parse_tsv(call('engine_recognition',[OCR,str(image),'stdout','--tessdata-dir',str(LANG_DIR),'-l','rus+eng','--psm','6','tsv'],MAX_TSV),w,h)
+        args=[OCR,str(image),'stdout','--tessdata-dir',str(LANG_DIR),'-l','rus+eng','--psm','6','tsv']
+        if engine_transport=='stdin':
+            args[1]='stdin'
+            with image.open('rb') as source:
+                result=parse_tsv(call('engine_recognition',args,MAX_TSV,stdin=source),w,h)
+        else:
+            result=parse_tsv(call('engine_recognition',args,MAX_TSV),w,h)
     if read_pinned(path,MAX_ORIGINAL)!=raw:
         raise ValueError('original changed during OCR')
     return {'schema':'technical_ocr_page_review_v1','source_sha256':expected_sha,'page':page,'pages':total,
             'dpi':DPI,'width':w,'height':h,'raster_sha256':base.digest(raster),
             'engine':version,'languages':languages,'raster_format':raster_format,
-            'engine_input_sha256':base.digest(engine_input),'status':'needs_review',
+            'engine_input_sha256':base.digest(engine_input),'engine_transport':engine_transport,'status':'needs_review',
             'production_authorized':False,'complete_extraction':False,**result}
 
 

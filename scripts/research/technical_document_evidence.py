@@ -4,12 +4,12 @@ from __future__ import annotations
 import hashlib
 import io
 import os
-import select
-import time
-import tempfile
-import unicodedata
 import re
+import select
 import subprocess
+import tempfile
+import time
+import unicodedata
 import zipfile
 from pathlib import Path
 from xml.etree import ElementTree as ET
@@ -118,10 +118,10 @@ def matches(text):
     return result
 
 
-def archive_stream(args, limit, timeout=25):
+def archive_stream(args, limit, timeout=25, *, stdin=None):
     # Read only stdout with a byte cap; never unpack on disk or execute members.
     env=dict(os.environ, LC_ALL="en_US.UTF-8")
-    proc=subprocess.Popen(args, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+    proc=subprocess.Popen(args, stdin=subprocess.DEVNULL if stdin is None else stdin, stdout=subprocess.PIPE,
                           stderr=subprocess.DEVNULL, env=env, close_fds=True)
     out=bytearray(); deadline=time.monotonic()+timeout
     try:

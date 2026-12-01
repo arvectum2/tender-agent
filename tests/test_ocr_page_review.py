@@ -147,3 +147,38 @@ def test_engine_step_failure_is_typed(tmp_path,monkeypatch):
     with pytest.raises(m.OCRStepError,match='engine_recognition') as exc:
         m.review_page(p,hashlib.sha256(raw).hexdigest(),1,stream=stream,raster_format='png')
     assert 'private engine output' not in str(exc.value)
+
+
+def test_png_stdin_transport_is_explicit_and_byte_bound(tmp_path,monkeypatch):
+    raw=b'%PDF-1.7\n%%EOF';p=tmp_path/'original.pdf';p.write_bytes(raw)
+    for lang in ('rus','eng'):(tmp_path/(lang+'.traineddata')).write_bytes(lang.encode())
+    monkeypatch.setattr(m,'LANG_DIR',tmp_path)
+    raster=b'P6\n150 150\n255\n'+b'x'*(150*150*3)
+    seen=[]
+    def stream(args,cap,timeout,**kwargs):
+        if args[0]==m.OCR and '--version' in args:return b'tesseract fixture\n'
+        if args[0]==m.PDFINFO:return INFO.encode()
+        if args[0]==m.RENDER:return raster
+        assert args[1]=='stdin' and cap==m.MAX_TSV and 0<timeout<=12
+        seen.append(kwargs['stdin'].read())
+        return HEADER.encode()
+    with pytest.raises(ValueError,match='explicit PNG'):
+        m.review_page(p,hashlib.sha256(raw).hexdigest(),1,stream=stream,engine_transport='stdin')
+    r=m.review_page(p,hashlib.sha256(raw).hexdigest(),1,stream=stream,raster_format='png',engine_transport='stdin')
+    assert seen==[m.encode_png(raster,(150,150))]
+    assert r['engine_input_sha256']==hashlib.sha256(seen[0]).hexdigest()
+    assert r['engine_transport']=='stdin' and r['production_authorized'] is False
+    assert p.read_bytes()==raw
+
+
+def test_stream_stdin_retains_output_and_exit_bounds(tmp_path):
+    import sys
+
+    p=tmp_path/'input';p.write_bytes(b'abc')
+    args=[sys.executable,'-c','import sys; sys.stdout.buffer.write(sys.stdin.buffer.read())']
+    with p.open('rb') as f:
+        assert m.base.archive_stream(args,3,timeout=3,stdin=f)==b'abc'
+    with p.open('rb') as f, pytest.raises(ValueError,match='size bound'):
+        m.base.archive_stream(args,2,timeout=3,stdin=f)
+    with p.open('rb') as f, pytest.raises(ValueError,match='read failed'):
+        m.base.archive_stream([sys.executable,'-c','raise SystemExit(1)'],3,timeout=3,stdin=f)
