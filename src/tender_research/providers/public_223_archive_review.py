@@ -11,6 +11,7 @@ from types import SimpleNamespace
 from src.tender_research.document_store import _read_public_223_original
 from src.tender_research.providers.public_44fz_search import PublicTenderDetail
 from src.tender_research.providers.public_223fz_search import (
+    bound_223_page_identity,
     is_official_223_file_url,
     parse_223fz_detail,
     source_bound_223_documents_url,
@@ -48,7 +49,7 @@ def capture_review_inventory(
     if (detail.law_type != "223fz" or detail.network_status != "success"
             or not page or source_bound_223_documents_url(page, number) != page
             or detail.source_url != page or not html
-            or not re.search(r"(?<![0-9])" + re.escape(number) + r"(?![0-9])", html)
+            or not bound_223_page_identity(html, page, number)[0]
             or detail.raw.get("requires_review") is not True
             or detail.raw.get("revision_status") == "ambiguous"):
         raise ValueError("Unbound or ambiguous public 223-FZ source")

@@ -213,6 +213,93 @@ class _223FzDocumentAnchorParser(HTMLParser):
         self._current = None
 
 
+class _NoticeIdentityFields(HTMLParser):
+    """Recognize only adjacent, explicit title/value fields, not free HTML text.
+
+    This is a deliberately limited structural observation, not verification
+    of the active notice or of the browser's computed visibility.
+    """
+
+    _titles = frozenset({"registry-entry__body-title", "data-block__title"})
+    _values = frozenset({"registry-entry__body-value", "data-block__value"})
+    _blocked = frozenset({"script", "style", "template", "noscript", "a", "nav", "aside"})
+    _void = frozenset({"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "param", "source", "track", "wbr"})
+    _labels = frozenset({"номер закупки", "реестровый номер", "номер извещения", "реестровый номер закупки", "guid извещения"})
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.stack = [{"tag": None, "blocked": False, "last": None, "kind": None, "text": []}]
+        self.fields = []
+        self.invalid = False
+
+    def handle_starttag(self, tag, attrs):
+        values = dict(attrs)
+        parent = self.stack[-1]
+        if parent["kind"] is not None:
+            parent["kind"] = None  # Only plain text fields are supported.
+        classes = set((values.get("class") or "").split())
+        blocked = (parent["blocked"] or tag in self._blocked or "hidden" in values
+                   or (values.get("aria-hidden") or "").lower() == "true"
+                   or bool(re.search(r"(?:display\s*:\s*none|visibility\s*:\s*hidden)", values.get("style") or "", re.IGNORECASE)))
+        kind = None
+        if not blocked and tag in {"div", "span", "td", "dt", "dd"}:
+            if classes & self._titles and not classes & self._values:
+                kind = "title"
+            elif classes & self._values and not classes & self._titles:
+                kind = "value"
+        if kind != "value":
+            parent["last"] = None
+        if tag not in self._void:
+            self.stack.append({"tag": tag, "blocked": blocked, "last": None, "kind": kind, "text": []})
+
+    def handle_startendtag(self, tag, attrs):
+        self.handle_starttag(tag, attrs)
+        if tag not in self._void:
+            self.handle_endtag(tag)
+
+    def handle_data(self, data):
+        frame = self.stack[-1]
+        if frame["kind"] is not None:
+            frame["text"].append(data)
+        elif data.strip():
+            frame["last"] = None
+
+    def handle_endtag(self, tag):
+        if len(self.stack) == 1 or self.stack[-1]["tag"] != tag:
+            self.invalid = True
+            return
+        frame = self.stack.pop()
+        parent = self.stack[-1]
+        value = " ".join("".join(frame["text"]).split())
+        if frame["kind"] == "title":
+            label = value.lower().rstrip(":").strip()
+            parent["last"] = label if label in self._labels else None
+        elif frame["kind"] == "value" and parent["last"]:
+            self.fields.append((parent["last"], value))
+            parent["last"] = None
+        else:
+            parent["last"] = None
+
+
+def bound_223_page_identity(html_str: str, page_url: str, number: str) -> tuple[bool, bool]:
+    """Return structural number match and explicit response-GUID observation.
+
+    The request GUID is validated separately. A missing response GUID never
+    upgrades revision trust; an explicit conflicting GUID rejects the page.
+    """
+    if source_bound_223_documents_url(page_url, number) != page_url:
+        return False, False
+    parser = _NoticeIdentityFields()
+    parser.feed(html_str)
+    parser.close()
+    numbers = [v for k, v in parser.fields if k != "guid извещения"]
+    guids = [v.lower() for k, v in parser.fields if k == "guid извещения"]
+    expected_guid = parse_qs(urlsplit(page_url).query)["noticeGuid"][0].lower()
+    matched = not parser.invalid and len(parser.stack) == 1 and numbers == [number]
+    guid_match = guids == [expected_guid]
+    return matched and (not guids or guid_match), matched and guid_match
+
+
 def parse_223fz_detail(html_str: str, source_url: str, registry_number: str | None = None) -> PublicTenderDetail:
     pairs = _extract_label_value_pairs(html_str)
     resolved_registry = registry_number or _extract_number(html_str)
@@ -249,6 +336,11 @@ def parse_223fz_detail(html_str: str, source_url: str, registry_number: str | No
         ))
     review_reasons: list[str] = []
     unsupported_layout = not any((title, customer, publication, deadline, links))
+    identity_match, response_guid_match = bound_223_page_identity(html_str, source_url, resolved_registry) if bound else (False, False)
+    if bound and not identity_match:
+        links = []
+        unsupported_layout = True
+        review_reasons.append("public_notice_identity_unconfirmed")
     if conflicting_names:
         # Do not present a partial inventory as a trustworthy notice attachment set.
         links = []
@@ -281,6 +373,10 @@ def parse_223fz_detail(html_str: str, source_url: str, registry_number: str | No
             "review_reasons": review_reasons,
         },
     )
+    if bound:
+        detail.raw["response_number_structurally_matched"] = identity_match
+        detail.raw["response_guid_observed"] = response_guid_match
+        detail.raw["active_revision_verified"] = False
     if review_reasons:
         detail.error_message = "; ".join(review_reasons)
     return detail
@@ -357,13 +453,6 @@ class Public223FzSearchProvider(Public44FzSearchProvider):
                    else self._fetch_page(resolved_url))
         if fetched.get("status") != PublicSearchStatus.SUCCESS or fetched.get("html") is None:
             return PublicTenderDetail(registry_number=resolved_registry, law_type="223fz", card_url=resolved_url, source_url=resolved_url, network_status=fetched.get("status") or PublicSearchStatus.NETWORK_ERROR, error_message=fetched.get("error"), raw={"source_regime": "223fz", "requires_review": True})
-        if modal and not re.search(r"(?<![0-9])" + re.escape(resolved_registry or "") + r"(?![0-9])", fetched["html"]):
-            return PublicTenderDetail(
-                registry_number=resolved_registry, law_type="223fz",
-                network_status=PublicSearchStatus.UNSUPPORTED_LAYOUT,
-                error_message="223-FZ documents page identity not confirmed",
-                raw={"source_regime": "223fz", "requires_review": True},
-            )
         detail = parse_223fz_detail(fetched["html"], resolved_url, resolved_registry)
         if modal:
             detail.raw["requires_review"] = True

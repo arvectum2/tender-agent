@@ -17,7 +17,7 @@ MEMBERS = (Ri223RarMember("x/a.docx", "a.docx", b"first"), Ri223RarMember("y/b.p
 @pytest.fixture
 def detail(monkeypatch):
     provider = Public223FzSearchProvider()
-    monkeypatch.setattr(provider, "_fetch_page", lambda *_, **kw: {"status": "success", "html": f'{NUMBER}<a href="{FILE}">sample.7z</a>'})
+    monkeypatch.setattr(provider, "_fetch_page", lambda *_, **kw: {"status": "success", "html": f'<div class="data-block__title">Номер закупки</div><div class="data-block__value">{NUMBER}</div><a href="{FILE}">sample.7z</a>'})
     monkeypatch.setattr(review, "_read_public_223_original", lambda *a, **k: RAW)
     monkeypatch.setattr(review, "inspect_public_223_7z_members", lambda p: MEMBERS)
     return provider.fetch_detail(card_url=PAGE, registry_number=NUMBER)
@@ -212,4 +212,11 @@ def test_archive_review_reparses_aliased_conflicting_name_before_download(detail
     detail.common_info_html += f'<a href="{alias}">different.pdf</a>'
     monkeypatch.setattr(review, '_read_public_223_original', lambda *a, **k: pytest.fail('conflicting inventory must not download'))
     with pytest.raises(ValueError, match='not bound'):
+        review.capture_review_inventory(detail, FILE, expected_archive_sha256=SHA)
+
+
+def test_archive_review_refuses_number_only_in_comment_before_download(detail, monkeypatch):
+    detail.common_info_html = '<!-- '+detail.common_info_html+' --><a href="'+FILE+'">sample.7z</a>'
+    monkeypatch.setattr(review, '_read_public_223_original', lambda *a, **k: pytest.fail('weak page identity must not download'))
+    with pytest.raises(ValueError, match='Unbound'):
         review.capture_review_inventory(detail, FILE, expected_archive_sha256=SHA)

@@ -98,7 +98,7 @@ _FILE = "https://zakupki.gov.ru/223/filestore/public/1.0/download/fz223/file.htm
 
 
 def test_signature_modal_is_resolved_to_number_guid_bound_documents(monkeypatch):
-    body = f"<div class='data-block__value'>{_NUMBER}</div>" + _pair("Заказчик", "АО Тест") + f'<a href="{_FILE}">ТЗ.pdf</a>'
+    body = _pair("Номер закупки", _NUMBER) + _pair("Заказчик", "АО Тест") + f'<a href="{_FILE}">ТЗ.pdf</a>'
     provider = Public223FzSearchProvider()
     fetch = Mock(return_value={"status": PublicSearchStatus.SUCCESS, "html": body})
     monkeypatch.setattr(provider, "_fetch_page", fetch)
@@ -149,7 +149,7 @@ def test_223_search_preserves_literal_notice_guid_query():
 
 def test_bound_documents_filter_unofficial_and_ambiguous_links(monkeypatch):
     provider = Public223FzSearchProvider()
-    body = _pair("Заказчик", "АО Тест") + _NUMBER + f'<a href="{_FILE}">ТЗ.pdf</a>'
+    body = _pair("Заказчик", "АО Тест") + _pair("Номер закупки", _NUMBER) + f'<a href="{_FILE}">ТЗ.pdf</a>'
     body += f'<a href="{_FILE.replace("zakupki.gov.ru", "evil.example")}">Подмена.pdf</a>'
     body += '<a href="https://zakupki.gov.ru/44fz/filestore/public/1.0/download/priz/file.html?uid=' + 'a' * 32 + '">44.pdf</a>'
     fetch = Mock(return_value={"status": PublicSearchStatus.SUCCESS, "html": body})
@@ -181,7 +181,7 @@ def test_bound_notice_redirect_rejected_before_following(monkeypatch):
 
 @pytest.mark.parametrize('first,second', [('one.pdf','two.7z'),('two.7z','one.pdf'),('one.pdf','other.pdf')])
 def test_bound_notice_conflicting_duplicate_filename_blocks_inventory(monkeypatch,first,second):
-    body = _NUMBER + _pair('Заказчик','АО Тест') + f'<a href="{_FILE}">{first}</a><a href="{_FILE}">{second}</a><a href="{_FILE}">{first}</a>'
+    body = _pair("Номер закупки", _NUMBER) + _pair('Заказчик','АО Тест') + f'<a href="{_FILE}">{first}</a><a href="{_FILE}">{second}</a><a href="{_FILE}">{first}</a>'
     body += '<a href="'+_FILE.replace('a'*32,'b'*32)+'">unrelated.pdf</a>'
     provider=Public223FzSearchProvider()
     monkeypatch.setattr(provider,'_fetch_page',lambda *a,**kw:{'status':PublicSearchStatus.SUCCESS,'html':body})
@@ -192,7 +192,7 @@ def test_bound_notice_conflicting_duplicate_filename_blocks_inventory(monkeypatc
 
 
 def test_bound_notice_duplicate_same_tooltip_keeps_single_link():
-    body=_NUMBER+f'<a href="{_FILE}" data-tooltip="one.pdf">Download</a><a href="{_FILE}" data-tooltip="one.pdf">one.pdf</a>'
+    body=_pair("Номер закупки", _NUMBER)+f'<a href="{_FILE}" data-tooltip="one.pdf">Download</a><a href="{_FILE}" data-tooltip="one.pdf">one.pdf</a>'
     detail=parse_223fz_detail(body,_DOCS,_NUMBER)
     assert [x.file_name for x in detail.document_links]==['one.pdf']
     assert 'conflicting_public_223_attachment_names' not in detail.raw['review_reasons']
@@ -200,7 +200,7 @@ def test_bound_notice_duplicate_same_tooltip_keeps_single_link():
 
 @pytest.mark.parametrize('url',[_DOCS,_MODAL,_DOCS.replace('documents.html','common-info.html')])
 def test_guid_route_without_separate_registry_is_strict(monkeypatch,url):
-    fetch=Mock(return_value={'status':PublicSearchStatus.SUCCESS,'html':_NUMBER+_pair('Заказчик','АО Тест')+f'<a href="{_FILE}">one.pdf</a>'})
+    fetch=Mock(return_value={'status':PublicSearchStatus.SUCCESS,'html':_pair('Номер закупки',_NUMBER)+_pair('Заказчик','АО Тест')+f'<a href="{_FILE}">one.pdf</a>'})
     provider=Public223FzSearchProvider();monkeypatch.setattr(provider,'_fetch_page',fetch)
     detail=provider.fetch_detail(card_url=url)
     fetch.assert_called_once_with(_DOCS,follow_redirects=False)
@@ -217,13 +217,42 @@ def test_incomplete_guid_route_refused_without_registry(monkeypatch,url):
 
 @pytest.mark.parametrize('alias',[_FILE.replace('zakupki.gov.ru','zakupki.gov.ru:443'),_FILE.replace('uid=a','uid=%61'),_FILE.replace('a'*32,'A'*32)])
 def test_equivalent_official_file_urls_conflicting_names_refused(alias):
-    body=_NUMBER+_pair('Заказчик','АО Тест')+f'<a href="{_FILE}">one.pdf</a><a href="{alias}">two.7z</a>'
+    body=_pair("Номер закупки", _NUMBER)+_pair('Заказчик','АО Тест')+f'<a href="{_FILE}">one.pdf</a><a href="{alias}">two.7z</a>'
     detail=parse_223fz_detail(body,_DOCS,_NUMBER)
     assert not detail.document_links and 'conflicting_public_223_attachment_names' in detail.raw['review_reasons']
 
 
 def test_equivalent_file_urls_same_name_keep_first_observed_url():
     alias=_FILE.replace('zakupki.gov.ru','zakupki.gov.ru:443')
-    body=_NUMBER+_pair('Заказчик','АО Тест')+f'<a href="{alias}">one.pdf</a><a href="{_FILE}">one.pdf</a>'
+    body=_pair("Номер закупки", _NUMBER)+_pair('Заказчик','АО Тест')+f'<a href="{alias}">one.pdf</a><a href="{_FILE}">one.pdf</a>'
     detail=parse_223fz_detail(body,_DOCS,_NUMBER)
     assert [x.url for x in detail.document_links]==[alias]
+
+
+@pytest.mark.parametrize('identity', [
+    '<!-- '+_pair('Номер закупки',_NUMBER)+' -->',
+    '<script>var template = '+repr(_pair('Номер закупки',_NUMBER))+';</script>',
+    '<a href="?regNumber='+_NUMBER+'">'+_NUMBER+'</a>',
+    _pair('Номер закупки','12345678902')+_pair('Номер закупки',_NUMBER),
+    '<div hidden>'+_pair('Номер закупки',_NUMBER)+'</div>',
+    _pair('Номер закупки',_NUMBER)+_pair('GUID извещения','11111111-2222-3333-4444-555555555555'),
+])
+def test_bound_notice_weak_or_conflicting_identity_is_metadata_only(monkeypatch,identity):
+    provider=Public223FzSearchProvider()
+    body=identity+_pair('Заказчик','АО Тест')+f'<a href="{_FILE}">one.pdf</a>'
+    monkeypatch.setattr(provider,'_fetch_page',Mock(return_value={'status':'success','html':body}))
+    detail=provider.fetch_detail(card_url=_DOCS)
+    assert detail.raw['requires_review'] is True
+    assert not detail.document_links
+    assert detail.network_status==PublicSearchStatus.UNSUPPORTED_LAYOUT
+
+
+def test_bound_notice_structured_guid_matches_without_revision_authority(monkeypatch):
+    body=_pair('Номер закупки',_NUMBER)+_pair('GUID извещения',_GUID)+_pair('Заказчик','АО Тест')+f'<a href="{_FILE}">one.pdf</a>'
+    provider=Public223FzSearchProvider()
+    monkeypatch.setattr(provider,'_fetch_page',Mock(return_value={'status':'success','html':body}))
+    detail=provider.fetch_detail(card_url=_DOCS)
+    assert detail.raw['response_number_structurally_matched'] is True
+    assert detail.raw['response_guid_observed'] is True
+    assert detail.raw['active_revision_verified'] is False and detail.raw['requires_review'] is True
+    assert detail.document_links[0].raw['revision_review_required'] is True
