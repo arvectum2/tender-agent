@@ -45,3 +45,10 @@ def test_actual_pinned_planners_same_full_plan(tmp_path):
     assert result['counts']['verified_priority_tiers']=={'0':1}
     assert not result['published'] and not result['production_authorized']
     assert {p:p.read_bytes() for p in tmp_path.rglob('*') if p.is_file()}==before
+
+
+def test_phase_diagnostic_survives_failure(capsys):
+    def fail():raise ValueError('private detail')
+    with pytest.raises(ValueError):m.phase('bounded',fail)
+    captured=capsys.readouterr()
+    assert captured.out=='' and json.loads(captured.err)=={'event':'phase_start','phase':'bounded'}

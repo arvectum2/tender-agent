@@ -1,7 +1,7 @@
 """Read-only parity of pinned planners using bounded read-once inputs.
 External admission and leases required. Not an OS sandbox or atomic filesystem snapshot.
 """
-import argparse,hashlib,io,json,os,stat,subprocess
+import argparse,hashlib,io,json,os,stat,subprocess,sys
 from pathlib import Path
 from time import perf_counter
 from scripts.research import prepare_sibur_member_queue as queue
@@ -90,16 +90,28 @@ def finish(plan,priority,old,index,registry,pending,review):
     return plan
 
 
+def trace(event):
+    print(json.dumps(event),file=sys.stderr,flush=True)
+
+
+def phase(name,operation):
+    trace({'event':'phase_start','phase':name});t=perf_counter()
+    result=operation()
+    trace({'event':'phase_end','phase':name,'seconds':round(perf_counter()-t,6)})
+    return result
+
+
 def compare(root,repo,db,index,registry,old,pending,review,priorities,priority):
     snapshot=Snapshot(root);base=snapshot.path(snapshot.root/'sibur-archive-expansion-v86');source=snapshot.path(snapshot.root/'sibur-archive-discovery/categories/documents')
     excluded={h for h in old if h not in index}|set(review)
     shared=(db,index,10,excluded,pending,registry,priorities)
     def args_digest():return digest(encoded([db,index,registry,old,sorted(pending),review,priorities,priority,sorted(excluded),10]))
-    input_sha=args_digest();plans={};times={}
+    input_sha=phase('shared_inputs_digest',args_digest);plans={};times={}
     for label,pin in [('candidate',CANDIDATE),('baseline',BASE)]:
-        fn=load_build(repo,pin);t=perf_counter();p=fn(base,source,*shared)
+        fn=load_build(repo,pin);t=perf_counter()
+        p=phase(label+'_build',lambda:fn(base,source,*shared,**({'trace':trace} if label=='candidate' else {})))
         plans[label]=encoded(finish(p,priority,old,index,registry,pending,review));times[label]=round(perf_counter()-t,6)
-        if args_digest()!=input_sha:raise ValueError('planner mutated common inputs')
+        if phase(label+'_input_recheck',args_digest)!=input_sha:raise ValueError('planner mutated common inputs')
         snapshot.replay=True
         print(json.dumps({'arm':label,'seconds':times[label],'plan_sha256':digest(plans[label]),'plan_bytes':len(plans[label])}),flush=True)
     return {'schema':'sibur_full_plan_snapshot_parity_v1','baseline':BASE,'candidate':CANDIDATE,'input_sha256':input_sha,'snapshot_manifest_sha256':digest(encoded(snapshot.manifest())),'snapshot_file_count':len(snapshot.data),'snapshot_metadata_count':len(snapshot.metadata),'snapshot_bytes':snapshot.bytes,'plan_sha256':{k:digest(v) for k,v in plans.items()},'plan_bytes':{k:len(v) for k,v in plans.items()},'exact_ordered_bytes_equal':plans['baseline']==plans['candidate'],'counts':json.loads(plans['candidate'])['counts'],'seconds':times,'timing_comparable':False,'published':False,'index_authorized':False,'production_authorized':False}
@@ -109,10 +121,10 @@ def main():
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('--root',required=True,type=Path);a=p.parse_args();root=a.root.resolve();repo=Path(__file__).resolve().parents[2]
     if queue.collector_waiting(root):raise ValueError('collector waiting')
     docs=root/'documents';base=root/'sibur-archive-expansion-v86';folder=root/'sibur-sales-map-20261115'
-    index=queue.local_index(docs);registry=json.loads((base/'member-index-registry-v1.json').read_text())['rows'];old=json.loads((base/'member-index-queue-reviews-v1.json').read_text())['rows'];pending,review=queue.classify(queue.load_extraction_receipts(docs,queue_indexed=index),index)
+    index=phase('local_index',lambda:queue.local_index(docs));registry=phase('registry',lambda:json.loads((base/'member-index-registry-v1.json').read_text())['rows']);old=json.loads((base/'member-index-queue-reviews-v1.json').read_text())['rows'];pending,review=phase('preflight_receipts',lambda:queue.classify(queue.load_extraction_receipts(docs,queue_indexed=index),index))
     priority_file,priority_sha=queue.approved_queue(repo/'.agent/checkpoints/TA-SIBUR-SIONIKA-SALES-MAP-20261115.yaml',folder)
     priorities={x['external_id']:x for x in json.loads(priority_file.read_text())['rows']}
-    db=json.loads(subprocess.check_output(['docker','exec','arvectum-local-e2e-api-1','python','-c',queue.QUERY],timeout=8))
+    db=phase('db_readonly',lambda:json.loads(subprocess.check_output(['docker','exec','arvectum-local-e2e-api-1','python','-c',queue.QUERY],timeout=8)))
     result=compare(root,repo,db,index,registry,old,pending,review,priorities,{'file':priority_file.name,'sha256':priority_sha});print(json.dumps(result,sort_keys=True),flush=True);return 0 if result['exact_ordered_bytes_equal'] else 2
 
 
