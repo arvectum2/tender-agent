@@ -1254,4 +1254,31 @@ def test_223_public_revision_unverified_is_never_a_hard_recommendation(client, m
     assert item["status"] == "MANAGER_READY"
     assert item["agent_recommendation"] == "NEEDS_REVIEW"
     assert "223fz_public_notice_revision_unverified" in item["unknowns"]
+    assert item["analysis_status"] == "not_started_revision_review"
     synthesis.assert_not_called()
+
+
+@pytest.mark.parametrize('detail', [
+    {'requires_review': True, 'document_links': [], 'revision_status': 'ambiguous'},
+    {'revision_review_required': True, 'active_revision_verified': False, 'document_links': []},
+    {}, None,
+])
+def test_223_unverified_current_notice_blocks_preparation_and_analysis_with_stale_docs(client, monkeypatch, detail):
+    from src.modules.daily_tender_run import service
+
+    number = '12345678901'
+    card = _search_card(number)
+    card.update(source='public_eis_html_223fz', title='Оказание услуг по сопровождению сайта')
+    analyze = _install_happy_path(monkeypatch, registry_number=number)
+    monkeypatch.setattr(service, 'search_public_44fz', lambda **kwargs: {'cards':[card], 'outcome':'success_with_results'})
+    tender = SimpleNamespace(id='research-tender', raw_payload={'public_detail': detail}, documents=[SimpleNamespace(raw_meta={})])
+    monkeypatch.setattr(service.TenderResearchPipeline, 'ingest_public_by_registry_number', lambda self, registry_number, **kw:(tender, {}))
+    prepare = Mock(return_value=SimpleNamespace(ready_for_analysis=True, errors=[], warnings=[]))
+    monkeypatch.setattr(service, 'prepare_tender_for_analysis', prepare)
+    response = client.post('/api/daily-tender-runs', json={'profile_id':'arvectum-it-223','run_now':True})
+    assert response.status_code == 201
+    item = response.json()['items'][0]
+    assert item['status'] == 'MANAGER_READY' and item['agent_recommendation'] == 'NEEDS_REVIEW'
+    assert '223fz_public_notice_revision_unverified' in item['unknowns']
+    prepare.assert_not_called()
+    analyze.assert_not_called()

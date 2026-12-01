@@ -120,6 +120,10 @@ def test_223fz_pipeline_dispatch_and_repeated_ingest_are_idempotent(
     assert repo.count_tenders() == 1
     assert repo.count_documents() == 1
     assert tender2.law_type == "223fz"
+    current = tender2.raw_payload["public_detail"]
+    assert current["revision_review_required"] is True
+    assert current["active_revision_verified"] is False
+    assert current["revision_status"] == "unknown"
     rows = pipeline._public_documents_to_rows(detail)
     assert rows[0]["raw_meta"]["source"] == "external_public_223fz_detail"
 

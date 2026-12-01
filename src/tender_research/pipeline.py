@@ -1220,7 +1220,7 @@ def _json_safe_discovered(discovered: DiscoveredRegistryNumber) -> dict[str, Any
 
 
 def _json_safe_detail(detail: PublicTenderDetail) -> dict[str, Any]:
-    return {
+    result = {
         "registry_number": detail.registry_number,
         "title": detail.title,
         "customer_name": detail.customer_name,
@@ -1247,6 +1247,15 @@ def _json_safe_detail(detail: PublicTenderDetail) -> dict[str, Any]:
         "network_status": detail.network_status,
         "error_message": detail.error_message,
     }
+
+    if detail.law_type == "223fz":
+        # This public acquisition path has no active-revision authority,
+        # even when a SOAP payload or historical document inventory exists.
+        result["active_revision_verified"] = False
+        result["revision_review_required"] = True
+        revision = detail.raw.get("revision_status")
+        result["revision_status"] = "ambiguous" if revision == "ambiguous" else "unknown"
+    return result
 
 
 def _derive_doc_name_from_url(url: str) -> str:
