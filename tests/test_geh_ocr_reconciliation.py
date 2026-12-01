@@ -42,3 +42,29 @@ def test_extra_evidence(old,filename):
 def test_unsafe_marker(old):
     root,_stage,p,kw=old;p.chmod(0o644)
     with pytest.raises(ValueError):m.prepare_unpublished(root,**kw)
+
+
+def test_retirement_append_only_no_retry(old,monkeypatch):
+    root,stage,p,kw=old;before=p.read_bytes()
+    monkeypatch.setattr(m.host,'preflight',lambda *_:None)
+    monkeypatch.setattr(m.host,'cooperation_paths',lambda *_:())
+    worker=root/'worker';worker.mkdir();(worker/'executor.lock').touch(mode=0o600)
+    monkeypatch.setattr(m.host,'worker_dir',lambda *_:worker)
+    proposal=m.prepare_unpublished(root,**kw);sha=m.canonical_sha(proposal)
+    decision={'schema':'geh_ocr_retirement_decision_v1','proposal_sha256':sha,'decision':'retire_unpublished_preserve_marker','approval_ref_sha256':'f'*64}
+    r=m.retire_unpublished(root,proposal_sha=sha,decision=decision,**kw)
+    assert r['status']=='retired_unpublished' and r['retry_authorized'] is False and r['index_authorized'] is False
+    target=stage/'retirement.json';assert json.loads(target.read_text())==r and target.stat().st_mode&0o777==0o600
+    saved=target.read_bytes();assert p.read_bytes()==before
+    with pytest.raises(ValueError,match='marker-only'):m.retire_unpublished(root,proposal_sha=sha,decision=decision,**kw)
+    assert target.read_bytes()==saved and p.read_bytes()==before
+
+
+def test_retirement_denies_wrong_decision_or_gate(old,monkeypatch):
+    root,stage,p,kw=old;proposal=m.prepare_unpublished(root,**kw);sha=m.canonical_sha(proposal)
+    decision={'schema':'geh_ocr_retirement_decision_v1','proposal_sha256':sha,'decision':'retire_unpublished_preserve_marker','approval_ref_sha256':'f'*64}
+    with pytest.raises(ValueError,match='decision'):m.retire_unpublished(root,proposal_sha=sha,decision={**decision,'decision':'retry'},**kw)
+    def denied(*args):raise RuntimeError('admission denied')
+    monkeypatch.setattr(m.host,'preflight',denied)
+    with pytest.raises(RuntimeError,match='admission'):m.retire_unpublished(root,proposal_sha=sha,decision=decision,**kw)
+    assert list(stage.iterdir())==[p]
