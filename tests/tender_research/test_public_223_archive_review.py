@@ -17,7 +17,7 @@ MEMBERS = (Ri223RarMember("x/a.docx", "a.docx", b"first"), Ri223RarMember("y/b.p
 @pytest.fixture
 def detail(monkeypatch):
     provider = Public223FzSearchProvider()
-    monkeypatch.setattr(provider, "_fetch_page", lambda *_: {"status": "success", "html": f'{NUMBER}<a href="{FILE}">sample.7z</a>'})
+    monkeypatch.setattr(provider, "_fetch_page", lambda *_, **kw: {"status": "success", "html": f'{NUMBER}<a href="{FILE}">sample.7z</a>'})
     monkeypatch.setattr(review, "_read_public_223_original", lambda *a, **k: RAW)
     monkeypatch.setattr(review, "inspect_public_223_7z_members", lambda p: MEMBERS)
     return provider.fetch_detail(card_url=PAGE, registry_number=NUMBER)

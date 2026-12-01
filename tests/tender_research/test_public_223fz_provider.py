@@ -103,7 +103,7 @@ def test_signature_modal_is_resolved_to_number_guid_bound_documents(monkeypatch)
     fetch = Mock(return_value={"status": PublicSearchStatus.SUCCESS, "html": body})
     monkeypatch.setattr(provider, "_fetch_page", fetch)
     detail = provider.fetch_detail(card_url=_MODAL, registry_number=_NUMBER)
-    fetch.assert_called_once_with(_DOCS)
+    fetch.assert_called_once_with(_DOCS, follow_redirects=False)
     assert detail.network_status == PublicSearchStatus.SUCCESS
     assert detail.registry_number == _NUMBER
     assert detail.card_url == _DOCS
@@ -159,3 +159,21 @@ def test_bound_documents_filter_unofficial_and_ambiguous_links(monkeypatch):
     assert detail.raw["requires_review"] is True
     fetch.return_value["html"] += " Редакция 1 Редакция 2"
     assert provider.fetch_detail(card_url=_MODAL, registry_number=_NUMBER).document_links == []
+
+
+def test_bound_notice_redirect_rejected_before_following(monkeypatch):
+    from urllib.error import HTTPError
+
+    from src.tender_research.providers import public_44fz_search as transport
+    provider = Public223FzSearchProvider()
+    opener = Mock()
+    opener.open.side_effect = HTTPError(_DOCS, 302, "Found", {}, None)
+    factory = Mock(return_value=opener)
+    monkeypatch.setattr(transport, "create_urllib_opener", factory)
+    detail = provider.fetch_detail(card_url=_MODAL, registry_number=_NUMBER)
+    factory.assert_called_once()
+    assert factory.call_args.args == (_DOCS,)
+    assert factory.call_args.kwargs["follow_redirects"] is False
+    assert opener.open.call_count == 1
+    assert detail.network_status != PublicSearchStatus.SUCCESS
+    assert not detail.document_links

@@ -330,7 +330,8 @@ class Public223FzSearchProvider(Public44FzSearchProvider):
                     raw={"source_regime": "223fz", "requires_review": True},
                 )
             resolved_url = documents_url
-        fetched = self._fetch_page(resolved_url)
+        fetched = (self._fetch_page(resolved_url, follow_redirects=False) if modal
+                   else self._fetch_page(resolved_url))
         if fetched.get("status") != PublicSearchStatus.SUCCESS or fetched.get("html") is None:
             return PublicTenderDetail(registry_number=resolved_registry, law_type="223fz", card_url=resolved_url, source_url=resolved_url, network_status=fetched.get("status") or PublicSearchStatus.NETWORK_ERROR, error_message=fetched.get("error"), raw={"source_regime": "223fz", "requires_review": True})
         if modal and not re.search(r"(?<![0-9])" + re.escape(resolved_registry or "") + r"(?![0-9])", fetched["html"]):
