@@ -10,7 +10,7 @@ completed:
 - DP V2 prior exact isolated patch preflight 5/5, fresh 1-Dec TA/DP maintenance health pass; receiver active both. DP exact cutover not performed pending specific operational consent and fresh under-lock gate.
 - SIBUR technical worker state finished at 05:00:29 UTC, eligible 15310, processed_new 0; this is technical-evidence inventory not indexing coverage. One worker observed, no duplicate launch.
 - GEH OCR 8129cf9f remains pending; governor reduced/3 memory_pressure at 05:12 UTC. No heavy stage or replay. 1-Dec DTR 44fz RUNNING/ANALYZE, no intervention.
-current_stage: sibur_registry_reconciled_lineage_candidate_verified
+current_stage: check_only_profile_prepared_ci_dependency_failure_pending
 remaining: [ PR765 security/release review and separate rollout consent, verify current original revision and actual binary/index readiness for 223, DP V2 exact cutover consent and natural refresh, full SIBUR queue profile under admission and remaining cohort reconciliation, GEH normal admission]
 last_verified_commit: cff4c3cf306a6387035a23c73ffa693ab1201a72
 test_results: [PR766_11_of_11, PR765_10_of_10, 21_local_spec_tests_pass, three_resolvers_pass, 3_public_detail_probes_success_17_links, read_only_PG_rollback]
@@ -28,3 +28,8 @@ latest_batch_sibur_candidate_20261201:
   - Pinned SIBUR source 2af672dc already includes previous c1a11656 queue optimization; newly identified linear list scan per lineage. Candidate 2bc99dcdadb76e4f7e674a14b6a50055ebbe8f13 in existing ta-sibur-queue-speed-20261119 worktree, branch fix/sibur-lineage-queue-20261201. 20 focused tests PASS, 1 inherited warning, compile/diff PASS. Synthetic 4000 input/3000 unique output identical in order/content: 0.117109s baseline vs 0.002150s candidate (54.5x microbenchmark). Full planning timeout root cause not established; no live queue execution or pin change.
   - PR765 merged current main cff4c3cf into candidate branch without app code/scripts/tests changes; exact successor 4a8d43cc153be31c28b2848e8dc527a23bbdcf19 pushed, Spec Kit 13 tests and both structural checks PASS. Prior CI10/10 belongs to previous head; new CI pending.
   - 1-Dec DTR still RUNNING/ANALYZE, 2 manager-ready; governor reduced/3 with memory/GPU pressure, GEH heavy work HOLD.
+
+profile_readiness_20261201:
+  - Candidate 0089bb0e889f136cd128c7aa7058b37e05bfd276 adds check-only plan parity with no plan/ledger publication and aggregate phase timings; 21 focused tests PASS, 1 inherited warning, compile/diff PASS. Published research branch fix/sibur-lineage-queue-20261201. Full live profiling remains gated by reduced/3 memory/GPU pressure; no repeat indexing or runtime activation.
+  - PR765 4a8d43cc observed 8/10 successes, quality in progress, redis-integration failed in Install locked Python dependencies (actual tests skipped), run 46588088086 job 142438812590; full logs unavailable while workflow running. Diagnose exact error and retry only failed job if transient after completed run; no release on failed CI.
+  - DTR 1-Dec running 44fz ANALYZE, 3 manager-ready, 1 processing, 4 shortlisted, 21 screened-out, 3 duplicates; no interruption. TA/DP PITR health pass with active receiver; no service changes.
