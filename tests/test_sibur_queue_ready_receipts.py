@@ -94,12 +94,16 @@ def test_check_only_plan_matches_publish_without_writes(tmp_path, monkeypatch, c
     monkeypatch.setattr(queue,'build',lambda *a: {'ready':[{'sha256':'b'*64}], 'review':[{'sha256':'c'*64,'reason':'test'}], 'counts':{'verified_batch':1}})
     before={p:p.read_bytes() for p in tmp_path.rglob('*') if p.is_file()}
     queue.main(['--root',str(tmp_path),'--limit','3','--check-only'])
-    result=json.loads(capsys.readouterr().out)
+    captured=capsys.readouterr();result=json.loads(captured.out)
+    events=[json.loads(line) for line in captured.err.splitlines()]
+    assert [(x['phase'],x['event']) for x in events]==[(phase,event) for phase in ('local_index','registry','preflight_receipts','priorities','db_readonly','build') for event in ('phase_start','phase_end')]
+    assert all(x['seconds']>=0 for x in events if x['event']=='phase_end')
     assert result['check_only'] is True and result['file'] is None and result['digest'] is None
     assert result['counts']=={'verified_batch':1} and result['new_review']==1
     assert set(result['phase_seconds'])=={'local_index','registry','preflight_receipts','priorities','db_readonly','build'}
     assert {p:p.read_bytes() for p in tmp_path.rglob('*') if p.is_file()}==before
     queue.main(['--root',str(tmp_path),'--limit','3'])
-    published=json.loads(capsys.readouterr().out)
+    captured=capsys.readouterr();published=json.loads(captured.out)
+    assert captured.err==''
     assert published['digest']==result['plan_sha256']==sha256((folder/published['file']).read_bytes()).hexdigest()
     assert ledger.read_bytes()!=before[ledger]

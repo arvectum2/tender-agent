@@ -1,5 +1,5 @@
 """Advance bounded member queue from durable content receipts, never blind retry."""
-import argparse,hashlib,json,os,subprocess
+import argparse,hashlib,json,os,subprocess,sys
 from datetime import UTC,datetime
 from pathlib import Path
 from time import perf_counter
@@ -46,16 +46,22 @@ def main(argv=None):
         print(json.dumps({'file':None,'digest':None,'new_review':0,'deferred':'collector_waiting_for_shared_mutation_lock'}),flush=True)
         return
     started=perf_counter(); phases={}
-    idx=local_index(docs);phases['local_index']=perf_counter()-started
-    t=perf_counter();registry=json.loads(reg.read_text())['rows'] if reg.exists() else {};old=json.loads(ledger.read_text())['rows'] if ledger.exists() else {};phases['registry']=perf_counter()-t
-    t=perf_counter();pending,dp_review=classify(load_extraction_receipts(docs,queue_indexed=idx),idx);phases['preflight_receipts']=perf_counter()-t
+    def begin(name):
+        if a.check_only:print(json.dumps({'event':'phase_start','phase':name}),file=sys.stderr,flush=True)
+        return perf_counter()
+    def end(name,t):
+        phases[name]=perf_counter()-t
+        if a.check_only:print(json.dumps({'event':'phase_end','phase':name,'seconds':round(phases[name],6)}),file=sys.stderr,flush=True)
+    t=begin('local_index');idx=local_index(docs);end('local_index',t)
+    t=begin('registry');registry=json.loads(reg.read_text())['rows'] if reg.exists() else {};old=json.loads(ledger.read_text())['rows'] if ledger.exists() else {};end('registry',t)
+    t=begin('preflight_receipts');pending,dp_review=classify(load_extraction_receipts(docs,queue_indexed=idx),idx);end('preflight_receipts',t)
     # Structural reviews durable. DP-derived reviews recomputed from current receipts.
     known_review={h:r for h,r in old.items() if h not in idx};exclude=set(known_review)|set(dp_review)
-    t=perf_counter();priority_file,priority_sha=approved_queue(Path(__file__).resolve().parents[2]/'.agent/checkpoints/TA-SIBUR-SIONIKA-SALES-MAP-20261115.yaml',folder)
+    t=begin('priorities');priority_file,priority_sha=approved_queue(Path(__file__).resolve().parents[2]/'.agent/checkpoints/TA-SIBUR-SIONIKA-SALES-MAP-20261115.yaml',folder)
     priorities={x['external_id']:x for x in json.loads(priority_file.read_text())['rows']}
-    phases['priorities']=perf_counter()-t
-    t=perf_counter();db=json.loads(subprocess.check_output(['docker','exec','arvectum-local-e2e-api-1','python','-c',QUERY],timeout=60));phases['db_readonly']=perf_counter()-t
-    t=perf_counter();plan=build(base,root/'sibur-archive-discovery/categories/documents',db,idx,a.limit,exclude,pending,registry,priorities);phases['build']=perf_counter()-t
+    end('priorities',t)
+    t=begin('db_readonly');db=json.loads(subprocess.check_output(['docker','exec','arvectum-local-e2e-api-1','python','-c',QUERY],timeout=60));end('db_readonly',t)
+    t=begin('build');plan=build(base,root/'sibur-archive-discovery/categories/documents',db,idx,a.limit,exclude,pending,registry,priorities);end('build',t)
     plan['priority_source']={'file':priority_file.name,'sha256':priority_sha}
     structure={x['sha256']:x for x in plan['review']};merged={**known_review,**structure}
     if not a.check_only and merged!=old:atomic(ledger,{'schema':'sibur_member_queue_structural_reviews_v1','rows':merged})
