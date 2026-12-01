@@ -120,6 +120,44 @@ def build_review_registration_plan(
 ) -> tuple[dict, ...]:
     """Derive stable review record identities; no storage or analysis authorization."""
     verify_review_inventory(receipt, members, expected_manifest_sha256=expected_manifest_sha256)
+    return review_rows_from_manifest(receipt, expected_manifest_sha256=expected_manifest_sha256)
+
+
+def review_rows_from_manifest(receipt: dict, *, expected_manifest_sha256: str) -> tuple[dict, ...]:
+    """Derive stored review rows; does NOT reverify any original/member bytes."""
+    from src.tender_research.providers.ri223_rar_members import (
+        ALLOWED_MEMBER_EXTENSIONS,
+        MAX_ENTRIES,
+        MAX_MEMBER_BYTES,
+        MAX_TOTAL_BYTES,
+    )
+
+    keys = {"schema", "registry_number", "source_page_url_sha256", "source_page_html_sha256",
+            "source_file_url_sha256", "archive_sha256", "archive_bytes", "member_count",
+            "member_bytes", "members", "revision_review_required", "active_revision_verified",
+            "index_authorized", "manifest_sha256"}
+    body = {k: v for k, v in receipt.items() if k != "manifest_sha256"}
+    entries = receipt.get("members")
+    if (set(receipt) != keys or receipt.get("manifest_sha256") != expected_manifest_sha256
+            or _sha(_canonical(body)) != expected_manifest_sha256
+            or receipt.get("schema") != "arvectum.public-223-archive-review/1"
+            or receipt.get("revision_review_required") is not True
+            or receipt.get("active_revision_verified") is not False
+            or receipt.get("index_authorized") is not False
+            or not isinstance(entries, list) or not 0 < len(entries) <= MAX_ENTRIES
+            or type(receipt.get("archive_bytes")) is not int or not 0 < receipt["archive_bytes"] <= MAX_ARCHIVE_BYTES):
+        raise ValueError("Stored review manifest invalid")
+    for entry in entries:
+        if (not isinstance(entry, dict) or set(entry) != {"path_sha256", "sha256", "size_bytes", "extension"}
+                or any(not isinstance(entry[k], str) or not re.fullmatch(r"[a-f0-9]{64}", entry[k]) for k in ("path_sha256", "sha256"))
+                or type(entry["size_bytes"]) is not int or not 0 < entry["size_bytes"] <= MAX_MEMBER_BYTES
+                or not isinstance(entry["extension"], str) or entry["extension"] not in ALLOWED_MEMBER_EXTENSIONS):
+            raise ValueError("Stored member record invalid")
+    paths = [x["path_sha256"] for x in entries]
+    total = sum(x["size_bytes"] for x in entries)
+    if (paths != sorted(set(paths)) or type(receipt["member_count"]) is not int or receipt["member_count"] != len(entries)
+            or type(receipt["member_bytes"]) is not int or receipt["member_bytes"] != total or total > MAX_TOTAL_BYTES):
+        raise ValueError("Stored member totals invalid")
     parent = {
         "registry_number": receipt["registry_number"],
         "source_page_url_sha256": receipt["source_page_url_sha256"],

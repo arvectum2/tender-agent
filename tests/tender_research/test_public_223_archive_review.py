@@ -341,3 +341,68 @@ def test_same_sha_different_file_identity_in_same_guid_cannot_merge(registration
     with pytest.raises(DocumentIdentityConflictError, match='provenance'):
         repo.upsert_document(row)
     assert repo.count_documents() == 1
+
+
+def _reconcile(registration, first, **overrides):
+    from src.tender_research.archive_review_store import reconcile_public_archive_review
+
+    pipe, repo, tender, parent, digest = registration
+    args = {'tender_id':tender.id, 'parent_document_id':parent.id,
+            'expected_page_sha256':digest, 'expected_archive_sha256':SHA,
+            'expected_review_sha256':first['sha256']}
+    return reconcile_public_archive_review(repo, pipe._config.data_dir, **{**args, **overrides})
+
+
+def test_reconcile_exact_receipt_without_network_extraction_or_ingestion(registration, monkeypatch):
+    from src.tender_research import archive_review_store
+
+    first = _register(registration)
+    _, repo, _, parent, _ = registration
+    forbidden = lambda *a, **kw: pytest.fail('local reconciliation cannot perform mutation or retrieval')
+    monkeypatch.setattr(review, '_read_public_223_original', forbidden)
+    monkeypatch.setattr(review, 'inspect_public_223_7z_members', forbidden)
+    monkeypatch.setattr(archive_review_store, 'check_ingestion_allowed', forbidden)
+    monkeypatch.setattr(repo, 'upsert_artifact', forbidden)
+    monkeypatch.setattr(repo._session, 'commit', forbidden)
+    reconciled = _reconcile(registration, first)
+    assert reconciled['artifact_id'] == first['artifact_id']
+    assert reconciled['receipt_reconciled'] is True
+    assert reconciled['original_bytes_reverified'] is False and reconciled['member_bytes_reverified'] is False
+    assert reconciled['active_revision_verified'] is False and reconciled['index_authorized'] is False
+    assert repo.count_artifacts() == 2 and repo.count_documents() == 1 and parent.download_status == 'pending'
+
+
+@pytest.mark.parametrize('change', ['receipt','page','archive','parent','review'])
+def test_local_reconciliation_rejects_mismatched_evidence(registration, monkeypatch, change):
+    from pathlib import Path
+
+    from sqlalchemy import select
+
+    from src.tender_research.models import ProcurementRawArtifact
+
+    first = _register(registration)
+    _, repo, _, _, _ = registration
+    overrides = {}
+    if change == 'receipt':
+        artifact = repo._session.scalars(select(ProcurementRawArtifact).where(ProcurementRawArtifact.id == first['artifact_id'])).one()
+        Path(artifact.local_path).write_bytes(b'changed')
+    elif change == 'page':
+        overrides['expected_page_sha256'] = '0'*64
+    elif change == 'archive':
+        overrides['expected_archive_sha256'] = '0'*64
+    elif change == 'parent':
+        overrides['parent_document_id'] = 'missing'
+    else:
+        overrides['expected_review_sha256'] = '0'*64
+    monkeypatch.setattr(review,'_read_public_223_original', lambda *a, **kw: pytest.fail('must not download'))
+    with pytest.raises(ValueError):
+        _reconcile(registration, first, **overrides)
+
+
+def test_local_reconciliation_refuses_dirty_session(registration):
+    first = _register(registration)
+    _, repo, _, parent, _ = registration
+    parent.download_status = 'failed'
+    with pytest.raises(ValueError, match='clean caller session'):
+        _reconcile(registration, first)
+    repo._session.rollback()

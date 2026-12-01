@@ -5,6 +5,7 @@ import hashlib
 import json
 import os
 import re
+import stat
 import tempfile
 from pathlib import Path
 
@@ -15,6 +16,7 @@ from src.tender_research.models import ProcurementRawArtifact
 from src.tender_research.providers.public_223_archive_review import (
     build_review_registration_plan,
     capture_review_inventory,
+    review_rows_from_manifest,
 )
 from src.tender_research.providers.public_223fz_search import (
     is_official_223_file_url,
@@ -33,25 +35,26 @@ def _sha(data: bytes) -> str:
 
 
 def _verified_bytes(path: Path, digest: str, limit: int) -> bytes:
-    if path.is_symlink() or not path.is_file() or not 0 < path.stat().st_size <= limit:
+    if not path.is_absolute() or path.resolve() != path:
         raise ValueError("Review evidence file missing or invalid")
-    with path.open("rb") as stream:
+    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    with os.fdopen(fd, "rb") as stream:
+        before = os.fstat(stream.fileno())
+        if (not stat.S_ISREG(before.st_mode) or before.st_nlink != 1
+                or before.st_uid != os.getuid() or before.st_mode & 0o022
+                or not 0 < before.st_size <= limit):
+            raise ValueError("Review evidence file missing or invalid")
         data = stream.read(limit + 1)
-    if len(data) > limit or _sha(data) != digest:
+        after = os.fstat(stream.fileno())
+    if (len(data) != before.st_size or _sha(data) != digest
+            or (before.st_dev, before.st_ino, before.st_size, before.st_mtime_ns, before.st_ctime_ns)
+            != (after.st_dev, after.st_ino, after.st_size, after.st_mtime_ns, after.st_ctime_ns)):
         raise ValueError("Review evidence file changed")
     return data
 
 
-def register_public_archive_review(
-    repo: TenderRepository, data_dir: str, *, tender_id: str, parent_document_id: str,
-    expected_page_sha256: str, expected_archive_sha256: str,
-) -> ProcurementRawArtifact:
-    """Persist one complete review inventory after checking retained notice and original.
-
-    The caller owns the transaction. No ordinary document/chunk rows or DP calls
-    are created, and the parent download/analysis status is not advanced.
-    """
-    check_ingestion_allowed()
+def _retained_context(repo, data_dir, *, tender_id, parent_document_id,
+                      expected_page_sha256, expected_archive_sha256):
     if any(not isinstance(x, str) or not re.fullmatch(r"[0-9a-f]{64}", x)
            for x in (expected_page_sha256, expected_archive_sha256)):
         raise ValueError("Exact source and archive digests required")
@@ -94,6 +97,25 @@ def register_public_archive_review(
     for link in detail.document_links:
         if link.url == parent.file_url and link.file_name == parent.file_name:
             link.raw["revision_review_required"] = True
+    links = [x for x in detail.document_links if x.url == parent.file_url and x.file_name == parent.file_name]
+    if detail.network_status != "success" or detail.raw.get("revision_status") == "ambiguous" or len(links) != 1:
+        raise ValueError("Retained page inventory not bound")
+    return tender, parent, root, detail
+
+
+def register_public_archive_review(
+    repo: TenderRepository, data_dir: str, *, tender_id: str, parent_document_id: str,
+    expected_page_sha256: str, expected_archive_sha256: str,
+) -> ProcurementRawArtifact:
+    """Persist one complete review inventory after checking retained notice and original.
+
+    The caller owns the transaction. No ordinary document/chunk rows or DP calls
+    are created, and the parent download/analysis status is not advanced.
+    """
+    check_ingestion_allowed()
+    tender, parent, root, detail = _retained_context(repo, data_dir, tender_id=tender_id,
+        parent_document_id=parent_document_id, expected_page_sha256=expected_page_sha256,
+        expected_archive_sha256=expected_archive_sha256)
     receipt, members = capture_review_inventory(detail, parent.file_url, expected_archive_sha256=expected_archive_sha256)
     manifest_sha = receipt["manifest_sha256"]
     rows = build_review_registration_plan(receipt, members, expected_manifest_sha256=manifest_sha)
@@ -138,3 +160,54 @@ def register_public_archive_review(
     return repo.upsert_artifact({"tender_id": tender.id, "artifact_type": ARTIFACT_TYPE,
         "source": SOURCE, "local_path": str(path), "sha256": digest, "size_bytes": len(data),
         "content_type": "application/json", "raw_meta": raw_meta})
+
+
+def reconcile_public_archive_review(repo: TenderRepository, data_dir: str, *, tender_id: str,
+    parent_document_id: str, expected_page_sha256: str, expected_archive_sha256: str,
+    expected_review_sha256: str) -> dict:
+    """Exact stored-receipt reconciliation only. No network, unpacking or writes."""
+    if repo._session.new or repo._session.dirty or repo._session.deleted:
+        raise ValueError("Local reconciliation requires a clean caller session")
+    if not isinstance(expected_review_sha256, str) or not re.fullmatch(r"[a-f0-9]{64}", expected_review_sha256):
+        raise ValueError("Exact review digest required")
+    tender, parent, root, detail = _retained_context(repo, data_dir, tender_id=tender_id,
+        parent_document_id=parent_document_id, expected_page_sha256=expected_page_sha256,
+        expected_archive_sha256=expected_archive_sha256)
+    artifact = repo._session.scalars(select(ProcurementRawArtifact).where(
+        ProcurementRawArtifact.sha256 == expected_review_sha256,
+        ProcurementRawArtifact.tender_id == tender.id,
+        ProcurementRawArtifact.artifact_type == ARTIFACT_TYPE,
+        ProcurementRawArtifact.source == SOURCE,
+    )).one_or_none()
+    path = root / "review" / "public-223-archive" / tender.registry_number / (expected_review_sha256 + ".json")
+    if (artifact is None or artifact.local_path != str(path) or path.resolve() != path
+            or artifact.content_type != "application/json"):
+        raise ValueError("Stored review artifact identity mismatch")
+    data = _verified_bytes(path, expected_review_sha256, 2 * 1024**2)
+    if artifact.size_bytes != len(data):
+        raise ValueError("Stored review size mismatch")
+    payload = json.loads(data)
+    if (not isinstance(payload, dict) or set(payload) != {"tender_id", "parent_document_id", "manifest", "members"}
+            or payload["tender_id"] != tender.id or payload["parent_document_id"] != parent.id
+            or not isinstance(payload["manifest"], dict)):
+        raise ValueError("Stored review parent mismatch")
+    receipt = payload["manifest"]
+    if any(receipt.get(k) != v for k, v in {
+        "registry_number": tender.registry_number, "source_page_url_sha256": _sha(detail.card_url.encode()),
+        "source_page_html_sha256": expected_page_sha256, "source_file_url_sha256": _sha(parent.file_url.encode()),
+        "archive_sha256": expected_archive_sha256,
+    }.items()):
+        raise ValueError("Stored review source binding mismatch")
+    manifest_sha = receipt.get("manifest_sha256")
+    if not isinstance(manifest_sha, str) or not re.fullmatch(r"[a-f0-9]{64}", manifest_sha):
+        raise ValueError("Stored manifest digest invalid")
+    rows = review_rows_from_manifest(receipt, expected_manifest_sha256=manifest_sha)
+    meta = {"manifest_sha256": manifest_sha, "parent_document_id": parent.id,
+            "member_count": len(rows), "status": "NEEDS_REVIEW",
+            "revision_review_required": True, "index_authorized": False}
+    if (json.dumps(payload["members"], sort_keys=True) != json.dumps(rows, sort_keys=True)
+            or json.dumps(artifact.raw_meta, sort_keys=True) != json.dumps(meta, sort_keys=True)):
+        raise ValueError("Stored review rows or metadata mismatch")
+    return {"artifact_id": artifact.id, "sha256": artifact.sha256, **meta,
+            "receipt_reconciled": True, "original_bytes_reverified": False,
+            "member_bytes_reverified": False, "active_revision_verified": False}
