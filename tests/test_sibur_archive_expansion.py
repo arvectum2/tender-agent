@@ -94,7 +94,11 @@ def test_member_index_plan_source_chain(tmp_path):
     (folder/(ah+'.inspection.json')).write_text(json.dumps({'archive_sha256':ah,'status':'inspected','members':[{'sha256':h,'file':p.name,'bytes':p.stat().st_size,'name':'a.docx','status':'captured_member'}]}))
     db=[{'external_id':'A','sha256':ah,'raw_meta':{'capture_receipts':[{k:rc[k] for k in ('url','bytes','mime','file')}|{'reference':ref}]}}]
     assert build(base,source,[],{},10)['counts']['verified_batch']==0
-    result=build(base,source,db,{},10);assert result['counts']['new_preflight']==1 and result['ready'][0]['chains'][0]['root_sha256']==ah
+    events=[];result=build(base,source,db,{},10,trace=events.append)
+    assert result==build(base,source,db,{},10)
+    assert [(e['phase'],e['event']) for e in events]==[(name,event) for name in ('build.eligible','build.committed-members','build.nested-members','build.deep-members','build.supported','build.registry_lineage','build.rank','build.verify') for event in ('phase_start','phase_end')]
+    assert all(e['seconds']>=0 for e in events if e['event']=='phase_end')
+    assert result['counts']['new_preflight']==1 and result['ready'][0]['chains'][0]['root_sha256']==ah
     idx={h:{'canonical_uri':'content-sha256://'+h,'collection_id':'tender-agent:sibur-public-research','extraction_status':'extracted','chunks':1,'embeddings':1}}
     assert build(base,source,db,idx,10)['counts']['reuse']==1
     from scripts.research.prepare_sibur_member_index import has_new_lineage

@@ -91,7 +91,7 @@ def test_check_only_plan_matches_publish_without_writes(tmp_path, monkeypatch, c
     monkeypatch.setattr(queue,'load_extraction_receipts',lambda *a,**k: {})
     monkeypatch.setattr(queue,'approved_queue',lambda *a: (priority,'a'*64))
     monkeypatch.setattr(queue.subprocess,'check_output',lambda *a,**k: b'[]')
-    monkeypatch.setattr(queue,'build',lambda *a: {'ready':[{'sha256':'b'*64}], 'review':[{'sha256':'c'*64,'reason':'test'}], 'counts':{'verified_batch':1}})
+    monkeypatch.setattr(queue,'build',lambda *a,**kw: {'ready':[{'sha256':'b'*64}], 'review':[{'sha256':'c'*64,'reason':'test'}], 'counts':{'verified_batch':1}})
     before={p:p.read_bytes() for p in tmp_path.rglob('*') if p.is_file()}
     queue.main(['--root',str(tmp_path),'--limit','3','--check-only'])
     captured=capsys.readouterr();result=json.loads(captured.out)

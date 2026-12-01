@@ -1,6 +1,7 @@
 """Read-only normalized member index plan. No staging, DP write or synthetic URL."""
 import argparse,collections,hashlib,json,os,re,subprocess
 from pathlib import Path
+from time import perf_counter
 from scripts.research.run_sibur_archive_members import eligible
 from scripts.research.process_sibur_document_batch import verified_bytes,UnsupportedOriginalStructure,COLLECTION
 from scripts.research.reconciled_sibur_index import load as load_reconciled
@@ -36,11 +37,16 @@ def priority_rank(row):
     return 3
 
 
-def build(base,source,db,index,limit,exclude=frozenset(),pending=frozenset(),registry=None,priorities=None):
+def build(base,source,db,index,limit,exclude=frozenset(),pending=frozenset(),registry=None,priorities=None,*,trace=None):
     if not 1<=limit<=500:raise ValueError('bounded verification batch')
-    roots=eligible(source,db);groups={};seen_chains={};previous={};current={};used=set();reviews=collections.Counter()
+    def begin(name):
+        if trace is not None:trace({'event':'phase_start','phase':name})
+        return perf_counter()
+    def end(name,t):
+        if trace is not None:trace({'event':'phase_end','phase':name,'seconds':round(perf_counter()-t,6)})
+    t=begin('build.eligible');roots=eligible(source,db);end('build.eligible',t);groups={};seen_chains={};previous={};current={};used=set();reviews=collections.Counter()
     for level,folder in enumerate(LEVELS):
-        current={}
+        phase='build.'+folder;t=begin(phase);current={}
         for f in sorted((base/folder).glob('*.inspection.json')):
             r=json.loads(f.read_text());h=r['archive_sha256']
             if h!=f.name.split('.')[0] or not re.fullmatch('[a-f0-9]{64}',h):raise ValueError('inspection identity mismatch')
@@ -62,16 +68,17 @@ def build(base,source,db,index,limit,exclude=frozenset(),pending=frozenset(),reg
                 if g['file']!=m['file']:g['extension_alias_review']=True
                 append_unique_chains(g['chains'],seen_chains.setdefault(child,set()),lineage)
                 if p.suffix in {'.zip','.7z','.rar'}:current.setdefault(child,[]).extend(lineage)
-        previous=current
-    ready=[];review=[];supported=[]
+        previous=current;end(phase,t)
+    t=begin('build.supported');ready=[];review=[];supported=[]
     for h,g in groups.items():
         if not g['bytes']:reviews['empty_member']+=1
         elif g.get('extension_alias_review'):reviews['extension_alias_review']+=1
         elif Path(g['file']).suffix in FORMATS:supported.append(g)
         else:reviews['format_review']+=1
+    end('build.supported',t)
     # Preserve reuse and pending-preflight precedence; then rank by committed
     # procedure identity and size within the same commercial tier.
-    registry=registry or {};candidates=[];refresh_count=0
+    t=begin('build.registry_lineage');registry=registry or {};candidates=[];refresh_count=0
     for g in supported:
         h=g['sha256']
         if h in exclude:continue
@@ -80,11 +87,14 @@ def build(base,source,db,index,limit,exclude=frozenset(),pending=frozenset(),reg
             if not has_new_lineage(g,roots,registry[h]):continue
             refresh_count+=1
         candidates.append(g)
-    priorities=priorities or {};root_ranks={}
+    end('build.registry_lineage',t)
+    t=begin('build.rank');priorities=priorities or {};root_ranks={}
     for h,r in roots.items():
         root_ranks[h]=min((priority_rank(priorities[i['external_id']]) for rc in r['receipts'] for i in rc['references'] if i['external_id'] in priorities),default=4)
     for g in candidates:g['commercial_priority_rank']=min(root_ranks[c['root_sha256']] for c in g['chains'])
     chosen=sorted(candidates,key=lambda g:(g['sha256'] not in index,g['sha256'] not in pending,g['commercial_priority_rank'],g['bytes'],g['sha256']))[:limit]
+    end('build.rank',t)
+    t=begin('build.verify');
     for g in chosen:
         h=g['sha256'];p=base/g['folder']/g['file']
         try:raw=verified_bytes(p,h)
@@ -99,6 +109,7 @@ def build(base,source,db,index,limit,exclude=frozenset(),pending=frozenset(),reg
         dp=index.get(h)
         if dp is not None and (dp.get('canonical_uri')!='content-sha256://'+h or dp.get('collection_id')!=COLLECTION or dp.get('extraction_status')!='extracted' or not isinstance(dp.get('chunks'),int) or not dp['chunks'] or dp['chunks']!=dp.get('embeddings')):raise ValueError('existing index receipt mismatch')
         ready.append({**g,'action':'reuse_verified_receipt' if dp else 'extract_preflight','dp_receipt':dp})
+    end('build.verify',t)
     return {'schema':'sibur_member_index_plan_v1','status':'prepared_read_only','root_sources':{h:roots[h] for h in sorted(used)},'ready':ready,'review':review,'counts':{'unique_members':len(groups),'supported_candidates':len(supported),'eligible_after_exclusion':len(candidates),'registered_lineage_refresh_candidates':refresh_count,'eligible_priority_tiers':dict(collections.Counter(str(g['commercial_priority_rank']) for g in candidates)),'verified_priority_tiers':dict(collections.Counter(str(g['commercial_priority_rank']) for g in ready)),'existing_index_overlap':sum(g['sha256'] in index for g in supported),'verified_batch':len(ready),'reuse':sum(g['action']=='reuse_verified_receipt' for g in ready),'new_preflight':sum(g['action']=='extract_preflight' for g in ready),'batch_review':len(review),'other_reviews':dict(reviews)}}
 
 def main():

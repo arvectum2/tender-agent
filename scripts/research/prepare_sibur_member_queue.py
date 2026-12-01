@@ -61,7 +61,8 @@ def main(argv=None):
     priorities={x['external_id']:x for x in json.loads(priority_file.read_text())['rows']}
     end('priorities',t)
     t=begin('db_readonly');db=json.loads(subprocess.check_output(['docker','exec','arvectum-local-e2e-api-1','python','-c',QUERY],timeout=60));end('db_readonly',t)
-    t=begin('build');plan=build(base,root/'sibur-archive-discovery/categories/documents',db,idx,a.limit,exclude,pending,registry,priorities);end('build',t)
+    def trace(event):print(json.dumps(event),file=sys.stderr,flush=True)
+    t=begin('build');plan=build(base,root/'sibur-archive-discovery/categories/documents',db,idx,a.limit,exclude,pending,registry,priorities,**({'trace':trace} if a.check_only else {}));end('build',t)
     plan['priority_source']={'file':priority_file.name,'sha256':priority_sha}
     structure={x['sha256']:x for x in plan['review']};merged={**known_review,**structure}
     if not a.check_only and merged!=old:atomic(ledger,{'schema':'sibur_member_queue_structural_reviews_v1','rows':merged})
