@@ -10,7 +10,7 @@ completed:
 - DP V2 prior exact isolated patch preflight 5/5, fresh 1-Dec TA/DP maintenance health pass; receiver active both. DP exact cutover not performed pending specific operational consent and fresh under-lock gate.
 - SIBUR technical worker state finished at 05:00:29 UTC, eligible 15310, processed_new 0; this is technical-evidence inventory not indexing coverage. One worker observed, no duplicate launch.
 - GEH OCR 8129cf9f remains pending; governor reduced/3 memory_pressure at 05:12 UTC. No heavy stage or replay. 1-Dec DTR 44fz RUNNING/ANALYZE, no intervention.
-current_stage: spec006_first_projection_authorized_attempt_prepared
+current_stage: spec006_first_projection_job_running
 remaining: [ PR765 security/release review and separate rollout consent, verify current original revision and actual binary/index readiness for 223, DP V2 exact cutover consent and natural refresh, full SIBUR queue profile under admission and remaining cohort reconciliation, GEH normal admission]
 last_verified_commit: cff4c3cf306a6387035a23c73ffa693ab1201a72
 test_results: [PR766_11_of_11, PR765_10_of_10, 21_local_spec_tests_pass, three_resolvers_pass, 3_public_detail_probes_success_17_links, read_only_PG_rollback]
@@ -220,3 +220,5 @@ spec006_current_source_inventory_20261202:
   - Main72a249d0 postmerge CI9/9 run46831987551 and mirror46831986628 SUCCESS. Active TA0ef564b5 already uses dedicated clean verifier d632b81d. Historical plan SHA96900a23.
   - Five stored originals SHA/size and signed office ZIP structure incl five PDF companions PASS, 1247927 bytes, all pending and zero chunks. Current official EIS revision and inventory dry-run exit0, first target unchanged, plan f484d3815ac7d2d23cbb0f8d36724f73de9df83fec891e7cb21a8056a68407d8, aggregate receipt SHA 2f2db09ac0c927f91d4e88d0843743789c6b76fbb30544fac30069377111dc71. No new binary download; no signature validity assertion or independent AC01 closure.
   - Governor normal10 at07:55:49Z. No prewrite or apply. Exact first production projection consent pending.
+
+spec006_first_projection_job: 70e8d99b-4f14-4ea8-80a9-703b5e95b893
