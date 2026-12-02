@@ -10,11 +10,11 @@ completed:
 - DP V2 prior exact isolated patch preflight 5/5, fresh 1-Dec TA/DP maintenance health pass; receiver active both. DP exact cutover not performed pending specific operational consent and fresh under-lock gate.
 - SIBUR technical worker state finished at 05:00:29 UTC, eligible 15310, processed_new 0; this is technical-evidence inventory not indexing coverage. One worker observed, no duplicate launch.
 - GEH OCR 8129cf9f remains pending; governor reduced/3 memory_pressure at 05:12 UTC. No heavy stage or replay. 1-Dec DTR 44fz RUNNING/ANALYZE, no intervention.
-current_stage: pr768_f13_f15_author_candidate_ci_pending
+current_stage: pr768_f13_f15_independent_rereview_submitted
 remaining: [ PR765 security/release review and separate rollout consent, verify current original revision and actual binary/index readiness for 223, DP V2 exact cutover consent and natural refresh, full SIBUR queue profile under admission and remaining cohort reconciliation, GEH normal admission]
 last_verified_commit: cff4c3cf306a6387035a23c73ffa693ab1201a72
 test_results: [PR766_11_of_11, PR765_10_of_10, 21_local_spec_tests_pass, three_resolvers_pass, 3_public_detail_probes_success_17_links, read_only_PG_rollback]
-resume_instruction: Continue exact PR768 2c4647fe7c80cd4a7acf555084a90d82c563d451 and child TA-EIS-NARROW-20261202; check new CI and independent F13-F15 packet, no duplicate review. SPEC006 and production HOLD; PR765/GEH unchanged.
+resume_instruction: Retrieve separate F13-F15 review on Mac mini and verify exact 2c4647fe CI; child TA-EIS-NARROW-20261202. Do not resend; source acceptance separate from SPEC006/production. PR765 unchanged.
 
 latest_batch_20261201:
   - PR767 exact 63984201 CI11/11, merged protected main cff4c3cf; accepted 003 and verified exact merged files.
@@ -207,3 +207,6 @@ pr768_f13_f15_author_candidate_20261202:
   - Exact ae71d41c report preserved SHA 97ed107a6bb1f26a1a65300345b81194f87d8d1eb70747c6dc68e805eb4401f4 31751 bytes. F09/F10/F01 closed,F11 source-only accepted,F06 structural closed,F05/F12 partial. F13/F14 HIGH,F15 MEDIUM. Narrow scope accepted, merge HOLD.
   - Exact 2c4647fe7c80cd4a7acf555084a90d82c563d451 published, seven-file delta SHA 271ef5d7825da0eac868114db45d0548b46d74dfcd22f1325565d0cf646b1b9b. Shared provenance gate, per-hop redirect guard, nested official anchors fail closed. Eight baseline failures reproduced,8 PASS,263 expanded PASS,57 warnings, targeted Ruff/diff PASS. New CI pending; packet SHA 2a0b2aeb0ed07a59b84dc8333ec666e4ec485e53df58df13e9480e63e20d56a1. No source calls/deployment.
   - Dec2 failed cases current stored public detail 44fz12 success,223fz1 unsupported_layout. No causal attribution.
+
+pr768_f13_f15_rereview_submitted_20261202:
+  - Checked shared GUI locks: no mac-mini-gui reservation. Exact 2c4647fe CI7/10 at handoff. Sent narrow review to verified existing independent ChatGPT desktop chat on Mac mini; user message and processing indicator observed at10:09 device time. Packet8ef58136 SHA2a0b2aeb0ed07a59b84dc8333ec666e4ec485e53df58df13e9480e63e20d56a1. No duplicate review, no MacBook use, no verdict yet.

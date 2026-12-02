@@ -3,12 +3,12 @@ status: in_progress
 goal: Independently accepted narrow EIS/DTR source candidate
 definition_of_done: [F09 F10 closed, F11 source restriction accepted, F12 resolved, exact CI green, independent merge decision]
 completed: [prior five findings accepted, F09 F10 F01 closed, F11 source-only accepted, F06 structural closed, narrow scope accepted, F13 F14 F15 author corrections]
-current_stage: f13_f15_author_candidate_ci_pending
+current_stage: f13_f15_independent_rereview_submitted
 remaining: [exact successor CI, independent F13 F14 F15 and residual F05 F12 review, source merge decision]
 last_verified_commit: 2c4647fe7c80cd4a7acf555084a90d82c563d451
 test_results: [predecessor exact CI10/10, eight baseline failures reproduced, eight corrected PASS, 263 expanded PASS 57 warnings, Ruff diff PASS, new CI pending]
 review_sha256: b7b4527badb4c7e71f76747e17a900b08c2dd14b38b98b764ed10848f67ce658
-resume_instruction: Verify exact PR768 2c4647fe7c80cd4a7acf555084a90d82c563d451 CI; submit or retrieve narrow F13-F15 independent packet SHA 2a0b2aeb0ed07a59b84dc8333ec666e4ec485e53df58df13e9480e63e20d56a1 on Mac mini separate review chat, check GUI reservation. No duplicate submission, no production or SPEC006 closure.
+resume_instruction: Retrieve completed F13-F15 review from existing separate Mac mini ChatGPT chat Независимое ревью PR765, exact 2c4647fe and packet 8ef58136 SHA 2a0b2aeb; do not resend. Verify exact CI, address findings or record narrow source decision. No production activation or SPEC006 closure.
 
 rereview_packet_sha256: 43bf8617a20bffacf12d40bf32c9ea061aadccff3add0002df6ac2dd1d7f8de3
 patch_sha256: cb68bf54c71572fd48975ce88ba0be5873e1cfd67033569b52b77dac5e30b66a
