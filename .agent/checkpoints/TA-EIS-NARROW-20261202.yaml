@@ -3,12 +3,12 @@ status: in_progress
 goal: Independently accepted narrow EIS/DTR source candidate
 definition_of_done: [F09 F10 closed, F11 source restriction accepted, F12 resolved, exact CI green, independent merge decision]
 completed: [five original findings closed, split GO, PR768 draft, F09 F10 F12 author candidates, CI regression reproduced and repaired, F11 restriction documented]
-current_stage: exact_rereview_packet_ready_gui_unavailable
+current_stage: exact_ci_green_independent_rereview_submitted
 remaining: [exact CI, independent F09 F10 F12 rereview, F11 explicit source-only acceptance, merge decision]
 last_verified_commit: ae71d41cb613f32fb0d71d2e5454bb55aa5ec67c
-test_results: [previous CI 7360 pass 1 fail 293 skipped, regression47 pass, combined359 pass 2 skipped, Ruff and diff PASS, new CI 9/10 quality running]
+test_results: [previous CI 7360 pass 1 fail 293 skipped, regression47 pass, combined359 pass 2 skipped, Ruff and diff PASS, exact ae71d41c CI10/10 PASS]
 review_sha256: b7b4527badb4c7e71f76747e17a900b08c2dd14b38b98b764ed10848f67ce658
-resume_instruction: Check exact PR768 ae71d41c quality CI, address failure if any, submit independent-rereview-pr768-20261202.md SHA 43bf8617a20bffacf12d40bf32c9ea061aadccff3add0002df6ac2dd1d7f8de3 to separate reviewer when GUI accessible. No duplicate submission, no merge or deployment before gates. Real layout and SPEC006 proof remain unverified.
+resume_instruction: Retrieve completed independent review of exact PR768 ae71d41c from existing separate chat Независимое ревью PR765 on Mac mini ChatGPT desktop; submitted and processing verified. Do not duplicate. Check shared mac-mini-gui reservation before GUI. Address findings or record narrow source merge decision; no production activation or SPEC006 closure by source review.
 
 rereview_packet_sha256: 43bf8617a20bffacf12d40bf32c9ea061aadccff3add0002df6ac2dd1d7f8de3
 patch_sha256: cb68bf54c71572fd48975ce88ba0be5873e1cfd67033569b52b77dac5e30b66a
