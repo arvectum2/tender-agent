@@ -1,16 +1,16 @@
 task_id: TA-SPEC-006-20261202
-status: blocked
+status: in_progress
 goal: Recover exactly five preserved original attachments of notice 0187200001726001774 under existing recovery protocol
 definition_of_done: [AC01 exact current revision original identity and bytes reviewed, AC02 all five extracted and indexed with durable provenance and idempotency, AC03 affected report verified and human decision unchanged, independent criterion acceptance]
 completed: [PR768 merged and postmerge CI PASS, five original hashes and current inventory PASS, all five projections verified, 235 permanent indexed resources verified, 76 batches and zero pending journals, fresh read-only analysis plan ready]
-current_stage: independent_review_submitted_verdict_pending
+current_stage: independent_review_received_f01_f05_repair
 remaining: [independent AC01 AC02 review, diagnose and reconcile failed analysis journal, explicit retry admission under supported protocol, affected report and unchanged human decision verification, independent AC03 acceptance]
 last_verified_commit: 0ef564b5577b170037683c4aefc2710febae3e9a
 merged_source: 72a249d0030a192f3f1b04b41e5d83fba3c4e3ab
 active_plan_sha256: f484d3815ac7d2d23cbb0f8d36724f73de9df83fec891e7cb21a8056a68407d8
 receipt_sha256: 2f2db09ac0c927f91d4e88d0843743789c6b76fbb30544fac30069377111dc71
 test_results: [five original projections and 235 indexed chunks verified, 76 index journals complete, report recovery job exit1 RemoteDisconnected, journal requires_review before write, zero report and history rows, DTR FAILED no decision, fresh index reconciliation235 PASS, local model list200]
-resume_instruction: Separate Tender Agent ChatGPT review submitted on Mac mini at approximately 11:52Z Dec2, title Независимая приёмка SPEC006 / PR769, exact saved prompt SHA5accb1df. GUI unclaimed at each action; no foreign claim taken. Screenshot confirmed new chat, sent user message and active response. Do not submit duplicate. When verdict ready and GUI free, retrieve exact response and verify candidate scope; resolve findings before merge/activation. No live mutation.
+resume_instruction: Independent report SHA 4e2d0920239af2875d22d8e1c504c5ba88ffac32580ba4182e9cfd1c4e627c8d received. AC02 PASS, no-write confirmed, pinned parity GO; AC01 UNKNOWN retained source response, AC03 OPEN; source reconnect and reviewed retry HOLD F01-F05. Repair F01/F02 in PR769 and pinned, then F03 owner exact receipt approval procedure, F04 directory binding and durable consumption, F05 integration tests. Preserve failed journal, no activation/retry until re-review and authority.
 production_modified: true
 owner_authority: one exact project_document step only; no rollout or replay
 arc_job_id: 70e8d99b-4f14-4ea8-80a9-703b5e95b893
@@ -62,3 +62,11 @@ independent_handoff_prompt_sha256: 5accb1dffde7ec0d30fddf8d7a6d3a62c2688cd94e34f
 independent_handoff_blocker: cleared; submitted in free GUI interval, verdict pending
 independent_review_chat: "Независимая приёмка SPEC006 / PR769"
 independent_review_submitted_at_utc_approx: 2026-12-02T11:52:00Z
+independent_review_result_sha256: 4e2d0920239af2875d22d8e1c504c5ba88ffac32580ba4182e9cfd1c4e627c8d
+independent_ac02: PASS
+independent_ac01: UNKNOWN
+independent_ac03: OPEN
+independent_no_write: NO_WRITE_CONFIRMED
+independent_source_reconnect: HOLD
+independent_pinned_parity: GO
+independent_reviewed_retry: HOLD
