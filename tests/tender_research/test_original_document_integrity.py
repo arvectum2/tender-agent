@@ -17,7 +17,7 @@ BODY = b"original-pdf-bytes\n"
 URL = "https://zakupki.gov.ru/public/synthetic.pdf"
 
 
-def _case(tmp_path, *, state="pending", body=None, pinned=None, file_url=URL, declared=None):
+def _case(tmp_path, *, state="pending", body=None, pinned=None, file_url=URL, declared=None, raw_meta=None):
     engine = create_engine("sqlite+pysqlite:///:memory:")
     Base.metadata.create_all(engine)
     session = Session(engine)
@@ -36,6 +36,7 @@ def _case(tmp_path, *, state="pending", body=None, pinned=None, file_url=URL, de
         "download_status": state,
         "sha256": pinned,
         "size_bytes": declared,
+        "raw_meta": raw_meta,
     })
     cfg = SimpleNamespace(data_dir=str(tmp_path), document_download_max_size_mb=1)
     return session, repo, tender, doc, cfg, local
@@ -317,11 +318,11 @@ _PUBLIC_223_URL = "https://zakupki.gov.ru/223/filestore/public/1.0/download/fz22
 @pytest.mark.parametrize("scenario", ["valid", "html", "wrong_magic", "redirect", "foreign", "empty", "oversized", "unsupported_archive"])
 def test_public_223_original_uses_restricted_binary_transport(tmp_path, monkeypatch, scenario):
     url = _PUBLIC_223_URL if scenario != "foreign" else _PUBLIC_223_URL.replace("zakupki.gov.ru", "evil.example")
-    session, repo, tender, doc, cfg, _ = _case(tmp_path, file_url=url)
     page = "https://zakupki.gov.ru/epz/order/notice/notice223/documents.html?purchaseNoticeNumber=12345678901&noticeGuid=aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"
-    doc.raw_meta = {"source": "external_public_223fz_detail", "raw": {"revision_review_required": True},
-                    "revision": "public_guid_unverified", "revision_source_url": page, "card_url": page,
-                    "active_revision_verified": False, "source_page_sha256": "b" * 64}
+    meta = {"source": "external_public_223fz_detail", "raw": {"revision_review_required": True},
+            "revision": "public_guid_unverified", "revision_source_url": page, "card_url": page,
+            "active_revision_verified": False, "source_page_sha256": "b" * 64}
+    session, repo, tender, doc, cfg, _ = _case(tmp_path, file_url=url, raw_meta=meta)
     if scenario == "unsupported_archive":
         doc.file_name = "synthetic.7z"
     session.flush()
@@ -343,6 +344,7 @@ def test_public_223_original_uses_restricted_binary_transport(tmp_path, monkeypa
         assert summary == {"downloaded": 1, "failed": 0}
         assert Path(doc.local_path).read_bytes() == body
         assert doc.sha256 == hashlib.sha256(body).hexdigest()
+        assert repo.count_documents() == 1
     else:
         assert summary == {"downloaded": 0, "failed": 1}
         assert not _cache_path(tmp_path).exists()
@@ -373,4 +375,18 @@ def test_legacy_public_223_document_without_bound_provenance_cannot_download(tmp
     monkeypatch.setattr(document_store, "_build_url_opener", lambda *a, **kw: pytest.fail("must not fetch legacy"))
     assert document_store.download_tender_documents(repo, tender, cfg) == {"downloaded": 0, "failed": 1}
     assert "provenance requires review" in doc.error_message
+    session.close()
+
+
+def test_public_223_identity_change_does_not_create_second_document(tmp_path, monkeypatch):
+    session, repo, tender, doc, cfg, _ = _case(tmp_path, file_url=_PUBLIC_223_URL)
+    page = "https://zakupki.gov.ru/epz/order/notice/notice223/documents.html?purchaseNoticeNumber=12345678901&noticeGuid=aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"
+    doc.raw_meta = {"source": "external_public_223fz_detail", "raw": {"revision_review_required": True},
+                    "revision": "public_guid_unverified", "revision_source_url": page, "card_url": page,
+                    "active_revision_verified": False, "source_page_sha256": "b" * 64}
+    session.flush()
+    monkeypatch.setattr(document_store, "create_urllib_opener", lambda *a, **k: pytest.fail("identity mismatch must not fetch"))
+    assert document_store.download_tender_documents(repo, tender, cfg) == {"downloaded": 0, "failed": 1}
+    assert "identity changed" in doc.error_message
+    assert repo.count_documents() == 1 and doc.local_path is None
     session.close()

@@ -98,6 +98,16 @@ def download_tender_documents(
             _block_unverified_original(repo, doc, "public 223 provenance requires review")
             failed += 1
             continue
+        if _is_public_223_review_document(doc):
+            identity, _ = repo._compute_identity_hash(doc.tender_id, {
+                "source_document_id": doc.source_document_id, "file_url": doc.file_url,
+                "file_name": doc.file_name, "size_bytes": doc.size_bytes,
+                "content_type": doc.content_type, "raw_meta": doc.raw_meta,
+            })
+            if not identity or doc.document_identity_hash != identity:
+                _block_unverified_original(repo, doc, "public 223 document identity changed")
+                failed += 1
+                continue
         if doc.download_status == "downloaded":
             # Never trust a historical database status without verifying its
             # captured original. A missing/replaced file must not reach RAG.
