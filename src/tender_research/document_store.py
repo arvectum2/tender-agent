@@ -13,6 +13,8 @@ from src.tender_research.config import TenderResearchConfig
 from src.tender_research.models import ProcurementTender
 from src.tender_research.providers.public_223fz_search import (
     is_official_223_file_url,
+    official_223_file_identity,
+    parse_223fz_detail,
     source_bound_223_documents_url,
 )
 from src.tender_research.providers.ri223_rar_members import (
@@ -41,6 +43,43 @@ def _is_public_223_review_document(doc) -> bool:
             and isinstance(digest, str) and bool(re.fullmatch(r"[a-f0-9]{64}", digest))
             and isinstance(meta.get("raw"), dict)
             and meta["raw"].get("revision_review_required") is True)
+
+
+def _retained_223_attachment_scope(repo, tender, doc, data_dir: str) -> bool:
+    """Recheck retained bytes and file identity before ordinary retrieval/reuse."""
+    from sqlalchemy import select
+
+    from src.tender_research.archive_review_store import _verified_bytes
+    from src.tender_research.models import ProcurementRawArtifact
+    from src.tender_research.retained_public_page import MAX_PAGE_BYTES
+
+    meta = doc.raw_meta
+    page = meta["revision_source_url"]
+    digest = meta["source_page_sha256"]
+    number = tender.registry_number or ""
+    identity = official_223_file_identity(doc.file_url or "")
+    if (tender.law_type != "223fz" or source_bound_223_documents_url(page, number) != page
+            or identity is None or doc.source_document_id != ":".join(identity)):
+        return False
+    artifact = repo._session.scalars(select(ProcurementRawArtifact).where(
+        ProcurementRawArtifact.tender_id == tender.id,
+        ProcurementRawArtifact.sha256 == digest,
+        ProcurementRawArtifact.source == "external_public_223fz",
+        ProcurementRawArtifact.artifact_type == "public_detail_common_info",
+    )).one_or_none()
+    if (artifact is None or artifact.raw_meta != {"registry_number": number, "card_url": page, "source_url": page}):
+        return False
+    path = Path(artifact.local_path)
+    try:
+        if not path.resolve().is_relative_to(Path(data_dir).resolve()):
+            return False
+        html = _verified_bytes(path, digest, MAX_PAGE_BYTES).decode("utf-8")
+        detail = parse_223fz_detail(html, page, number)
+    except (OSError, ValueError):
+        return False
+    return (detail.raw.get("attachment_scope_structurally_observed") is True
+            and len([link for link in detail.document_links
+                     if link.url == doc.file_url and link.file_name == doc.file_name]) == 1)
 
 
 def _read_public_223_original(doc, max_bytes: int, *, archive_review_only: bool = False) -> bytes:
@@ -106,6 +145,10 @@ def download_tender_documents(
             })
             if not identity or doc.document_identity_hash != identity:
                 _block_unverified_original(repo, doc, "public 223 document identity changed")
+                failed += 1
+                continue
+            if not _retained_223_attachment_scope(repo, tender, doc, config.data_dir):
+                _block_unverified_original(repo, doc, "public 223 retained attachment scope unconfirmed")
                 failed += 1
                 continue
         if doc.download_status == "downloaded":

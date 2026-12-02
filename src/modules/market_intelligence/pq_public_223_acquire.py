@@ -23,8 +23,8 @@ from src.modules.tender_operator_agent_demo.procurement_schemas import (
 )
 from src.tender_research.providers.public_223fz_search import (
     Public223FzSearchProvider,
-    bound_223_page_identity,
     is_official_223_file_url,
+    parse_223fz_detail,
     source_bound_223_documents_url,
 )
 
@@ -89,14 +89,15 @@ def acquire(*, registry_number: str, target_root: Path,
                 "status": "exact_guid_unavailable", "files_saved": 0}
     detail = provider.fetch_detail(card_url=docs_url, registry_number=registry_number)
     page_html = detail.common_info_html or ""
-    if (str(detail.network_status) != "success"
-            or not bound_223_page_identity(page_html, docs_url, registry_number)[0]):
+    parsed = parse_223fz_detail(page_html, docs_url, registry_number)
+    if (str(detail.network_status) != "success" or parsed.network_status != "success"
+            or parsed.raw.get("attachment_scope_structurally_observed") is not True):
         return {"registry_number": registry_number,
                 "status": "documents_page_unavailable_or_mismatch", "files_saved": 0}
     page_sha = hashlib.sha256(page_html.encode("utf-8")).hexdigest()
     attachments = []
     seen = set()
-    for row in detail.document_links[:100]:
+    for row in parsed.document_links[:100]:
         digest = _public_filestore_digest(row.url or "") if is_official_223_file_url(row.url or "") else None
         if not digest or digest in seen or not row.file_name:
             continue
@@ -105,7 +106,7 @@ def acquire(*, registry_number: str, target_root: Path,
             attachment_id=digest, name=row.file_name,
             url=row.url, can_download=True,
             provenance={"source_regime": "223fz",
-                        "binding": "verified_public_eis_notice_page_only",
+                        "binding": "structural_public_eis_notice_observation_only",
                         "source_public_html_sha256": page_sha,
                         "source_url_sha256": digest,
                         "revision_review_required": True,
@@ -142,7 +143,8 @@ def acquire(*, registry_number: str, target_root: Path,
         "schema_version": "pq-223-public-page-download/1",
         "registry_number": registry_number,
         "status": "public_page_files_downloaded" if source_files else "no_files_saved",
-        "source_level": "verified_public_page_not_original_soap_xml",
+        "source_level": "structural_public_page_observation_not_original_soap_xml",
+        "active_revision_verified": False,
         "public_page_sha256": page_sha, "files_saved": len(source_files),
         "files": source_files,
         "source_links_discovered": len(attachments),

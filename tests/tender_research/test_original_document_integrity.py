@@ -17,20 +17,20 @@ BODY = b"original-pdf-bytes\n"
 URL = "https://zakupki.gov.ru/public/synthetic.pdf"
 
 
-def _case(tmp_path, *, state="pending", body=None, pinned=None, file_url=URL, declared=None, raw_meta=None):
+def _case(tmp_path, *, state="pending", body=None, pinned=None, file_url=URL, declared=None, raw_meta=None, number="00000000000001", law_type=None, source_document_id="original-1"):
     engine = create_engine("sqlite+pysqlite:///:memory:")
     Base.metadata.create_all(engine)
     session = Session(engine)
     repo = TenderRepository(session)
     tender = repo.upsert_tender({
-        "source": "eis", "external_id": "00000000000001",
-        "registry_number": "00000000000001", "title": "Synthetic notice",
+        "source": "eis", "external_id": number,
+        "registry_number": number, "title": "Synthetic notice", "law_type": law_type,
     })
     local = tmp_path / "stored-original.pdf"
     if body is not None:
         local.write_bytes(body)
     doc = repo.upsert_document({
-        "tender_id": tender.id, "source_document_id": "original-1",
+        "tender_id": tender.id, "source_document_id": source_document_id,
         "file_name": "synthetic.pdf", "file_url": file_url,
         "local_path": str(local) if body is not None or state == "downloaded" else None,
         "download_status": state,
@@ -315,16 +315,34 @@ def test_direct_analysis_source_gate_accepts_verified_original_bytes(tmp_path):
 _PUBLIC_223_URL = "https://zakupki.gov.ru/223/filestore/public/1.0/download/fz223/file.html?uid=" + "a" * 32
 
 
-@pytest.mark.parametrize("scenario", ["valid", "html", "wrong_magic", "redirect", "foreign", "empty", "oversized", "unsupported_archive"])
+@pytest.mark.parametrize("scenario", ["valid", "html", "wrong_magic", "redirect", "foreign", "empty", "oversized", "unsupported_archive", "retained_missing", "retained_tampered"])
 def test_public_223_original_uses_restricted_binary_transport(tmp_path, monkeypatch, scenario):
     url = _PUBLIC_223_URL if scenario != "foreign" else _PUBLIC_223_URL.replace("zakupki.gov.ru", "evil.example")
-    page = "https://zakupki.gov.ru/epz/order/notice/notice223/documents.html?purchaseNoticeNumber=12345678901&noticeGuid=aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"
+    from src.tender_research.providers.public_223fz_search import (
+        official_223_file_identity,
+    )
+    from src.tender_research.retained_public_page import store_public_223_page
+
+    number = "12345678901"
+    guid = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"
+    page = f"https://zakupki.gov.ru/epz/order/notice/notice223/documents.html?purchaseNoticeNumber={number}&noticeGuid={guid}"
+    name = "synthetic.7z" if scenario == "unsupported_archive" else "synthetic.pdf"
+    html = (f'<section><div class="data-block__title">Номер закупки</div><div class="data-block__value">{number}</div>'
+            f'<div class="data-block__title">GUID извещения</div><div class="data-block__value">{guid}</div>'
+            f'<a href="{url}">{name}</a></section>').encode()
     meta = {"source": "external_public_223fz_detail", "raw": {"revision_review_required": True},
             "revision": "public_guid_unverified", "revision_source_url": page, "card_url": page,
-            "active_revision_verified": False, "source_page_sha256": "b" * 64}
-    session, repo, tender, doc, cfg, _ = _case(tmp_path, file_url=url, raw_meta=meta)
-    if scenario == "unsupported_archive":
-        doc.file_name = "synthetic.7z"
+            "active_revision_verified": False, "source_page_sha256": hashlib.sha256(html).hexdigest()}
+    identity = official_223_file_identity(url)
+    session, repo, tender, doc, cfg, _ = _case(tmp_path, file_url=url, raw_meta=meta,
+        number=number, law_type="223fz", source_document_id=":".join(identity) if identity else "foreign")
+    doc.file_name = name
+    if scenario != "retained_missing":
+        artifact = store_public_223_page(repo, tmp_path, tmp_path / "raw", tender_id=tender.id,
+            artifact_type="public_detail_common_info", data=html,
+            raw_meta={"registry_number": number, "card_url": page, "source_url": page})
+        if scenario == "retained_tampered":
+            Path(artifact.local_path).write_bytes(b"tampered")
     session.flush()
     body = {"html": b"<html>error</html>", "wrong_magic": b"not PDF", "empty": b"", "oversized": b"%PDF-" + b"x" * (1024 * 1024)}.get(scenario, b"%PDF-1.5\nfixture")
     calls = []
@@ -348,7 +366,7 @@ def test_public_223_original_uses_restricted_binary_transport(tmp_path, monkeypa
     else:
         assert summary == {"downloaded": 0, "failed": 1}
         assert not _cache_path(tmp_path).exists()
-    assert len(calls) == (0 if scenario in {"foreign", "unsupported_archive"} else 1)
+    assert len(calls) == (0 if scenario in {"foreign", "unsupported_archive", "retained_missing", "retained_tampered"} else 1)
     session.close()
 
 
