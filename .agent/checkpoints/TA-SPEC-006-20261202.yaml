@@ -3,14 +3,14 @@ status: blocked
 goal: Recover exactly five preserved original attachments of notice 0187200001726001774 under existing recovery protocol
 definition_of_done: [AC01 exact current revision original identity and bytes reviewed, AC02 all five extracted and indexed with durable provenance and idempotency, AC03 affected report verified and human decision unchanged, independent criterion acceptance]
 completed: [PR768 merged and postmerge CI PASS, five original hashes and current inventory PASS, all five projections verified, 235 permanent indexed resources verified, 76 batches and zero pending journals, fresh read-only analysis plan ready]
-current_stage: exact_ci_green_author_recheck_pass_independent_handoff_pending
+current_stage: independent_handoff_owner_approved_gui_reserved_cp_t03
 remaining: [independent AC01 AC02 review, diagnose and reconcile failed analysis journal, explicit retry admission under supported protocol, affected report and unchanged human decision verification, independent AC03 acceptance]
 last_verified_commit: 0ef564b5577b170037683c4aefc2710febae3e9a
 merged_source: 72a249d0030a192f3f1b04b41e5d83fba3c4e3ab
 active_plan_sha256: f484d3815ac7d2d23cbb0f8d36724f73de9df83fec891e7cb21a8056a68407d8
 receipt_sha256: 2f2db09ac0c927f91d4e88d0843743789c6b76fbb30544fac30069377111dc71
 test_results: [five original projections and 235 indexed chunks verified, 76 index journals complete, report recovery job exit1 RemoteDisconnected, journal requires_review before write, zero report and history rows, DTR FAILED no decision, fresh index reconciliation235 PASS, local model list200]
-resume_instruction: Exact PR769 bcca8346 CI10/10; fresh author read-only recheck and real synthetic loopback HTTP scenario PASS, receipt f26c55f21c0291ce0437bd8d61bca0e953bbde8542989870709a2dfa685ba998. Independent review still required; use existing packet15dd8151 plus new receipt, concrete owner-approved separate ChatGPT review session on Mac mini without disrupting procurement GUI. No source merge until review, no rollout/report retry before exact gates. Preserve SSD model, sleep and failed journal.
+resume_instruction: Owner explicitly approved opening separate ChatGPT reviewer chat on Mac mini without closing Safari. Check canonical coordination/claim.py status and GUI first. resource:mac-mini-gui reserved CP/CP-T03; do not interfere, force release or switch device. When legitimately free, acquire resource under canonical coordination, submit exact saved prompt SHA 5accb1dffde7ec0d30fddf8d7a6d3a62c2688cd94e34f6f9bfaad3d464be8a2b in new Tender Agent chat and verify submission. Release own GUI claim after submission per coordination. Preserve all other sessions. No production actions.
 production_modified: true
 owner_authority: one exact project_document step only; no rollout or replay
 arc_job_id: 70e8d99b-4f14-4ea8-80a9-703b5e95b893
@@ -57,3 +57,6 @@ reviewed_retry_candidate_tests: 52 passed
 combined_review_packet_sha256: 15dd81516471bde1db6c589a3e1b59e8bfdc268b6cccae1cdf982299fab793a9
 author_recheck_sha256: f26c55f21c0291ce0437bd8d61bca0e953bbde8542989870709a2dfa685ba998
 independent_review_submitted: false
+independent_handoff_owner_approved: true
+independent_handoff_prompt_sha256: 5accb1dffde7ec0d30fddf8d7a6d3a62c2688cd94e34f6f9bfaad3d464be8a2b
+independent_handoff_blocker: resource:mac-mini-gui held by CP/CP-T03; no GUI actions performed

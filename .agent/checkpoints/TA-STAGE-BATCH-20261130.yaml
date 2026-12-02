@@ -10,11 +10,11 @@ completed:
 - DP V2 prior exact isolated patch preflight 5/5, fresh 1-Dec TA/DP maintenance health pass; receiver active both. DP exact cutover not performed pending specific operational consent and fresh under-lock gate.
 - SIBUR technical worker state finished at 05:00:29 UTC, eligible 15310, processed_new 0; this is technical-evidence inventory not indexing coverage. One worker observed, no duplicate launch.
 - GEH OCR 8129cf9f remains pending; governor reduced/3 memory_pressure at 05:12 UTC. No heavy stage or replay. 1-Dec DTR 44fz RUNNING/ANALYZE, no intervention.
-current_stage: spec006_exact_ci_green_author_recheck_pass_independent_handoff_pending
+current_stage: spec006_independent_handoff_approved_gui_reserved
 remaining: [ PR765 security/release review and separate rollout consent, verify current original revision and actual binary/index readiness for 223, DP V2 exact cutover consent and natural refresh, full SIBUR queue profile under admission and remaining cohort reconciliation, GEH normal admission]
 last_verified_commit: cff4c3cf306a6387035a23c73ffa693ab1201a72
 test_results: [PR766_11_of_11, PR765_10_of_10, 21_local_spec_tests_pass, three_resolvers_pass, 3_public_detail_probes_success_17_links, read_only_PG_rollback]
-resume_instruction: SPEC006 exact PR769 bcca8346 CI10/10; author live read-only reconciliation235/235 and isolated real HTTP test PASS. Independent handoff pending exact GUI authorization; current Safari procurement session not disturbed. See child and receipt f26c55f21c0291ce0437bd8d61bca0e953bbde8542989870709a2dfa685ba998. No live mutation.
+resume_instruction: SPEC006 independent review GUI handoff approved by owner; Mac mini GUI held CP/CP-T03. Check claim status before authorized new chat; no takeover. Exact prompt SHA 5accb1dffde7ec0d30fddf8d7a6d3a62c2688cd94e34f6f9bfaad3d464be8a2b saved; see child checkpoint. No production mutation.
 
 latest_batch_20261201:
   - PR767 exact 63984201 CI11/11, merged protected main cff4c3cf; accepted 003 and verified exact merged files.
