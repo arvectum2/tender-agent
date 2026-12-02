@@ -281,6 +281,7 @@ def test_reviewed_retry_operator_execution(
     def generate(**kwargs):
         calls.append("generate")
         assert kwargs["save_report"] is False and kwargs["record_history"] is False
+        assert kwargs["recovery_search_timeout_seconds"] == 120
         if failure == "generation":
             raise InterruptedError("generation")
         return setup_case["analysis"]

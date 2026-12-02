@@ -389,7 +389,21 @@ def analyze_tender(
     record_history: bool = True,
     history_source: str | None = None,
     progress_callback=None,
+    recovery_search_timeout_seconds: int | None = None,
 ) -> TenderAnalysisResult:
+    # The operator's reviewed read-only generation is the only extended
+    # search budget. Interactive analysis, ingestion and ordinary runs keep
+    # their existing service timeout. No retry or quality downgrade.
+    if recovery_search_timeout_seconds is not None and (
+        type(recovery_search_timeout_seconds) is not int
+        or recovery_search_timeout_seconds != 120
+        or save_report
+        or record_history
+        or session is None
+    ):
+        raise ValueError(
+            "extended search budget requires read-only recovery and exact 120 seconds"
+        )
     own_session = False
     if session is None:
         session = _get_session()
@@ -400,6 +414,15 @@ def analyze_tender(
         warnings: list[str] = []
         errors: list[str] = []
         config = load_config()
+        if recovery_search_timeout_seconds is not None:
+            if config.rag_data_platform_base_url.rstrip("/") != "http://127.0.0.1:8094":
+                raise ValueError(
+                    "extended recovery search budget requires local Data Platform"
+                )
+            config = replace(
+                config,
+                rag_data_platform_timeout_seconds=recovery_search_timeout_seconds,
+            )
         mode_config = _resolve_analysis_mode_config(
             analysis_mode=analysis_mode,
             limit=limit,
@@ -488,7 +511,9 @@ def analyze_tender(
                 retrieval_model="hybrid",
             )
             if record_history:
-                _record_history(result, session, duration_seconds=0.0, source=history_source)
+                _record_history(
+                    result, session, duration_seconds=0.0, source=history_source
+                )
             return result
 
         # Only source-verified 223fz tenders change document questions.
@@ -570,24 +595,35 @@ def analyze_tender(
 
             try:
                 require_existing_background_ready(
-                    repo, tender.id, enabled=True,
+                    repo,
+                    tender.id,
+                    enabled=True,
                     minimum_async_chunks=config.rag_async_ingest_min_chunks,
                     collection_stats=stats,
                 )
             except AsyncTenderIndexPending:
                 result = TenderAnalysisResult(
-                    status="no_context", registry_number=registry_number,
-                    sections=[], sections_count=0, sources_count=0,
+                    status="no_context",
+                    registry_number=registry_number,
+                    sections=[],
+                    sections_count=0,
+                    sources_count=0,
                     analysis_mode=analysis_mode,
-                    errors=["Data Platform background indexing is still pending; analysis blocked."],
-                    retrieval_provider="data_platform", retrieval_model="hybrid",
+                    errors=[
+                        "Data Platform background indexing is still pending; analysis blocked."
+                    ],
+                    retrieval_provider="data_platform",
+                    retrieval_model="hybrid",
                 )
                 if record_history:
-                    _record_history(result, session, duration_seconds=0.0, source=history_source)
+                    _record_history(
+                        result, session, duration_seconds=0.0, source=history_source
+                    )
                 return result
         if config.rag_async_ingest_enabled:
             retriever = DataPlatformRagRetriever(
-                repo, platform_client,
+                repo,
+                platform_client,
                 async_gate_enabled=True,
                 async_minimum_chunks=config.rag_async_ingest_min_chunks,
             )

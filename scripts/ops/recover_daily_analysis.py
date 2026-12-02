@@ -245,6 +245,7 @@ def execute(args, release):
                     session=session,
                     save_report=False,
                     record_history=False,
+                    recovery_search_timeout_seconds=120,
                 )
                 if (
                     result.status not in {"completed", "completed_with_warnings"}
