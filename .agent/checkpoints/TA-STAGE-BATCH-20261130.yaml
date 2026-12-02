@@ -10,11 +10,11 @@ completed:
 - DP V2 prior exact isolated patch preflight 5/5, fresh 1-Dec TA/DP maintenance health pass; receiver active both. DP exact cutover not performed pending specific operational consent and fresh under-lock gate.
 - SIBUR technical worker state finished at 05:00:29 UTC, eligible 15310, processed_new 0; this is technical-evidence inventory not indexing coverage. One worker observed, no duplicate launch.
 - GEH OCR 8129cf9f remains pending; governor reduced/3 memory_pressure at 05:12 UTC. No heavy stage or replay. 1-Dec DTR 44fz RUNNING/ANALYZE, no intervention.
-current_stage: spec006_dp_search_budget_v2_independent_review_submitted_verdict_pending
+current_stage: spec006_dp_search_budget_v2_review_received_v2_01_repair
 remaining: [independent second no-write and exact candidate review, scoped release admission and bounded live retrieval validation, separate owner-approved v2 retry receipt, report verification and AC03 acceptance]
 last_verified_commit: cff4c3cf306a6387035a23c73ffa693ab1201a72
 test_results: [PR766_11_of_11, PR765_10_of_10, 21_local_spec_tests_pass, three_resolvers_pass, 3_public_detail_probes_success_17_links, read_only_PG_rollback]
-resume_instruction: Independent review of exact candidate52ad2e9a, second pre-write failure and scoped DP timeout/v2 chain submitted in original reviewer chat Независимая документальная оценка. Packet SHA 58e60312499c003b0186bc923001b252ba9fd04317ef643e41297575a6ef9d5d; supplement SHA 972f1c88cd3a54b5c1c09f6e9c03bc100045ad9fe366ec2cf4e445084fb49f7e. Screenshot confirms submission and generation, GUI free at guarded actions. Do not duplicate. Retrieve actual verdict and resolve findings; require independent no-write and technical GO before scoped activation and bounded live retrieval validation, then separate owner-approved v2 receipt. No new report attempt or mutation authority.
+resume_instruction: Independent report SHA 9e7bb3bced5af79456a7610e1fe0ac17acd58be835009dcc87aadbf68547db3d confirms both failures NO_WRITE_CONFIRMED, AC01/02 PASS, scoped timeout GO, v2 HOLD solely V2-01. Repair repeated prior and current receipt/proof verification with pinned reviews directory during recording; test post-admission evidence loss before write. Narrow rereview only. No new live probe, rollout or report attempt authorized.
 
 latest_batch_20261201:
   - PR767 exact 63984201 CI11/11, merged protected main cff4c3cf; accepted 003 and verified exact merged files.
@@ -286,7 +286,7 @@ retry_proposal_reference_sha256: c7ef7787ecf636981a93f6218284fa9cf641bd6d5264877
 reviewed_retry_owner_decision: approved_single_exact_attempt
 reviewed_retry_owner_approved_at: 2026-12-02T15:04:12.605644+00:00
 reviewed_retry_job_id: 71498c9a-86ba-451f-aaa5-dbc9b9815b60
-dp_search_budget_v2_independent_review_submitted_verdict_pending_utc: 2026-12-02T15:04:29.211Z
+dp_search_budget_v2_review_received_v2_01_repair_utc: 2026-12-02T15:04:29.211Z
 reviewed_retry_failure_receipt_sha256: 92a78ab92ca61d5be0465631d046070f9b4a3da9df743ea3e99f44dfd35ce6cf
 reviewed_retry_consumed: true
 reviewed_retry_exit_code: 1
@@ -301,3 +301,7 @@ dp_search_native_sdk_offline: PASS_4_mock_requests
 dp_search_live_probe: NOT_RUN_pending_independent_acceptance
 dp_search_v2_review_submitted_at_utc: 2026-12-02T17:45:36.892337+00:00
 dp_search_v2_review_chat: "Независимая документальная оценка"
+dp_search_v2_independent_report_sha256: 9e7bb3bced5af79456a7610e1fe0ac17acd58be835009dcc87aadbf68547db3d
+dp_search_timeout_independent_verdict: GO
+dp_search_v2_independent_verdict: HOLD_V2_01
+second_failure_independent_no_write: NO_WRITE_CONFIRMED
