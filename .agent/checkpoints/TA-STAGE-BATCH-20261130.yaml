@@ -10,7 +10,7 @@ completed:
 - DP V2 prior exact isolated patch preflight 5/5, fresh 1-Dec TA/DP maintenance health pass; receiver active both. DP exact cutover not performed pending specific operational consent and fresh under-lock gate.
 - SIBUR technical worker state finished at 05:00:29 UTC, eligible 15310, processed_new 0; this is technical-evidence inventory not indexing coverage. One worker observed, no duplicate launch.
 - GEH OCR 8129cf9f remains pending; governor reduced/3 memory_pressure at 05:12 UTC. No heavy stage or replay. 1-Dec DTR 44fz RUNNING/ANALYZE, no intervention.
-current_stage: spec006_four_remaining_projections_authorized
+current_stage: spec006_four_remaining_projections_running
 remaining: [ PR765 security/release review and separate rollout consent, verify current original revision and actual binary/index readiness for 223, DP V2 exact cutover consent and natural refresh, full SIBUR queue profile under admission and remaining cohort reconciliation, GEH normal admission]
 last_verified_commit: cff4c3cf306a6387035a23c73ffa693ab1201a72
 test_results: [PR766_11_of_11, PR765_10_of_10, 21_local_spec_tests_pass, three_resolvers_pass, 3_public_detail_probes_success_17_links, read_only_PG_rollback]
@@ -227,3 +227,5 @@ spec006_first_projection_verified_20261202:
   - Sole approved job70e8d99b exit0, journal SHA26e589ca events admitted/step_started/verified_batch, prewrite digest b25fbbe5. 1 extracted,119 local chunks,152761 chars, two archive member receipts with both provenance refs verified. All five original hashes and sizes unchanged; four pending. DTR FAILED, no human decision or analysis.
   - Cross-DB read-only check initially assumed processing IDs persisted, assertion failed; recheck found zero DP rows for two transient IDs and 119 refs. Exact DP ec6cac92 process_document_bytes returns nonpersistent result, ingest_document_bytes separately persists and indexes. No durable collection/index acceptance.
   - Next exact plan 25f0e7b5d18e979551b7942a5ec56a01eef0ab5f6a349a9dedc861d0ba1a8d8a; receipt SHA 4656486d89039d82c285a4781f1a256ea68224f330c83c955591ad181ab13629. Owner authority consumed. No new apply or rollout.
+
+spec006_remaining_projection_job: 31b8039d-2900-47b5-8a3e-71932c9e69c0
