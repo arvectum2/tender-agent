@@ -3,14 +3,14 @@ status: in_progress
 goal: Recover exactly five preserved original attachments of notice 0187200001726001774 under existing recovery protocol
 definition_of_done: [AC01 exact current revision original identity and bytes reviewed, AC02 all five extracted and indexed with durable provenance and idempotency, AC03 affected report verified and human decision unchanged, independent criterion acceptance]
 completed: [PR768 merged and postmerge CI PASS, five original hashes and current inventory PASS, all five projections verified, 235 permanent indexed resources verified, 76 batches and zero pending journals, fresh read-only analysis plan ready]
-current_stage: owner_approved_activation_job_started
+current_stage: activation_verified_wake_and_retry_preparation
 remaining: [exact owner activation decision, fresh guarded rollout and rollback readiness, bounded live wake validation, separate owner-approved retry receipt, report persistence verification, independent AC03 acceptance]
 last_verified_commit: 0ef564b5577b170037683c4aefc2710febae3e9a
 merged_source: 72a249d0030a192f3f1b04b41e5d83fba3c4e3ab
 active_plan_sha256: f484d3815ac7d2d23cbb0f8d36724f73de9df83fec891e7cb21a8056a68407d8
 receipt_sha256: 2f2db09ac0c927f91d4e88d0843743789c6b76fbb30544fac30069377111dc71
 test_results: [five original projections and 235 indexed chunks verified, 76 index journals complete, report recovery job exit1 RemoteDisconnected, journal requires_review before write, zero report and history rows, DTR FAILED no decision, fresh index reconciliation235 PASS, local model list200]
-resume_instruction: First activation job f060f4dc exited on busy SIBUR executor lease before any mutation; confirmed no attempt/result, unchanged live launchers and old active marker. ARC transient failure recovered. Same authorized script SHA8e57df03 started once again job 3ec07449-f7eb-4544-9e85-2091759866e5 at14:32:12Z after natural lease release. Reconcile actual job and private receipts before any action; no blind retry. No report recovery, DP/LLM restart or model move.
+resume_instruction: Activation exact fd47578c completed job3ec07449 exit0, receipts verified, backend PID10587 health200 docs/openapi401 workspace403 and12 unchanged IDs, daily preflight PASS, DP unchanged; failed journal untouched. Activation reference SHA 7d2726423c2f67faab64e706bd8fdab3e5ee928ddfea251063bb068a2eba56f1. Active native read-only analysis plan e4e6e5fb verified235 chunks. Next bounded synthetic natural wake validation under resource leases and stage reviewed retry proposal. No report generation until separate exact receipt approval.
 production_modified: true
 owner_authority: one exact project_document step only; no rollout or replay
 arc_job_id: 70e8d99b-4f14-4ea8-80a9-703b5e95b893
@@ -101,3 +101,7 @@ activation_owner_decision_recorded_at: 2026-12-02T14:27:40.170879+00:00
 activation_job_id: 3ec07449-f7eb-4544-9e85-2091759866e5
 activation_script_sha256: 8e57df0322af6187b1ef539c7cfdf3891be592a68ce91f8940977d6ce27eb4f9
 activation_first_job: f060f4dc-3a1d-42e8-9197-7d3153adbf28 exited1 busy lease before mutation; reconciled
+activation_reference_sha256: 7d2726423c2f67faab64e706bd8fdab3e5ee928ddfea251063bb068a2eba56f1
+activation_result_sha256: 938228de35ea80ab75c0c1f82afd1388cc457a2fa1599850f516cbc75faa760e
+active_release_verified: fd47578c7a97455dfd33c4b47b8f423a1e0637a0
+active_analysis_plan_sha256: e4e6e5fb9420ab5dcccd9717acc1d1780815931a163b08ed654057017a77c43c

@@ -10,11 +10,11 @@ completed:
 - DP V2 prior exact isolated patch preflight 5/5, fresh 1-Dec TA/DP maintenance health pass; receiver active both. DP exact cutover not performed pending specific operational consent and fresh under-lock gate.
 - SIBUR technical worker state finished at 05:00:29 UTC, eligible 15310, processed_new 0; this is technical-evidence inventory not indexing coverage. One worker observed, no duplicate launch.
 - GEH OCR 8129cf9f remains pending; governor reduced/3 memory_pressure at 05:12 UTC. No heavy stage or replay. 1-Dec DTR 44fz RUNNING/ANALYZE, no intervention.
-current_stage: spec006_owner_approved_activation_job_started
+current_stage: spec006_activation_verified_wake_and_retry_preparation
 remaining: [exact owner activation decision, fresh guarded rollout and rollback readiness, bounded live wake validation, separate owner-approved retry receipt, report persistence verification, independent AC03 acceptance]
 last_verified_commit: cff4c3cf306a6387035a23c73ffa693ab1201a72
 test_results: [PR766_11_of_11, PR765_10_of_10, 21_local_spec_tests_pass, three_resolvers_pass, 3_public_detail_probes_success_17_links, read_only_PG_rollback]
-resume_instruction: First activation job f060f4dc exited on busy SIBUR executor lease before any mutation; confirmed no attempt/result, unchanged live launchers and old active marker. ARC transient failure recovered. Same authorized script SHA8e57df03 started once again job 3ec07449-f7eb-4544-9e85-2091759866e5 at14:32:12Z after natural lease release. Reconcile actual job and private receipts before any action; no blind retry. No report recovery, DP/LLM restart or model move.
+resume_instruction: Activation exact fd47578c completed job3ec07449 exit0, receipts verified, backend PID10587 health200 docs/openapi401 workspace403 and12 unchanged IDs, daily preflight PASS, DP unchanged; failed journal untouched. Activation reference SHA 7d2726423c2f67faab64e706bd8fdab3e5ee928ddfea251063bb068a2eba56f1. Active native read-only analysis plan e4e6e5fb verified235 chunks. Next bounded synthetic natural wake validation under resource leases and stage reviewed retry proposal. No report generation until separate exact receipt approval.
 
 latest_batch_20261201:
   - PR767 exact 63984201 CI11/11, merged protected main cff4c3cf; accepted 003 and verified exact merged files.
@@ -276,3 +276,7 @@ activation_owner_decision_recorded_at: 2026-12-02T14:27:40.170879+00:00
 activation_job_id: 3ec07449-f7eb-4544-9e85-2091759866e5
 activation_script_sha256: 8e57df0322af6187b1ef539c7cfdf3891be592a68ce91f8940977d6ce27eb4f9
 activation_first_job: f060f4dc-3a1d-42e8-9197-7d3153adbf28 exited1 busy lease before mutation; reconciled
+activation_reference_sha256: 7d2726423c2f67faab64e706bd8fdab3e5ee928ddfea251063bb068a2eba56f1
+activation_result_sha256: 938228de35ea80ab75c0c1f82afd1388cc457a2fa1599850f516cbc75faa760e
+active_release_verified: fd47578c7a97455dfd33c4b47b8f423a1e0637a0
+active_analysis_plan_sha256: e4e6e5fb9420ab5dcccd9717acc1d1780815931a163b08ed654057017a77c43c
