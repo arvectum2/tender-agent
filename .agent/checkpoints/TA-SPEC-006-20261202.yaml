@@ -3,14 +3,14 @@ status: in_progress
 goal: Recover exactly five preserved original attachments of notice 0187200001726001774 under existing recovery protocol
 definition_of_done: [AC01 exact current revision original identity and bytes reviewed, AC02 all five extracted and indexed with durable provenance and idempotency, AC03 affected report verified and human decision unchanged, independent criterion acceptance]
 completed: [PR768 merged and postmerge CI PASS, five original hashes and current inventory PASS, all five projections verified, 235 permanent indexed resources verified, 76 batches and zero pending journals, fresh read-only analysis plan ready]
-current_stage: reviewed_retry_failed_dp_search_timeout_diagnosis
-remaining: [DP search timeout diagnosis, bounded corrective candidate and independent acceptance, second failure independent no-write reconciliation and supported successor protocol, separate owner decisions for any rollout and retry, AC03 acceptance]
+current_stage: dp_search_budget_v2_candidate_verified_independent_review_pending
+remaining: [independent second no-write and exact candidate review, scoped release admission and bounded live retrieval validation, separate owner-approved v2 retry receipt, report verification and AC03 acceptance]
 last_verified_commit: 0ef564b5577b170037683c4aefc2710febae3e9a
 merged_source: 72a249d0030a192f3f1b04b41e5d83fba3c4e3ab
 active_plan_sha256: f484d3815ac7d2d23cbb0f8d36724f73de9df83fec891e7cb21a8056a68407d8
 receipt_sha256: 2f2db09ac0c927f91d4e88d0843743789c6b76fbb30544fac30069377111dc71
 test_results: [five original projections and 235 indexed chunks verified, 76 index journals complete, report recovery job exit1 RemoteDisconnected, journal requires_review before write, zero report and history rows, DTR FAILED no decision, fresh index reconciliation235 PASS, local model list200]
-resume_instruction: Approved job71498c9a exited1 on DataPlatformUnavailableError timed out during read-only retrieval. Both exact journals preserved, consumed marker1; author reconciliation originals5/5 companion5/5 chunks235 index complete plan e4e6e5fb unchanged, no history/report/active analysis. Failure receipt SHA 92a78ab92ca61d5be0465631d046070f9b4a3da9df743ea3e99f44dfd35ce6cf. Diagnose DP search timeout from actual runtime logs and pinned source; independently reconcile second failed attempt before any new protocol. Do not remove journals/marker or replay consumed authority. AC03 OPEN.
+resume_instruction: New failure no-write author reconciliation SHA92a78ab9. Cold embedding wake30.304s vs TA timeout30 (correlation, no request trace). Exact candidate52ad2e9a626a4a7b6d881fa2c7a843b1d64edf5a extends local read-only recovery to120s and adds bounded v2 failed chain. Offline125 PASS, actual historical chain structural/hash check PASS. Review packet SHA 58e60312499c003b0186bc923001b252ba9fd04317ef643e41297575a6ef9d5d. GUI observed held REL/MAX-R-137; submit when legitimately free, no duplicate. Require independent second no-write and candidate GO, bounded real retrieval validation and separate owner activation/retry approval. No removal of old journal/marker or replay.
 production_modified: true
 owner_authority: one exact project_document step only; no rollout or replay
 arc_job_id: 70e8d99b-4f14-4ea8-80a9-703b5e95b893
@@ -111,7 +111,12 @@ retry_proposal_reference_sha256: c7ef7787ecf636981a93f6218284fa9cf641bd6d5264877
 reviewed_retry_owner_decision: approved_single_exact_attempt
 reviewed_retry_owner_approved_at: 2026-12-02T15:04:12.604823+00:00
 reviewed_retry_job_id: 71498c9a-86ba-451f-aaa5-dbc9b9815b60
-reviewed_retry_failed_dp_search_timeout_diagnosis_utc: 2026-12-02T15:04:29.211Z
+dp_search_budget_v2_candidate_verified_independent_review_pending_utc: 2026-12-02T15:04:29.211Z
 reviewed_retry_failure_receipt_sha256: 92a78ab92ca61d5be0465631d046070f9b4a3da9df743ea3e99f44dfd35ce6cf
 reviewed_retry_consumed: true
 reviewed_retry_exit_code: 1
+dp_search_diagnosis_sha256: 4595596c22aa575eb2f0f2060c08a096b27ec59c5d6e59aa6a8c6b544ee5a6b7
+dp_search_v2_candidate: 52ad2e9a626a4a7b6d881fa2c7a843b1d64edf5a
+dp_search_v2_candidate_tests: 125 PASS
+dp_search_v2_review_packet_sha256: 58e60312499c003b0186bc923001b252ba9fd04317ef643e41297575a6ef9d5d
+dp_search_v2_review_submitted: false
