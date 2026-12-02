@@ -10,11 +10,11 @@ completed:
 - DP V2 prior exact isolated patch preflight 5/5, fresh 1-Dec TA/DP maintenance health pass; receiver active both. DP exact cutover not performed pending specific operational consent and fresh under-lock gate.
 - SIBUR technical worker state finished at 05:00:29 UTC, eligible 15310, processed_new 0; this is technical-evidence inventory not indexing coverage. One worker observed, no duplicate launch.
 - GEH OCR 8129cf9f remains pending; governor reduced/3 memory_pressure at 05:12 UTC. No heavy stage or replay. 1-Dec DTR 44fz RUNNING/ANALYZE, no intervention.
-current_stage: spec006_bounded_wake_retry_source_candidate_in_progress
+current_stage: spec006_bounded_wake_retry_candidate_published_review_pending
 remaining: [ PR765 security/release review and separate rollout consent, verify current original revision and actual binary/index readiness for 223, DP V2 exact cutover consent and natural refresh, full SIBUR queue profile under admission and remaining cohort reconciliation, GEH normal admission]
 last_verified_commit: cff4c3cf306a6387035a23c73ffa693ab1201a72
 test_results: [PR766_11_of_11, PR765_10_of_10, 21_local_spec_tests_pass, three_resolvers_pass, 3_public_detail_probes_success_17_links, read_only_PG_rollback]
-resume_instruction: SPEC006 owner requires Gemma stay on ArvectumSSD. Implement source-only bounded local generation reconnect retries; no copy, no live restart or blind journal bypass. Continue independent reconciliation and report gate.
+resume_instruction: PR769 exact85ac155a bounded Gemma inference reconnect candidate published, owner rejected internal copy. Check exact CI, independent source review and selective runtime admission; do not deploy broad main. Preserve journal and independently reconcile. SPEC006 report OPEN.
 
 latest_batch_20261201:
   - PR767 exact 63984201 CI11/11, merged protected main cff4c3cf; accepted 003 and verified exact merged files.
@@ -252,3 +252,6 @@ spec006_analysis_failure_20261202:
 spec006_llm_wake_failure_diagnosed_20261202:
   - PID68750 SIGABRT09:28:33Z, GGUF reopen Operation not permitted, failed reload model after sleeping. Launchd restart35650. Exact OS policy unconfirmed. Diagnostic SHA 7267caf521da06cf4fac4e006e508ad1fcb6372b5f247601e54daeed321eb2fd.
   - One-line internal model path candidate bash syntax PASS, sleep120 unchanged,149GiB free. No copy, service change, journal retirement or retry.
+
+spec006_wake_reconnect_candidate_20261202:
+  - Owner rejected internal SSD copy; no model relocation, no sleep disable, no live mutation. PR769 exact 85ac155a6eb89daf4486d8adf1a435292bee9a85 source-only; 35 tests PASS, retry delays10/20/40, attempt-start extra budget90, exact loopback/model only. Packet SHA 6884e18347eea19f6e5141018b949c14d03dcf4550f8ce7b79360bdae670f199. Native wake EPERM remains; launchd recovery client retries only. CI/review pending.
