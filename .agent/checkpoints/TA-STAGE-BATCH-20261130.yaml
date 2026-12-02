@@ -10,11 +10,11 @@ completed:
 - DP V2 prior exact isolated patch preflight 5/5, fresh 1-Dec TA/DP maintenance health pass; receiver active both. DP exact cutover not performed pending specific operational consent and fresh under-lock gate.
 - SIBUR technical worker state finished at 05:00:29 UTC, eligible 15310, processed_new 0; this is technical-evidence inventory not indexing coverage. One worker observed, no duplicate launch.
 - GEH OCR 8129cf9f remains pending; governor reduced/3 memory_pressure at 05:12 UTC. No heavy stage or replay. 1-Dec DTR 44fz RUNNING/ANALYZE, no intervention.
-current_stage: pr768_exact_ci_green_independent_rereview_submitted
+current_stage: pr768_f13_f15_author_candidate_ci_pending
 remaining: [ PR765 security/release review and separate rollout consent, verify current original revision and actual binary/index readiness for 223, DP V2 exact cutover consent and natural refresh, full SIBUR queue profile under admission and remaining cohort reconciliation, GEH normal admission]
 last_verified_commit: cff4c3cf306a6387035a23c73ffa693ab1201a72
 test_results: [PR766_11_of_11, PR765_10_of_10, 21_local_spec_tests_pass, three_resolvers_pass, 3_public_detail_probes_success_17_links, read_only_PG_rollback]
-resume_instruction: Continue PR768 exact ae71d41c; retrieve separate reviewer report on Mac mini (prefer Mac mini, check GUI reservation); CI10/10 PASS; no duplicate submission. Child TA-EIS-NARROW-20261202. Source review separate from SPEC006 and production. Original PR765 unchanged.
+resume_instruction: Continue exact PR768 2c4647fe7c80cd4a7acf555084a90d82c563d451 and child TA-EIS-NARROW-20261202; check new CI and independent F13-F15 packet, no duplicate review. SPEC006 and production HOLD; PR765/GEH unchanged.
 
 latest_batch_20261201:
   - PR767 exact 63984201 CI11/11, merged protected main cff4c3cf; accepted 003 and verified exact merged files.
@@ -202,3 +202,8 @@ pr768_exact_green_ci_and_mac_mini_rereview_20261202:
   - Exact ae71d41cb613f32fb0d71d2e5454bb55aa5ec67c CI10/10 SUCCESS run46822397377 and mirror46822391321, quality job143259089210 SUCCESS. Docs packet commit362d72d5 SHA43bf8617a20bffacf12d40bf32c9ea061aadccff3add0002df6ac2dd1d7f8de3 unchanged. Both source and docs clean at initial inspection.
   - User prefers Mac mini. ARC desktop ChatGPT existing separate reviewer chat Независимое ревью PR765; initially unreserved GUI, REL acquired mac-mini-gui during navigation, ceased action until released, then opened correct reviewer and submitted exact PR768 read-only review. Verified visible user message and generating indicator 09:57 displayed device time. No MacBook actions this turn, no tests/live requests/delegation by reviewer authorized. No verdict yet.
   - Read-only repeatable-read DB inventory for scheduled 2 Dec failed cases: 223fz 1 case, existing tender, zero docs; 44fz 12 cases existing tenders, 6 no docs, other6 29 document records,22 downloaded,15 extracted. Counts are current stored state, not causal attribution or exact run-time evidence. No source/DB/service change.
+
+pr768_f13_f15_author_candidate_20261202:
+  - Exact ae71d41c report preserved SHA 97ed107a6bb1f26a1a65300345b81194f87d8d1eb70747c6dc68e805eb4401f4 31751 bytes. F09/F10/F01 closed,F11 source-only accepted,F06 structural closed,F05/F12 partial. F13/F14 HIGH,F15 MEDIUM. Narrow scope accepted, merge HOLD.
+  - Exact 2c4647fe7c80cd4a7acf555084a90d82c563d451 published, seven-file delta SHA 271ef5d7825da0eac868114db45d0548b46d74dfcd22f1325565d0cf646b1b9b. Shared provenance gate, per-hop redirect guard, nested official anchors fail closed. Eight baseline failures reproduced,8 PASS,263 expanded PASS,57 warnings, targeted Ruff/diff PASS. New CI pending; packet SHA 2a0b2aeb0ed07a59b84dc8333ec666e4ec485e53df58df13e9480e63e20d56a1. No source calls/deployment.
+  - Dec2 failed cases current stored public detail 44fz12 success,223fz1 unsupported_layout. No causal attribution.
