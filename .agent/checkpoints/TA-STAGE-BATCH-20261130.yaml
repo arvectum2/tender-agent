@@ -10,11 +10,11 @@ completed:
 - DP V2 prior exact isolated patch preflight 5/5, fresh 1-Dec TA/DP maintenance health pass; receiver active both. DP exact cutover not performed pending specific operational consent and fresh under-lock gate.
 - SIBUR technical worker state finished at 05:00:29 UTC, eligible 15310, processed_new 0; this is technical-evidence inventory not indexing coverage. One worker observed, no duplicate launch.
 - GEH OCR 8129cf9f remains pending; governor reduced/3 memory_pressure at 05:12 UTC. No heavy stage or replay. 1-Dec DTR 44fz RUNNING/ANALYZE, no intervention.
-current_stage: spec006_dp_search_budget_v2_review_received_v2_01_repair
+current_stage: spec006_dp_search_v2_01_repaired_narrow_review_pending
 remaining: [independent second no-write and exact candidate review, scoped release admission and bounded live retrieval validation, separate owner-approved v2 retry receipt, report verification and AC03 acceptance]
 last_verified_commit: cff4c3cf306a6387035a23c73ffa693ab1201a72
 test_results: [PR766_11_of_11, PR765_10_of_10, 21_local_spec_tests_pass, three_resolvers_pass, 3_public_detail_probes_success_17_links, read_only_PG_rollback]
-resume_instruction: Independent report SHA 9e7bb3bced5af79456a7610e1fe0ac17acd58be835009dcc87aadbf68547db3d confirms both failures NO_WRITE_CONFIRMED, AC01/02 PASS, scoped timeout GO, v2 HOLD solely V2-01. Repair repeated prior and current receipt/proof verification with pinned reviews directory during recording; test post-admission evidence loss before write. Narrow rereview only. No new live probe, rollout or report attempt authorized.
+resume_instruction: V2-01 repaired exact8e741462, previous52ad2e9a, 138 focused PASS; prior timeout GO, both NO_WRITE_CONFIRMED, AC01/02 PASS. Narrow packet SHA 24513c889f2b8f656bb088f6a87d3b188ae913846a219a4498060950968baa59. Submit to same reviewer when GUI free, then resolve verdict; no live probe, rollout or retry authorized. Keep both journals and consumed marker.
 
 latest_batch_20261201:
   - PR767 exact 63984201 CI11/11, merged protected main cff4c3cf; accepted 003 and verified exact merged files.
@@ -286,7 +286,7 @@ retry_proposal_reference_sha256: c7ef7787ecf636981a93f6218284fa9cf641bd6d5264877
 reviewed_retry_owner_decision: approved_single_exact_attempt
 reviewed_retry_owner_approved_at: 2026-12-02T15:04:12.605644+00:00
 reviewed_retry_job_id: 71498c9a-86ba-451f-aaa5-dbc9b9815b60
-dp_search_budget_v2_review_received_v2_01_repair_utc: 2026-12-02T15:04:29.211Z
+dp_search_v2_01_repaired_narrow_review_pending_utc: 2026-12-02T15:04:29.211Z
 reviewed_retry_failure_receipt_sha256: 92a78ab92ca61d5be0465631d046070f9b4a3da9df743ea3e99f44dfd35ce6cf
 reviewed_retry_consumed: true
 reviewed_retry_exit_code: 1
@@ -305,3 +305,7 @@ dp_search_v2_independent_report_sha256: 9e7bb3bced5af79456a7610e1fe0ac17acd58be8
 dp_search_timeout_independent_verdict: GO
 dp_search_v2_independent_verdict: HOLD_V2_01
 second_failure_independent_no_write: NO_WRITE_CONFIRMED
+v2_01_candidate: 8e741462943c4e46c7f6fa41e949a89c9dccf737
+v2_01_tests: 138 PASS
+v2_01_review_packet_sha256: 24513c889f2b8f656bb088f6a87d3b188ae913846a219a4498060950968baa59
+v2_01_review_submitted: false
