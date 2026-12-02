@@ -31,7 +31,11 @@ from src.tender_research.errors import (
     classify_eis_error,
 )
 from src.tender_research.ingest_checkpoint import IngestCheckpointStore
-from src.tender_research.providers.public_223fz_search import Public223FzSearchProvider
+from src.tender_research.providers.public_223fz_search import (
+    Public223FzSearchProvider,
+    official_223_file_identity,
+    source_bound_223_documents_url,
+)
 from src.tender_research.providers.public_44fz_search import (
     Public44FzSearchProvider,
     PublicTenderDetail,
@@ -752,8 +756,22 @@ class TenderResearchPipeline:
 
     def _public_documents_to_rows(self, detail: PublicTenderDetail) -> list[dict[str, Any]]:
         rows: list[dict[str, Any]] = []
+        page = detail.card_url or ""
+        if detail.law_type == "223fz" and source_bound_223_documents_url(page, detail.registry_number) != page:
+            # Historical/noncanonical pages are metadata observations only.
+            return rows
         for link in detail.document_links:
             source_document_id = (link.raw or {}).get("uid")
+            bound_meta = {}
+            page = detail.card_url or ""
+            if detail.law_type == "223fz" and source_bound_223_documents_url(page, detail.registry_number) == page:
+                identity = official_223_file_identity(link.url)
+                if identity is None or link.raw.get("revision_review_required") is not True or not detail.common_info_html:
+                    raise ValueError("Unbound public 223 document provenance")
+                source_document_id = ":".join(identity)
+                bound_meta = {"revision": "public_guid_unverified", "revision_source_url": page,
+                              "active_revision_verified": False,
+                              "source_page_sha256": hashlib.sha256(detail.common_info_html.encode()).hexdigest()}
             rows.append({
                 "source_document_id": source_document_id or link.url,
                 "file_name": link.file_name or link.title or _derive_doc_name_from_url(link.url),
@@ -767,6 +785,7 @@ class TenderResearchPipeline:
                     "title": link.title,
                     "card_url": detail.card_url,
                     "raw": link.raw,
+                    **bound_meta,
                 },
             })
         return rows
@@ -796,7 +815,8 @@ class TenderResearchPipeline:
             / _safe_dirname(tender.external_id)
             / "raw"
         )
-        raw_dir.mkdir(parents=True, exist_ok=True)
+        if detail.law_type != "223fz":
+            raw_dir.mkdir(parents=True, exist_ok=True)
         artifacts = [
             ("public_detail_common_info", detail.common_info_html, "public_detail_common_info.html"),
             ("public_detail_documents", detail.documents_html, "public_detail_documents.html"),
@@ -804,12 +824,23 @@ class TenderResearchPipeline:
         for artifact_type, html_content, file_name in artifacts:
             if not html_content:
                 continue
+            if detail.law_type == "223fz":
+                from src.tender_research.retained_public_page import store_public_223_page
+
+                root = Path(self._config.data_dir).resolve()
+                directory = root / "tenders" / "eis" / _safe_dirname(tender.external_id) / "raw"
+                store_public_223_page(self._repo, root, directory, tender_id=tender.id,
+                    artifact_type=artifact_type, data=html_content.encode("utf-8"), raw_meta={
+                        "registry_number": detail.registry_number, "card_url": detail.card_url,
+                        "source_url": detail.source_url,
+                    })
+                continue
             local_path = raw_dir / file_name
             local_path.write_text(html_content, encoding="utf-8")
             self._repo.upsert_artifact({
                 "tender_id": tender.id,
                 "artifact_type": artifact_type,
-                "source": "external_public_44fz",
+                "source": "external_public_223fz" if detail.law_type == "223fz" else "external_public_44fz",
                 "local_path": str(local_path),
                 "sha256": hashlib.sha256(html_content.encode("utf-8")).hexdigest(),
                 "size_bytes": local_path.stat().st_size,
@@ -829,6 +860,24 @@ class TenderResearchPipeline:
             return {"downloaded": 0, "failed": 0, "error": "Tender not found"}
         self._session.refresh(tender)
         result = download_tender_documents(self._repo, tender, self._config)
+        self._session.commit()
+        return result
+
+    def register_public_223_archive_review(
+        self, tender_id: str, *, parent_document_id: str,
+        expected_page_sha256: str, expected_archive_sha256: str,
+    ) -> dict:
+        """Explicit review-only operation; never called by normal ingestion."""
+        from src.tender_research.archive_review_store import (
+            register_public_archive_review,
+        )
+
+        artifact = register_public_archive_review(
+            self._repo, self._config.data_dir, tender_id=tender_id,
+            parent_document_id=parent_document_id, expected_page_sha256=expected_page_sha256,
+            expected_archive_sha256=expected_archive_sha256,
+        )
+        result = {"artifact_id": artifact.id, "sha256": artifact.sha256, **artifact.raw_meta}
         self._session.commit()
         return result
 
@@ -1202,7 +1251,7 @@ def _json_safe_discovered(discovered: DiscoveredRegistryNumber) -> dict[str, Any
 
 
 def _json_safe_detail(detail: PublicTenderDetail) -> dict[str, Any]:
-    return {
+    result = {
         "registry_number": detail.registry_number,
         "title": detail.title,
         "customer_name": detail.customer_name,
@@ -1229,6 +1278,15 @@ def _json_safe_detail(detail: PublicTenderDetail) -> dict[str, Any]:
         "network_status": detail.network_status,
         "error_message": detail.error_message,
     }
+
+    if detail.law_type == "223fz":
+        # This public acquisition path has no active-revision authority,
+        # even when a SOAP payload or historical document inventory exists.
+        result["active_revision_verified"] = False
+        result["revision_review_required"] = True
+        revision = detail.raw.get("revision_status")
+        result["revision_status"] = "ambiguous" if revision == "ambiguous" else "unknown"
+    return result
 
 
 def _derive_doc_name_from_url(url: str) -> str:

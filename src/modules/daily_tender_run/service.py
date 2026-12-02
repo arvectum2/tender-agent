@@ -19,6 +19,7 @@ from src.modules.daily_tender_run.eis_detail_deadline import (
     verify_official_eis_deadline,
 )
 from src.modules.daily_tender_run.error_codes import (
+    PreparationNotReady,
     public_discovery_error_summary,
     public_failure_code,
     public_post_decision_state,
@@ -27,7 +28,10 @@ from src.modules.daily_tender_run.error_codes import (
     safe_processing_error as _safe_processing_error,
 )
 from src.modules.daily_tender_run.fresh_priority import fresh_preparation_priority
-from src.modules.daily_tender_run.manager_synthesis import synthesize_manager_brief
+from src.modules.daily_tender_run.manager_synthesis import (
+    ManagerSynthesis,
+    synthesize_manager_brief,
+)
 from src.modules.daily_tender_run.models import DailyTenderRun, DailyTenderRunItem
 from src.modules.daily_tender_run.post_go import advance_post_decision_items
 from src.modules.daily_tender_run.profiles import load_daily_tender_profile
@@ -674,6 +678,20 @@ def _process_item(
     pipeline = TenderResearchPipeline(session)
     if item.law == "223fz":
         pipeline.ingest_public_by_registry_number(item.registry_number, law_type="223fz")
+        # No current-authority revision verifier is implemented for this public
+        # 223-FZ path. Do not prepare/index historical docs or save a decision-
+        # bearing analysis as if they represented the current notice. This
+        # is a deliberate review-only boundary, not a new authority grant.
+        item.analysis_status = "not_started_revision_review"
+        item.analysis_run_id = None
+        item.analysis_report_path = None
+        _record_manager_synthesis(session, run, item, ManagerSynthesis(
+            recommendation="NEEDS_REVIEW",
+            rationale="Действующая редакция извещения 223-ФЗ и её комплект документов не подтверждены.",
+            unknowns=["223fz_public_notice_revision_unverified"],
+            next_actions=["Сверить действующую редакцию извещения и комплект документов в ЕИС."],
+        ))
+        return
     else:
         pipeline.ingest_public_by_registry_number(item.registry_number)
 
@@ -689,8 +707,7 @@ def _process_item(
             data_platform_timeout_seconds=180,
         )
     if not prepared.ready_for_analysis:
-        details = "; ".join(prepared.errors or prepared.warnings or ["data_platform_not_ready"])
-        raise RuntimeError(f"Data Platform preparation is not ready: {details}")
+        raise PreparationNotReady(prepared)
 
     item.stage = "ANALYZE"
     item.updated_at = utcnow()
@@ -732,6 +749,10 @@ def _process_item(
         selection_policy=profile.decision_policy.model_dump(mode="json"),
         use_llm=profile.synthesis_use_llm,
     )
+    _record_manager_synthesis(session, run, item, synthesis)
+
+
+def _record_manager_synthesis(session, run, item, synthesis):
     item.agent_recommendation = synthesis.recommendation
     item.agent_confidence = synthesis.confidence
     item.agent_rationale = synthesis.rationale

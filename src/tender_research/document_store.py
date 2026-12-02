@@ -2,20 +2,81 @@ from __future__ import annotations
 
 import hashlib
 import os
+import re
 import tempfile
 import urllib.request
 from pathlib import Path
 from urllib.request import HTTPSHandler, ProxyHandler, build_opener
 
-from src.shared.network.http_client import create_urllib_context
+from src.shared.network.http_client import create_urllib_context, create_urllib_opener
 from src.tender_research.config import TenderResearchConfig
 from src.tender_research.models import ProcurementTender
+from src.tender_research.providers.public_223fz_search import (
+    is_official_223_file_url,
+    source_bound_223_documents_url,
+)
 from src.tender_research.providers.ri223_rar_members import (
     Ri223RarError,
     extract_ri223_rar_members,
     is_ri223_rar_document,
 )
 from src.tender_research.repository import TenderRepository
+
+
+def _is_public_223_document(doc) -> bool:
+    meta = getattr(doc, "raw_meta", None)
+    return isinstance(meta, dict) and meta.get("source") == "external_public_223fz_detail"
+
+
+def _is_public_223_review_document(doc) -> bool:
+    if not _is_public_223_document(doc):
+        return False
+    meta = doc.raw_meta
+    page = meta.get("revision_source_url")
+    digest = meta.get("source_page_sha256")
+    return (meta.get("revision") == "public_guid_unverified"
+            and meta.get("active_revision_verified") is False
+            and isinstance(page, str) and source_bound_223_documents_url(page, None) == page
+            and meta.get("card_url") == page
+            and isinstance(digest, str) and bool(re.fullmatch(r"[a-f0-9]{64}", digest))
+            and isinstance(meta.get("raw"), dict)
+            and meta["raw"].get("revision_review_required") is True)
+
+
+def _read_public_223_original(doc, max_bytes: int, *, archive_review_only: bool = False) -> bytes:
+    """Restricted public fallback: no redirects, no unverified HTML as original."""
+    if not is_official_223_file_url(doc.file_url):
+        raise ValueError("223-FZ public original URL rejected")
+    # Conservative binary-only fallback. Text/unknown formats and archive
+    # members without source-bound extraction stay in manual review.
+    signatures = {
+        ".pdf": (b"%PDF-",), ".doc": (bytes.fromhex("d0cf11e0a1b11ae1"),),
+        ".xls": (bytes.fromhex("d0cf11e0a1b11ae1"),),
+        ".docx": (b"PK\x03\x04",), ".xlsx": (b"PK\x03\x04",),
+        ".zip": (b"PK\x03\x04",),
+    }
+    if archive_review_only:
+        signatures = {".7z": (b"7z\xbc\xaf\x27\x1c",)}
+    expected = signatures.get(Path(doc.file_name).suffix.lower())
+    if not expected:
+        raise ValueError("223-FZ public original format requires review")
+    req = urllib.request.Request(doc.file_url, headers={
+        "Accept": "*/*", "Accept-Encoding": "identity",
+        "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Safari/605.1.15",
+    })
+    opener = create_urllib_opener(doc.file_url, follow_redirects=False, source_direct_connection=True)
+    with opener.open(req, timeout=30) as response:
+        if response.status != 200:
+            raise ValueError("223-FZ public original response rejected")
+        content_type = response.headers.get("Content-Type", "").split(";", 1)[0].strip().lower()
+        if content_type in {"text/html", "application/xhtml+xml"}:
+            raise ValueError("223-FZ public original HTML response rejected")
+        content = response.read(max_bytes + 1)
+    if not content or len(content) > max_bytes:
+        raise ValueError("223-FZ public original size rejected")
+    if not content.startswith(expected):
+        raise ValueError("223-FZ public original format requires review")
+    return content
 
 
 def download_tender_documents(
@@ -33,6 +94,10 @@ def download_tender_documents(
     failed = 0
     expanded = 0
     for doc in list(documents):
+        if _is_public_223_document(doc) and not _is_public_223_review_document(doc):
+            _block_unverified_original(repo, doc, "public 223 provenance requires review")
+            failed += 1
+            continue
         if doc.download_status == "downloaded":
             # Never trust a historical database status without verifying its
             # captured original. A missing/replaced file must not reach RAG.
@@ -65,15 +130,17 @@ def download_tender_documents(
             expanded += _expand_source_bound_ri223_rar(repo, doc, doc_dir)
             continue
         try:
-            req = urllib.request.Request(
-                doc.file_url,
-                headers={"User-Agent": "ArvectumTenderResearch/0.1"},
-            )
-            opener = _build_url_opener(doc.file_url, config)
-            with opener.open(req, timeout=30) as resp:
-                # Reads at most the configured limit plus one byte, rather
-                # than allocating an unlimited server response in memory.
-                content = resp.read(max_bytes + 1)
+            if _is_public_223_review_document(doc):
+                content = _read_public_223_original(doc, max_bytes)
+            else:
+                req = urllib.request.Request(
+                    doc.file_url,
+                    headers={"User-Agent": "ArvectumTenderResearch/0.1"},
+                )
+                opener = _build_url_opener(doc.file_url, config)
+                with opener.open(req, timeout=30) as resp:
+                    # Reads at most the configured limit plus one byte.
+                    content = resp.read(max_bytes + 1)
             if len(content) > max_bytes:
                 doc.download_status = "skipped"
                 doc.error_message = f"File too large: >{max_bytes} bytes"

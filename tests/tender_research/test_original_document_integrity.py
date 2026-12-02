@@ -309,3 +309,68 @@ def test_direct_analysis_source_gate_accepts_verified_original_bytes(tmp_path):
     assert source_originals_not_ready(tender, max_bytes=1024) is None
     file.unlink()
     assert "integrity" in source_originals_not_ready(tender, max_bytes=1024).lower()
+
+
+_PUBLIC_223_URL = "https://zakupki.gov.ru/223/filestore/public/1.0/download/fz223/file.html?uid=" + "a" * 32
+
+
+@pytest.mark.parametrize("scenario", ["valid", "html", "wrong_magic", "redirect", "foreign", "empty", "oversized", "unsupported_archive"])
+def test_public_223_original_uses_restricted_binary_transport(tmp_path, monkeypatch, scenario):
+    url = _PUBLIC_223_URL if scenario != "foreign" else _PUBLIC_223_URL.replace("zakupki.gov.ru", "evil.example")
+    session, repo, tender, doc, cfg, _ = _case(tmp_path, file_url=url)
+    page = "https://zakupki.gov.ru/epz/order/notice/notice223/documents.html?purchaseNoticeNumber=12345678901&noticeGuid=aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"
+    doc.raw_meta = {"source": "external_public_223fz_detail", "raw": {"revision_review_required": True},
+                    "revision": "public_guid_unverified", "revision_source_url": page, "card_url": page,
+                    "active_revision_verified": False, "source_page_sha256": "b" * 64}
+    if scenario == "unsupported_archive":
+        doc.file_name = "synthetic.7z"
+    session.flush()
+    body = {"html": b"<html>error</html>", "wrong_magic": b"not PDF", "empty": b"", "oversized": b"%PDF-" + b"x" * (1024 * 1024)}.get(scenario, b"%PDF-1.5\nfixture")
+    calls = []
+
+    def opener(url, **kwargs):
+        calls.append(url)
+        assert kwargs == {"follow_redirects": False, "source_direct_connection": True}
+        stream = io.BytesIO(body)
+        stream.status = 302 if scenario == "redirect" else 200
+        stream.headers = {"Content-Type": "text/html" if scenario == "html" else "application/octet-stream"}
+        return SimpleNamespace(open=lambda *_args, **_kw: stream)
+
+    monkeypatch.setattr(document_store, "create_urllib_opener", opener)
+    monkeypatch.setattr(document_store, "_build_url_opener", lambda *_: pytest.fail("unsafe legacy path"))
+    summary = document_store.download_tender_documents(repo, tender, cfg)
+    if scenario == "valid":
+        assert summary == {"downloaded": 1, "failed": 0}
+        assert Path(doc.local_path).read_bytes() == body
+        assert doc.sha256 == hashlib.sha256(body).hexdigest()
+    else:
+        assert summary == {"downloaded": 0, "failed": 1}
+        assert not _cache_path(tmp_path).exists()
+    assert len(calls) == (0 if scenario in {"foreign", "unsupported_archive"} else 1)
+    session.close()
+
+
+def test_7z_explicit_review_transport_does_not_enable_native_ingestion(monkeypatch):
+    doc = SimpleNamespace(file_url=_PUBLIC_223_URL, file_name="sample.7z")
+    raw = b"7z\xbc\xaf\x27\x1cfixture"
+    def opener(*args, **kwargs):
+        stream = io.BytesIO(raw)
+        stream.status = 200
+        stream.headers = {"Content-Type": "application/octet-stream"}
+        return SimpleNamespace(open=lambda *a, **k: stream)
+    monkeypatch.setattr(document_store, "create_urllib_opener", opener)
+    with pytest.raises(ValueError, match="format requires review"):
+        document_store._read_public_223_original(doc, 1024)
+    assert document_store._read_public_223_original(doc, 1024, archive_review_only=True) == raw
+
+
+@pytest.mark.parametrize("raw", [{}, {"revision_review_required": True}])
+def test_legacy_public_223_document_without_bound_provenance_cannot_download(tmp_path, monkeypatch, raw):
+    session, repo, tender, doc, cfg, _ = _case(tmp_path, file_url=_PUBLIC_223_URL)
+    doc.raw_meta = {"source": "external_public_223fz_detail", "raw": raw}
+    session.flush()
+    monkeypatch.setattr(document_store, "create_urllib_opener", lambda *a, **kw: pytest.fail("must not fetch"))
+    monkeypatch.setattr(document_store, "_build_url_opener", lambda *a, **kw: pytest.fail("must not fetch legacy"))
+    assert document_store.download_tender_documents(repo, tender, cfg) == {"downloaded": 0, "failed": 1}
+    assert "provenance requires review" in doc.error_message
+    session.close()

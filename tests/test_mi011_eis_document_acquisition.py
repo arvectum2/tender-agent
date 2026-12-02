@@ -47,7 +47,7 @@ def _public_detail(**kwargs):
     return PublicTenderDetail(
         registry_number="32313008364", law_type="223fz",
         network_status=PublicSearchStatus.SUCCESS,
-        common_info_html="<html>Официальная страница</html>",
+        common_info_html='<div class="data-block__title">Номер закупки</div><div class="data-block__value">32313008364</div>',
         raw={"review_reasons": []},
         document_links=[
             PublicDocumentLink(title="ТЗ", file_name="Техническое задание.pdf", url=OFFICIAL),
@@ -84,6 +84,8 @@ def test_original_source_guid_to_public_file_through_shared_downloader(tmp_path:
     assert result["records"][0]["document_sha256"] == hashlib.sha256(
         b"%PDF-1.7\nvalid synthetic content"
     ).hexdigest()
+    assert result["revision_requires_review"] is True
+    assert result["records"][0]["revision_requires_review"] is True
     assert result["winner_verified"] is False
     assert result["signed_contract_price_verified"] is False
     assert result["records"][0]["data_platform_indexed"] is False

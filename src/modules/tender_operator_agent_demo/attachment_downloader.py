@@ -91,6 +91,7 @@ def download_procurement_attachments(
         # only when the canonical source projection identifies its 223-FZ origin.
         # Never unpack, index or claim to have read files inside the archive.
         source_provenance = getattr(attachment, "provenance", None)
+        strict_223 = isinstance(source_provenance, dict) and source_provenance.get("source_regime") == "223fz"
         opaque_ri223_rar = (
             extension == ".rar"
             and isinstance(source_provenance, dict)
@@ -128,6 +129,18 @@ def download_procurement_attachments(
             )
             continue
         url_error = _validate_url(attachment.url, allowed_domains)
+        # A 223-specific URL with absent/contradictory provenance must not
+        # silently take the legacy transport. This does not infer authority.
+        path = urlparse(attachment.url).path.lower()
+        if (path.startswith("/223/") or "/notice223/" in path) and not strict_223:
+            url_error = "Public 223-FZ source provenance required."
+        if strict_223:
+            from src.tender_research.providers.public_223fz_search import (
+                is_official_223_file_url,
+            )
+
+            if not is_official_223_file_url(attachment.url):
+                url_error = "Public 223-FZ source endpoint rejected."
         if url_error:
             result.skipped.append(
                 AttachmentDownloadManifestItem(
@@ -150,6 +163,7 @@ def download_procurement_attachments(
                     attachment.url,
                     max_file_size_bytes,
                     allowed_domains=allowed_domains,
+                    strict_public_223=strict_223,
                 )
             else:
                 payload, content_type = transport(
@@ -262,7 +276,7 @@ def download_procurement_attachments(
                 provenance=getattr(attachment, "provenance", None),
                 content_type=content_type,
                 sha256=hashlib.sha256(payload).hexdigest(),
-                requires_manual_review=opaque_ri223_rar,
+                requires_manual_review=opaque_ri223_rar or strict_223,
                 content_inspection_status="UNINSPECTED_OPAQUE" if opaque_ri223_rar else None,
             )
         )
@@ -291,7 +305,16 @@ def _default_transport(
     *,
     allowed_domains: set[str] | None = None,
     max_redirects: int = MAX_REDIRECTS,
+    strict_public_223: bool = False,
 ) -> tuple[bytes, str | None]:
+    if strict_public_223:
+        from src.tender_research.providers.public_223fz_search import (
+            is_official_223_file_url,
+        )
+
+        if not is_official_223_file_url(url):
+            raise AttachmentTransportError("url_rejected")
+        max_redirects = 0
     allowed_domains = allowed_domains or DEFAULT_ALLOWED_DOMAINS
     current_url = url
     visited: set[str] = set()
@@ -324,6 +347,8 @@ def _default_transport(
             response = opener.open(request, timeout=30)
         except HTTPError as exc:
             if exc.code in REDIRECT_STATUS_CODES:
+                if strict_public_223:
+                    raise AttachmentTransportError("public_223_redirect_rejected") from exc
                 current_url = _next_redirect_url(
                     current_url,
                     exc.headers.get("Location") if exc.headers else None,
@@ -351,6 +376,8 @@ def _default_transport(
         with response:
             status = getattr(response, "status", None)
             if status in REDIRECT_STATUS_CODES:
+                if strict_public_223:
+                    raise AttachmentTransportError("public_223_redirect_rejected")
                 current_url = _next_redirect_url(
                     current_url,
                     response.headers.get("Location"),
@@ -359,6 +386,8 @@ def _default_transport(
                     allowed_domains=allowed_domains,
                 )
                 continue
+            if strict_public_223 and (status != 200 or response.geturl() != url):
+                raise AttachmentTransportError("public_223_response_identity_rejected")
             content_length = response.headers.get("Content-Length")
             if content_length:
                 try:

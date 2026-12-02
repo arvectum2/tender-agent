@@ -5,9 +5,10 @@ from types import SimpleNamespace
 from unittest.mock import Mock
 
 from src.modules.market_intelligence.pq_public_223_acquire import (
-    _source_documents_url, acquire, batch,
+    _source_documents_url,
+    acquire,
+    batch,
 )
-
 
 NUMBER = "32615969197"
 GUID = "a10525c4-dab9-42ff-b596-d1bc02709519"
@@ -23,7 +24,7 @@ def _provider(html_number: str = NUMBER):
     return SimpleNamespace(
         search=Mock(return_value=SimpleNamespace(status="success", items=[card])),
         fetch_detail=Mock(return_value=SimpleNamespace(
-            network_status="success", common_info_html=html_number,
+            network_status="success", common_info_html='<div class="data-block__title">Номер закупки</div><div class="data-block__value">'+html_number+'</div>',
             document_links=[link],
         )),
     )
