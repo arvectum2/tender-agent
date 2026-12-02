@@ -3,7 +3,7 @@ status: in_progress
 goal: Recover exactly five preserved original attachments of notice 0187200001726001774 under existing recovery protocol
 definition_of_done: [AC01 exact current revision original identity and bytes reviewed, AC02 all five extracted and indexed with durable provenance and idempotency, AC03 affected report verified and human decision unchanged, independent criterion acceptance]
 completed: [PR768 merged and postmerge CI PASS, five original hashes and current inventory PASS, all five owner-approved projections verified, ten member receipts, five originals unchanged]
-current_stage: authorized_collection_index_job_running
+current_stage: collection_verified_bounded_index_running
 remaining: [independent AC01 review, bounded index batches, index reconciliation and idempotency, report and independent AC02 AC03 acceptance]
 last_verified_commit: 0ef564b5577b170037683c4aefc2710febae3e9a
 merged_source: 72a249d0030a192f3f1b04b41e5d83fba3c4e3ab
@@ -23,3 +23,14 @@ remaining_projections_receipt_sha256: 58492a61031012993f792747591f9ef8d6fb96bde0
 remaining_projection_authority_consumed: true
 index_authority: one exact collection and up to 235 absent chunks in batches <=10; stop on discrepancy
 index_job: c3e69641-f3d0-4dbc-8b70-e29b027c2d87
+
+collection_sha256: 5f0f087ea97e884dcf0e9c8e27013eac0e1272f2b14aa17d64b1fb49cd0c470d
+collection_journal_sha256: 779709edae9b4be1625ee5c75954312f781fa431dcb9f6f9728eb26c83a53f0f
+frozen_chunks_digest: b96c5ecda34b9c473adf67f9acf6a9cd8e0191629df71ae9fd4ec5394b695b11
+frozen_documents_digest: a1ae33adeb20a340c4327fa1d702099076e50f0b28c644c3c06c2963a0781384
+index_plan_sha256: d552120a40e7875f603cb9fd8aab7b18d95297a2bd38c35b0693411a220e0b2e
+observed_verified_chunks: 22
+observed_verified_batches: 5
+observed_at_utc: 2026-12-02T08:48:20Z
+index_contract: llama_cpp / Qwen3-Embedding-4B / 2560
+resource_observation: reduced3 memory_pressure

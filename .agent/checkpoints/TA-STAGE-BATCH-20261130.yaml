@@ -10,7 +10,7 @@ completed:
 - DP V2 prior exact isolated patch preflight 5/5, fresh 1-Dec TA/DP maintenance health pass; receiver active both. DP exact cutover not performed pending specific operational consent and fresh under-lock gate.
 - SIBUR technical worker state finished at 05:00:29 UTC, eligible 15310, processed_new 0; this is technical-evidence inventory not indexing coverage. One worker observed, no duplicate launch.
 - GEH OCR 8129cf9f remains pending; governor reduced/3 memory_pressure at 05:12 UTC. No heavy stage or replay. 1-Dec DTR 44fz RUNNING/ANALYZE, no intervention.
-current_stage: spec006_collection_index_job_running
+current_stage: spec006_collection_verified_bounded_index_running
 remaining: [ PR765 security/release review and separate rollout consent, verify current original revision and actual binary/index readiness for 223, DP V2 exact cutover consent and natural refresh, full SIBUR queue profile under admission and remaining cohort reconciliation, GEH normal admission]
 last_verified_commit: cff4c3cf306a6387035a23c73ffa693ab1201a72
 test_results: [PR766_11_of_11, PR765_10_of_10, 21_local_spec_tests_pass, three_resolvers_pass, 3_public_detail_probes_success_17_links, read_only_PG_rollback]
@@ -235,3 +235,7 @@ spec006_five_projections_verified_20261202:
   - Next ensure_collection 199945af64125f3d58010e8e0b86e12df02f3bebd9c1a468f33cb22dfd4d7a47; aggregate receipt SHA 58492a61031012993f792747591f9ef8d6fb96bde014d8ffb61767861c1fedc3. Authority consumed; permanent indexing not started. No deploy or replay.
 
 spec006_index_job: c3e69641-f3d0-4dbc-8b70-e29b027c2d87
+
+spec006_index_progress_20261202:
+  - Owner admitted exact ensure_collection plan199945af and all235 absent chunks <=10. ARC job c3e69641-f3d0-4dbc-8b70-e29b027c2d87 started once, collection verified journal779709ed, pinned index plan d552120a, frozen local chunk digest b96c5ecd.
+  - At08:48:20Z verified journal chain 22/235 across5 batches. Resource governor reduced3 memory_pressure, no bypass. Job active at last status. No report, DTR replay or rollout authorized. Inspect existing job and reconcile journals; never duplicate.
