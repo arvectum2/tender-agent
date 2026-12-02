@@ -1,16 +1,16 @@
 task_id: TA-SPEC-006-20261202
-status: in_progress
+status: blocked
 goal: Recover exactly five preserved original attachments of notice 0187200001726001774 under existing recovery protocol
 definition_of_done: [AC01 exact current revision original identity and bytes reviewed, AC02 all five extracted and indexed with durable provenance and idempotency, AC03 affected report verified and human decision unchanged, independent criterion acceptance]
-completed: [PR768 merged and postmerge CI PASS, five original hashes and current inventory PASS, all five owner-approved projections verified, ten member receipts, five originals unchanged]
-current_stage: collection_verified_bounded_index_running
-remaining: [independent AC01 review, bounded index batches, index reconciliation and idempotency, report and independent AC02 AC03 acceptance]
+completed: [PR768 merged and postmerge CI PASS, five original hashes and current inventory PASS, all five projections verified, 235 permanent indexed resources verified, 76 batches and zero pending journals, fresh read-only analysis plan ready]
+current_stage: permanent_index_verified_analysis_consent_pending
+remaining: [independent AC01 AC02 review, exact report recovery consent, one affected report generation and commit, evidence and unchanged human decision verification, independent AC03 acceptance]
 last_verified_commit: 0ef564b5577b170037683c4aefc2710febae3e9a
 merged_source: 72a249d0030a192f3f1b04b41e5d83fba3c4e3ab
 active_plan_sha256: f484d3815ac7d2d23cbb0f8d36724f73de9df83fec891e7cb21a8056a68407d8
 receipt_sha256: 2f2db09ac0c927f91d4e88d0843743789c6b76fbb30544fac30069377111dc71
-test_results: [all five projections verified, four remaining job exit0, 235 local chunks, 299511 chars, ten member receipts, 5/5 originals unchanged, 0 pending, permanent index not started, DTR FAILED no decision or report]
-resume_instruction: Inspect existing ARC job c3e69641-f3d0-4dbc-8b70-e29b027c2d87; exact 235-chunk collection/index only. Do not duplicate. Reconcile durable journals and read-only plan after job stops. No rollout or DTR replay.
+test_results: [job exit0, 235/235 persistent verified resources, 76 complete journals, original hashes unchanged, frozen projection unchanged, read-only idempotency PASS, fresh plan complete no review, DTR unchanged, analysis dry-run PASS]
+resume_instruction: Do not repeat collection or index writes. Fresh exact analysis plan d01ec6e456a047b9218cd1a57f5f832777e5ea92c7df9d4fe25e70ba1c546b47 on active 0ef564b5 requires explicit consent for recover_daily_analysis --apply for the same private target; use existing compute and write admission gates, verify report and unchanged human decision. No full replay or deployment. Independent criterion review pending.
 production_modified: true
 owner_authority: one exact project_document step only; no rollout or replay
 arc_job_id: 70e8d99b-4f14-4ea8-80a9-703b5e95b893
@@ -29,8 +29,11 @@ collection_journal_sha256: 779709edae9b4be1625ee5c75954312f781fa431dcb9f6f9728eb
 frozen_chunks_digest: b96c5ecda34b9c473adf67f9acf6a9cd8e0191629df71ae9fd4ec5394b695b11
 frozen_documents_digest: a1ae33adeb20a340c4327fa1d702099076e50f0b28c644c3c06c2963a0781384
 index_plan_sha256: d552120a40e7875f603cb9fd8aab7b18d95297a2bd38c35b0693411a220e0b2e
-observed_verified_chunks: 22
-observed_verified_batches: 5
-observed_at_utc: 2026-12-02T08:48:20Z
+observed_verified_chunks: 235
+observed_verified_batches: 76
+observed_at_utc: 2026-12-02T09:25:00Z
 index_contract: llama_cpp / Qwen3-Embedding-4B / 2560
-resource_observation: reduced3 memory_pressure
+resource_observation: normal10 at 09:24:56Z
+permanent_index_receipt_sha256: 87c06e5031324a7e94d16c0bde231c2dc09beb28c88619cb37108dee3bda01d2
+index_authority_consumed: true
+analysis_plan_sha256: d01ec6e456a047b9218cd1a57f5f832777e5ea92c7df9d4fe25e70ba1c546b47
