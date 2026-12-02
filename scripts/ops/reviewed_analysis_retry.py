@@ -14,7 +14,7 @@ import stat
 from contextlib import contextmanager
 from datetime import UTC, datetime
 
-from scripts.ops.recover_daily_index import identity_digest, private_directory
+from scripts.ops.recover_daily_index import identity_digest
 
 
 def _hash(value):
@@ -23,10 +23,41 @@ def _hash(value):
     return value
 
 
-def _private_bytes(path, limit=1_000_000):
-    if path.resolve() != path:
-        raise RuntimeError("unsafe evidence path")
-    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+def require_owner_confirmation(review_sha, owner_sha):
+    if review_sha is None and owner_sha is None:
+        return
+    if _hash(review_sha) != _hash(owner_sha):
+        raise RuntimeError("exact owner-approved retry receipt required")
+
+
+@contextmanager
+def _directory(path, *, private=True):
+    if not path.is_absolute() or path.resolve() != path:
+        raise RuntimeError("unsafe evidence directory")
+    flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+    fd = os.open("/", flags)
+    try:
+        for component in path.parts[1:]:
+            child = os.open(component, flags, dir_fd=fd)
+            os.close(fd)
+            fd = child
+        info = os.fstat(fd)
+        if private and (info.st_uid != os.getuid() or info.st_mode & 0o077):
+            raise RuntimeError("unsafe private directory")
+        yield fd
+    finally:
+        os.close(fd)
+
+
+def _same_directory(path, fd, *, private=True):
+    with _directory(path, private=private) as current:
+        a, b = os.fstat(fd), os.fstat(current)
+        if (a.st_dev, a.st_ino) != (b.st_dev, b.st_ino):
+            raise RuntimeError("evidence directory identity changed")
+
+
+def _private_bytes(directory, name, limit=1_000_000):
+    fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=directory)
     with os.fdopen(fd, "rb") as f:
         s = os.fstat(f.fileno())
         if (
@@ -39,12 +70,19 @@ def _private_bytes(path, limit=1_000_000):
             raise RuntimeError("unsafe evidence file")
         data = f.read(limit + 1)
         z = os.fstat(f.fileno())
-        final = path.lstat()
+        final = os.stat(name, dir_fd=directory, follow_symlinks=False)
         if (
             len(data) != s.st_size
             or (s.st_dev, s.st_ino, s.st_size, s.st_mtime_ns, s.st_ctime_ns)
             != (z.st_dev, z.st_ino, z.st_size, z.st_mtime_ns, z.st_ctime_ns)
-            or (z.st_dev, z.st_ino) != (final.st_dev, final.st_ino)
+            or (z.st_dev, z.st_ino, z.st_size, z.st_mtime_ns, z.st_ctime_ns)
+            != (
+                final.st_dev,
+                final.st_ino,
+                final.st_size,
+                final.st_mtime_ns,
+                final.st_ctime_ns,
+            )
         ):
             raise RuntimeError("evidence changed while reading")
     return data
@@ -52,10 +90,37 @@ def _private_bytes(path, limit=1_000_000):
 
 def load_review(root, review_sha, *, target, release, plan_sha, count):
     _hash(review_sha)
-    private_directory(root)
+    with _directory(root) as directory:
+        return _load_review(
+            root,
+            directory,
+            review_sha,
+            target=target,
+            release=release,
+            plan_sha=plan_sha,
+            count=count,
+        )
+
+
+def _review_bytes(root, directory, review_sha):
     reviews = root / "reviewed-retries"
-    private_directory(reviews)
-    b = _private_bytes(reviews / (review_sha + ".json"), limit=16384)
+    with _directory(reviews) as fd:
+        _same_directory(root, directory)
+        b = _private_bytes(fd, review_sha + ".json", limit=16384)
+        if hashlib.sha256(b).hexdigest() != review_sha:
+            raise RuntimeError("review receipt hash mismatch")
+        d = json.loads(b)
+        evidence_sha = _hash(d["independent_review_sha256"])
+        evidence = _private_bytes(fd, evidence_sha + ".md")
+        if hashlib.sha256(evidence).hexdigest() != evidence_sha:
+            raise RuntimeError("independent review evidence hash mismatch")
+        _same_directory(reviews, fd)
+        _same_directory(root, directory)
+        return b
+
+
+def _load_review(root, directory, review_sha, *, target, release, plan_sha, count):
+    b = _review_bytes(root, directory, review_sha)
     if hashlib.sha256(b).hexdigest() != review_sha:
         raise RuntimeError("review receipt hash mismatch")
     d = json.loads(b)
@@ -92,20 +157,39 @@ def load_review(root, review_sha, *, target, release, plan_sha, count):
         "independent_review_sha256",
     ):
         _hash(d[k])
-    evidence = _private_bytes(reviews / (d["independent_review_sha256"] + ".md"))
-    if hashlib.sha256(evidence).hexdigest() != d["independent_review_sha256"]:
-        raise RuntimeError("independent review evidence hash mismatch")
     return d
 
 
 def verify_failed_attempt(root, registry, review, *, previous_plan_sha, reports):
     if not re.fullmatch(r"[0-9]{19}", registry):
         raise ValueError("invalid registry")
-    private_directory(root)
-    files = list(root.glob(registry + "-*.jsonl"))
+    with _directory(root) as directory:
+        _verify_failed_attempt(
+            directory,
+            registry,
+            review,
+            previous_plan_sha=previous_plan_sha,
+            reports=reports,
+        )
+        _same_directory(root, directory)
+
+
+def _consumed_name(registry, review):
+    return registry + "-" + _hash(review["previous_journal_sha256"]) + ".consumed"
+
+
+def _verify_failed_attempt(directory, registry, review, *, previous_plan_sha, reports):
+    names = os.listdir(directory)
+    if _consumed_name(registry, review) in names:
+        raise RuntimeError("retry already consumed")
+    files = [
+        name
+        for name in names
+        if name.startswith(registry + "-") and name.endswith(".jsonl")
+    ]
     if len(files) != 1:
         raise RuntimeError("retry already consumed or ambiguous journal inventory")
-    b = _private_bytes(files[0])
+    b = _private_bytes(directory, files[0])
     if hashlib.sha256(b).hexdigest() != review["previous_journal_sha256"]:
         raise RuntimeError("failed journal hash mismatch")
     if previous_plan_sha != review["previous_plan_sha256"]:
@@ -129,54 +213,100 @@ def verify_failed_attempt(root, registry, review, *, previous_plan_sha, reports)
     times = [datetime.fromisoformat(r["at"]) for r in rows]
     if any(t.tzinfo is None for t in times) or times != sorted(times):
         raise RuntimeError("invalid attempt chronology")
-    if (
-        reports.resolve() != reports
-        or not reports.is_dir()
-        or any(reports.glob("analyze_tender_" + registry + "_recovery_*.md"))
-    ):
-        raise RuntimeError("unsafe or nonempty report artifact scope")
+    with _directory(reports, private=False) as report_dir:
+        if any(
+            name.startswith("analyze_tender_" + registry + "_recovery_")
+            and name.endswith(".md")
+            for name in os.listdir(report_dir)
+        ):
+            raise RuntimeError("nonempty report artifact scope")
+        _same_directory(reports, report_dir, private=False)
 
 
 @contextmanager
 def reviewed_retry_journal(
     root, registry, *, review_sha, review, previous_plan_sha, reports
 ):
-    # New journal consumes permission. Even an interrupted append blocks reuse.
-    verify_failed_attempt(
-        root, registry, review, previous_plan_sha=previous_plan_sha, reports=reports
-    )
-    path = root / (registry + "-" + _hash(review_sha) + ".jsonl")
-    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
-    with os.fdopen(fd, "w") as f:
-        directory = os.open(root, os.O_RDONLY | os.O_DIRECTORY)
-        try:
-            os.fsync(directory)
-        finally:
-            os.close(directory)
-
-        def record(event, data):
-            f.write(
-                json.dumps(
-                    {"at": datetime.now(UTC).isoformat(), "event": event, "data": data}
-                )
-                + "\n"
-            )
-            f.flush()
-            os.fsync(f.fileno())
-
-        record(
-            "admitted",
-            {
-                "identity_sha256": review["plan_sha256"],
-                "phase": "read_only_generation",
-                "reviewed_retry_sha256": review_sha,
-                "previous_journal_sha256": review["previous_journal_sha256"],
-                "previous_plan_sha256": previous_plan_sha,
-                "independent_review_sha256": review["independent_review_sha256"],
-            },
+    # Durable consumption marker is keyed to the previous failed journal,
+    # not the review SHA: deleting only the successor cannot re-enable it.
+    # Same-UID destructive removal of all evidence is outside this contract.
+    with _directory(root) as directory:
+        _hash(review_sha)
+        if not re.fullmatch(r"[0-9]{19}", registry):
+            raise ValueError("invalid registry")
+        if json.loads(_review_bytes(root, directory, review_sha)) != review:
+            raise RuntimeError("review changed after admission")
+        _verify_failed_attempt(
+            directory,
+            registry,
+            review,
+            previous_plan_sha=previous_plan_sha,
+            reports=reports,
         )
-        try:
-            yield record
-        except BaseException:
-            record("requires_review", {"reason": "attempt_not_verified"})
-            raise
+        _same_directory(root, directory)
+        marker = _consumed_name(registry, review)
+        flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW
+        marker_bytes = (
+            json.dumps(
+                {
+                    "review_sha256": review_sha,
+                    "previous_journal_sha256": review["previous_journal_sha256"],
+                },
+                sort_keys=True,
+            )
+            + "\n"
+        ).encode()
+        with os.fdopen(
+            os.open(marker, flags, 0o600, dir_fd=directory), "wb"
+        ) as consumed:
+            consumed.write(marker_bytes)
+            consumed.flush()
+            os.fsync(consumed.fileno())
+        os.fsync(directory)
+        _same_directory(root, directory)
+        name = registry + "-" + review_sha + ".jsonl"
+        fd = os.open(name, flags, 0o600, dir_fd=directory)
+        with os.fdopen(fd, "w") as f:
+            os.fsync(directory)
+
+            def record(event, data):
+                _same_directory(root, directory)
+                if _private_bytes(directory, marker) != marker_bytes:
+                    raise RuntimeError("consumption evidence changed")
+                opened = os.fstat(f.fileno())
+                linked = os.stat(name, dir_fd=directory, follow_symlinks=False)
+                if opened.st_nlink != 1 or (opened.st_dev, opened.st_ino) != (
+                    linked.st_dev,
+                    linked.st_ino,
+                ):
+                    raise RuntimeError("successor journal identity changed")
+                f.write(
+                    json.dumps(
+                        {
+                            "at": datetime.now(UTC).isoformat(),
+                            "event": event,
+                            "data": data,
+                        }
+                    )
+                    + "\n"
+                )
+                f.flush()
+                os.fsync(f.fileno())
+
+            record(
+                "admitted",
+                {
+                    "identity_sha256": review["plan_sha256"],
+                    "phase": "read_only_generation",
+                    "reviewed_retry_sha256": review_sha,
+                    "owner_confirmed_receipt_sha256": review_sha,
+                    "previous_journal_sha256": review["previous_journal_sha256"],
+                    "previous_plan_sha256": previous_plan_sha,
+                    "independent_review_sha256": review["independent_review_sha256"],
+                },
+            )
+            try:
+                yield record
+            except BaseException:
+                record("requires_review", {"reason": "attempt_not_verified"})
+                raise

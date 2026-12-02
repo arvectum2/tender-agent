@@ -173,3 +173,228 @@ def test_report_preservation(tmp_path):
         persist_report(root, "../escape", "report")
     with pytest.raises(ValueError):
         persist_report(root, N, "")
+
+
+@pytest.mark.parametrize(
+    "failure",
+    [
+        "none",
+        "generation",
+        "write_gate",
+        "after_report",
+        "after_commit",
+        "missing_owner",
+    ],
+)
+def test_reviewed_retry_operator_execution(
+    session, setup_case, tmp_path, monkeypatch, capsys, failure
+):
+    from argparse import Namespace
+    from contextlib import contextmanager
+    from dataclasses import asdict, dataclass
+    from types import SimpleNamespace as NS
+
+    import sqlalchemy
+
+    from scripts.ops import daily_index_recovery_host as host
+    from scripts.ops import recover_daily_analysis as op
+    from scripts.ops.recover_daily_index import identity_digest
+    from src.modules.daily_tender_run import (
+        analysis_recovery,
+        index_reconciliation,
+        index_snapshot,
+        manager_synthesis,
+        recovery_plan,
+        service,
+    )
+    from src.shared.db import session as db
+    from src.tender_research import config, repository
+    from src.tender_research.rag import analysis_service
+
+    root = tmp_path.resolve() / "attempts"
+    root.mkdir(mode=0o700)
+    reviews = root / "reviewed-retries"
+    reviews.mkdir(mode=0o700)
+    reports = tmp_path.resolve() / "rag" / "reports"
+    reports.mkdir(parents=True)
+    monkeypatch.setattr(op, "JOURNAL_ROOT", root)
+    monkeypatch.setattr(
+        config, "load_config", lambda: NS(data_dir=str(tmp_path.resolve()))
+    )
+    monkeypatch.setattr(db, "SessionLocal", lambda: session)
+    monkeypatch.setattr(db, "engine", session.get_bind())
+    monkeypatch.setattr(
+        sqlalchemy, "create_engine", lambda *a, **k: NS(dispose=lambda: None)
+    )
+    original_execute = session.execute
+
+    def execute_sql(statement, *args, **kwargs):
+        if str(statement) == "SET TRANSACTION READ ONLY":
+            return None  # SQLite fixture, not a test of PostgreSQL fences.
+        return original_execute(statement, *args, **kwargs)
+
+    monkeypatch.setattr(session, "execute", execute_sql)
+
+    @dataclass
+    class Contract:
+        dimension: int = 2560
+
+    monkeypatch.setattr(
+        index_snapshot,
+        "PostgresIndexReader",
+        lambda *a: lambda cid: NS(collection_id=cid, contract=Contract(), rows=[]),
+    )
+    monkeypatch.setattr(
+        index_reconciliation, "reconcile", lambda *a: {"complete": True}
+    )
+    monkeypatch.setattr(
+        repository.TenderRepository,
+        "list_chunks_by_tender",
+        lambda *a: [NS(id="fixture-chunk", text="fixture")],
+    )
+    monkeypatch.setattr(
+        recovery_plan, "build_tender_collection_id", lambda *a: "fixture-collection"
+    )
+    calls = []
+
+    @contextmanager
+    def guard(*args):
+        calls.append("run")
+        yield
+
+    @contextmanager
+    def compute():
+        calls.append("compute")
+        yield
+
+    @contextmanager
+    def commit_gate():
+        calls.append("write_gate")
+        if failure == "write_gate":
+            raise InterruptedError("write gate")
+        yield 10, {"fixture": True}
+
+    monkeypatch.setattr(service, "_run_execution_guard", guard)
+    monkeypatch.setattr(host, "admit_analysis_compute", compute)
+    monkeypatch.setattr(host, "admit_analysis_commit", commit_gate)
+
+    def generate(**kwargs):
+        calls.append("generate")
+        assert kwargs["save_report"] is False and kwargs["record_history"] is False
+        if failure == "generation":
+            raise InterruptedError("generation")
+        return setup_case["analysis"]
+
+    monkeypatch.setattr(analysis_service, "analyze_tender", generate)
+    monkeypatch.setattr(
+        manager_synthesis,
+        "synthesize_manager_brief",
+        lambda *a, **k: setup_case["synthesis"],
+    )
+    actual_complete = analysis_recovery.complete_indexed_analysis
+
+    def complete(*a, **k):
+        calls.append("complete")
+        if failure == "after_report":
+            raise InterruptedError("report exists, no DB write")
+        return actual_complete(*a, **k)
+
+    monkeypatch.setattr(analysis_recovery, "complete_indexed_analysis", complete)
+    actual_commit = session.commit
+
+    def commit():
+        actual_commit()
+        if failure == "after_commit":
+            raise InterruptedError("DB committed, journal not verified")
+
+    monkeypatch.setattr(session, "commit", commit)
+    target = setup_case["target"]
+    args = Namespace(
+        run=target.run_id,
+        registry=N,
+        deal=target.expected_deal_id,
+        fingerprint=target.expected_source_fingerprint,
+        apply=False,
+        expected_identity_sha=None,
+        reviewed_retry_sha=None,
+        owner_approved_retry_sha=None,
+    )
+    old_release, new_release = "a" * 40, "b" * 40
+    assert op.execute(args, old_release) == 0
+    old = json.loads(capsys.readouterr().out)["identity_sha256"]
+    assert op.execute(args, new_release) == 0
+    new = json.loads(capsys.readouterr().out)["identity_sha256"]
+    previous = root / (N + "-old.jsonl")
+    events = [
+        ("admitted", {"identity_sha256": old, "phase": "read_only_generation"}),
+        ("analysis_started", {"verified_chunks": 1}),
+        ("requires_review", {"reason": "attempt_not_verified"}),
+    ]
+    raw = b"".join(
+        (
+            json.dumps({"at": "2026-12-02T09:28:00+00:00", "event": e, "data": d})
+            + "\n"
+        ).encode()
+        for e, d in events
+    )
+    previous.write_bytes(raw)
+    previous.chmod(0o600)
+    proof = b"synthetic independent no-write fixture"
+    proof_sha = hashlib.sha256(proof).hexdigest()
+    p = reviews / (proof_sha + ".md")
+    p.write_bytes(proof)
+    p.chmod(0o600)
+    receipt = {
+        "schema": "reviewed_analysis_retry_v1",
+        "verdict": "NO_WRITE_CONFIRMED",
+        "target_sha256": identity_digest(asdict(target)),
+        "previous_release": old_release,
+        "previous_plan_sha256": old,
+        "previous_journal_sha256": hashlib.sha256(raw).hexdigest(),
+        "release": new_release,
+        "plan_sha256": new,
+        "verified_chunks": 1,
+        "independent_review_sha256": proof_sha,
+    }
+    data = json.dumps(receipt).encode()
+    h = hashlib.sha256(data).hexdigest()
+    p = reviews / (h + ".json")
+    p.write_bytes(data)
+    p.chmod(0o600)
+    args.apply = True
+    args.expected_identity_sha = new
+    args.reviewed_retry_sha = h
+    args.owner_approved_retry_sha = None if failure == "missing_owner" else h
+    if failure == "none":
+        assert op.execute(args, new_release) == 0
+    else:
+        with pytest.raises((InterruptedError, ValueError)):
+            op.execute(args, new_release)
+    assert previous.read_bytes() == raw
+    saved = failure in ("none", "after_commit")
+    session.expire_all()
+    item = session.scalars(select(DailyTenderRunItem)).one()
+    assert (
+        item.status == ("MANAGER_READY" if saved else "FAILED")
+        and item.human_decision is None
+    )
+    assert len(session.scalars(select(TenderAnalysisRun)).all()) == int(saved)
+    if failure == "missing_owner":
+        assert not calls and not list(root.glob("*.consumed"))
+        return
+    assert calls[:3] == ["run", "compute", "generate"]
+    rows = [
+        json.loads(l)
+        for l in (root / (N + "-" + h + ".jsonl")).read_text().splitlines()
+    ]
+    assert rows[0]["data"]["owner_confirmed_receipt_sha256"] == h
+    assert rows[-1]["event"] == (
+        "verified_batch" if failure == "none" else "requires_review"
+    )
+    assert len(list(reports.glob("*.md"))) == int(
+        failure in ("none", "after_report", "after_commit")
+    )
+    before = list(calls)
+    with pytest.raises(RuntimeError):
+        op.execute(args, new_release)
+    assert calls.count("generate") == before.count("generate")

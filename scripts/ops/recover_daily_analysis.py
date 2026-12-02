@@ -20,7 +20,11 @@ from scripts.ops.recover_daily_index import (
     pending_journal,
     private_directory,
 )
-from scripts.ops.reviewed_analysis_retry import load_review, reviewed_retry_journal
+from scripts.ops.reviewed_analysis_retry import (
+    load_review,
+    require_owner_confirmation,
+    reviewed_retry_journal,
+)
 
 JOURNAL_ROOT = Path(
     "/Volumes/ArvectumSSD/Arvectum/private/tender-agent/daily-analysis-recovery"
@@ -58,7 +62,9 @@ def main():
     p.add_argument("--confirm-release")
     p.add_argument("--expected-identity-sha")
     p.add_argument("--reviewed-retry-sha")
+    p.add_argument("--owner-approved-retry-sha")
     args = p.parse_args()
+    require_owner_confirmation(args.reviewed_retry_sha, args.owner_approved_retry_sha)
     if args.reviewed_retry_sha and not args.apply:
         p.error("reviewed retry requires exact apply admission")
     daily = runpy.run_path(str(LAUNCHER))
@@ -87,6 +93,9 @@ def main():
 
 
 def execute(args, release):
+    require_owner_confirmation(args.reviewed_retry_sha, args.owner_approved_retry_sha)
+    if args.reviewed_retry_sha and not args.apply:
+        raise RuntimeError("reviewed retry requires exact apply admission")
     from dataclasses import asdict
 
     from sqlalchemy import create_engine, select, text

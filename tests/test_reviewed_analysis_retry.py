@@ -194,3 +194,53 @@ def test_review_evidence_bytes_must_match(case):
     ).write_bytes(b"changed")
     with pytest.raises(RuntimeError, match="evidence hash mismatch"):
         load(case)
+
+
+def test_consumed_marker_survives_successor_loss(case):
+    root, _, previous, raw, _, h = case
+    with invoke(case, load(case)) as record:
+        record("analysis_started", {"verified_chunks": 235})
+    (root / (REG + "-" + h + ".jsonl")).unlink()
+    assert previous.read_bytes() == raw
+    assert len(list(root.glob("*.consumed"))) == 1
+    with pytest.raises(RuntimeError, match="already consumed"), invoke(case):
+        pytest.fail("reused")
+
+
+def test_parent_directory_replacement_fails_closed(case, monkeypatch):
+    from scripts.ops import reviewed_analysis_retry as retry
+
+    root, _, _, _, _, _ = case
+    old = root.with_name("displaced")
+    verify = retry._verify_failed_attempt
+
+    def replace_directory(*args, **kwargs):
+        verify(*args, **kwargs)
+        root.rename(old)
+        root.mkdir(mode=0o700)
+
+    monkeypatch.setattr(retry, "_verify_failed_attempt", replace_directory)
+    with pytest.raises(RuntimeError, match="directory identity changed"), invoke(case):
+        pytest.fail("generation entered")
+    assert not list(root.iterdir())
+    assert not list(old.glob("*.consumed"))
+
+
+def test_interruption_between_consumption_and_successor_creation(case, monkeypatch):
+    from scripts.ops import reviewed_analysis_retry as retry
+
+    root, _, previous, raw, _, h = case
+    original_open = retry.os.open
+
+    def interrupted(path, *args, **kwargs):
+        if path == REG + "-" + h + ".jsonl":
+            raise InterruptedError("synthetic crash")
+        return original_open(path, *args, **kwargs)
+
+    monkeypatch.setattr(retry.os, "open", interrupted)
+    with pytest.raises(InterruptedError), invoke(case):
+        pytest.fail("generation entered")
+    assert previous.read_bytes() == raw
+    assert len(list(root.glob("*.consumed"))) == 1
+    with pytest.raises(RuntimeError, match="already consumed"), invoke(case):
+        pytest.fail("reused")
