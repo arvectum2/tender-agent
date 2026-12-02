@@ -1404,3 +1404,7 @@ geh_importer_repair_2026_11_27:
   checkpoint: .agent/checkpoints/TA-GEH-IMPORTER-REPAIR-20261127.yaml
   current_stage: active_research_fix_verified_next_normal_job_pending
   last_verified_commit: e7a7679c
+
+
+spec006_active_checkpoint: .agent/checkpoints/TA-SPEC-006-20261202.yaml
+spec006_owner_approved_proposal: 3b47dce7898c8e3ec7232b298de8259d0ac03f2910ccbcc042ca8c323bfc8b7d
