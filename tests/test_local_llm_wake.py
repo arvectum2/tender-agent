@@ -351,26 +351,48 @@ def test_partial_body_diagnostic_retained(monkeypatch, clock):
 
 
 @pytest.mark.parametrize(
-    "length",
-    [
-        "9" * 5000,
-        "٠٨٢",
-        "00000000000000000000000000000000000000000000000000000000000000000000",
-    ],
+    "variant", ["overlong", "non_ascii_equal", "zero_padded_equal"]
 )
 def test_malformed_or_unbounded_content_length_preserves_http_error(
-    monkeypatch, clock, length
+    monkeypatch, clock, variant
 ):
     error = loading_error()
     raw = error.read()
     error.close()
     headers = Message()
     headers["Content-Type"] = "application/json"
-    headers["Content-Length"] = length
+    length = str(len(raw))
+    headers["Content-Length"] = {
+        "overlong": "9" * 5000,
+        "non_ascii_equal": length.translate(str.maketrans("0123456789", "٠١٢٣٤٥٦٧٨٩")),
+        "zero_padded_equal": "0" * 64 + length,
+    }[variant]
     body = io.BytesIO(raw)
     calls = fake_open(monkeypatch, [HTTPError(w.ENDPOINT, 503, "busy", headers, body)])
     with pytest.raises(HTTPError) as caught:
         w.open_completion(request(), model=w.MODEL, timeout=180)
+    assert caught.value.code == 503
+    assert caught.value.read() == raw
+    assert len(calls) == 1 and body.closed and not clock[1]
+
+
+def test_deep_json_preserves_http_error_without_reconnect(monkeypatch, clock):
+    import sys
+
+    raw = b"[" * 1500 + b"0" + b"]" * 1500
+    assert len(raw) < 4096
+    headers = Message()
+    headers["Content-Type"] = "application/json"
+    headers["Content-Length"] = str(len(raw))
+    body = io.BytesIO(raw)
+    calls = fake_open(monkeypatch, [HTTPError(w.ENDPOINT, 503, "busy", headers, body)])
+    previous_limit = sys.getrecursionlimit()
+    try:
+        sys.setrecursionlimit(1000)
+        with pytest.raises(HTTPError) as caught:
+            w.open_completion(request(), model=w.MODEL, timeout=180)
+    finally:
+        sys.setrecursionlimit(previous_limit)
     assert caught.value.code == 503
     assert caught.value.read() == raw
     assert len(calls) == 1 and body.closed and not clock[1]
