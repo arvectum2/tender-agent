@@ -10,11 +10,11 @@ completed:
 - DP V2 prior exact isolated patch preflight 5/5, fresh 1-Dec TA/DP maintenance health pass; receiver active both. DP exact cutover not performed pending specific operational consent and fresh under-lock gate.
 - SIBUR technical worker state finished at 05:00:29 UTC, eligible 15310, processed_new 0; this is technical-evidence inventory not indexing coverage. One worker observed, no duplicate launch.
 - GEH OCR 8129cf9f remains pending; governor reduced/3 memory_pressure at 05:12 UTC. No heavy stage or replay. 1-Dec DTR 44fz RUNNING/ANALYZE, no intervention.
-current_stage: spec006_dp_search_v2_final_retry_owner_approved
+current_stage: spec006_dp_search_v2_final_retry_job_started
 remaining: [exact owner v2 retry receipt approval, one guarded final recovery attempt, report and DB evidence verification, independent AC03 acceptance]
 last_verified_commit: cff4c3cf306a6387035a23c73ffa693ab1201a72
 test_results: [PR766_11_of_11, PR765_10_of_10, 21_local_spec_tests_pass, three_resolvers_pass, 3_public_detail_probes_success_17_links, read_only_PG_rollback]
-resume_instruction: Owner explicitly authorized one final v2 recovery receipt 43114199b1e36df972c6fc81a7dc70c59df5031f8c160d74ec543127d8b41002 for registry0187200001726001774. Exact active8e741462, fresh native plan40566458, historical chain and cold retrieval PASS rechecked. Execute one native apply with both matching receipt flags. Never repeat after consumption. Reconcile actual job and all journals/markers before further action. Preserve ancestors and proofs; no reindex, DTR replay, human decision, model move/restart. AC03 OPEN.
+resume_instruction: Single exact owner-approved v2 recovery job f1496f91-a7e7-40d6-b2c8-6c511c5fc186 started18:54:51Z, receipt43114199, active8e741462, plan40566458. Never relaunch after consumption. Reconcile job, old/new journals and both markers, report/history and human decision before action. If exit0 verify persisted report and DB, frozen original5/chunks235/index unchanged, then independent AC03. If failure retain everything and HOLD; v2 chain exhausted, no automated or additional retry.
 
 latest_batch_20261201:
   - PR767 exact 63984201 CI11/11, merged protected main cff4c3cf; accepted 003 and verified exact merged files.
@@ -286,7 +286,7 @@ retry_proposal_reference_sha256: c7ef7787ecf636981a93f6218284fa9cf641bd6d5264877
 reviewed_retry_owner_decision: approved_single_exact_attempt
 reviewed_retry_owner_approved_at: 2026-12-02T15:04:12.605644+00:00
 reviewed_retry_job_id: 71498c9a-86ba-451f-aaa5-dbc9b9815b60
-dp_search_v2_final_retry_owner_approved_utc: 2026-12-02T15:04:29.211Z
+dp_search_v2_final_retry_job_started_utc: 2026-12-02T15:04:29.211Z
 reviewed_retry_failure_receipt_sha256: 92a78ab92ca61d5be0465631d046070f9b4a3da9df743ea3e99f44dfd35ce6cf
 reviewed_retry_consumed: true
 reviewed_retry_exit_code: 1
@@ -329,4 +329,6 @@ dp_search_v2_probe_verdict: PASS
 dp_search_v2_final_retry_proposal_sha256: 43114199b1e36df972c6fc81a7dc70c59df5031f8c160d74ec543127d8b41002
 dp_search_v2_retry_reference_sha256: 770abcba91105c4cd4b28597785ea1cce131ac3099944f5432d0091bdf506661
 dp_search_v2_final_retry_owner_decision: approved_single_exact_attempt
-dp_search_v2_final_retry_owner_approved_at: 2026-12-02T18:54:35.062021+00:00
+dp_search_v2_final_retry_job_started_at: 2026-12-02T18:54:35.062021+00:00
+dp_search_v2_final_retry_job_id: f1496f91-a7e7-40d6-b2c8-6c511c5fc186
+dp_search_v2_final_retry_started_at: 2026-12-02T18:54:51.103Z
