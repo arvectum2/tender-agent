@@ -1,0 +1,13 @@
+# Narrow final rereview: F02a/F02b only
+
+Prior exact review SHA256 3776746c60ac95192d65554f7875e9727d862882879a5a947961b231b653df10: AC01 PASS at capture, AC02 PASS, NO_WRITE_CONFIRMED; F01/F03/F04/F05 accepted with limits, reviewed retry mechanism GO, pinned parity GO. F02a/b only unresolved findings. AC03 OPEN; no deployment or retry approval.
+
+PR769: /Users/master/ArvectumSafe/worktrees/ta-llm-wake-retry-20261202; prior 8c17375aca37f2b55c8d9925b6aef0ad5450a955; exact 4bef7d9071bec45fbe083fd59b2cb59335f0b665; tree 10cf75fa5df5073b58dc5a1f221521ce944e52e8; delta SHA256 e06128fdc56d864f8c0114e0c06eea4e8c0217982616178f64774962b8cdb063; focused 50 PASS (author).
+
+pinned: /Users/master/ArvectumSafe/worktrees/ta-llm-wake-pinned-20261202; prior 2bd50ecc6e32ed3331b88e3c887b8593b0e5ed5b; exact b46be2b348b9d4e41bd52fd21c5c4970eea5163c; tree 8104eae1f1b461aa5a6fd2457b4012c1ea39e645; delta SHA256 e06128fdc56d864f8c0114e0c06eea4e8c0217982616178f64774962b8cdb063; focused 60 PASS (author).
+
+combined: /Users/master/ArvectumSafe/worktrees/ta-analysis-retry-20261202; prior 806f57a6adc7aaa99bd7f19f618ae7e3571be0ed; exact fd47578c7a97455dfd33c4b47b8f423a1e0637a0; tree 2a3d78e36b55cbe0b424b42abbcd61e5b4532eb0; delta SHA256 e06128fdc56d864f8c0114e0c06eea4e8c0217982616178f64774962b8cdb063; focused 85 PASS (author).
+
+F02a: reproduced real ValueError on 5000-digit Content-Length before repair; no int conversion, bounded ASCII decimal comparison, rejects non-ASCII equal length and overlong zero-padded equal length. Regression tests ensure original 503/body and close, no reconnect. F02b: catch RecursionError from JSON decoder; direct nested arrays within 4096 bytes did not trigger exception on local Python3.12.14, so deterministic injected decoder failure compared against ccad7840 baseline (RecursionError) and repaired code (HTTPError503 with original bytes, closed response). Both real nested payload and injected branch tested. Do not claim native failure reproduced on local runtime. Ruff/diff checks passed. CI for new exact PR head pending. No changed admission logic or runtime config; no LLM/EIS requests, service changes or report retry.
+
+Review only F02a/b delta and identical propagation. Give exact GO/HOLD for source, pinned and combined; carry prior accepted findings/AC01/02/no-write within their established evidence limits if no regression. No need to repeat accepted recovery/authority review. Read-only documentary and narrowly scoped evidence checks only; no test execution, live EIS/LLM, writes, GUI or delegation. Production HOLD pending separate owner release and retry approvals.

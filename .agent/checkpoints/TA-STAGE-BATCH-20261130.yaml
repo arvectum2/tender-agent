@@ -10,11 +10,11 @@ completed:
 - DP V2 prior exact isolated patch preflight 5/5, fresh 1-Dec TA/DP maintenance health pass; receiver active both. DP exact cutover not performed pending specific operational consent and fresh under-lock gate.
 - SIBUR technical worker state finished at 05:00:29 UTC, eligible 15310, processed_new 0; this is technical-evidence inventory not indexing coverage. One worker observed, no duplicate launch.
 - GEH OCR 8129cf9f remains pending; governor reduced/3 memory_pressure at 05:12 UTC. No heavy stage or replay. 1-Dec DTR 44fz RUNNING/ANALYZE, no intervention.
-current_stage: spec006_f02ab_narrow_repair
+current_stage: spec006_f02ab_repaired_narrow_rereview_pending
 remaining: [ PR765 security/release review and separate rollout consent, verify current original revision and actual binary/index readiness for 223, DP V2 exact cutover consent and natural refresh, full SIBUR queue profile under admission and remaining cohort reconciliation, GEH normal admission]
 last_verified_commit: cff4c3cf306a6387035a23c73ffa693ab1201a72
 test_results: [PR766_11_of_11, PR765_10_of_10, 21_local_spec_tests_pass, three_resolvers_pass, 3_public_detail_probes_success_17_links, read_only_PG_rollback]
-resume_instruction: SPEC006 independent rereview AC01/AC02 PASS, no-write confirmed, F01/F03/F04/F05 accepted; F02a/b only remaining code findings. Preserve report SHA 3776746c60ac95192d65554f7875e9727d862882879a5a947961b231b653df10; narrow repair and re-review. No production change.
+resume_instruction: SPEC006 AC01/02 independently accepted; F02a/b repaired exact4bef7d90/b46be2b3/fd47578c, 50/60/85 PASS. Narrow packet SHA 1d9a94461b6011a3a4603fa84e2dfbcc6022fc7ab61d1164677387df93f2ab29. Await exact rereview and CI; no rollout or report retry.
 
 latest_batch_20261201:
   - PR767 exact 63984201 CI11/11, merged protected main cff4c3cf; accepted 003 and verified exact merged files.
