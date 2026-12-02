@@ -14,7 +14,7 @@ current_stage: spec006_owner_approved_activation_job_started
 remaining: [exact owner activation decision, fresh guarded rollout and rollback readiness, bounded live wake validation, separate owner-approved retry receipt, report persistence verification, independent AC03 acceptance]
 last_verified_commit: cff4c3cf306a6387035a23c73ffa693ab1201a72
 test_results: [PR766_11_of_11, PR765_10_of_10, 21_local_spec_tests_pass, three_resolvers_pass, 3_public_detail_probes_success_17_links, read_only_PG_rollback]
-resume_instruction: Exact owner-approved activation job f060f4dc-3a1d-42e8-9197-7d3153adbf28 started once at14:29:46Z, script SHA8e57df0322af6187b1ef539c7cfdf3891be592a68ce91f8940977d6ce27eb4f9. Check job status and private activation-attempt/result receipts before any action; do not launch again. Verify live marker/health/rollback status. No report retry or DP/LLM restart.
+resume_instruction: First activation job f060f4dc exited on busy SIBUR executor lease before any mutation; confirmed no attempt/result, unchanged live launchers and old active marker. ARC transient failure recovered. Same authorized script SHA8e57df03 started once again job 3ec07449-f7eb-4544-9e85-2091759866e5 at14:32:12Z after natural lease release. Reconcile actual job and private receipts before any action; no blind retry. No report recovery, DP/LLM restart or model move.
 
 latest_batch_20261201:
   - PR767 exact 63984201 CI11/11, merged protected main cff4c3cf; accepted 003 and verified exact merged files.
@@ -273,5 +273,6 @@ activation_owner_proposal_sha256: 3b47dce7898c8e3ec7232b298de8259d0ac03f2910ccbc
 
 activation_owner_decision: approved_exact_proposal
 activation_owner_decision_recorded_at: 2026-12-02T14:27:40.170879+00:00
-activation_job_id: f060f4dc-3a1d-42e8-9197-7d3153adbf28
+activation_job_id: 3ec07449-f7eb-4544-9e85-2091759866e5
 activation_script_sha256: 8e57df0322af6187b1ef539c7cfdf3891be592a68ce91f8940977d6ce27eb4f9
+activation_first_job: f060f4dc-3a1d-42e8-9197-7d3153adbf28 exited1 busy lease before mutation; reconciled

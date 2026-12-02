@@ -10,7 +10,7 @@ merged_source: 72a249d0030a192f3f1b04b41e5d83fba3c4e3ab
 active_plan_sha256: f484d3815ac7d2d23cbb0f8d36724f73de9df83fec891e7cb21a8056a68407d8
 receipt_sha256: 2f2db09ac0c927f91d4e88d0843743789c6b76fbb30544fac30069377111dc71
 test_results: [five original projections and 235 indexed chunks verified, 76 index journals complete, report recovery job exit1 RemoteDisconnected, journal requires_review before write, zero report and history rows, DTR FAILED no decision, fresh index reconciliation235 PASS, local model list200]
-resume_instruction: Exact owner-approved activation job f060f4dc-3a1d-42e8-9197-7d3153adbf28 started once at14:29:46Z, script SHA8e57df0322af6187b1ef539c7cfdf3891be592a68ce91f8940977d6ce27eb4f9. Check job status and private activation-attempt/result receipts before any action; do not launch again. Verify live marker/health/rollback status. No report retry or DP/LLM restart.
+resume_instruction: First activation job f060f4dc exited on busy SIBUR executor lease before any mutation; confirmed no attempt/result, unchanged live launchers and old active marker. ARC transient failure recovered. Same authorized script SHA8e57df03 started once again job 3ec07449-f7eb-4544-9e85-2091759866e5 at14:32:12Z after natural lease release. Reconcile actual job and private receipts before any action; no blind retry. No report recovery, DP/LLM restart or model move.
 production_modified: true
 owner_authority: one exact project_document step only; no rollout or replay
 arc_job_id: 70e8d99b-4f14-4ea8-80a9-703b5e95b893
@@ -98,5 +98,6 @@ activation_owner_proposal_sha256: 3b47dce7898c8e3ec7232b298de8259d0ac03f2910ccbc
 
 activation_owner_decision: approved_exact_proposal
 activation_owner_decision_recorded_at: 2026-12-02T14:27:40.170879+00:00
-activation_job_id: f060f4dc-3a1d-42e8-9197-7d3153adbf28
+activation_job_id: 3ec07449-f7eb-4544-9e85-2091759866e5
 activation_script_sha256: 8e57df0322af6187b1ef539c7cfdf3891be592a68ce91f8940977d6ce27eb4f9
+activation_first_job: f060f4dc-3a1d-42e8-9197-7d3153adbf28 exited1 busy lease before mutation; reconciled
