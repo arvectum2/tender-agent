@@ -263,3 +263,6 @@ spec006_wake_and_reviewed_retry_candidates_20261202:
 spec006_author_recheck_20261202:
   - Exact PR769 bcca8346 CI10/10 run46861681634 mirror46861672343 SUCCESS, mergeable. Author rechecked five original hashes, ten member receipts, frozen local documents and235 chunks, read-only index235/235, no history or report, unchanged human decision/failed journal. Real synthetic loopback disconnect/503/503/200 identical four requests PASS. Receipt SHA f26c55f21c0291ce0437bd8d61bca0e953bbde8542989870709a2dfa685ba998. Not independent.
   - Mac mini Safari procurement window observed; no GUI mutation, no review submitted. Need approved distinct review session. Production unchanged.
+
+spec006_rereview_progress_20261202:
+  - PR769 exact8c17375a CI10/10, run46876987920 mirror46876979267; selective release readiness checklist SHA c718c77c433b0d218ceccb0e9e946df42d442cfaf4ba2ef2c17c5c214886cfb7. Eight-file delta, no migrations/model config change; no runtime candidate staged or activated. Shared GUI re-reserved by REL before submission; rereview still pending.

@@ -50,7 +50,7 @@ llm_retry_candidate_base: 72a249d0030a192f3f1b04b41e5d83fba3c4e3ab
 llm_retry_pr: 769
 llm_retry_candidate_commit: 8c17375aca37f2b55c8d9925b6aef0ad5450a955
 llm_retry_candidate_packet_sha256: 6884e18347eea19f6e5141018b949c14d03dcf4550f8ce7b79360bdae670f199
-llm_retry_candidate_tests: 45 passed; latest CI pending
+llm_retry_candidate_tests: 45 passed; exact CI10/10 SUCCESS run46876987920 mirror46876979267
 llm_pinned_candidate_commit: 2bd50ecc6e32ed3331b88e3c887b8593b0e5ed5b
 reviewed_retry_candidate_commit: 806f57a6adc7aaa99bd7f19f618ae7e3571be0ed
 reviewed_retry_candidate_tests: 80 passed; pinned 55 passed
@@ -74,3 +74,7 @@ source_capture_receipt_sha256: 0598b3d465003e2034c18d4279e092c4fd8d13852bc40d9d0
 source_capture_reference_sha256: 9a3118c66d404094f41c0a1ce67194db0dad4757a120210eb561453a0e695e9e
 rereview_packet_sha256: fcd73e131e43670afa9a3b896e8bfd494efef387596d29a4c497b967266e803d
 rereview_submitted: false
+
+selective_release_readiness_sha256: c718c77c433b0d218ceccb0e9e946df42d442cfaf4ba2ef2c17c5c214886cfb7
+latest_pr769_ci: 10/10 SUCCESS exact8c17375a
+rereview_handoff_blocker: REL/MAX-R-137 owns shared GUI after free interval; no prompt submitted
