@@ -274,3 +274,77 @@ def test_loading_response_exhaustion_is_not_success(monkeypatch, clock):
     with pytest.raises(w.LocalWakeRecoveryExhausted):
         w.open_completion(request(), model=w.MODEL, timeout=180)
     assert len(calls) == 4 and clock[1] == [10, 20, 40]
+
+
+def test_oversleep_never_starts_request_outside_reconnect_window(monkeypatch, clock):
+    calls = fake_open(monkeypatch, [RemoteDisconnected(), Response({})])
+
+    def oversleep(delay):
+        clock[1].append(delay)
+        clock[0][0] += 91
+
+    monkeypatch.setattr(w.time, "sleep", oversleep)
+    with pytest.raises(w.LocalWakeRecoveryExhausted):
+        w.open_completion(request(), model=w.MODEL, timeout=180)
+    assert len(calls) == 1 and clock[1] == [10]
+
+
+@pytest.mark.parametrize(
+    "failure", [TimeoutError("read timeout"), RemoteDisconnected()]
+)
+def test_error_body_read_failure_preserves_http_status(monkeypatch, clock, failure):
+    error = loading_error()
+    body = error.fp
+
+    def fail(*args):
+        raise failure
+
+    monkeypatch.setattr(error, "read", fail)
+    calls = fake_open(monkeypatch, [error])
+    with pytest.raises(HTTPError) as caught:
+        w.open_completion(request(), model=w.MODEL, timeout=180)
+    assert caught.value.code == 503 and caught.value.url == w.ENDPOINT
+    assert body.closed and len(calls) == 1 and not clock[1]
+
+
+@pytest.mark.parametrize("variant", ["short", "duplicate", "oversize"])
+def test_ambiguous_loading_body_never_retries(monkeypatch, clock, variant):
+    error = loading_error()
+    raw = error.read()
+    error.close()
+    headers = Message()
+    headers["Content-Type"] = "application/json"
+    if variant == "short":
+        headers["Content-Length"] = str(len(raw) + 3)
+    elif variant == "duplicate":
+        raw = b'{"error":{"message":"Busy","message":"Loading model","type":"unavailable_error","code":503}}'
+    else:
+        raw += b" " * 4097
+    body = io.BytesIO(raw)
+    error = HTTPError(w.ENDPOINT, 503, "busy", headers, body)
+    calls = fake_open(monkeypatch, [error])
+    with pytest.raises(HTTPError) as caught:
+        w.open_completion(request(), model=w.MODEL, timeout=180)
+    assert caught.value.code == 503
+    assert caught.value.read() == raw[:4097]
+    assert body.closed and len(calls) == 1 and not clock[1]
+    if variant != "duplicate":
+        assert caught.value.__notes__
+
+
+def test_partial_body_diagnostic_retained(monkeypatch, clock):
+    from http.client import IncompleteRead
+
+    error = loading_error()
+    body = error.fp
+
+    def fail(*args):
+        raise IncompleteRead(b"partial", 50)
+
+    monkeypatch.setattr(error, "read", fail)
+    calls = fake_open(monkeypatch, [error])
+    with pytest.raises(HTTPError) as caught:
+        w.open_completion(request(), model=w.MODEL, timeout=180)
+    assert caught.value.read() == b"partial"
+    assert caught.value.code == 503 and caught.value.__notes__
+    assert body.closed and len(calls) == 1
