@@ -1,6 +1,6 @@
 # PR765 — independent re-review after F01–F08 author corrections
 
-Separate reviewer, not author. Read exact predecessor report `independent-review-pr765-20261201.md` SHA256 `5cedbe3ef686e06fd3de8510497b9ab3aedf14e32c6c237e4d1ac479ae076c80`. Previous HOLD exact dc1065c89a21ad675464961c23f9216edb355c4b. Review exact successor `1c57c863a9d4b115729681f7ce7ef14a46374807` in Mac mini worktree `/Users/master/ArvectumSafe/worktrees/ta-dtr-diagnostics-20261128`; base `cff4c3cf306a6387035a23c73ffa693ab1201a72`. Read full relevant original diff and successor diff. Check current exact-head CI (predecessor CI not transferable). Keep unrelated GEH scope separately unaccepted.
+Separate reviewer, not author. Read exact predecessor report `independent-review-pr765-20261201.md` SHA256 `5cedbe3ef686e06fd3de8510497b9ab3aedf14e32c6c237e4d1ac479ae076c80`. Previous HOLD exact dc1065c89a21ad675464961c23f9216edb355c4b. Review exact successor `3bba0cab4c2719c9525d0155fea77f32f57151b8` in Mac mini worktree `/Users/master/ArvectumSafe/worktrees/ta-dtr-diagnostics-20261128`; base `cff4c3cf306a6387035a23c73ffa693ab1201a72`. Read full relevant original diff and successor diff. Check current exact-head CI (predecessor CI not transferable). Keep unrelated GEH scope separately unaccepted.
 
 ## Author corrections, not independent acceptance
 
@@ -17,3 +17,7 @@ Final author evidence: 316/316 across 18 focused suites, 58 inherited warnings; 
 ## Requested verdict
 
 Read-only critical source/evidence re-review: exact F01–F08 disposition, new findings by severity and concrete counterexample, source merge GO/HOLD (including whole PR vs reviewed scope), SPEC006 AC01–03 still separate original recovery, production HOLD. Explicitly state what was not independently reproduced. No live probes, tests, downloads, mutations, secrets, raw customer data or further delegation. Do not treat author tests as independent reproduction. Save no files; return self-contained review in separate reviewer chat.
+
+## Exact CI failure and follow-up, superseding previous head
+
+1c57c863 hosted run46750703121 quality job143012689202 failed (7410 pass,1 fail,293 skipped,646 warnings,7 subtests pass; other9 checks successful). Local reproduction confirmed legacy synthetic RI223 XML-referenced RAR `/docs/3727.rar` was refused by strict source_regime223 allowlist. New exact 3bba0cab deliberately retains stricter contract: canonical allowed endpoint positive fixture and original URL negative fixture with zero transport calls, zero saved, url_rejected; diagnostics requires manual review and content_analysis_complete false for tagged RI223 even when rejected. 73 affected tests PASS,2 integration skipped,2 inherited warnings; Ruff/diff PASS. This is an intentional behavior restriction, NOT restored legacy retrieval; review scope/compatibility and the new test contract critically. Exact new CI pending; no successful live legacy URL or layout evidence.
