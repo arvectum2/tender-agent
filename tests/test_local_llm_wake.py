@@ -348,3 +348,29 @@ def test_partial_body_diagnostic_retained(monkeypatch, clock):
     assert caught.value.read() == b"partial"
     assert caught.value.code == 503 and caught.value.__notes__
     assert body.closed and len(calls) == 1
+
+
+@pytest.mark.parametrize(
+    "length",
+    [
+        "9" * 5000,
+        "٠٨٢",
+        "00000000000000000000000000000000000000000000000000000000000000000000",
+    ],
+)
+def test_malformed_or_unbounded_content_length_preserves_http_error(
+    monkeypatch, clock, length
+):
+    error = loading_error()
+    raw = error.read()
+    error.close()
+    headers = Message()
+    headers["Content-Type"] = "application/json"
+    headers["Content-Length"] = length
+    body = io.BytesIO(raw)
+    calls = fake_open(monkeypatch, [HTTPError(w.ENDPOINT, 503, "busy", headers, body)])
+    with pytest.raises(HTTPError) as caught:
+        w.open_completion(request(), model=w.MODEL, timeout=180)
+    assert caught.value.code == 503
+    assert caught.value.read() == raw
+    assert len(calls) == 1 and body.closed and not clock[1]

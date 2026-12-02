@@ -59,8 +59,15 @@ def _loading_response(exc: urllib.error.HTTPError) -> bool:
             failure = failure or type(error).__name__
 
     length = (exc.headers or {}).get("Content-Length")
-    if length is not None and (not length.isdecimal() or int(length) != len(raw)):
-        failure = failure or "incomplete or oversized declared body"
+    # Never convert an unbounded or non-ASCII header to int. The accepted
+    # body is <=4096 bytes; compare canonical ASCII decimal strings.
+    if length is not None and (
+        not length.isascii()
+        or not length.isdecimal()
+        or len(length) > 16
+        or (length.lstrip("0") or "0") != str(len(raw))
+    ):
+        failure = failure or "invalid, incomplete or oversized declared body"
     if len(raw) > 4096:
         failure = failure or "body exceeds diagnostic limit"
 
