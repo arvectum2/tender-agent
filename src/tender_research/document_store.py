@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import hashlib
 import os
+import re
 import tempfile
 import urllib.request
 from pathlib import Path
@@ -10,7 +11,10 @@ from urllib.request import HTTPSHandler, ProxyHandler, build_opener
 from src.shared.network.http_client import create_urllib_context, create_urllib_opener
 from src.tender_research.config import TenderResearchConfig
 from src.tender_research.models import ProcurementTender
-from src.tender_research.providers.public_223fz_search import is_official_223_file_url
+from src.tender_research.providers.public_223fz_search import (
+    is_official_223_file_url,
+    source_bound_223_documents_url,
+)
 from src.tender_research.providers.ri223_rar_members import (
     Ri223RarError,
     extract_ri223_rar_members,
@@ -19,9 +23,22 @@ from src.tender_research.providers.ri223_rar_members import (
 from src.tender_research.repository import TenderRepository
 
 
+def _is_public_223_document(doc) -> bool:
+    meta = getattr(doc, "raw_meta", None)
+    return isinstance(meta, dict) and meta.get("source") == "external_public_223fz_detail"
+
+
 def _is_public_223_review_document(doc) -> bool:
-    meta = doc.raw_meta or {}
-    return (isinstance(meta, dict) and meta.get("source") == "external_public_223fz_detail"
+    if not _is_public_223_document(doc):
+        return False
+    meta = doc.raw_meta
+    page = meta.get("revision_source_url")
+    digest = meta.get("source_page_sha256")
+    return (meta.get("revision") == "public_guid_unverified"
+            and meta.get("active_revision_verified") is False
+            and isinstance(page, str) and source_bound_223_documents_url(page, None) == page
+            and meta.get("card_url") == page
+            and isinstance(digest, str) and bool(re.fullmatch(r"[a-f0-9]{64}", digest))
             and isinstance(meta.get("raw"), dict)
             and meta["raw"].get("revision_review_required") is True)
 
@@ -77,6 +94,10 @@ def download_tender_documents(
     failed = 0
     expanded = 0
     for doc in list(documents):
+        if _is_public_223_document(doc) and not _is_public_223_review_document(doc):
+            _block_unverified_original(repo, doc, "public 223 provenance requires review")
+            failed += 1
+            continue
         if doc.download_status == "downloaded":
             # Never trust a historical database status without verifying its
             # captured original. A missing/replaced file must not reach RAG.

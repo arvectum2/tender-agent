@@ -489,3 +489,13 @@ def test_public_223_requires_exact_complete_response(tmp_path, monkeypatch, stat
         assert result.saved[0].requires_manual_review is True
     else:
         assert result.skipped[0].error in {'public_223_response_identity_rejected','public_223_redirect_rejected'}
+
+
+@pytest.mark.parametrize("provenance", [None, {}, {"source_regime": "44fz"}])
+def test_223_specific_url_cannot_enter_untagged_legacy_transport(tmp_path, provenance):
+    attachment = _attachment("file.pdf", "https://zakupki.gov.ru/223/purchase/public/download/download.html?id=123")
+    attachment.provenance = provenance
+    result = download_procurement_attachments([attachment], target_dir=tmp_path, max_attachments=1,
+        max_file_size_bytes=1024, max_total_size_bytes=1024,
+        transport=lambda *a: pytest.fail("untagged 223 must not fetch"))
+    assert not result.saved and result.skipped[0].error == "url_rejected"

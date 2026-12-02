@@ -318,7 +318,10 @@ _PUBLIC_223_URL = "https://zakupki.gov.ru/223/filestore/public/1.0/download/fz22
 def test_public_223_original_uses_restricted_binary_transport(tmp_path, monkeypatch, scenario):
     url = _PUBLIC_223_URL if scenario != "foreign" else _PUBLIC_223_URL.replace("zakupki.gov.ru", "evil.example")
     session, repo, tender, doc, cfg, _ = _case(tmp_path, file_url=url)
-    doc.raw_meta = {"source": "external_public_223fz_detail", "raw": {"revision_review_required": True}}
+    page = "https://zakupki.gov.ru/epz/order/notice/notice223/documents.html?purchaseNoticeNumber=12345678901&noticeGuid=aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"
+    doc.raw_meta = {"source": "external_public_223fz_detail", "raw": {"revision_review_required": True},
+                    "revision": "public_guid_unverified", "revision_source_url": page, "card_url": page,
+                    "active_revision_verified": False, "source_page_sha256": "b" * 64}
     if scenario == "unsupported_archive":
         doc.file_name = "synthetic.7z"
     session.flush()
@@ -359,3 +362,15 @@ def test_7z_explicit_review_transport_does_not_enable_native_ingestion(monkeypat
     with pytest.raises(ValueError, match="format requires review"):
         document_store._read_public_223_original(doc, 1024)
     assert document_store._read_public_223_original(doc, 1024, archive_review_only=True) == raw
+
+
+@pytest.mark.parametrize("raw", [{}, {"revision_review_required": True}])
+def test_legacy_public_223_document_without_bound_provenance_cannot_download(tmp_path, monkeypatch, raw):
+    session, repo, tender, doc, cfg, _ = _case(tmp_path, file_url=_PUBLIC_223_URL)
+    doc.raw_meta = {"source": "external_public_223fz_detail", "raw": raw}
+    session.flush()
+    monkeypatch.setattr(document_store, "create_urllib_opener", lambda *a, **kw: pytest.fail("must not fetch"))
+    monkeypatch.setattr(document_store, "_build_url_opener", lambda *a, **kw: pytest.fail("must not fetch legacy"))
+    assert document_store.download_tender_documents(repo, tender, cfg) == {"downloaded": 0, "failed": 1}
+    assert "provenance requires review" in doc.error_message
+    session.close()

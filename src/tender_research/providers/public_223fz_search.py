@@ -51,6 +51,28 @@ def source_bound_223_documents_url(card_url: str, number: str | None) -> str | N
     return f"https://zakupki.gov.ru{_NOTICE_PREFIX}documents.html?{params}"
 
 
+def source_223_metadata_url(card_url: str, number: str | None) -> tuple[str, str] | None:
+    """Admit only exact official common-info metadata navigation, no files."""
+    try:
+        parts = urlsplit(card_url)
+        if (parts.scheme != "https" or parts.hostname != "zakupki.gov.ru"
+                or parts.username is not None or parts.password is not None
+                or parts.fragment or parts.port not in (None, 443)
+                or parts.path not in {_NOTICE_PREFIX + "common-info.html",
+                                      "/223/purchase/public/purchase/info/common-info.html"}):
+            return None
+        query = parse_qs(parts.query, keep_blank_values=True, strict_parsing=True)
+    except ValueError:
+        return None
+    numbers = query.get("purchaseNoticeNumber", []) + query.get("regNumber", [])
+    if number is None and len(numbers) == 1:
+        number = numbers[0]
+    if (number is None or not re.fullmatch(r"[0-9]{11}", number) or numbers != [number]
+            or set(query) - {"purchaseNoticeNumber", "regNumber"}):
+        return None
+    return f"https://zakupki.gov.ru{parts.path}?regNumber={number}", number
+
+
 def official_223_file_identity(url: str) -> tuple[str, str] | None:
     """Validate the endpoint and identify its file independently of URL spelling."""
     try:
@@ -341,6 +363,9 @@ def parse_223fz_detail(html_str: str, source_url: str, registry_number: str | No
         links = []
         unsupported_layout = True
         review_reasons.append("public_notice_identity_unconfirmed")
+    if not bound:
+        links = []
+        review_reasons.append("public_notice_guid_binding_unavailable")
     if conflicting_names:
         # Do not present a partial inventory as a trustworthy notice attachment set.
         links = []
@@ -425,32 +450,23 @@ class Public223FzSearchProvider(Public44FzSearchProvider):
         resolved_registry = registry_number or (item.registry_number if item else None)
         if not resolved_url:
             return PublicTenderDetail(registry_number=resolved_registry, law_type="223fz", network_status=PublicSearchStatus.UNSUPPORTED_LAYOUT, error_message="223-FZ detail URL unavailable; no 44-FZ fallback permitted", raw={"source_regime": "223fz", "requires_review": True, "review_reasons": ["detail_url_unavailable"]})
-        # EIS search results may expose a signature modal before the actual card.
-        # It is not a detail page, but its exact source number/GUID can authorize
-        # the documented public attachment route (not an active-revision proof).
-        try:
-            parts = urlsplit(resolved_url)
-            path = parts.path
-            query = parse_qs(parts.query, keep_blank_values=True)
-            modal = path in {_SIGNATURE_PATH, _NOTICE_PREFIX + "documents.html"} or (
-                path == _NOTICE_PREFIX + "common-info.html"
-                and bool({"noticeGuid", "purchaseNoticeGuid"} & query.keys())
-            )
-        except ValueError:
-            modal = True
+        documents_url = source_bound_223_documents_url(resolved_url, resolved_registry)
+        modal = documents_url is not None
         if modal:
-            documents_url = source_bound_223_documents_url(resolved_url, resolved_registry)
-            if documents_url is None:
+            resolved_url = documents_url
+            resolved_registry = parse_qs(urlsplit(documents_url).query)["purchaseNoticeNumber"][0]
+        else:
+            metadata = source_223_metadata_url(resolved_url, resolved_registry)
+            if metadata is None:
                 return PublicTenderDetail(
                     registry_number=resolved_registry, law_type="223fz",
                     network_status=PublicSearchStatus.UNSUPPORTED_LAYOUT,
                     error_message="223-FZ source notice identity unavailable",
-                    raw={"source_regime": "223fz", "requires_review": True},
+                    raw={"source_regime": "223fz", "requires_review": True,
+                         "review_reasons": ["public_notice_guid_binding_unavailable"]},
                 )
-            resolved_url = documents_url
-            resolved_registry = parse_qs(urlsplit(documents_url).query)["purchaseNoticeNumber"][0]
-        fetched = (self._fetch_page(resolved_url, follow_redirects=False) if modal
-                   else self._fetch_page(resolved_url))
+            resolved_url, resolved_registry = metadata
+        fetched = self._fetch_page(resolved_url, follow_redirects=False)
         if fetched.get("status") != PublicSearchStatus.SUCCESS or fetched.get("html") is None:
             return PublicTenderDetail(registry_number=resolved_registry, law_type="223fz", card_url=resolved_url, source_url=resolved_url, network_status=fetched.get("status") or PublicSearchStatus.NETWORK_ERROR, error_message=fetched.get("error"), raw={"source_regime": "223fz", "requires_review": True})
         detail = parse_223fz_detail(fetched["html"], resolved_url, resolved_registry)

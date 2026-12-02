@@ -23,8 +23,9 @@ def test_parse_223fz_normal_card_and_documents():
     assert item.law_type == "223fz"
     assert item.customer_name == "АО Тест"
     detail = parse_223fz_detail(body, "https://zakupki.gov.ru/notice/1", item.registry_number)
-    assert detail.document_links[0].url.startswith("https://zakupki.gov.ru/")
-    assert detail.raw["requires_review"] is False
+    assert detail.document_links == []
+    assert detail.raw["requires_review"] is True
+    assert "public_notice_guid_binding_unavailable" in detail.raw["review_reasons"]
 
 
 def test_parse_223fz_missing_customer_fails_closed():
@@ -64,8 +65,8 @@ def test_223fz_document_navigation_is_not_a_download():
         + '<a href="https://zakupki.gov.ru/223/filestore/public/1.0/download/fz223/file.html?uid=ABCD">ТЗ.docx</a>'
     )
     detail = parse_223fz_detail(body, "https://zakupki.gov.ru/epz/order/notice/notice223/documents.html", "123")
-    assert len(detail.document_links) == 1
-    assert "filestore" in detail.document_links[0].url
+    assert detail.document_links == []
+    assert detail.raw["requires_review"] is True
 
 
 def test_real_eis_tooltip_with_embedded_html_yields_safe_file_extension():
@@ -74,7 +75,8 @@ def test_real_eis_tooltip_with_embedded_html_yields_safe_file_extension():
         + '<a href="https://zakupki.gov.ru/223/filestore/public/1.0/download/fz223/file.html?uid=ABCDEF1234567890ABCDEF1234567890" '
         + """data-tooltip='<span class="custom-tooltiptext">26-004167 ЗД.zip</span>' >26-004167 ЗД</a>"""
     )
-    detail = parse_223fz_detail(html, "https://zakupki.gov.ru/epz/order/notice/notice223/documents.html", "32615969197")
+    html = _pair("Номер закупки", _NUMBER) + html
+    detail = parse_223fz_detail(html, _DOCS, _NUMBER)
     assert len(detail.document_links) == 1
     assert detail.document_links[0].file_name == "26-004167 ЗД.zip"
     assert detail.document_links[0].raw["filename_from_official_tooltip"] is True
@@ -84,7 +86,8 @@ def test_223fz_file_anchor_plain_text_fallback_without_tooltip():
     html = _pair("Заказчик", "АО Тест") + (
         '<a href="/223/purchase/public/download/download.html?id=1234">Документ.pdf</a>'
     )
-    detail = parse_223fz_detail(html, "https://zakupki.gov.ru/notice/1", "32313008364")
+    html = _pair("Номер закупки", _NUMBER) + html
+    detail = parse_223fz_detail(html, _DOCS, _NUMBER)
     assert [ref.file_name for ref in detail.document_links] == ["Документ.pdf"]
 
 
@@ -256,3 +259,30 @@ def test_bound_notice_structured_guid_matches_without_revision_authority(monkeyp
     assert detail.raw['response_guid_observed'] is True
     assert detail.raw['active_revision_verified'] is False and detail.raw['requires_review'] is True
     assert detail.document_links[0].raw['revision_review_required'] is True
+
+
+@pytest.mark.parametrize("url", [
+    _DOCS.replace("/epz/order/notice/notice223/", "/223/purchase/public/purchase/info/"),
+    "https://evil.example/223/card/1",
+    "https://zakupki.gov.ru/223/card/1",
+    "https://zakupki.gov.ru/epz/order/notice/notice223/common-info.html?regNumber=" + _NUMBER + "&regNumber=" + _NUMBER,
+])
+def test_unsupported_223_legacy_routes_never_fetch(monkeypatch, url):
+    provider = Public223FzSearchProvider()
+    fetch = Mock()
+    monkeypatch.setattr(provider, "_fetch_page", fetch)
+    detail = provider.fetch_detail(card_url=url, registry_number=_NUMBER)
+    fetch.assert_not_called()
+    assert detail.document_links == [] and detail.raw["requires_review"] is True
+
+
+@pytest.mark.parametrize("path", ["/epz/order/notice/notice223/", "/223/purchase/public/purchase/info/"])
+def test_common_info_is_metadata_only_even_with_file_anchor(monkeypatch, path):
+    provider = Public223FzSearchProvider()
+    url = "https://zakupki.gov.ru" + path + "common-info.html?regNumber=" + _NUMBER
+    body = _pair("Заказчик", "АО Тест") + _pair("Номер закупки", _NUMBER) + f'<a href="{_FILE}">file.pdf</a>'
+    fetch = Mock(return_value={"status": PublicSearchStatus.SUCCESS, "html": body})
+    monkeypatch.setattr(provider, "_fetch_page", fetch)
+    detail = provider.fetch_detail(card_url=url, registry_number=_NUMBER)
+    fetch.assert_called_once_with(url, follow_redirects=False)
+    assert detail.document_links == [] and detail.raw["requires_review"] is True

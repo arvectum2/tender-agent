@@ -756,6 +756,10 @@ class TenderResearchPipeline:
 
     def _public_documents_to_rows(self, detail: PublicTenderDetail) -> list[dict[str, Any]]:
         rows: list[dict[str, Any]] = []
+        page = detail.card_url or ""
+        if detail.law_type == "223fz" and source_bound_223_documents_url(page, detail.registry_number) != page:
+            # Historical/noncanonical pages are metadata observations only.
+            return rows
         for link in detail.document_links:
             source_document_id = (link.raw or {}).get("uid")
             bound_meta = {}

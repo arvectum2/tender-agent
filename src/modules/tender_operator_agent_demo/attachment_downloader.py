@@ -129,6 +129,11 @@ def download_procurement_attachments(
             )
             continue
         url_error = _validate_url(attachment.url, allowed_domains)
+        # A 223-specific URL with absent/contradictory provenance must not
+        # silently take the legacy transport. This does not infer authority.
+        path = urlparse(attachment.url).path.lower()
+        if (path.startswith("/223/") or "/notice223/" in path) and not strict_223:
+            url_error = "Public 223-FZ source provenance required."
         if strict_223:
             from src.tender_research.providers.public_223fz_search import (
                 is_official_223_file_url,

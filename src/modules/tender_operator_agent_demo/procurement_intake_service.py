@@ -88,7 +88,10 @@ from src.tender_research.providers.public_44fz_search import (
     _parse_detail_metadata,
     _select_current_revision_document_links,
 )
-from src.tender_research.providers.public_223fz_search import Public223FzSearchProvider
+from src.tender_research.providers.public_223fz_search import (
+    Public223FzSearchProvider,
+    source_bound_223_documents_url,
+)
 
 ARCHIVE_DOWNLOAD_RETRY_ATTEMPTS = 5
 ARCHIVE_DOWNLOAD_RETRY_DELAY_SECONDS = 10
@@ -581,24 +584,15 @@ def _extract_223fz_documents_navigation_url(
     """
     if not re.fullmatch(r"\d{11}", notice_number):
         return None
-    paths = {
-        "/epz/order/notice/notice223/documents.html",
-        "/223/purchase/public/purchase/info/documents.html",
-    }
     choices: set[str] = set()
     for match in re.finditer(r"""href\s*=\s*["']([^"']+)["']""", common_info_html, re.IGNORECASE):
         # Decode only ampersands to preserve literal &noticeGuid, which
         # html.unescape incorrectly turns into a named HTML entity prefix.
         href = re.sub(r"&(?:amp;|#38;|#x26;)", "&", match.group(1), flags=re.IGNORECASE)
         link = urljoin("https://zakupki.gov.ru", href)
-        parsed = urlparse(link)
-        if parsed.scheme != "https" or parsed.hostname != "zakupki.gov.ru" or parsed.path not in paths:
-            continue
-        query = parse_qs(parsed.query)
-        guid = (query.get("noticeGuid") or query.get("purchaseNoticeGuid") or [""])[0]
-        number = (query.get("purchaseNoticeNumber") or query.get("regNumber") or [""])[0]
-        if number == notice_number and re.fullmatch(r"[a-fA-F0-9]{8}(?:-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}", guid):
-            choices.add(link)
+        bound = source_bound_223_documents_url(link, notice_number)
+        if bound:
+            choices.add(bound)
     if len(choices) > 1:
         raise PublicRevisionBindingError({
             "source_regime": "223fz", "requires_review": True,
@@ -609,35 +603,33 @@ def _extract_223fz_documents_navigation_url(
 
 def _resolve_223fz_documents_url(source_url: str) -> str:
     """Navigate read-only via EIS common-info; fail closed if GUID unavailable."""
-    parsed = urlparse(source_url)
-    query = parse_qs(parsed.query)
-    notice_number = (query.get("purchaseNoticeNumber") or query.get("regNumber") or [""])[0]
-    if parsed.scheme != "https" or parsed.hostname != "zakupki.gov.ru":
+    try:
+        parsed = urlparse(source_url)
+        query = parse_qs(parsed.query, keep_blank_values=True, strict_parsing=True)
+        valid_origin = (parsed.scheme == "https" and parsed.hostname == "zakupki.gov.ru"
+                        and parsed.username is None and parsed.password is None
+                        and not parsed.fragment and parsed.port in (None, 443))
+    except ValueError:
+        valid_origin = False
+    if not valid_origin:
         raise PublicRevisionBindingError({"requires_review": True, "reason": "invalid EIS host"})
-    direct_guid = (query.get("noticeGuid") or query.get("purchaseNoticeGuid") or [""])[0]
-    allowed_document_paths = {
-        "/223/purchase/public/purchase/info/documents.html",
-        "/epz/order/notice/notice223/documents.html",
-    }
-    if direct_guid:
-        if (
-            parsed.path not in allowed_document_paths
-            or not re.fullmatch(r"\d{11}", notice_number)
-            or not re.fullmatch(
-                r"[a-fA-F0-9]{8}(?:-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}",
-                direct_guid,
-            )
-        ):
-            raise PublicRevisionBindingError({
-                "requires_review": True, "reason": "invalid 223-FZ official notice GUID or path",
-            })
-        return source_url
-    if parsed.path.startswith("/223/purchase/public/purchase/info/"):
-        common_path = "/223/purchase/public/purchase/info/common-info.html"
-    else:
-        common_path = "/epz/order/notice/notice223/common-info.html"
-    if not re.fullmatch(r"\d{11}", notice_number):
+    numbers = query.get("purchaseNoticeNumber", []) + query.get("regNumber", [])
+    if len(numbers) != 1 or not re.fullmatch(r"[0-9]{11}", numbers[0]):
         raise PublicRevisionBindingError({"requires_review": True, "reason": "invalid 223-FZ registry number"})
+    notice_number = numbers[0]
+    if {"noticeGuid", "purchaseNoticeGuid"} & query.keys():
+        bound = source_bound_223_documents_url(source_url, notice_number)
+        if bound is None:
+            raise PublicRevisionBindingError({
+                "source_regime": "223fz", "requires_review": True,
+                "reason": "unsupported or invalid 223-FZ official notice GUID route",
+            })
+        return bound
+    prefixes = ("/223/purchase/public/purchase/info/", "/epz/order/notice/notice223/")
+    prefix = next((p for p in prefixes if parsed.path in {p + "common-info.html", p + "documents.html"}), None)
+    if prefix is None or set(query) - {"purchaseNoticeNumber", "regNumber"}:
+        raise PublicRevisionBindingError({"requires_review": True, "reason": "unsupported 223-FZ metadata route"})
+    common_path = prefix + "common-info.html"
     common_url = f"https://zakupki.gov.ru{common_path}?regNumber={notice_number}"
     result = Public223FzSearchProvider(bypass_proxy=True).fetch_detail(card_url=common_url)
     url = _extract_223fz_documents_navigation_url(
@@ -664,7 +656,9 @@ def _fetch_public_notice_attachments(source_url: str) -> list[ProcurementAttachm
         selection = {
             "source_regime": "223fz",
             "reason": "; ".join(raw.get("review_reasons", [])) or "223-FZ provenance requires review",
-            "requires_review": bool(raw.get("requires_review")),
+            # An intake caller cannot promote public metadata into original
+            # download authority, even if an adapter omits the review flag.
+            "requires_review": True,
         }
     else:
         selection = raw.get("document_revision_selection") or {}
