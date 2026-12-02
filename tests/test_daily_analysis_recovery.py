@@ -186,8 +186,9 @@ def test_report_preservation(tmp_path):
         "missing_owner",
     ],
 )
+@pytest.mark.parametrize("chained", [False, True])
 def test_reviewed_retry_operator_execution(
-    session, setup_case, tmp_path, monkeypatch, capsys, failure
+    session, setup_case, tmp_path, monkeypatch, capsys, failure, chained
 ):
     from argparse import Namespace
     from contextlib import contextmanager
@@ -333,7 +334,7 @@ def test_reviewed_retry_operator_execution(
     ]
     raw = b"".join(
         (
-            json.dumps({"at": "2026-12-02T09:28:00+00:00", "event": e, "data": d})
+            json.dumps({"at": "2000-01-01T00:00:00+00:00", "event": e, "data": d})
             + "\n"
         ).encode()
         for e, d in events
@@ -362,6 +363,60 @@ def test_reviewed_retry_operator_execution(
     p = reviews / (h + ".json")
     p.write_bytes(data)
     p.chmod(0o600)
+    prior_files = {}
+    if chained:
+        # Use the actual operator to create the prior failed attempt; no
+        # hand-crafted replacement of its marker or journal.
+        def prior_failure(**kwargs):
+            assert kwargs["record_history"] is False
+            assert kwargs["save_report"] is False
+            raise InterruptedError("synthetic pre-write retrieval failure")
+
+        monkeypatch.setattr(analysis_service, "analyze_tender", prior_failure)
+        args.apply = True
+        args.expected_identity_sha = new
+        args.reviewed_retry_sha = h
+        args.owner_approved_retry_sha = h
+        with pytest.raises(InterruptedError):
+            op.execute(args, new_release)
+        prior = root / (N + "-" + h + ".jsonl")
+        prior_files = {
+            path: path.read_bytes()
+            for path in (previous, prior, *root.glob("*.consumed"))
+        }
+        args.apply = False
+        args.reviewed_retry_sha = None
+        args.owner_approved_retry_sha = None
+        third_release = "c" * 40
+        assert op.execute(args, third_release) == 0
+        third = json.loads(capsys.readouterr().out)["identity_sha256"]
+        next_proof = b"synthetic independent second no-write fixture"
+        next_proof_sha = hashlib.sha256(next_proof).hexdigest()
+        path = reviews / (next_proof_sha + ".md")
+        path.write_bytes(next_proof)
+        path.chmod(0o600)
+        receipt = dict(
+            receipt,
+            schema="reviewed_analysis_retry_v2",
+            initial_release=old_release,
+            initial_plan_sha256=old,
+            initial_journal_sha256=hashlib.sha256(raw).hexdigest(),
+            previous_review_sha256=h,
+            previous_release=new_release,
+            previous_plan_sha256=new,
+            previous_journal_sha256=hashlib.sha256(prior.read_bytes()).hexdigest(),
+            release=third_release,
+            plan_sha256=third,
+            independent_review_sha256=next_proof_sha,
+        )
+        data = json.dumps(receipt).encode()
+        h = hashlib.sha256(data).hexdigest()
+        path = reviews / (h + ".json")
+        path.write_bytes(data)
+        path.chmod(0o600)
+        new, new_release = third, third_release
+        calls.clear()
+        monkeypatch.setattr(analysis_service, "analyze_tender", generate)
     args.apply = True
     args.expected_identity_sha = new
     args.reviewed_retry_sha = h
@@ -372,6 +427,7 @@ def test_reviewed_retry_operator_execution(
         with pytest.raises((InterruptedError, ValueError)):
             op.execute(args, new_release)
     assert previous.read_bytes() == raw
+    assert all(path.read_bytes() == data for path, data in prior_files.items())
     saved = failure in ("none", "after_commit")
     session.expire_all()
     item = session.scalars(select(DailyTenderRunItem)).one()
@@ -381,7 +437,7 @@ def test_reviewed_retry_operator_execution(
     )
     assert len(session.scalars(select(TenderAnalysisRun)).all()) == int(saved)
     if failure == "missing_owner":
-        assert not calls and not list(root.glob("*.consumed"))
+        assert not calls and len(list(root.glob("*.consumed"))) == int(chained)
         return
     assert calls[:3] == ["run", "compute", "generate"]
     rows = [
@@ -389,6 +445,17 @@ def test_reviewed_retry_operator_execution(
         for l in (root / (N + "-" + h + ".jsonl")).read_text().splitlines()
     ]
     assert rows[0]["data"]["owner_confirmed_receipt_sha256"] == h
+    assert len(list(root.glob("*.consumed"))) == 1 + int(chained)
+    assert len(list(root.glob("*.jsonl"))) == 2 + int(chained)
+    if chained:
+        assert (
+            rows[0]["data"]["initial_journal_sha256"]
+            == receipt["initial_journal_sha256"]
+        )
+        assert (
+            rows[0]["data"]["previous_review_sha256"]
+            == receipt["previous_review_sha256"]
+        )
     assert rows[-1]["event"] == (
         "verified_batch" if failure == "none" else "requires_review"
     )

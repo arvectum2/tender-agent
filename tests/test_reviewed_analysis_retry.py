@@ -49,7 +49,7 @@ def case(tmp_path):
         ("requires_review", {"reason": "attempt_not_verified"}),
     ]
     rows = [
-        {"at": "2026-12-02T09:28:00+00:00", "event": e, "data": d} for e, d in events
+        {"at": "2000-01-01T00:00:00+00:00", "event": e, "data": d} for e, d in events
     ]
     raw = b"".join(encode(r) + b"\n" for r in rows)
     previous = root / (REG + "-old.jsonl")
@@ -243,4 +243,176 @@ def test_interruption_between_consumption_and_successor_creation(case, monkeypat
     assert previous.read_bytes() == raw
     assert len(list(root.glob("*.consumed"))) == 1
     with pytest.raises(RuntimeError, match="already consumed"), invoke(case):
+        pytest.fail("reused")
+
+
+@pytest.fixture
+def chain_case(case):
+    root, reports, original, _raw, prior, prior_sha = case
+    with pytest.raises(TimeoutError), invoke(case, load(case)) as record:
+        record("analysis_started", {"verified_chunks": 235})
+        raise TimeoutError("synthetic retrieval failure")
+    failed = root / (REG + "-" + prior_sha + ".jsonl")
+    proof = b"Synthetic independent second no-write review"
+    proof_sha = hashlib.sha256(proof).hexdigest()
+    write_private(root / "reviewed-retries" / (proof_sha + ".md"), proof)
+    review = dict(
+        prior,
+        schema="reviewed_analysis_retry_v2",
+        previous_release=RELEASE,
+        previous_plan_sha256=NEW,
+        previous_journal_sha256=hashlib.sha256(failed.read_bytes()).hexdigest(),
+        release="f" * 40,
+        plan_sha256="d" * 64,
+        independent_review_sha256=proof_sha,
+        initial_release=prior["previous_release"],
+        initial_plan_sha256=OLD,
+        initial_journal_sha256=prior["previous_journal_sha256"],
+        previous_review_sha256=prior_sha,
+    )
+    raw_review = encode(review)
+    h = hashlib.sha256(raw_review).hexdigest()
+    write_private(root / "reviewed-retries" / (h + ".json"), raw_review)
+    return root, reports, original, failed, review, h
+
+
+def invoke_chain(case, *, initial_plan=OLD):
+    root, reports, _, _, review, h = case
+    return reviewed_retry_journal(
+        root,
+        REG,
+        review_sha=h,
+        review=review,
+        previous_plan_sha=NEW,
+        initial_plan_sha=initial_plan,
+        reports=reports,
+    )
+
+
+def test_second_reviewed_retry_preserves_and_consumes_entire_chain(chain_case):
+    root, _, original, failed, review, h = chain_case
+    before = {p: p.read_bytes() for p in (original, failed, *root.glob("*.consumed"))}
+    assert (
+        load_review(
+            root,
+            h,
+            target=TARGET,
+            release=review["release"],
+            plan_sha=review["plan_sha256"],
+            count=235,
+        )
+        == review
+    )
+    with pytest.raises(TimeoutError), invoke_chain(chain_case) as record:
+        record("analysis_started", {"verified_chunks": 235})
+        raise TimeoutError("synthetic third failure")
+    assert all(p.read_bytes() == b for p, b in before.items())
+    assert len(list(root.glob("*.jsonl"))) == 3
+    assert len(list(root.glob("*.consumed"))) == 2
+    with (
+        pytest.raises(RuntimeError, match="already consumed"),
+        invoke_chain(chain_case),
+    ):
+        pytest.fail("reused")
+    # A different receipt claiming the same failure still cannot be consumed.
+    new = dict(review, independent_review_sha256="f" * 64)
+    proof = b"Another review cannot undo consumption"
+    new["independent_review_sha256"] = hashlib.sha256(proof).hexdigest()
+    write_private(
+        root / "reviewed-retries" / (new["independent_review_sha256"] + ".md"), proof
+    )
+    raw = encode(new)
+    digest = hashlib.sha256(raw).hexdigest()
+    write_private(root / "reviewed-retries" / (digest + ".json"), raw)
+    with (
+        pytest.raises(RuntimeError, match="already consumed"),
+        invoke_chain((root, chain_case[1], original, failed, new, digest)),
+    ):
+        pytest.fail("reused under a different receipt")
+
+
+@pytest.mark.parametrize(
+    "defect",
+    [
+        "marker_missing",
+        "marker_changed",
+        "old_bytes",
+        "prior_bytes",
+        "prior_receipt",
+        "prior_proof",
+        "extra_journal",
+        "extra_marker",
+        "initial_plan",
+        "postwrite",
+        "wrong_previous_review",
+        "prior_scope",
+    ],
+)
+def test_chain_rejects_missing_or_changed_evidence(chain_case, defect):
+    root, reports, original, failed, review, _ = chain_case
+    marker = next(root.glob("*.consumed"))
+    prior_path = (
+        root / "reviewed-retries" / (review["previous_review_sha256"] + ".json")
+    )
+    initial_plan = OLD
+    if defect == "marker_missing":
+        marker.unlink()
+    elif defect == "marker_changed":
+        marker.write_bytes(b"changed")
+    elif defect == "old_bytes":
+        original.write_bytes(original.read_bytes() + b" ")
+    elif defect == "prior_bytes":
+        failed.write_bytes(failed.read_bytes() + b" ")
+    elif defect == "prior_receipt":
+        prior_path.unlink()
+    elif defect == "prior_proof":
+        prior = json.loads(prior_path.read_bytes())
+        (
+            root / "reviewed-retries" / (prior["independent_review_sha256"] + ".md")
+        ).unlink()
+    elif defect == "extra_journal":
+        write_private(root / (REG + "-unexpected.jsonl"), b"")
+    elif defect == "extra_marker":
+        write_private(root / (REG + "-" + "f" * 64 + ".consumed"), b"")
+    elif defect == "initial_plan":
+        initial_plan = "a" * 64
+    elif defect == "postwrite":
+        rows = [json.loads(l) for l in failed.read_bytes().splitlines()]
+        rows.insert(2, {"at": rows[1]["at"], "event": "write_admitted", "data": {}})
+        review["previous_journal_sha256"] = write_private(
+            failed, b"".join(encode(r) + b"\n" for r in rows)
+        )
+    elif defect == "wrong_previous_review":
+        review["previous_review_sha256"] = "f" * 64
+    elif defect == "prior_scope":
+        review["previous_release"] = "a" * 40
+    raw = encode(review)
+    h = hashlib.sha256(raw).hexdigest()
+    path = root / "reviewed-retries" / (h + ".json")
+    if not path.exists():
+        write_private(path, raw)
+    before = {p: p.read_bytes() for p in root.iterdir() if p.is_file()}
+    with (
+        pytest.raises((RuntimeError, ValueError, OSError)),
+        invoke_chain(
+            (root, reports, original, failed, review, h), initial_plan=initial_plan
+        ),
+    ):
+        pytest.fail("generation entered")
+    assert before == {p: p.read_bytes() for p in root.iterdir() if p.is_file()}
+
+
+def test_chain_ancestor_change_after_admission_blocks_event(chain_case):
+    root, _, original, _, _, _ = chain_case
+    with (
+        pytest.raises(RuntimeError, match="ancestor recovery evidence changed"),
+        invoke_chain(chain_case) as record,
+    ):
+        original.write_bytes(original.read_bytes() + b" ")
+        record("analysis_started", {"verified_chunks": 235})
+    assert len(list(root.glob("*.consumed"))) == 2
+    with (
+        pytest.raises(RuntimeError, match="already consumed"),
+        invoke_chain(chain_case),
+    ):
         pytest.fail("reused")

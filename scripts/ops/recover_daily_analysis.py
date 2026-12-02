@@ -214,6 +214,11 @@ def execute(args, release):
                     previous_digest = scope(source_release=review["previous_release"])[
                         1
                     ]
+                    initial_digest = (
+                        scope(source_release=review["initial_release"])[1]
+                        if review["schema"] == "reviewed_analysis_retry_v2"
+                        else None
+                    )
                     record = attempt.enter_context(
                         reviewed_retry_journal(
                             JOURNAL_ROOT,
@@ -221,6 +226,7 @@ def execute(args, release):
                             review_sha=args.reviewed_retry_sha,
                             review=review,
                             previous_plan_sha=previous_digest,
+                            initial_plan_sha=initial_digest,
                             reports=Path(load_config().data_dir).resolve()
                             / "rag"
                             / "reports",
