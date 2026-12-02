@@ -10,11 +10,11 @@ completed:
 - DP V2 prior exact isolated patch preflight 5/5, fresh 1-Dec TA/DP maintenance health pass; receiver active both. DP exact cutover not performed pending specific operational consent and fresh under-lock gate.
 - SIBUR technical worker state finished at 05:00:29 UTC, eligible 15310, processed_new 0; this is technical-evidence inventory not indexing coverage. One worker observed, no duplicate launch.
 - GEH OCR 8129cf9f remains pending; governor reduced/3 memory_pressure at 05:12 UTC. No heavy stage or replay. 1-Dec DTR 44fz RUNNING/ANALYZE, no intervention.
-current_stage: spec006_f02ab_final_rereview_submitted_verdict_pending
+current_stage: spec006_independent_technical_go_release_preparation
 remaining: [ PR765 security/release review and separate rollout consent, verify current original revision and actual binary/index readiness for 223, DP V2 exact cutover consent and natural refresh, full SIBUR queue profile under admission and remaining cohort reconciliation, GEH normal admission]
 last_verified_commit: cff4c3cf306a6387035a23c73ffa693ab1201a72
 test_results: [PR766_11_of_11, PR765_10_of_10, 21_local_spec_tests_pass, three_resolvers_pass, 3_public_detail_probes_success_17_links, read_only_PG_rollback]
-resume_instruction: SPEC006 final narrow F02a/b rereview sent, packet SHA 1d9a94461b6011a3a4603fa84e2dfbcc6022fc7ab61d1164677387df93f2ab29. AC01/02 independent PASS, 50/60/85 author tests PASS. Retrieve exact verdict and CI; no rollout or retry approval.
+resume_instruction: SPEC006 technical GO exact fd47578c, CI10/10; independent CI supplement SHA 2c98462d56fb31b133dd5558d583b6b9f7f04bc551713227c66f9fcf48030a42. Prepare isolated release and inert rollback/preflight, retrieve full review when GUI free. No active change or retry authority.
 
 latest_batch_20261201:
   - PR767 exact 63984201 CI11/11, merged protected main cff4c3cf; accepted 003 and verified exact merged files.
