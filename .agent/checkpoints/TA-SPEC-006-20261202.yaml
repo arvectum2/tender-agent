@@ -3,14 +3,14 @@ status: in_progress
 goal: Recover exactly five preserved original attachments of notice 0187200001726001774 under existing recovery protocol
 definition_of_done: [AC01 exact current revision original identity and bytes reviewed, AC02 all five extracted and indexed with durable provenance and idempotency, AC03 affected report verified and human decision unchanged, independent criterion acceptance]
 completed: [PR768 merged and postmerge CI PASS, five original hashes and current inventory PASS, all five projections verified, 235 permanent indexed resources verified, 76 batches and zero pending journals, fresh read-only analysis plan ready]
-current_stage: dp_search_v2_01_repaired_narrow_review_pending
+current_stage: dp_search_v2_01_narrow_review_submitted_verdict_pending
 remaining: [independent second no-write and exact candidate review, scoped release admission and bounded live retrieval validation, separate owner-approved v2 retry receipt, report verification and AC03 acceptance]
 last_verified_commit: 0ef564b5577b170037683c4aefc2710febae3e9a
 merged_source: 72a249d0030a192f3f1b04b41e5d83fba3c4e3ab
 active_plan_sha256: f484d3815ac7d2d23cbb0f8d36724f73de9df83fec891e7cb21a8056a68407d8
 receipt_sha256: 2f2db09ac0c927f91d4e88d0843743789c6b76fbb30544fac30069377111dc71
 test_results: [five original projections and 235 indexed chunks verified, 76 index journals complete, report recovery job exit1 RemoteDisconnected, journal requires_review before write, zero report and history rows, DTR FAILED no decision, fresh index reconciliation235 PASS, local model list200]
-resume_instruction: V2-01 repaired exact8e741462, previous52ad2e9a, 138 focused PASS; prior timeout GO, both NO_WRITE_CONFIRMED, AC01/02 PASS. Narrow packet SHA 24513c889f2b8f656bb088f6a87d3b188ae913846a219a4498060950968baa59. Submit to same reviewer when GUI free, then resolve verdict; no live probe, rollout or retry authorized. Keep both journals and consumed marker.
+resume_instruction: Narrow V2-01 rereview exact8e741462 sent in original independent chat Независимая документальная оценка, packet SHA 24513c889f2b8f656bb088f6a87d3b188ae913846a219a4498060950968baa59. Screenshot confirms submitted and generation. Do not duplicate. 138 focused tests PASS, prior timeout GO, both failures independently NO_WRITE_CONFIRMED, AC01/02 PASS. Retrieve final narrow verdict. If GO, prepare exact isolated release and bounded live retrieval probe plan (no legacy collection fallback, actual raw vector scores, one POST, absolute deadline, pre/post unchanged business/evidence); separate activation/probe and retry decisions. No live changes authorized.
 production_modified: true
 owner_authority: one exact project_document step only; no rollout or replay
 arc_job_id: 70e8d99b-4f14-4ea8-80a9-703b5e95b893
@@ -111,7 +111,7 @@ retry_proposal_reference_sha256: c7ef7787ecf636981a93f6218284fa9cf641bd6d5264877
 reviewed_retry_owner_decision: approved_single_exact_attempt
 reviewed_retry_owner_approved_at: 2026-12-02T15:04:12.604823+00:00
 reviewed_retry_job_id: 71498c9a-86ba-451f-aaa5-dbc9b9815b60
-dp_search_v2_01_repaired_narrow_review_pending_utc: 2026-12-02T15:04:29.211Z
+dp_search_v2_01_narrow_review_submitted_verdict_pending_utc: 2026-12-02T15:04:29.211Z
 reviewed_retry_failure_receipt_sha256: 92a78ab92ca61d5be0465631d046070f9b4a3da9df743ea3e99f44dfd35ce6cf
 reviewed_retry_consumed: true
 reviewed_retry_exit_code: 1
@@ -133,4 +133,5 @@ second_failure_independent_no_write: NO_WRITE_CONFIRMED
 v2_01_candidate: 8e741462943c4e46c7f6fa41e949a89c9dccf737
 v2_01_tests: 138 PASS
 v2_01_review_packet_sha256: 24513c889f2b8f656bb088f6a87d3b188ae913846a219a4498060950968baa59
-v2_01_review_submitted: false
+v2_01_review_submitted: true
+v2_01_review_submitted_at_utc: 2026-12-02T18:38:50.621062+00:00
