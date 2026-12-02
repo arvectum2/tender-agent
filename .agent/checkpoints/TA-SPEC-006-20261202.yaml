@@ -3,14 +3,14 @@ status: in_progress
 goal: Recover exactly five preserved original attachments of notice 0187200001726001774 under existing recovery protocol
 definition_of_done: [AC01 exact current revision original identity and bytes reviewed, AC02 all five extracted and indexed with durable provenance and idempotency, AC03 affected report verified and human decision unchanged, independent criterion acceptance]
 completed: [PR768 merged and postmerge CI PASS, five original hashes and current inventory PASS, all five projections verified, 235 permanent indexed resources verified, 76 batches and zero pending journals, fresh read-only analysis plan ready]
-current_stage: dp_search_v2_final_retry_job_started
-remaining: [exact owner v2 retry receipt approval, one guarded final recovery attempt, report and DB evidence verification, independent AC03 acceptance]
+current_stage: dp_search_v2_exhausted_resumable_generation_design
+remaining: [independent third failure reconciliation, resumable generation spec and isolated implementation/tests, independent acceptance, new owner-approved read-only generation scope, private draft verification, separately approved final commit, AC03 acceptance]
 last_verified_commit: 0ef564b5577b170037683c4aefc2710febae3e9a
 merged_source: 72a249d0030a192f3f1b04b41e5d83fba3c4e3ab
 active_plan_sha256: f484d3815ac7d2d23cbb0f8d36724f73de9df83fec891e7cb21a8056a68407d8
 receipt_sha256: 2f2db09ac0c927f91d4e88d0843743789c6b76fbb30544fac30069377111dc71
 test_results: [five original projections and 235 indexed chunks verified, 76 index journals complete, report recovery job exit1 RemoteDisconnected, journal requires_review before write, zero report and history rows, DTR FAILED no decision, fresh index reconciliation235 PASS, local model list200]
-resume_instruction: Single exact owner-approved v2 recovery job f1496f91-a7e7-40d6-b2c8-6c511c5fc186 started18:54:51Z, receipt43114199, active8e741462, plan40566458. Never relaunch after consumption. Reconcile job, old/new journals and both markers, report/history and human decision before action. If exit0 verify persisted report and DB, frozen original5/chunks235/index unchanged, then independent AC03. If failure retain everything and HOLD; v2 chain exhausted, no automated or additional retry.
+resume_instruction: Final v2 job f1496f91 timed_out SIGKILL at1800.072s, no generation_completed/write_admitted. Fresh native readonly plan40566458 PASS235, no report/history/active job per plan; three exact journals/two markers retained. Author no-write reconciliation SHA 23500aab527c95423055eb0292e90eec8791658bf2853de80158f29a4c4eec1a; independent third failure reconciliation pending. V2 authority exhausted, no replay. Design SHA 120143349257c088dca985e9cfaf0efb10340eb910a2582ee4f1922d45472da1 proposes separate bounded resumable read-only generation with durable per-section artifacts and separate approved final commit. Prepare isolated spec/tests; no production generation or business writes until independent acceptance and new explicit authority. AC03 OPEN.
 production_modified: true
 owner_authority: one exact project_document step only; no rollout or replay
 arc_job_id: 70e8d99b-4f14-4ea8-80a9-703b5e95b893
@@ -111,7 +111,7 @@ retry_proposal_reference_sha256: c7ef7787ecf636981a93f6218284fa9cf641bd6d5264877
 reviewed_retry_owner_decision: approved_single_exact_attempt
 reviewed_retry_owner_approved_at: 2026-12-02T15:04:12.604823+00:00
 reviewed_retry_job_id: 71498c9a-86ba-451f-aaa5-dbc9b9815b60
-dp_search_v2_final_retry_job_started_utc: 2026-12-02T15:04:29.211Z
+dp_search_v2_exhausted_resumable_generation_design_utc: 2026-12-02T15:04:29.211Z
 reviewed_retry_failure_receipt_sha256: 92a78ab92ca61d5be0465631d046070f9b4a3da9df743ea3e99f44dfd35ce6cf
 reviewed_retry_consumed: true
 reviewed_retry_exit_code: 1
@@ -154,6 +154,9 @@ dp_search_v2_probe_verdict: PASS
 dp_search_v2_final_retry_proposal_sha256: 43114199b1e36df972c6fc81a7dc70c59df5031f8c160d74ec543127d8b41002
 dp_search_v2_retry_reference_sha256: 770abcba91105c4cd4b28597785ea1cce131ac3099944f5432d0091bdf506661
 dp_search_v2_final_retry_owner_decision: approved_single_exact_attempt
-dp_search_v2_final_retry_job_started_at: 2026-12-02T18:54:35.061021+00:00
+dp_search_v2_exhausted_resumable_generation_design_at: 2026-12-02T18:54:35.061021+00:00
 dp_search_v2_final_retry_job_id: f1496f91-a7e7-40d6-b2c8-6c511c5fc186
 dp_search_v2_final_retry_started_at: 2026-12-02T18:54:51.103Z
+v2_final_timeout_receipt_sha256: 23500aab527c95423055eb0292e90eec8791658bf2853de80158f29a4c4eec1a
+resumable_generation_design_sha256: 120143349257c088dca985e9cfaf0efb10340eb910a2582ee4f1922d45472da1
+v2_final_retry_authority_exhausted: true
