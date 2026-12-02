@@ -10,11 +10,11 @@ completed:
 - DP V2 prior exact isolated patch preflight 5/5, fresh 1-Dec TA/DP maintenance health pass; receiver active both. DP exact cutover not performed pending specific operational consent and fresh under-lock gate.
 - SIBUR technical worker state finished at 05:00:29 UTC, eligible 15310, processed_new 0; this is technical-evidence inventory not indexing coverage. One worker observed, no duplicate launch.
 - GEH OCR 8129cf9f remains pending; governor reduced/3 memory_pressure at 05:12 UTC. No heavy stage or replay. 1-Dec DTR 44fz RUNNING/ANALYZE, no intervention.
-current_stage: pr768_f13_f15_independent_rereview_submitted
+current_stage: pr768_independent_source_go_quality_pending
 remaining: [ PR765 security/release review and separate rollout consent, verify current original revision and actual binary/index readiness for 223, DP V2 exact cutover consent and natural refresh, full SIBUR queue profile under admission and remaining cohort reconciliation, GEH normal admission]
 last_verified_commit: cff4c3cf306a6387035a23c73ffa693ab1201a72
 test_results: [PR766_11_of_11, PR765_10_of_10, 21_local_spec_tests_pass, three_resolvers_pass, 3_public_detail_probes_success_17_links, read_only_PG_rollback]
-resume_instruction: Retrieve separate F13-F15 review on Mac mini and verify exact 2c4647fe CI; child TA-EIS-NARROW-20261202. Do not resend; source acceptance separate from SPEC006/production. PR765 unchanged.
+resume_instruction: Exact PR768 2c4647fe independent source GO, final report SHA 95abacf415d1bc6976ea9b30fae9a4a8d62ae5427dff1a776be55b0b90cefcc5; verify exact quality CI and ordinary merge gates, verify resulting commit/tree; source child only complete after merge. SPEC006 AC01-03 OPEN, production HOLD, PR765 GEH unchanged.
 
 latest_batch_20261201:
   - PR767 exact 63984201 CI11/11, merged protected main cff4c3cf; accepted 003 and verified exact merged files.
@@ -210,3 +210,6 @@ pr768_f13_f15_author_candidate_20261202:
 
 pr768_f13_f15_rereview_submitted_20261202:
   - Checked shared GUI locks: no mac-mini-gui reservation. Exact 2c4647fe CI7/10 at handoff. Sent narrow review to verified existing independent ChatGPT desktop chat on Mac mini; user message and processing indicator observed at10:09 device time. Packet8ef58136 SHA2a0b2aeb0ed07a59b84dc8333ec666e4ec485e53df58df13e9480e63e20d56a1. No duplicate review, no MacBook use, no verdict yet.
+
+pr768_final_independent_source_acceptance_20261202:
+  - Exact 2c4647fe tree509e542f final review retrieved Mac mini desktop, 16949 bytes SHA256 95abacf415d1bc6976ea9b30fae9a4a8d62ae5427dff1a776be55b0b90cefcc5. F13-F15 and residual F05/F12 CLOSED, all14 CLOSED plus F11 ACCEPTED SOURCE ONLY, zero new blocking findings. Source GO, merge HOLD only exact quality CI (9/10, make test running), no further source rereview on unchanged head after green CI. Independent documentary only; no dynamic reproduction, real EIS layout/retrieval/production. SPEC0060/3, production HOLD.

@@ -2,15 +2,16 @@ task_id: TA-EIS-NARROW-20261202
 status: in_progress
 goal: Independently accepted narrow EIS/DTR source candidate
 definition_of_done: [F09 F10 closed, F11 source restriction accepted, F12 resolved, exact CI green, independent merge decision]
-completed: [prior five findings accepted, F09 F10 F01 closed, F11 source-only accepted, F06 structural closed, narrow scope accepted, F13 F14 F15 author corrections]
-current_stage: f13_f15_independent_rereview_submitted
-remaining: [exact successor CI, independent F13 F14 F15 and residual F05 F12 review, source merge decision]
+completed: [narrow scope accepted, F01-F10 and F12-F15 closed, F11 source-only accepted, independent source GO]
+current_stage: independently_accepted_source_go_quality_pending
+remaining: [exact successor quality CI, ordinary source merge eligibility and merge verification]
 last_verified_commit: 2c4647fe7c80cd4a7acf555084a90d82c563d451
-test_results: [predecessor exact CI10/10, eight baseline failures reproduced, eight corrected PASS, 263 expanded PASS 57 warnings, Ruff diff PASS, new CI pending]
+test_results: [eight baseline failures reproduced, eight corrected PASS, 263 expanded PASS 57 warnings, Ruff diff PASS, exact CI9/10 quality running make test, independent source GO]
 review_sha256: b7b4527badb4c7e71f76747e17a900b08c2dd14b38b98b764ed10848f67ce658
-resume_instruction: Retrieve completed F13-F15 review from existing separate Mac mini ChatGPT chat Независимое ревью PR765, exact 2c4647fe and packet 8ef58136 SHA 2a0b2aeb; do not resend. Verify exact CI, address findings or record narrow source decision. No production activation or SPEC006 closure.
+resume_instruction: Verify exact PR768 2c4647fe CI run46830131897 and mirror46830121643, no new source review required on unchanged head if quality passes. Apply normal merge gates, verify merged tree/commit, close source child only. SPEC006 AC01-03 remain OPEN; production HOLD. No deployment.
 
 rereview_packet_sha256: 43bf8617a20bffacf12d40bf32c9ea061aadccff3add0002df6ac2dd1d7f8de3
 patch_sha256: cb68bf54c71572fd48975ce88ba0be5873e1cfd67033569b52b77dac5e30b66a
 latest_independent_report_sha256: 97ed107a6bb1f26a1a65300345b81194f87d8d1eb70747c6dc68e805eb4401f4
 f13_f15_packet_sha256: 2a0b2aeb0ed07a59b84dc8333ec666e4ec485e53df58df13e9480e63e20d56a1
+final_independent_review_sha256: 95abacf415d1bc6976ea9b30fae9a4a8d62ae5427dff1a776be55b0b90cefcc5
