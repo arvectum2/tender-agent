@@ -10,11 +10,11 @@ completed:
 - DP V2 prior exact isolated patch preflight 5/5, fresh 1-Dec TA/DP maintenance health pass; receiver active both. DP exact cutover not performed pending specific operational consent and fresh under-lock gate.
 - SIBUR technical worker state finished at 05:00:29 UTC, eligible 15310, processed_new 0; this is technical-evidence inventory not indexing coverage. One worker observed, no duplicate launch.
 - GEH OCR 8129cf9f remains pending; governor reduced/3 memory_pressure at 05:12 UTC. No heavy stage or replay. 1-Dec DTR 44fz RUNNING/ANALYZE, no intervention.
-current_stage: spec006_dp_search_v2_owner_approved_activation_probe_preparation
+current_stage: spec006_dp_search_v2_activation_job_started_probe_preparation
 remaining: [owner activation and one bounded retrieval probe decisions, guarded rollout and exact post-check, guarded probe runner and offline verification, one cold retrieval and evidence reconciliation, separate v2 retry approval, report verification and AC03 acceptance]
 last_verified_commit: cff4c3cf306a6387035a23c73ffa693ab1201a72
 test_results: [PR766_11_of_11, PR765_10_of_10, 21_local_spec_tests_pass, three_resolvers_pass, 3_public_detail_probes_success_17_links, read_only_PG_rollback]
-resume_instruction: Owner explicitly approved exact activation proposal 0d071c43401ccd5bf59fa525e80f8091498a0d83d564a1e9fad03ef819672f3e and single bounded retrieval proposal 1dc9d4f7933a2beea75a7b0ec15ee442c91b365329effaf659dd76138f00f4ca. Stage/script hashes rechecked; resource10, SIBUR executor busy. Do not interrupt; recheck lease before exact activation edc87320, reconcile any attempt. Implement and offline validate probe, one POST only with natural sleep and absolute240s deadline. No business retry permission.
+resume_instruction: Owner-approved activation job b64e7b35-ae74-4e1c-a8e7-a735c2ffc369 started once after all nine leases free. Reconcile actual job and private activation receipts before action. Probe guard 7 native SDK mock scenarios PASS; live runner incomplete. Finish scoped probe and check offline before one authorized search; no business retry.
 
 latest_batch_20261201:
   - PR767 exact 63984201 CI11/11, merged protected main cff4c3cf; accepted 003 and verified exact merged files.
@@ -286,7 +286,7 @@ retry_proposal_reference_sha256: c7ef7787ecf636981a93f6218284fa9cf641bd6d5264877
 reviewed_retry_owner_decision: approved_single_exact_attempt
 reviewed_retry_owner_approved_at: 2026-12-02T15:04:12.605644+00:00
 reviewed_retry_job_id: 71498c9a-86ba-451f-aaa5-dbc9b9815b60
-dp_search_v2_owner_approved_activation_probe_preparation_utc: 2026-12-02T15:04:29.211Z
+dp_search_v2_activation_job_started_probe_preparation_utc: 2026-12-02T15:04:29.211Z
 reviewed_retry_failure_receipt_sha256: 92a78ab92ca61d5be0465631d046070f9b4a3da9df743ea3e99f44dfd35ce6cf
 reviewed_retry_consumed: true
 reviewed_retry_exit_code: 1
@@ -318,3 +318,4 @@ dp_search_v2_activation_proposal_sha256: 0d071c43401ccd5bf59fa525e80f8091498a0d8
 dp_search_v2_probe_proposal_sha256: 1dc9d4f7933a2beea75a7b0ec15ee442c91b365329effaf659dd76138f00f4ca
 dp_search_v2_activation_probe_owner_decision: approved_exact_proposals
 dp_search_v2_owner_approved_at: 2026-12-02T18:46:19.986403+00:00
+dp_search_v2_activation_job_id: b64e7b35-ae74-4e1c-a8e7-a735c2ffc369
