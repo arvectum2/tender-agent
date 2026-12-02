@@ -10,11 +10,11 @@ completed:
 - DP V2 prior exact isolated patch preflight 5/5, fresh 1-Dec TA/DP maintenance health pass; receiver active both. DP exact cutover not performed pending specific operational consent and fresh under-lock gate.
 - SIBUR technical worker state finished at 05:00:29 UTC, eligible 15310, processed_new 0; this is technical-evidence inventory not indexing coverage. One worker observed, no duplicate launch.
 - GEH OCR 8129cf9f remains pending; governor reduced/3 memory_pressure at 05:12 UTC. No heavy stage or replay. 1-Dec DTR 44fz RUNNING/ANALYZE, no intervention.
-current_stage: spec006_source_merged_original_recovery_open
+current_stage: spec006_five_originals_verified_first_projection_admission_pending
 remaining: [ PR765 security/release review and separate rollout consent, verify current original revision and actual binary/index readiness for 223, DP V2 exact cutover consent and natural refresh, full SIBUR queue profile under admission and remaining cohort reconciliation, GEH normal admission]
 last_verified_commit: cff4c3cf306a6387035a23c73ffa693ab1201a72
 test_results: [PR766_11_of_11, PR765_10_of_10, 21_local_spec_tests_pass, three_resolvers_pass, 3_public_detail_probes_success_17_links, read_only_PG_rollback]
-resume_instruction: PR768 source-only merged and verified at 72a249d0030a192f3f1b04b41e5d83fba3c4e3ab; child TA-EIS-NARROW-20261202 completed. Do not repeat F01-F15. Resume SPEC006 frozen five 44-FZ original target identities/plan and revision/byte/index proof under existing admission; AC01-03 OPEN. Actual EIS223 layout/legacy SOAP compatibility unresolved; production HOLD. Preserve PR765/GEH separation.
+resume_instruction: Continue child TA-SPEC-006-20261202 exact active plan f484d3815ac7d2d23cbb0f8d36724f73de9df83fec891e7cb21a8056a68407d8; five originals and current revision verified read-only; AC01 review pending, AC02/03 open. Obtain exact first-step production projection consent and use existing gates, no full replay. PR768 merged and postmerge CI PASS; no new rollout.
 
 latest_batch_20261201:
   - PR767 exact 63984201 CI11/11, merged protected main cff4c3cf; accepted 003 and verified exact merged files.
@@ -216,3 +216,7 @@ pr768_final_independent_source_acceptance_20261202:
 
 pr768_source_merge_verified_20261202:
   - Exact candidate 2c4647fe CI10/10 SUCCESS, independent source GO final SHA95abacf4. Normal GitHub pull request merge, no bypass, exact base cff4c3cf and match-head guard. PR768 MERGED 07:21:28Z commit 72a249d0030a192f3f1b04b41e5d83fba3c4e3ab, exact tree 509e542fdeef20c574e14313d2ff16d70bfc72a8 and parents verified via GitHub API. Original PR765 remote ref unchanged. Source child completed. No deployment, service or database changes. Main post-merge CI not yet checked. Source worktree retained pending safe hygiene review of ignored files/references.
+spec006_current_source_inventory_20261202:
+  - Main72a249d0 postmerge CI9/9 run46831987551 and mirror46831986628 SUCCESS. Active TA0ef564b5 already uses dedicated clean verifier d632b81d. Historical plan SHA96900a23.
+  - Five stored originals SHA/size and signed office ZIP structure incl five PDF companions PASS, 1247927 bytes, all pending and zero chunks. Current official EIS revision and inventory dry-run exit0, first target unchanged, plan f484d3815ac7d2d23cbb0f8d36724f73de9df83fec891e7cb21a8056a68407d8, aggregate receipt SHA 2f2db09ac0c927f91d4e88d0843743789c6b76fbb30544fac30069377111dc71. No new binary download; no signature validity assertion or independent AC01 closure.
+  - Governor normal10 at07:55:49Z. No prewrite or apply. Exact first production projection consent pending.

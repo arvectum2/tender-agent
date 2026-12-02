@@ -1,0 +1,14 @@
+task_id: TA-SPEC-006-20261202
+status: blocked
+goal: Recover exactly five preserved original attachments of notice 0187200001726001774 under existing recovery protocol
+definition_of_done: [AC01 exact current revision original identity and bytes reviewed, AC02 all five extracted and indexed with durable provenance and idempotency, AC03 affected report verified and human decision unchanged, independent criterion acceptance]
+completed: [PR768 source merged and postmerge CI9/9 plus mirror PASS, historical plan reconciled, active release and dedicated verifier pin verified, five original hashes and structures verified, fresh exact current source dry-run PASS]
+current_stage: first_projection_apply_requires_exact_owner_consent
+remaining: [independent AC01 review, exact owner consent for first one-document production projection, fresh lease MI and PITR prewrite, verify each step receipt, reconcile collection and index, report and unchanged human decision, independent AC02 AC03 acceptance]
+last_verified_commit: 0ef564b5577b170037683c4aefc2710febae3e9a
+merged_source: 72a249d0030a192f3f1b04b41e5d83fba3c4e3ab
+active_plan_sha256: f484d3815ac7d2d23cbb0f8d36724f73de9df83fec891e7cb21a8056a68407d8
+receipt_sha256: 2f2db09ac0c927f91d4e88d0843743789c6b76fbb30544fac30069377111dc71
+test_results: [5/5 original hash and archive structure PASS, 1247927 verified bytes, 5 PDF companions, current source revision and exact inventory PASS, zero chunks, all five pending, first target unchanged, verifier clean, governor normal10 at 07:55:49Z, no apply or prewrite]
+resume_instruction: With explicit owner consent for exact Mac mini active release and plan, invoke existing recover_daily_documents --apply --confirm-release 0ef564b5577b170037683c4aefc2710febae3e9a --expected-identity-sha f484d3815ac7d2d23cbb0f8d36724f73de9df83fec891e7cb21a8056a68407d8 with exact run registry deal fingerprint from verified private target-current-plan.json SHA96900a23. Only one project_document step. Require fresh source, locks, MI/PITR prewrite, durable journal and verified progress. Abort on drift or failed gate; no blind retry or deploy. Verify receipts before further authority.
+production_modified: false
