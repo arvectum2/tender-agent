@@ -3,14 +3,14 @@ status: in_progress
 goal: Recover exactly five preserved original attachments of notice 0187200001726001774 under existing recovery protocol
 definition_of_done: [AC01 exact current revision original identity and bytes reviewed, AC02 all five extracted and indexed with durable provenance and idempotency, AC03 affected report verified and human decision unchanged, independent criterion acceptance]
 completed: [PR768 merged and postmerge CI PASS, five original hashes and current inventory PASS, all five projections verified, 235 permanent indexed resources verified, 76 batches and zero pending journals, fresh read-only analysis plan ready]
-current_stage: f01_f05_repaired_ac01_capture_verified_rereview_pending
+current_stage: independent_rereview_submitted_verdict_pending
 remaining: [independent F01-F05 and AC01 rereview, exact CI, selective runtime admission and wake validation, exact owner-approved retry receipt, affected report and unchanged human decision verification, independent AC03 acceptance]
 last_verified_commit: 0ef564b5577b170037683c4aefc2710febae3e9a
 merged_source: 72a249d0030a192f3f1b04b41e5d83fba3c4e3ab
 active_plan_sha256: f484d3815ac7d2d23cbb0f8d36724f73de9df83fec891e7cb21a8056a68407d8
 receipt_sha256: 2f2db09ac0c927f91d4e88d0843743789c6b76fbb30544fac30069377111dc71
 test_results: [five original projections and 235 indexed chunks verified, 76 index journals complete, report recovery job exit1 RemoteDisconnected, journal requires_review before write, zero report and history rows, DTR FAILED no decision, fresh index reconciliation235 PASS, local model list200]
-resume_instruction: F01-F05 repaired candidates exact8c17375a/2bd50ecc/806f57a6, 45/55/80 PASS. AC01 retained capture SHA0598b3d4 offline replay PASS; AC02/no-write independently accepted. Submit rereview packet SHA fcd73e131e43670afa9a3b896e8bfd494efef387596d29a4c497b967266e803d in existing independent ChatGPT chat on Mac mini when GUI free; verify latest CI and verdict. No rollout/retry without exact admission and owner receipt approval.
+resume_instruction: Rereview of exact8c17375a/2bd50ecc/806f57a6 plus AC01 submitted to original independent chat on Mac mini at approximately 13:37Z. Packet SHA fcd73e131e43670afa9a3b896e8bfd494efef387596d29a4c497b967266e803d. GUI free at each guarded action; screenshot confirmed message sent and generation. Do not duplicate. Retrieve verdict when ready and GUI free; resolve findings before source merge or runtime admission. CI10/10, AC02 PASS; no live activation or retry authority.
 production_modified: true
 owner_authority: one exact project_document step only; no rollout or replay
 arc_job_id: 70e8d99b-4f14-4ea8-80a9-703b5e95b893
@@ -73,8 +73,10 @@ independent_reviewed_retry: HOLD
 source_capture_receipt_sha256: 0598b3d465003e2034c18d4279e092c4fd8d13852bc40d9d00c9bd8f2088ff21
 source_capture_reference_sha256: 9a3118c66d404094f41c0a1ce67194db0dad4757a120210eb561453a0e695e9e
 rereview_packet_sha256: fcd73e131e43670afa9a3b896e8bfd494efef387596d29a4c497b967266e803d
-rereview_submitted: false
+rereview_submitted: true
 
 selective_release_readiness_sha256: c718c77c433b0d218ceccb0e9e946df42d442cfaf4ba2ef2c17c5c214886cfb7
 latest_pr769_ci: 10/10 SUCCESS exact8c17375a
-rereview_handoff_blocker: REL/MAX-R-137 owns shared GUI after free interval; no prompt submitted
+rereview_handoff_blocker: cleared; sent in free GUI interval
+rereview_chat: "Независимая документальная оценка"
+rereview_submission_verified_at_utc: 2026-12-02T13:38:48.786973+00:00
