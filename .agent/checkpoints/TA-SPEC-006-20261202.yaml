@@ -3,14 +3,14 @@ status: in_progress
 goal: Recover exactly five preserved original attachments of notice 0187200001726001774 under existing recovery protocol
 definition_of_done: [AC01 exact current revision original identity and bytes reviewed, AC02 all five extracted and indexed with durable provenance and idempotency, AC03 affected report verified and human decision unchanged, independent criterion acceptance]
 completed: [PR768 merged and postmerge CI PASS, five original hashes and current inventory PASS, all five projections verified, 235 permanent indexed resources verified, 76 batches and zero pending journals, fresh read-only analysis plan ready]
-current_stage: independent_review_received_f01_f05_repair
-remaining: [independent AC01 AC02 review, diagnose and reconcile failed analysis journal, explicit retry admission under supported protocol, affected report and unchanged human decision verification, independent AC03 acceptance]
+current_stage: f01_f05_repaired_ac01_capture_verified_rereview_pending
+remaining: [independent F01-F05 and AC01 rereview, exact CI, selective runtime admission and wake validation, exact owner-approved retry receipt, affected report and unchanged human decision verification, independent AC03 acceptance]
 last_verified_commit: 0ef564b5577b170037683c4aefc2710febae3e9a
 merged_source: 72a249d0030a192f3f1b04b41e5d83fba3c4e3ab
 active_plan_sha256: f484d3815ac7d2d23cbb0f8d36724f73de9df83fec891e7cb21a8056a68407d8
 receipt_sha256: 2f2db09ac0c927f91d4e88d0843743789c6b76fbb30544fac30069377111dc71
 test_results: [five original projections and 235 indexed chunks verified, 76 index journals complete, report recovery job exit1 RemoteDisconnected, journal requires_review before write, zero report and history rows, DTR FAILED no decision, fresh index reconciliation235 PASS, local model list200]
-resume_instruction: Independent report SHA 4e2d0920239af2875d22d8e1c504c5ba88ffac32580ba4182e9cfd1c4e627c8d received. AC02 PASS, no-write confirmed, pinned parity GO; AC01 UNKNOWN retained source response, AC03 OPEN; source reconnect and reviewed retry HOLD F01-F05. Repair F01/F02 in PR769 and pinned, then F03 owner exact receipt approval procedure, F04 directory binding and durable consumption, F05 integration tests. Preserve failed journal, no activation/retry until re-review and authority.
+resume_instruction: F01-F05 repaired candidates exact8c17375a/2bd50ecc/806f57a6, 45/55/80 PASS. AC01 retained capture SHA0598b3d4 offline replay PASS; AC02/no-write independently accepted. Submit rereview packet SHA fcd73e131e43670afa9a3b896e8bfd494efef387596d29a4c497b967266e803d in existing independent ChatGPT chat on Mac mini when GUI free; verify latest CI and verdict. No rollout/retry without exact admission and owner receipt approval.
 production_modified: true
 owner_authority: one exact project_document step only; no rollout or replay
 arc_job_id: 70e8d99b-4f14-4ea8-80a9-703b5e95b893
@@ -48,12 +48,12 @@ llm_internal_copy_proposal: rejected_by_owner
 llm_retry_candidate_worktree: /Users/master/ArvectumSafe/worktrees/ta-llm-wake-retry-20261202
 llm_retry_candidate_base: 72a249d0030a192f3f1b04b41e5d83fba3c4e3ab
 llm_retry_pr: 769
-llm_retry_candidate_commit: bcca8346e06c8aa995c88fb59ea033c68aa786bf
+llm_retry_candidate_commit: 8c17375aca37f2b55c8d9925b6aef0ad5450a955
 llm_retry_candidate_packet_sha256: 6884e18347eea19f6e5141018b949c14d03dcf4550f8ce7b79360bdae670f199
-llm_retry_candidate_tests: 38 passed; exact successor CI10/10 SUCCESS run46861681634 mirror46861672343
-llm_pinned_candidate_commit: 52db7e45dfdcad217e1ade26c09c70f0fb2abcc2
-reviewed_retry_candidate_commit: fee16dbdcd7158f51a117f952e1acb0b141dac11
-reviewed_retry_candidate_tests: 52 passed
+llm_retry_candidate_tests: 45 passed; latest CI pending
+llm_pinned_candidate_commit: 2bd50ecc6e32ed3331b88e3c887b8593b0e5ed5b
+reviewed_retry_candidate_commit: 806f57a6adc7aaa99bd7f19f618ae7e3571be0ed
+reviewed_retry_candidate_tests: 80 passed; pinned 55 passed
 combined_review_packet_sha256: 15dd81516471bde1db6c589a3e1b59e8bfdc268b6cccae1cdf982299fab793a9
 author_recheck_sha256: f26c55f21c0291ce0437bd8d61bca0e953bbde8542989870709a2dfa685ba998
 independent_review_submitted: true
@@ -70,3 +70,7 @@ independent_no_write: NO_WRITE_CONFIRMED
 independent_source_reconnect: HOLD
 independent_pinned_parity: GO
 independent_reviewed_retry: HOLD
+source_capture_receipt_sha256: 0598b3d465003e2034c18d4279e092c4fd8d13852bc40d9d00c9bd8f2088ff21
+source_capture_reference_sha256: 9a3118c66d404094f41c0a1ce67194db0dad4757a120210eb561453a0e695e9e
+rereview_packet_sha256: fcd73e131e43670afa9a3b896e8bfd494efef387596d29a4c497b967266e803d
+rereview_submitted: false
