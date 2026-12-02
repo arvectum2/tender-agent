@@ -10,11 +10,11 @@ completed:
 - DP V2 prior exact isolated patch preflight 5/5, fresh 1-Dec TA/DP maintenance health pass; receiver active both. DP exact cutover not performed pending specific operational consent and fresh under-lock gate.
 - SIBUR technical worker state finished at 05:00:29 UTC, eligible 15310, processed_new 0; this is technical-evidence inventory not indexing coverage. One worker observed, no duplicate launch.
 - GEH OCR 8129cf9f remains pending; governor reduced/3 memory_pressure at 05:12 UTC. No heavy stage or replay. 1-Dec DTR 44fz RUNNING/ANALYZE, no intervention.
-current_stage: spec006_dp_search_v2_cold_probe_pass_final_retry_owner_decision_pending
+current_stage: spec006_dp_search_v2_final_retry_owner_approved
 remaining: [exact owner v2 retry receipt approval, one guarded final recovery attempt, report and DB evidence verification, independent AC03 acceptance]
 last_verified_commit: cff4c3cf306a6387035a23c73ffa693ab1201a72
 test_results: [PR766_11_of_11, PR765_10_of_10, 21_local_spec_tests_pass, three_resolvers_pass, 3_public_detail_probes_success_17_links, read_only_PG_rollback]
-resume_instruction: Actual cold retrieval PASS, job c8d85f28 exit0; HTTP200 30.101s, one POST,10 raw/5 mapped all5 nonzero vector, natural Qwen wake same PID, same DP/model/sleep300, pre/post original5/chunks235/index/old journals+marker unchanged. Active exact8e741462. Native plan40566458 rechecked. Private v2 receipt SHA 43114199b1e36df972c6fc81a7dc70c59df5031f8c160d74ec543127d8b41002 staged with independent both NO_WRITE proof9e7bb3bc; native load_review and verify_failed_attempt PASS. Obtain separate explicit approval of exact v2 receipt before one native apply using matching reviewed/owner SHA. No automatic retry; preserve both ancestors, markers and proof. Verify result/report/DB and independent AC03.
+resume_instruction: Owner explicitly authorized one final v2 recovery receipt 43114199b1e36df972c6fc81a7dc70c59df5031f8c160d74ec543127d8b41002 for registry0187200001726001774. Exact active8e741462, fresh native plan40566458, historical chain and cold retrieval PASS rechecked. Execute one native apply with both matching receipt flags. Never repeat after consumption. Reconcile actual job and all journals/markers before further action. Preserve ancestors and proofs; no reindex, DTR replay, human decision, model move/restart. AC03 OPEN.
 
 latest_batch_20261201:
   - PR767 exact 63984201 CI11/11, merged protected main cff4c3cf; accepted 003 and verified exact merged files.
@@ -286,7 +286,7 @@ retry_proposal_reference_sha256: c7ef7787ecf636981a93f6218284fa9cf641bd6d5264877
 reviewed_retry_owner_decision: approved_single_exact_attempt
 reviewed_retry_owner_approved_at: 2026-12-02T15:04:12.605644+00:00
 reviewed_retry_job_id: 71498c9a-86ba-451f-aaa5-dbc9b9815b60
-dp_search_v2_cold_probe_pass_final_retry_owner_decision_pending_utc: 2026-12-02T15:04:29.211Z
+dp_search_v2_final_retry_owner_approved_utc: 2026-12-02T15:04:29.211Z
 reviewed_retry_failure_receipt_sha256: 92a78ab92ca61d5be0465631d046070f9b4a3da9df743ea3e99f44dfd35ce6cf
 reviewed_retry_consumed: true
 reviewed_retry_exit_code: 1
@@ -328,3 +328,5 @@ dp_search_v2_probe_result_sha256: 8418f332d306e0a89a7e972548d4d4edcd4eeffbd66cf1
 dp_search_v2_probe_verdict: PASS
 dp_search_v2_final_retry_proposal_sha256: 43114199b1e36df972c6fc81a7dc70c59df5031f8c160d74ec543127d8b41002
 dp_search_v2_retry_reference_sha256: 770abcba91105c4cd4b28597785ea1cce131ac3099944f5432d0091bdf506661
+dp_search_v2_final_retry_owner_decision: approved_single_exact_attempt
+dp_search_v2_final_retry_owner_approved_at: 2026-12-02T18:54:35.062021+00:00
