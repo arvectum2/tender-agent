@@ -1,5 +1,7 @@
 import errno
+import io
 import json
+from email.message import Message
 from http.client import RemoteDisconnected
 from urllib.error import HTTPError, URLError
 from urllib.request import Request
@@ -225,3 +227,50 @@ def test_manager_reconnect_and_exhaustion_not_schema_fallback(monkeypatch, clock
     with pytest.raises(w.LocalWakeRecoveryExhausted):
         manager_synthesis._request_json(**kwargs)
     assert len(calls) == 4
+
+
+def loading_error(payload=None):
+    headers = Message()
+    headers["Content-Type"] = "application/json; charset=utf-8"
+    if payload is None:
+        payload = {
+            "error": {
+                "message": "Loading model",
+                "type": "unavailable_error",
+                "code": 503,
+            }
+        }
+    return HTTPError(
+        w.ENDPOINT,
+        503,
+        "Service unavailable",
+        headers,
+        io.BytesIO(json.dumps(payload).encode()),
+    )
+
+
+def test_loading_model_is_retried_during_launchd_recovery(monkeypatch, clock):
+    response = Response({})
+    calls = fake_open(
+        monkeypatch, [RemoteDisconnected(), loading_error(), loading_error(), response]
+    )
+    assert w.open_completion(request(), model=w.MODEL, timeout=180) is response
+    assert clock[1] == [10, 20, 40] and len(calls) == 4
+
+
+def test_other_json_503_not_retried(monkeypatch, clock):
+    error = loading_error(
+        {"error": {"message": "Busy", "type": "unavailable_error", "code": 503}}
+    )
+    calls = fake_open(monkeypatch, [error])
+    with pytest.raises(HTTPError) as e:
+        w.open_completion(request(), model=w.MODEL, timeout=180)
+    assert json.loads(e.value.read())["error"]["message"] == "Busy"
+    assert len(calls) == 1 and not clock[1]
+
+
+def test_loading_response_exhaustion_is_not_success(monkeypatch, clock):
+    calls = fake_open(monkeypatch, [loading_error() for _ in range(4)])
+    with pytest.raises(w.LocalWakeRecoveryExhausted):
+        w.open_completion(request(), model=w.MODEL, timeout=180)
+    assert len(calls) == 4 and clock[1] == [10, 20, 40]
