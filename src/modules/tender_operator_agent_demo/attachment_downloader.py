@@ -131,8 +131,7 @@ def download_procurement_attachments(
         url_error = _validate_url(attachment.url, allowed_domains)
         # A 223-specific URL with absent/contradictory provenance must not
         # silently take the legacy transport. This does not infer authority.
-        path = urlparse(attachment.url).path.lower()
-        if (path.startswith("/223/") or "/notice223/" in path) and not strict_223:
+        if _requires_223_provenance(attachment.url) and not strict_223:
             url_error = "Public 223-FZ source provenance required."
         if strict_223:
             from src.tender_research.providers.public_223fz_search import (
@@ -299,6 +298,11 @@ def download_procurement_attachments(
     return result
 
 
+def _requires_223_provenance(url: str) -> bool:
+    path = urlparse(url).path.lower()
+    return path.startswith("/223/") or "/notice223/" in path
+
+
 def _default_transport(
     url: str,
     max_file_size_bytes: int,
@@ -321,6 +325,8 @@ def _default_transport(
 
     for redirect_count in range(max_redirects + 1):
         url_error = _validate_url(current_url, allowed_domains)
+        if not strict_public_223 and _requires_223_provenance(current_url):
+            url_error = "Public 223-FZ source provenance required."
         if url_error:
             code = "url_rejected" if redirect_count == 0 else "redirect_url_rejected"
             raise AttachmentTransportError(code)

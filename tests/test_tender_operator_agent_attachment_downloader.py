@@ -499,3 +499,28 @@ def test_223_specific_url_cannot_enter_untagged_legacy_transport(tmp_path, prove
         max_file_size_bytes=1024, max_total_size_bytes=1024,
         transport=lambda *a: pytest.fail("untagged 223 must not fetch"))
     assert not result.saved and result.skipped[0].error == "url_rejected"
+
+
+@pytest.mark.parametrize('via_error', [True, False])
+def test_legacy_redirect_cannot_enter_protected_223_route(monkeypatch, via_error):
+    from src.modules.tender_operator_agent_demo import attachment_downloader as mod
+
+    source = 'https://zakupki.gov.ru/docs/file.pdf'
+    target = 'https://zakupki.gov.ru/223/purchase/public/download/download.html?id=123'
+    calls = []
+    class Response:
+        status = 302
+        headers: ClassVar = {'Location':target}
+        def __enter__(self): return self
+        def __exit__(self,*args): return False
+    class Opener:
+        def open(self, request, **kwargs):
+            calls.append(request.full_url)
+            assert request.full_url == source, 'protected target must not be fetched'
+            if via_error:
+                raise HTTPError(source,302,'redirect',{'Location':target},None)
+            return Response()
+    monkeypatch.setattr(mod,'create_urllib_opener',lambda *a,**kw: Opener())
+    with pytest.raises(AttachmentTransportError, match='redirect_url_rejected'):
+        mod._default_transport(source,1024)
+    assert calls == [source]

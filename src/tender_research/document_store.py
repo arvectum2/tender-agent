@@ -82,6 +82,25 @@ def _retained_223_attachment_scope(repo, tender, doc, data_dir: str) -> bool:
                      if link.url == doc.file_url and link.file_name == doc.file_name]) == 1)
 
 
+def _public_223_provenance_problem(repo, tender, doc, data_dir: str | None) -> str | None:
+    """Common read-only gate for public 223 originals before download or RAG reuse."""
+    if not (_is_public_223_document(doc) or getattr(tender, "source", None) == "external_public_223fz"):
+        return None
+    if not _is_public_223_review_document(doc) or repo is None or not data_dir:
+        return "public 223 provenance requires review"
+    identity, _ = repo._compute_identity_hash(doc.tender_id, {
+        "source_document_id": doc.source_document_id, "file_url": doc.file_url,
+        "file_name": doc.file_name, "size_bytes": doc.size_bytes,
+        "content_type": doc.content_type, "raw_meta": doc.raw_meta,
+    })
+    if not identity or doc.document_identity_hash != identity:
+        return "public 223 document identity changed"
+    with repo._session.no_autoflush:
+        if not _retained_223_attachment_scope(repo, tender, doc, data_dir):
+            return "public 223 retained attachment scope unconfirmed"
+    return None
+
+
 def _read_public_223_original(doc, max_bytes: int, *, archive_review_only: bool = False) -> bytes:
     """Restricted public fallback: no redirects, no unverified HTML as original."""
     if not is_official_223_file_url(doc.file_url):
@@ -133,24 +152,11 @@ def download_tender_documents(
     failed = 0
     expanded = 0
     for doc in list(documents):
-        if _is_public_223_document(doc) and not _is_public_223_review_document(doc):
-            _block_unverified_original(repo, doc, "public 223 provenance requires review")
+        provenance_issue = _public_223_provenance_problem(repo, tender, doc, config.data_dir)
+        if provenance_issue is not None:
+            _block_unverified_original(repo, doc, provenance_issue)
             failed += 1
             continue
-        if _is_public_223_review_document(doc):
-            identity, _ = repo._compute_identity_hash(doc.tender_id, {
-                "source_document_id": doc.source_document_id, "file_url": doc.file_url,
-                "file_name": doc.file_name, "size_bytes": doc.size_bytes,
-                "content_type": doc.content_type, "raw_meta": doc.raw_meta,
-            })
-            if not identity or doc.document_identity_hash != identity:
-                _block_unverified_original(repo, doc, "public 223 document identity changed")
-                failed += 1
-                continue
-            if not _retained_223_attachment_scope(repo, tender, doc, config.data_dir):
-                _block_unverified_original(repo, doc, "public 223 retained attachment scope unconfirmed")
-                failed += 1
-                continue
         if doc.download_status == "downloaded":
             # Never trust a historical database status without verifying its
             # captured original. A missing/replaced file must not reach RAG.
@@ -303,7 +309,7 @@ def _expand_source_bound_ri223_rar(repo: TenderRepository, document, doc_dir: Pa
     return len(members)
 
 
-def source_originals_not_ready(tender, max_bytes: int) -> str | None:
+def source_originals_not_ready(tender, max_bytes: int, *, repo=None, data_dir: str | None = None) -> str | None:
     """Read-only integrity gate before directly using an existing RAG index.
 
     A verified vector collection alone does not establish that its source
@@ -311,8 +317,11 @@ def source_originals_not_ready(tender, max_bytes: int) -> str | None:
     """
     docs = getattr(tender, "documents", ())
     source = getattr(tender, "source", None)
-    source_bound = source in {"eis", "external_public_44fz"}
+    source_bound = source in {"eis", "external_public_44fz", "external_public_223fz"}
     for doc in docs:
+        provenance_issue = _public_223_provenance_problem(repo, tender, doc, data_dir)
+        if provenance_issue is not None:
+            return "Source original integrity failed: " + provenance_issue
         status = getattr(doc, "download_status", None)
         error = getattr(doc, "error_message", None)
         if status == "failed" and isinstance(error, str) and error.startswith(

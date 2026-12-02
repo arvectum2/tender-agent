@@ -308,3 +308,18 @@ def test_attachment_scope_requires_same_explicit_container(kind):
     }[kind]
     detail = parse_223fz_detail(body, _DOCS, _NUMBER)
     assert not detail.document_links and detail.raw["requires_review"] is True
+
+
+@pytest.mark.parametrize('outside', [False, True])
+def test_nested_official_anchor_refuses_entire_inventory(outside):
+    number = _pair('Номер закупки',_NUMBER)
+    guid = _pair('GUID извещения',_GUID)
+    plain = f'<a href="{_FILE}">A.pdf</a>'
+    nested = f'<a href="{_FILE.replace("a"*32,"b"*32)}"><span>B.pdf</span></a>'
+    body = '<section>'+number+guid+plain+(nested if not outside else '')+'</section>'
+    if outside:
+        body += '<div>'+nested+'</div>'
+    detail = parse_223fz_detail(body,_DOCS,_NUMBER)
+    assert not detail.document_links
+    assert detail.raw['attachment_scope_structurally_observed'] is False
+    assert detail.raw['requires_review'] is True

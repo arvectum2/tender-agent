@@ -218,6 +218,7 @@ class _NoticeIdentityFields(HTMLParser):
         self.stack = [{"tag": None, "blocked": False, "last": None, "kind": None, "text": [], "scope": 0, "anchor": None}]
         self.fields = []
         self.anchors = []
+        self.unsupported_anchor_hrefs = []
         self.sequence = 0
         self.invalid = False
 
@@ -227,6 +228,7 @@ class _NoticeIdentityFields(HTMLParser):
         if parent["kind"] is not None:
             parent["kind"] = None  # Only plain text fields are supported.
         if parent["anchor"] is not None:
+            self.unsupported_anchor_hrefs.append(parent["anchor"][0])
             parent["anchor"] = None  # Nested anchor content is unsupported.
         classes = set((values.get("class") or "").split())
         hidden = (parent["blocked"] or "hidden" in values
@@ -321,6 +323,8 @@ def bound_223_attachment_links(html_str: str, page_url: str, number: str) -> lis
         return None
     _, scope, tag = numbers[0]
     if not scope or tag not in {"div", "section", "article"} or guids != [(expected, scope, tag)]:
+        return None
+    if any(is_official_223_file_url(urljoin(page_url, href)) for href in parser.unsupported_anchor_hrefs):
         return None
     links = []
     for href, tooltip, label, parent_scope in parser.anchors:
