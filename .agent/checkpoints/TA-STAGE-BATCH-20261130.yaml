@@ -10,11 +10,11 @@ completed:
 - DP V2 prior exact isolated patch preflight 5/5, fresh 1-Dec TA/DP maintenance health pass; receiver active both. DP exact cutover not performed pending specific operational consent and fresh under-lock gate.
 - SIBUR technical worker state finished at 05:00:29 UTC, eligible 15310, processed_new 0; this is technical-evidence inventory not indexing coverage. One worker observed, no duplicate launch.
 - GEH OCR 8129cf9f remains pending; governor reduced/3 memory_pressure at 05:12 UTC. No heavy stage or replay. 1-Dec DTR 44fz RUNNING/ANALYZE, no intervention.
-current_stage: spec006_owner_approved_exact_reviewed_retry_in_progress
+current_stage: spec006_reviewed_retry_job_started
 remaining: [exact owner retry receipt approval, one guarded analysis recovery, report and DB evidence verification, independent AC03 acceptance]
 last_verified_commit: cff4c3cf306a6387035a23c73ffa693ab1201a72
 test_results: [PR766_11_of_11, PR765_10_of_10, 21_local_spec_tests_pass, three_resolvers_pass, 3_public_detail_probes_success_17_links, read_only_PG_rollback]
-resume_instruction: Owner explicitly approved single exact retry receipt SHA 68bb7dd184929e310eab9aed6738b1e3f74e4aa99fd22497f79df63d8647d3d0 for registry 0187200001726001774. Fresh native read-only plan e4e6e5fb and original journal revalidated, resource10. Execute once via active native operator using matching --reviewed-retry-sha and --owner-approved-retry-sha. Before any continuation reconcile actual job, consumed marker, journals, report and DB. Never replay after consumption. No reindex, human decision, DTR replay, DP/LLM restart.
+resume_instruction: One owner-approved native analysis retry job 71498c9a-86ba-451f-aaa5-dbc9b9815b60 started at15:04:29Z, receipt68bb7dd1, releasefd47578c, plan e4e6e5fb. Do not launch again. Check job status and exact old/new journals/consumed marker, report/history and unchanged human decision. If exit0, verify all evidence including frozen originals/chunks/index, then independent AC03 review. On failure reconcile and preserve everything; no second attempt without new supported independent protocol and owner decision.
 
 latest_batch_20261201:
   - PR767 exact 63984201 CI11/11, merged protected main cff4c3cf; accepted 003 and verified exact merged files.
@@ -285,3 +285,5 @@ reviewed_retry_proposal_sha256: 68bb7dd184929e310eab9aed6738b1e3f74e4aa99fd22497
 retry_proposal_reference_sha256: c7ef7787ecf636981a93f6218284fa9cf641bd6d526487756853457ab8ec158a
 reviewed_retry_owner_decision: approved_single_exact_attempt
 reviewed_retry_owner_approved_at: 2026-12-02T15:04:12.605644+00:00
+reviewed_retry_job_id: 71498c9a-86ba-451f-aaa5-dbc9b9815b60
+reviewed_retry_job_started_utc: 2026-12-02T15:04:29.211Z
