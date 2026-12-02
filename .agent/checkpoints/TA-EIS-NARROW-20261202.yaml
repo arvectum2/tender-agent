@@ -2,10 +2,10 @@ task_id: TA-EIS-NARROW-20261202
 status: in_progress
 goal: Independently accepted narrow EIS/DTR source candidate
 definition_of_done: [F09 F10 closed, F11 source restriction accepted, F12 resolved, exact CI green, independent merge decision]
-completed: [five original findings closed, split GO, F09 F10 author candidates, PR768 draft]
-current_stage: exact_narrow_ci_pending_f12_open
-remaining: [F12, F11, CI, independent rereview]
-last_verified_commit: f861f50f13225923959dd1a36f61186d4fa2506f
-test_results: [AST PASS, targeted Ruff PASS, diff PASS, runtime NOT_RUN reduced governor, CI pending]
+completed: [five original findings closed, split GO, PR768 draft, F09 F10 F12 author candidates, CI regression reproduced and repaired, F11 restriction documented]
+current_stage: f12_author_candidate_ci_pending
+remaining: [exact CI, independent F09 F10 F12 rereview, F11 explicit source-only acceptance, merge decision]
+last_verified_commit: ae71d41cb613f32fb0d71d2e5454bb55aa5ec67c
+test_results: [previous CI 7360 pass 1 fail 293 skipped, regression47 pass, combined359 pass 2 skipped, Ruff and diff PASS, new CI pending]
 review_sha256: b7b4527badb4c7e71f76747e17a900b08c2dd14b38b98b764ed10848f67ce658
-resume_instruction: Check PR768 exact head and CI, use separate narrow worktree for further repairs, resolve F12 without invented source authority and F11 explicitly. No original PR765 push or deployment.
+resume_instruction: Read exact PR768 ae71d41c and CI; address failures; obtain separate independent source-only review F09 F10 F12 and F11 restriction using preserved report b7b4527b and new docs. Real layout and SPEC006 originals/index evidence remain unverified. No merge or deployment until gates pass.

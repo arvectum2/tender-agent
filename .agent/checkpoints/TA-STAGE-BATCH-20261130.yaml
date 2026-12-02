@@ -10,11 +10,11 @@ completed:
 - DP V2 prior exact isolated patch preflight 5/5, fresh 1-Dec TA/DP maintenance health pass; receiver active both. DP exact cutover not performed pending specific operational consent and fresh under-lock gate.
 - SIBUR technical worker state finished at 05:00:29 UTC, eligible 15310, processed_new 0; this is technical-evidence inventory not indexing coverage. One worker observed, no duplicate launch.
 - GEH OCR 8129cf9f remains pending; governor reduced/3 memory_pressure at 05:12 UTC. No heavy stage or replay. 1-Dec DTR 44fz RUNNING/ANALYZE, no intervention.
-current_stage: pr768_narrow_draft_f09_f10_author_candidates_ci_pending
+current_stage: pr768_f09_f10_f12_author_candidates_ci_pending
 remaining: [ PR765 security/release review and separate rollout consent, verify current original revision and actual binary/index readiness for 223, DP V2 exact cutover consent and natural refresh, full SIBUR queue profile under admission and remaining cohort reconciliation, GEH normal admission]
 last_verified_commit: cff4c3cf306a6387035a23c73ffa693ab1201a72
 test_results: [PR766_11_of_11, PR765_10_of_10, 21_local_spec_tests_pass, three_resolvers_pass, 3_public_detail_probes_success_17_links, read_only_PG_rollback]
-resume_instruction: Continue PR768 exact f861f50f and child TA-EIS-NARROW-20261202; check CI, resolve F12 and F11 restriction, verify F09/F10 and independent rereview. Original PR765 remote3bba0cab unchanged; local original worktree2ce573ae ahead2, do not push it. No merge/activation. SPEC006 open, SPEC007 closed documentary.
+resume_instruction: Continue isolated PR768 ae71d41c, child TA-EIS-NARROW-20261202; exact CI then independent source review F09 F10 F12 and F11 source-only restriction. No production or SPEC006 closure, original PR765 unchanged.
 
 latest_batch_20261201:
   - PR767 exact 63984201 CI11/11, merged protected main cff4c3cf; accepted 003 and verified exact merged files.
@@ -191,3 +191,6 @@ pr768_narrow_candidate_20261202:
   - Original review SHA b7b4527badb4c7e71f76747e17a900b08c2dd14b38b98b764ed10848f67ce658 preserved, 5 CLOSED/3 PARTIAL, F09/F10 HIGH, F11/F12 MEDIUM. Split GO; merge/HOLD.
   - F10 0c0b59ea and F09 2ce573ae author candidates, tests written, AST/Ruff/diff PASS; runtime NOT RUN reduced/3. Draft PR768 f861f50f tree b61c32e0, 32/21 exact parity; receipt SHA f0fb936b5389cea5cb6f53c1beebe46ceb0cefb4acf75a4ebc74b8ec99a63031. Original PR765 and main unchanged; first push failed zsh colon expansion, corrected and verified. F12 open, F11 compatibility open.
   - 2 Dec DTR44 60/12 failures,223 1/1 failed and discovery incomplete1, all13 source_or_index_not_ready:failure; read-only observation, no diagnosis.
+
+pr768_f12_candidate_20261202:
+  - f861f50f CI9/10,7360 pass1 fail293 skipped; local reproduction identity hash drift;8e11c411 guard and fixture correction47 PASS. ae71d41c published F12 same explicit number/GUID/container, reparse consumers, retained HTML/hash and identity gate, missing/tamper tests. Combined359 pass2 skipped61 warnings; Ruff/diff PASS no new pipeline lint. F11 restriction documented source-only, not owner operational acceptance. Exact new CI and independent verdict pending. No live EIS or deployment.
