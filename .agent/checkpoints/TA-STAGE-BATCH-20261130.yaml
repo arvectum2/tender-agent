@@ -10,11 +10,11 @@ completed:
 - DP V2 prior exact isolated patch preflight 5/5, fresh 1-Dec TA/DP maintenance health pass; receiver active both. DP exact cutover not performed pending specific operational consent and fresh under-lock gate.
 - SIBUR technical worker state finished at 05:00:29 UTC, eligible 15310, processed_new 0; this is technical-evidence inventory not indexing coverage. One worker observed, no duplicate launch.
 - GEH OCR 8129cf9f remains pending; governor reduced/3 memory_pressure at 05:12 UTC. No heavy stage or replay. 1-Dec DTR 44fz RUNNING/ANALYZE, no intervention.
-current_stage: spec006_independent_technical_go_release_preparation
-remaining: [ PR765 security/release review and separate rollout consent, verify current original revision and actual binary/index readiness for 223, DP V2 exact cutover consent and natural refresh, full SIBUR queue profile under admission and remaining cohort reconciliation, GEH normal admission]
+current_stage: spec006_isolated_release_staged_owner_activation_pending
+remaining: [exact owner activation decision, fresh guarded rollout and rollback readiness, bounded live wake validation, separate owner-approved retry receipt, report persistence verification, independent AC03 acceptance]
 last_verified_commit: cff4c3cf306a6387035a23c73ffa693ab1201a72
 test_results: [PR766_11_of_11, PR765_10_of_10, 21_local_spec_tests_pass, three_resolvers_pass, 3_public_detail_probes_success_17_links, read_only_PG_rollback]
-resume_instruction: SPEC006 technical GO exact fd47578c, CI10/10; independent CI supplement SHA 2c98462d56fb31b133dd5558d583b6b9f7f04bc551713227c66f9fcf48030a42. Prepare isolated release and inert rollback/preflight, retrieve full review when GUI free. No active change or retry authority.
+resume_instruction: Isolated exact fd47578c on ArvectumSSD staged with 44 packages/2471 files byte-equivalent to active, SDK wheel hash verified, candidate DB read-only binding/schema128 and 12 unchanged identities verified, DP pin healthy. Stage SHA a53b5511 and exact owner proposal SHA 3b47dce7; owner decision NOT_GRANTED. Obtain explicit scope approval before admission rebind and backend/daily activation, then recheck exact stage/launchers and resource/maintenance/PITR gates; prepare guarded activation with exact rollback and verify. No model move, DP/LLM restart, DTR replay or report retry. Full narrow reviewer report retrieval pending; technical GO and CI supplement retained.
 
 latest_batch_20261201:
   - PR767 exact 63984201 CI11/11, merged protected main cff4c3cf; accepted 003 and verified exact merged files.
@@ -266,3 +266,7 @@ spec006_author_recheck_20261202:
 
 spec006_rereview_progress_20261202:
   - PR769 exact8c17375a CI10/10, run46876987920 mirror46876979267; selective release readiness checklist SHA c718c77c433b0d218ceccb0e9e946df42d442cfaf4ba2ef2c17c5c214886cfb7. Eight-file delta, no migrations/model config change; no runtime candidate staged or activated. Shared GUI re-reserved by REL before submission; rereview still pending.
+
+isolated_stage_receipt_sha256: 8bbe6e7513fa6a5a16b2b081b3ecdf64eb6f10bf6c83fc2294ac952d88697439
+isolated_stage_manifest_sha256: a53b55112715a9eb87c4ef68737a3a89e7f9d423063963f52a14b678f3f6c75a
+activation_owner_proposal_sha256: 3b47dce7898c8e3ec7232b298de8259d0ac03f2910ccbcc042ca8c323bfc8b7d

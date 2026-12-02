@@ -1,0 +1,36 @@
+{
+  "admission_rebound": false,
+  "authority": "NOT_GRANTED",
+  "candidate": "fd47578c7a97455dfd33c4b47b8f423a1e0637a0",
+  "candidate_launcher_sha256": {
+    "daily-tender-ssd.sh": "f0e388d01df9873883d2829447efdf8c531838480c59470b6cf9c78e9996dabc",
+    "tender-agent-backend-ssd.sh": "5a5748d96fe15320a144cfa957e0bb43411ee6592349333e15ef69256983f975"
+  },
+  "candidate_tree": "2a3d78e36b55cbe0b424b42abbcd61e5b4532eb0",
+  "dp_exact_launcher_pid_health": "PASS",
+  "dp_pin": "ec6cac92fa42897df8a908f4b7c3d5a3d292febe",
+  "environment_method": "active installed package byte clone excluding generated pycache; fresh uv venv and rewritten entrypoints; offline wheel resolution unavailable for pydantic-core; not fresh hash-locked rebuild",
+  "excluded_count": 9,
+  "existing_admission_count": 12,
+  "full_narrow_review_report_retrieval": "pending",
+  "independent_technical_go_ci_supplement_sha256": "2c98462d56fb31b133dd5558d583b6b9f7f04bc551713227c66f9fcf48030a42",
+  "model_moved": false,
+  "old_new_db_binding": "PASS",
+  "owner_decision_proposal_sha256": "3b47dce7898c8e3ec7232b298de8259d0ac03f2910ccbcc042ca8c323bfc8b7d",
+  "package_files": 2471,
+  "package_inventory_sha256": "67afa38c02d7f5c1422ef43f14ef298d7d6b764929838ed7392bc3cfe52baeb8",
+  "packages": 44,
+  "previous": "0ef564b5577b170037683c4aefc2710febae3e9a",
+  "production_modified": false,
+  "rollback_launcher_sha256": {
+    "daily-tender-ssd.sh": "69d54899100b4559a8fb58ec2f61d430eb9530d067b6b3818ef0bd4b2d059911",
+    "tender-agent-backend-ssd.sh": "4de2b08113ec36fd1a5ad2879ea55d36e19e0257219da0110d7dd0b3caa53e43"
+  },
+  "runtime_lock_sha256": "ec8cd25b0fd1c8043d455c762c0680dbaaeb5d2809be95fb372fbf7780b16101",
+  "schema": "128_add_tender_async_index_receipts",
+  "sdk_wheel_verified": true,
+  "source_merge": "not_performed",
+  "stage_manifest_sha256": "a53b55112715a9eb87c4ef68737a3a89e7f9d423063963f52a14b678f3f6c75a",
+  "stage_path": "/Volumes/ArvectumSSD/Arvectum/private/tender-agent/spec006-release-stage-fd47578c",
+  "unchanged_access_proposal_sha256": "4b72f408a7e73140aa107f0482c8faa6c6dc2d32f7fabf830593842141c02586"
+}

@@ -1,16 +1,16 @@
 task_id: TA-SPEC-006-20261202
-status: in_progress
+status: blocked
 goal: Recover exactly five preserved original attachments of notice 0187200001726001774 under existing recovery protocol
 definition_of_done: [AC01 exact current revision original identity and bytes reviewed, AC02 all five extracted and indexed with durable provenance and idempotency, AC03 affected report verified and human decision unchanged, independent criterion acceptance]
 completed: [PR768 merged and postmerge CI PASS, five original hashes and current inventory PASS, all five projections verified, 235 permanent indexed resources verified, 76 batches and zero pending journals, fresh read-only analysis plan ready]
-current_stage: independent_technical_go_isolated_release_preparation
-remaining: [repair F02b, independent narrow F02a/b closure and exact CI, selective release admission and wake validation, exact owner-approved retry receipt, report persistence verification, independent AC03 acceptance]
+current_stage: isolated_release_staged_owner_activation_decision_pending
+remaining: [exact owner activation decision, fresh guarded rollout and rollback readiness, bounded live wake validation, separate owner-approved retry receipt, report persistence verification, independent AC03 acceptance]
 last_verified_commit: 0ef564b5577b170037683c4aefc2710febae3e9a
 merged_source: 72a249d0030a192f3f1b04b41e5d83fba3c4e3ab
 active_plan_sha256: f484d3815ac7d2d23cbb0f8d36724f73de9df83fec891e7cb21a8056a68407d8
 receipt_sha256: 2f2db09ac0c927f91d4e88d0843743789c6b76fbb30544fac30069377111dc71
 test_results: [five original projections and 235 indexed chunks verified, 76 index journals complete, report recovery job exit1 RemoteDisconnected, journal requires_review before write, zero report and history rows, DTR FAILED no decision, fresh index reconciliation235 PASS, local model list200]
-resume_instruction: Independent CI supplement SHA 2c98462d56fb31b133dd5558d583b6b9f7f04bc551713227c66f9fcf48030a42 expressly confirms F01-F05 closed, source/pinned/combined GO exact4bef7d90/b46be2b3/fd47578c, CI10/10 run46895177954. Full narrow report retrieval still pending (GUI reserved). Prepare isolated release on ArvectumSSD and inert preflight/rollback only; no live changes, no admission rebind/activation/retry without exact owner authority.
+resume_instruction: Isolated exact fd47578c on ArvectumSSD staged with 44 packages/2471 files byte-equivalent to active, SDK wheel hash verified, candidate DB read-only binding/schema128 and 12 unchanged identities verified, DP pin healthy. Stage SHA a53b5511 and exact owner proposal SHA 3b47dce7; owner decision NOT_GRANTED. Obtain explicit scope approval before admission rebind and backend/daily activation, then recheck exact stage/launchers and resource/maintenance/PITR gates; prepare guarded activation with exact rollback and verify. No model move, DP/LLM restart, DTR replay or report retry. Full narrow reviewer report retrieval pending; technical GO and CI supplement retained.
 production_modified: true
 owner_authority: one exact project_document step only; no rollout or replay
 arc_job_id: 70e8d99b-4f14-4ea8-80a9-703b5e95b893
@@ -91,3 +91,7 @@ f02ab_submission_verified_at_utc: 2026-12-02T13:49:55.318910+00:00
 f02ab_independent_ci_supplement_sha256: 2c98462d56fb31b133dd5558d583b6b9f7f04bc551713227c66f9fcf48030a42
 f02ab_full_report_retrieval: pending
 independent_combined: GO
+
+isolated_stage_receipt_sha256: 8bbe6e7513fa6a5a16b2b081b3ecdf64eb6f10bf6c83fc2294ac952d88697439
+isolated_stage_manifest_sha256: a53b55112715a9eb87c4ef68737a3a89e7f9d423063963f52a14b678f3f6c75a
+activation_owner_proposal_sha256: 3b47dce7898c8e3ec7232b298de8259d0ac03f2910ccbcc042ca8c323bfc8b7d
