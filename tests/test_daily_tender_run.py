@@ -1282,3 +1282,33 @@ def test_223_unverified_current_notice_blocks_preparation_and_analysis_with_stal
     assert '223fz_public_notice_revision_unverified' in item['unknowns']
     prepare.assert_not_called()
     analyze.assert_not_called()
+
+
+@pytest.mark.parametrize("analysis_status", ["not_started_revision_review", "completed", None])
+def test_223_human_go_cannot_reuse_old_readiness_prerequisites(client, session, monkeypatch, analysis_status):
+    from src.modules.daily_tender_run import post_go
+    from tests.test_sprint5b_integration import _prepare_submission_prerequisites
+
+    package = _prepare_submission_prerequisites(client)
+    deal_id = package["intake"]["deal_id"]
+    readiness_set = session.query(SubmissionReadinessSet).filter_by(
+        submission_readiness_set_id=package["readiness"]["submission_readiness_set_id"]
+    ).one()
+    readiness_set.readiness_status = "READY"
+    run, item = _create_post_go_run(session, deal_id=deal_id, registry_number="12345678901")
+    item.law = "223fz"
+    item.analysis_status = analysis_status
+    session.commit()
+    _record_dtr_human_decision(session, deal_id=deal_id, action="GO", suffix="223-revision")
+    advance = Mock(side_effect=AssertionError("unverified 223 revision must not enter post-GO"))
+    monkeypatch.setattr(post_go, "_advance_go", advance)
+    execution_count = session.query(SubmissionExecutionSet).filter_by(deal_id=deal_id).count()
+    for _ in range(2):
+        post_go.advance_post_decision_items(session, run)
+        session.refresh(item)
+        assert item.human_decision == "GO"
+        assert item.status == "READINESS_BLOCKED"
+        assert item.post_decision_json["readiness"]["reason"] == "223fz_public_notice_revision_unverified"
+        assert item.post_decision_json["revision_review"]["active_revision_verified"] is False
+    advance.assert_not_called()
+    assert session.query(SubmissionExecutionSet).filter_by(deal_id=deal_id).count() == execution_count
