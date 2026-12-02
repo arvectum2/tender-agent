@@ -1,0 +1,11 @@
+--- macmini_llm_launch.sh.original
++++ macmini_llm_launch.sh.candidate
+@@ -9,7 +9,7 @@
+ case "$profile" in
+   quality)
+     exec /opt/homebrew/bin/llama-server \
+-      -m /Volumes/ArvectumSSD/Arvectum/relocated-home/runtime-macmini/models/gemma4-12b-qat-q4.gguf \
++      -m /Users/master/ArvectumSafe/model-cache/gemma4-12b-qat-q4.gguf \
+       --host 127.0.0.1 --port 8081 -c 32768 -np 1 -ngl 99 --sleep-idle-seconds 120 \
+       -b 512 -ub 512 --flash-attn auto --reasoning on \
+       --reasoning-budget 1024 --alias arvectum-gemma4-12b-it-qat-q4_0 ;;

@@ -10,11 +10,11 @@ completed:
 - DP V2 prior exact isolated patch preflight 5/5, fresh 1-Dec TA/DP maintenance health pass; receiver active both. DP exact cutover not performed pending specific operational consent and fresh under-lock gate.
 - SIBUR technical worker state finished at 05:00:29 UTC, eligible 15310, processed_new 0; this is technical-evidence inventory not indexing coverage. One worker observed, no duplicate launch.
 - GEH OCR 8129cf9f remains pending; governor reduced/3 memory_pressure at 05:12 UTC. No heavy stage or replay. 1-Dec DTR 44fz RUNNING/ANALYZE, no intervention.
-current_stage: spec006_analysis_failed_before_write_requires_reconciliation
+current_stage: spec006_llama_wake_failure_confirmed_repair_pending
 remaining: [ PR765 security/release review and separate rollout consent, verify current original revision and actual binary/index readiness for 223, DP V2 exact cutover consent and natural refresh, full SIBUR queue profile under admission and remaining cohort reconciliation, GEH normal admission]
 last_verified_commit: cff4c3cf306a6387035a23c73ffa693ab1201a72
 test_results: [PR766_11_of_11, PR765_10_of_10, 21_local_spec_tests_pass, three_resolvers_pass, 3_public_detail_probes_success_17_links, read_only_PG_rollback]
-resume_instruction: Child TA-SPEC-006-20261202 exact analysis failed before write (RemoteDisconnected), job7ca624f8 journal5ba25f93 requires_review. No blind retry/bypass. Reconcile failed attempt under supported protocol, diagnose transport, obtain distinct authority for retry. Original and index evidence intact235/235; AC01/02 review pending, AC03 OPEN.
+resume_instruction: Child TA-SPEC-006-20261202 confirms model reload EPERM after sleep. Internal copy and narrow service restart/wake validation need owner consent. Independent AC01/02 and no-write review and safe reconciliation operator before retry.
 
 latest_batch_20261201:
   - PR767 exact 63984201 CI11/11, merged protected main cff4c3cf; accepted 003 and verified exact merged files.
@@ -248,3 +248,7 @@ spec006_analysis_job: 7ca624f8-3bff-4779-86a9-3844a18a3013
 
 spec006_analysis_failure_20261202:
   - Exact authorized job7ca624f8 exit1 at09:28:33Z RemoteDisconnected, journal SHA5ba25f93 admitted/analysis_started/requires_review, no write_admitted or report_persisted. No new analysis history or report, DTR remains FAILED without human decision. Fresh exact index reconciliation 235 verified_resource complete/no review. Local model list HTTP200, configured model present; exact cause unconfirmed. Receipt SHA 7dca7ead3287a61598a39957ea27c7241eb34a1ada274074d65ddd6a3b8dd006. Authority consumed; no retry or restart.
+
+spec006_llm_wake_failure_diagnosed_20261202:
+  - PID68750 SIGABRT09:28:33Z, GGUF reopen Operation not permitted, failed reload model after sleeping. Launchd restart35650. Exact OS policy unconfirmed. Diagnostic SHA 7267caf521da06cf4fac4e006e508ad1fcb6372b5f247601e54daeed321eb2fd.
+  - One-line internal model path candidate bash syntax PASS, sleep120 unchanged,149GiB free. No copy, service change, journal retirement or retry.

@@ -3,14 +3,14 @@ status: blocked
 goal: Recover exactly five preserved original attachments of notice 0187200001726001774 under existing recovery protocol
 definition_of_done: [AC01 exact current revision original identity and bytes reviewed, AC02 all five extracted and indexed with durable provenance and idempotency, AC03 affected report verified and human decision unchanged, independent criterion acceptance]
 completed: [PR768 merged and postmerge CI PASS, five original hashes and current inventory PASS, all five projections verified, 235 permanent indexed resources verified, 76 batches and zero pending journals, fresh read-only analysis plan ready]
-current_stage: analysis_failed_before_write_requires_reconciliation
+current_stage: llama_wake_failure_confirmed_repair_and_reconciliation_pending
 remaining: [independent AC01 AC02 review, diagnose and reconcile failed analysis journal, explicit retry admission under supported protocol, affected report and unchanged human decision verification, independent AC03 acceptance]
 last_verified_commit: 0ef564b5577b170037683c4aefc2710febae3e9a
 merged_source: 72a249d0030a192f3f1b04b41e5d83fba3c4e3ab
 active_plan_sha256: f484d3815ac7d2d23cbb0f8d36724f73de9df83fec891e7cb21a8056a68407d8
 receipt_sha256: 2f2db09ac0c927f91d4e88d0843743789c6b76fbb30544fac30069377111dc71
 test_results: [five original projections and 235 indexed chunks verified, 76 index journals complete, report recovery job exit1 RemoteDisconnected, journal requires_review before write, zero report and history rows, DTR FAILED no decision, fresh index reconciliation235 PASS, local model list200]
-resume_instruction: Sole approved analysis attempt consumed; job7ca624f8 exited1 before write. Preserve failed journal SHA5ba25f93; do not remove, relabel, bypass or blindly retry. Investigate exact transport failure and supported reconciliation protocol, prepare independent AC01 AC02 review, obtain separate authority for any journal retirement or report retry. Index remains235/235; no deployment or service restart.
+resume_instruction: Confirmed llama-server wake GGUF reopen EPERM and SIGABRT. Same-model internal copy and one-service maintenance proposal requires separate consent; verify wake cycles. Independently review AC01/02 and no-write evidence; implement approved reconciliation operator before retry. Preserve failed journal SHA5ba25f93; no bypass. Index235 intact.
 production_modified: true
 owner_authority: one exact project_document step only; no rollout or replay
 arc_job_id: 70e8d99b-4f14-4ea8-80a9-703b5e95b893
@@ -42,3 +42,5 @@ analysis_job: 7ca624f8-3bff-4779-86a9-3844a18a3013
 analysis_attempt_receipt_sha256: 7dca7ead3287a61598a39957ea27c7241eb34a1ada274074d65ddd6a3b8dd006
 analysis_authority_consumed: true
 analysis_retry_authorized: false
+llm_wake_diagnostic_sha256: 7267caf521da06cf4fac4e006e508ad1fcb6372b5f247601e54daeed321eb2fd
+llm_wake_fix_live_validated: false
