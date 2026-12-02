@@ -1,16 +1,16 @@
 task_id: TA-SPEC-006-20261202
-status: in_progress
+status: blocked
 goal: Recover exactly five preserved original attachments of notice 0187200001726001774 under existing recovery protocol
 definition_of_done: [AC01 exact current revision original identity and bytes reviewed, AC02 all five extracted and indexed with durable provenance and idempotency, AC03 affected report verified and human decision unchanged, independent criterion acceptance]
 completed: [PR768 merged and postmerge CI PASS, five original hashes and current inventory PASS, all five projections verified, 235 permanent indexed resources verified, 76 batches and zero pending journals, fresh read-only analysis plan ready]
-current_stage: dp_search_v2_technical_go_isolated_stage_preparation
-remaining: [independent second no-write and exact candidate review, scoped release admission and bounded live retrieval validation, separate owner-approved v2 retry receipt, report verification and AC03 acceptance]
+current_stage: dp_search_v2_staged_activation_probe_owner_decision_pending
+remaining: [owner activation and one bounded retrieval probe decisions, guarded rollout and exact post-check, guarded probe runner and offline verification, one cold retrieval and evidence reconciliation, separate v2 retry approval, report verification and AC03 acceptance]
 last_verified_commit: 0ef564b5577b170037683c4aefc2710febae3e9a
 merged_source: 72a249d0030a192f3f1b04b41e5d83fba3c4e3ab
 active_plan_sha256: f484d3815ac7d2d23cbb0f8d36724f73de9df83fec891e7cb21a8056a68407d8
 receipt_sha256: 2f2db09ac0c927f91d4e88d0843743789c6b76fbb30544fac30069377111dc71
 test_results: [five original projections and 235 indexed chunks verified, 76 index journals complete, report recovery job exit1 RemoteDisconnected, journal requires_review before write, zero report and history rows, DTR FAILED no decision, fresh index reconciliation235 PASS, local model list200]
-resume_instruction: Independent V2-01 CLOSED, combined exact8e741462 GO, report SHA 56683807b2b066000762d9f45e48d003fabf483ba7b9658fdb2968ca8d03a1c4. Timeout GO and both NO_WRITE_CONFIRMED retained; AC01/02 PASS. Author 138 tests, reviewer read exact code but execution receipts unavailable. Prepare isolated release, exact rollback and one bounded retrieval proposal. No production mutation or probe/retry without owner decision.
+resume_instruction: Exact8e741462 GO and isolated release staged on ArvectumSSD, 44 packages/2471 byte-verified files, SDK exact wheel and candidate read-only binding PASS, unchanged 12 authorized IDs. Active old fd47578c native plan rechecked235, both journals and marker unchanged. Owner activation proposal 0d071c43401ccd5bf59fa525e80f8091498a0d83d564a1e9fad03ef819672f3e and one bounded retrieval probe proposal 1dc9d4f7933a2beea75a7b0ec15ee442c91b365329effaf659dd76138f00f4ca NOT_GRANTED. Activation script syntax checked SHA edc873207ff342e60b2ecf85e246bcda0b4d2a892b8dc3bef428a4d0f94c6c3e; recheck gates and use exact prior rollback. Probe plan only, implement and offline-check guarded runner before a single live search; require natural sleep, exact collection/no fallback, raw vector scores, absolute240s deadline, unchanged poststate. No report retry until probe PASS and separate owner-approved v2 receipt. AC03 OPEN.
 production_modified: true
 owner_authority: one exact project_document step only; no rollout or replay
 arc_job_id: 70e8d99b-4f14-4ea8-80a9-703b5e95b893
@@ -111,7 +111,7 @@ retry_proposal_reference_sha256: c7ef7787ecf636981a93f6218284fa9cf641bd6d5264877
 reviewed_retry_owner_decision: approved_single_exact_attempt
 reviewed_retry_owner_approved_at: 2026-12-02T15:04:12.604823+00:00
 reviewed_retry_job_id: 71498c9a-86ba-451f-aaa5-dbc9b9815b60
-dp_search_v2_technical_go_isolated_stage_preparation_utc: 2026-12-02T15:04:29.211Z
+dp_search_v2_staged_activation_probe_owner_decision_pending_utc: 2026-12-02T15:04:29.211Z
 reviewed_retry_failure_receipt_sha256: 92a78ab92ca61d5be0465631d046070f9b4a3da9df743ea3e99f44dfd35ce6cf
 reviewed_retry_consumed: true
 reviewed_retry_exit_code: 1
@@ -138,3 +138,6 @@ v2_01_review_submitted_at_utc: 2026-12-02T18:38:50.621062+00:00
 v2_01_independent_result_sha256: 56683807b2b066000762d9f45e48d003fabf483ba7b9658fdb2968ca8d03a1c4
 v2_01_independent_verdict: CLOSED
 dp_search_combined_final_verdict: GO
+dp_search_v2_stage_receipt_sha256: b59f43efeab32e7f517c34edee267c6b39757ffc7222cf2000d3bfeb17fed0d3
+dp_search_v2_activation_proposal_sha256: 0d071c43401ccd5bf59fa525e80f8091498a0d83d564a1e9fad03ef819672f3e
+dp_search_v2_probe_proposal_sha256: 1dc9d4f7933a2beea75a7b0ec15ee442c91b365329effaf659dd76138f00f4ca
