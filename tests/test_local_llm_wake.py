@@ -396,3 +396,22 @@ def test_deep_json_preserves_http_error_without_reconnect(monkeypatch, clock):
     assert caught.value.code == 503
     assert caught.value.read() == raw
     assert len(calls) == 1 and body.closed and not clock[1]
+
+
+def test_json_decoder_recursion_error_retains_original_status(monkeypatch, clock):
+    raw = b"[" * 1500 + b"0" + b"]" * 1500
+    headers = Message()
+    headers["Content-Type"] = "application/json"
+    headers["Content-Length"] = str(len(raw))
+    body = io.BytesIO(raw)
+    calls = fake_open(monkeypatch, [HTTPError(w.ENDPOINT, 503, "busy", headers, body)])
+
+    def decoder_failure(*args, **kwargs):
+        raise RecursionError("synthetic decoder nesting limit")
+
+    monkeypatch.setattr(w.json, "loads", decoder_failure)
+    with pytest.raises(HTTPError) as caught:
+        w.open_completion(request(), model=w.MODEL, timeout=180)
+    assert caught.value.code == 503
+    assert caught.value.read() == raw
+    assert len(calls) == 1 and body.closed and not clock[1]
