@@ -3,14 +3,14 @@ status: blocked
 goal: Recover exactly five preserved original attachments of notice 0187200001726001774 under existing recovery protocol
 definition_of_done: [AC01 exact current revision original identity and bytes reviewed, AC02 all five extracted and indexed with durable provenance and idempotency, AC03 affected report verified and human decision unchanged, independent criterion acceptance]
 completed: [PR768 merged and postmerge CI PASS, five original hashes and current inventory PASS, all five projections verified, 235 permanent indexed resources verified, 76 batches and zero pending journals, fresh read-only analysis plan ready]
-current_stage: bounded_wake_retry_candidate_published_review_pending
+current_stage: pinned_wake_and_reviewed_retry_candidates_review_pending
 remaining: [independent AC01 AC02 review, diagnose and reconcile failed analysis journal, explicit retry admission under supported protocol, affected report and unchanged human decision verification, independent AC03 acceptance]
 last_verified_commit: 0ef564b5577b170037683c4aefc2710febae3e9a
 merged_source: 72a249d0030a192f3f1b04b41e5d83fba3c4e3ab
 active_plan_sha256: f484d3815ac7d2d23cbb0f8d36724f73de9df83fec891e7cb21a8056a68407d8
 receipt_sha256: 2f2db09ac0c927f91d4e88d0843743789c6b76fbb30544fac30069377111dc71
 test_results: [five original projections and 235 indexed chunks verified, 76 index journals complete, report recovery job exit1 RemoteDisconnected, journal requires_review before write, zero report and history rows, DTR FAILED no decision, fresh index reconciliation235 PASS, local model list200]
-resume_instruction: Owner requires model on ArvectumSSD. PR769 exact85ac155a source-only local inference reconnect candidate, 35 tests PASS; verify CI and independent review, prepare selective active release and synthetic wake validation before any activation. No native wake fix claim; persistent EPERM remains. Preserve failed report journal; separate reconciliation and retry admission. No copy or sleep disable.
+resume_instruction: Review exact PR769 bcca8346 and pinned wake52db7e45, combined retry fee16dbd against packet SHA 15dd81516471bde1db6c589a3e1b59e8bfdc268b6cccae1cdf982299fab793a9. Prepare independent source and AC01/02/no-write acceptance; no actual review yet submitted. Verify successor CI, selective release admission and synthetic wake validation. Preserve model path/sleep and failed journal. No rollout or report retry until exact gates and authority.
 production_modified: true
 owner_authority: one exact project_document step only; no rollout or replay
 arc_job_id: 70e8d99b-4f14-4ea8-80a9-703b5e95b893
@@ -48,6 +48,10 @@ llm_internal_copy_proposal: rejected_by_owner
 llm_retry_candidate_worktree: /Users/master/ArvectumSafe/worktrees/ta-llm-wake-retry-20261202
 llm_retry_candidate_base: 72a249d0030a192f3f1b04b41e5d83fba3c4e3ab
 llm_retry_pr: 769
-llm_retry_candidate_commit: 85ac155a6eb89daf4486d8adf1a435292bee9a85
+llm_retry_candidate_commit: bcca8346e06c8aa995c88fb59ea033c68aa786bf
 llm_retry_candidate_packet_sha256: 6884e18347eea19f6e5141018b949c14d03dcf4550f8ce7b79360bdae670f199
-llm_retry_candidate_tests: 35 passed; independent review and CI pending
+llm_retry_candidate_tests: 38 passed; predecessor CI10/10; successor9/10 quality running
+llm_pinned_candidate_commit: 52db7e45dfdcad217e1ade26c09c70f0fb2abcc2
+reviewed_retry_candidate_commit: fee16dbdcd7158f51a117f952e1acb0b141dac11
+reviewed_retry_candidate_tests: 52 passed
+combined_review_packet_sha256: 15dd81516471bde1db6c589a3e1b59e8bfdc268b6cccae1cdf982299fab793a9
