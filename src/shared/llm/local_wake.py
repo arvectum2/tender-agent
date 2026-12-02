@@ -6,6 +6,8 @@ Launchd owns recovery; this never restarts services or replays a report.
 from __future__ import annotations
 
 import errno
+import io
+import json
 import logging
 import time
 import urllib.error
@@ -34,9 +36,37 @@ def _direct_open(request, timeout):
     ).open(request, timeout=timeout)
 
 
+def _loading_response(exc: urllib.error.HTTPError) -> bool:
+    # Exact llama.cpp pre-routing response: inference has not started.
+    # Preserve the bounded body for existing error handling on mismatch.
+    if exc.code != 503 or exc.url != ENDPOINT or exc.fp is None:
+        return False
+    content_type = (exc.headers or {}).get("Content-Type", "")
+    if content_type.split(";", 1)[0].strip().lower() != "application/json":
+        return False
+    raw = exc.read(4097)
+    exc.close()
+    try:
+        payload = json.loads(raw) if len(raw) <= 4096 else None
+    except (ValueError, UnicodeError):
+        payload = None
+    if payload == {
+        "error": {
+            "message": "Loading model",
+            "type": "unavailable_error",
+            "code": 503,
+        }
+    }:
+        return True
+    # HTTPError caches delegated read methods; recreate rather than swap fp.
+    raise urllib.error.HTTPError(
+        exc.url, exc.code, exc.reason, exc.headers, io.BytesIO(raw)
+    ) from exc
+
+
 def _wake_failure(exc: BaseException) -> bool:
     if isinstance(exc, urllib.error.HTTPError):
-        return False
+        return _loading_response(exc)
     reason = exc.reason if isinstance(exc, urllib.error.URLError) else exc
     return isinstance(reason, RemoteDisconnected) or (
         isinstance(reason, OSError) and reason.errno == errno.ECONNREFUSED
@@ -48,7 +78,8 @@ def open_completion(request, *, model: str, timeout: int):
 
     Keep original inference socket timeout, add up to 90s to the
     attempt-start deadline. Reading a response body is not replayed.
-    HTTP errors, timeouts, other models/origins retain existing behavior.
+    Only the exact pre-routing Loading model 503 is retryable. Other
+    HTTP errors, timeouts and other models/origins retain existing behavior.
     """
     if request.full_url != ENDPOINT or model != MODEL or request.get_method() != "POST":
         return urllib.request.urlopen(request, timeout=timeout)
