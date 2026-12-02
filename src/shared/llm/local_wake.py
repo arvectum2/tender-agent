@@ -12,7 +12,7 @@ import logging
 import time
 import urllib.error
 import urllib.request
-from http.client import RemoteDisconnected
+from http.client import HTTPException, IncompleteRead, RemoteDisconnected
 
 ENDPOINT = "http://127.0.0.1:8081/v1/chat/completions"
 MODEL = "arvectum-gemma4-12b-it-qat-q4_0"
@@ -44,10 +44,38 @@ def _loading_response(exc: urllib.error.HTTPError) -> bool:
     content_type = (exc.headers or {}).get("Content-Type", "")
     if content_type.split(";", 1)[0].strip().lower() != "application/json":
         return False
-    raw = exc.read(4097)
-    exc.close()
+    raw = b""
+    failure = None
     try:
-        payload = json.loads(raw) if len(raw) <= 4096 else None
+        raw = exc.read(4097)
+    except (OSError, HTTPException, ValueError) as error:
+        failure = type(error).__name__
+        if isinstance(error, IncompleteRead) and isinstance(error.partial, bytes):
+            raw = error.partial[:4097]
+    finally:
+        try:
+            exc.close()
+        except (OSError, HTTPException, ValueError) as error:
+            failure = failure or type(error).__name__
+
+    length = (exc.headers or {}).get("Content-Length")
+    if length is not None and (not length.isdecimal() or int(length) != len(raw)):
+        failure = failure or "incomplete or oversized declared body"
+    if len(raw) > 4096:
+        failure = failure or "body exceeds diagnostic limit"
+
+    def unique_object(pairs):
+        result = {}
+        for key, value in pairs:
+            if key in result:
+                raise ValueError("duplicate JSON key")
+            result[key] = value
+        return result
+
+    try:
+        payload = (
+            json.loads(raw, object_pairs_hook=unique_object) if not failure else None
+        )
     except (ValueError, UnicodeError):
         payload = None
     if payload == {
@@ -58,10 +86,14 @@ def _loading_response(exc: urllib.error.HTTPError) -> bool:
         }
     }:
         return True
-    # HTTPError caches delegated read methods; recreate rather than swap fp.
-    raise urllib.error.HTTPError(
+    # Preserve status and bounded available bytes, even on transport failure
+    # after headers. Never classify an incomplete body as a wake response.
+    original = urllib.error.HTTPError(
         exc.url, exc.code, exc.reason, exc.headers, io.BytesIO(raw)
-    ) from exc
+    )
+    if failure:
+        original.add_note("503 body diagnostic incomplete: " + failure)
+    raise original from exc
 
 
 def _wake_failure(exc: BaseException) -> bool:
@@ -87,8 +119,11 @@ def open_completion(request, *, model: str, timeout: int):
     deadline = time.monotonic() + timeout + WAKE_BUDGET_SECONDS
     reconnect_deadline = None
     for attempt in range(len(WAKE_DELAYS) + 1):
-        remaining = deadline - time.monotonic()
-        if remaining <= 0:
+        now = time.monotonic()
+        remaining = deadline - now
+        if remaining <= 0 or (
+            reconnect_deadline is not None and now >= reconnect_deadline
+        ):
             raise LocalWakeRecoveryExhausted("Local Gemma reconnect budget exhausted")
         try:
             return _direct_open(request, timeout=min(timeout, remaining))
