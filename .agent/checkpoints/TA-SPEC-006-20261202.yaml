@@ -1,21 +1,23 @@
 task_id: TA-SPEC-006-20261202
-status: in_progress
+status: blocked
 goal: Recover exactly five preserved original attachments of notice 0187200001726001774 under existing recovery protocol
 definition_of_done: [AC01 exact current revision original identity and bytes reviewed, AC02 all five extracted and indexed with durable provenance and idempotency, AC03 affected report verified and human decision unchanged, independent criterion acceptance]
-completed: [PR768 merged and postmerge CI PASS, five original hashes and current inventory PASS, owner-approved first projection complete, journal and local member provenance verified, five originals unchanged]
-current_stage: four_remaining_projections_running
-remaining: [independent AC01 review, four further projections, collection and durable indexing, report and independent AC02 AC03 acceptance]
+completed: [PR768 merged and postmerge CI PASS, five original hashes and current inventory PASS, all five owner-approved projections verified, ten member receipts, five originals unchanged]
+current_stage: five_projections_verified_collection_consent_pending
+remaining: [independent AC01 review, exact collection creation and durable indexing authority, bounded index batches, index reconciliation and idempotency, report and independent AC02 AC03 acceptance]
 last_verified_commit: 0ef564b5577b170037683c4aefc2710febae3e9a
 merged_source: 72a249d0030a192f3f1b04b41e5d83fba3c4e3ab
 active_plan_sha256: f484d3815ac7d2d23cbb0f8d36724f73de9df83fec891e7cb21a8056a68407d8
 receipt_sha256: 2f2db09ac0c927f91d4e88d0843743789c6b76fbb30544fac30069377111dc71
-test_results: [job exit0, admitted step_started verified_batch journal, 1/5 extracted, 119 local projected chunks, 152761 chars, two member receipts, 5/5 originals unchanged, 4 pending, permanent DP indexing not started, DTR FAILED no decision or report]
-resume_instruction: Inspect existing ARC job 31b8039d-2900-47b5-8a3e-71932c9e69c0, sequential exact four projections; never launch duplicate. Reconcile journals, original hashes and local projection receipts after exit. No permanent indexing or rollout.
+test_results: [all five projections verified, four remaining job exit0, 235 local chunks, 299511 chars, ten member receipts, 5/5 originals unchanged, 0 pending, permanent index not started, DTR FAILED no decision or report]
+resume_instruction: All five projections complete; no repeat. Next ensure_collection plan 199945af64125f3d58010e8e0b86e12df02f3bebd9c1a468f33cb22dfd4d7a47 requires new explicit owner consent for collection creation and bounded index writes on active 0ef564b5. Preserve exact local chunks, fresh MI/PITR and lease admission, verify each batch and stop on any discrepancy. No rollout or full replay.
 production_modified: true
 owner_authority: one exact project_document step only; no rollout or replay
 arc_job_id: 70e8d99b-4f14-4ea8-80a9-703b5e95b893
 first_projection_receipt_sha256: 4656486d89039d82c285a4781f1a256ea68224f330c83c955591ad181ab13629
-next_plan_sha256: 25f0e7b5d18e979551b7942a5ec56a01eef0ab5f6a349a9dedc861d0ba1a8d8a
+next_plan_sha256: 199945af64125f3d58010e8e0b86e12df02f3bebd9c1a468f33cb22dfd4d7a47
 owner_authority_consumed: true
 remaining_projection_authority: four one-document steps; stop on any discrepancy
 remaining_projection_job: 31b8039d-2900-47b5-8a3e-71932c9e69c0
+remaining_projections_receipt_sha256: 58492a61031012993f792747591f9ef8d6fb96bde014d8ffb61767861c1fedc3
+remaining_projection_authority_consumed: true

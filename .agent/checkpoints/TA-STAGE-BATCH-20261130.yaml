@@ -10,11 +10,11 @@ completed:
 - DP V2 prior exact isolated patch preflight 5/5, fresh 1-Dec TA/DP maintenance health pass; receiver active both. DP exact cutover not performed pending specific operational consent and fresh under-lock gate.
 - SIBUR technical worker state finished at 05:00:29 UTC, eligible 15310, processed_new 0; this is technical-evidence inventory not indexing coverage. One worker observed, no duplicate launch.
 - GEH OCR 8129cf9f remains pending; governor reduced/3 memory_pressure at 05:12 UTC. No heavy stage or replay. 1-Dec DTR 44fz RUNNING/ANALYZE, no intervention.
-current_stage: spec006_four_remaining_projections_running
+current_stage: spec006_five_projections_verified_collection_consent_pending
 remaining: [ PR765 security/release review and separate rollout consent, verify current original revision and actual binary/index readiness for 223, DP V2 exact cutover consent and natural refresh, full SIBUR queue profile under admission and remaining cohort reconciliation, GEH normal admission]
 last_verified_commit: cff4c3cf306a6387035a23c73ffa693ab1201a72
 test_results: [PR766_11_of_11, PR765_10_of_10, 21_local_spec_tests_pass, three_resolvers_pass, 3_public_detail_probes_success_17_links, read_only_PG_rollback]
-resume_instruction: Child TA-SPEC-006-20261202 remaining four project_document steps approved; reconcile each exact journal and read-only DB inventory, stop on drift. No permanent indexing, rollout or replay.
+resume_instruction: Child TA-SPEC-006-20261202 all five extracted, 235 local chunks, 299511 chars, originals unchanged. Next ensure_collection exact 199945af64125f3d58010e8e0b86e12df02f3bebd9c1a468f33cb22dfd4d7a47 requires separate owner authority. Permanent index not started; AC01 independent review and AC02/03 open. No rollout or replay.
 
 latest_batch_20261201:
   - PR767 exact 63984201 CI11/11, merged protected main cff4c3cf; accepted 003 and verified exact merged files.
@@ -229,3 +229,7 @@ spec006_first_projection_verified_20261202:
   - Next exact plan 25f0e7b5d18e979551b7942a5ec56a01eef0ab5f6a349a9dedc861d0ba1a8d8a; receipt SHA 4656486d89039d82c285a4781f1a256ea68224f330c83c955591ad181ab13629. Owner authority consumed. No new apply or rollout.
 
 spec006_remaining_projection_job: 31b8039d-2900-47b5-8a3e-71932c9e69c0
+
+spec006_five_projections_verified_20261202:
+  - Four remaining authorized operations job31b8039d exit0, each journal and prewrite verified, existing projections unchanged after each step. 5/5 extracted,235 local chunks,299511 chars,10 member receipts, all five original hashes and sizes unchanged. DTR FAILED no decision or analysis.
+  - Next ensure_collection 199945af64125f3d58010e8e0b86e12df02f3bebd9c1a468f33cb22dfd4d7a47; aggregate receipt SHA 58492a61031012993f792747591f9ef8d6fb96bde014d8ffb61767861c1fedc3. Authority consumed; permanent indexing not started. No deploy or replay.
