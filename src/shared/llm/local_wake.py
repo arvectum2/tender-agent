@@ -83,7 +83,7 @@ def _loading_response(exc: urllib.error.HTTPError) -> bool:
         payload = (
             json.loads(raw, object_pairs_hook=unique_object) if not failure else None
         )
-    except (ValueError, UnicodeError):
+    except (ValueError, UnicodeError, RecursionError):
         payload = None
     if payload == {
         "error": {
