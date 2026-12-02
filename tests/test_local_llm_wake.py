@@ -1,0 +1,227 @@
+import errno
+import json
+from http.client import RemoteDisconnected
+from urllib.error import HTTPError, URLError
+from urllib.request import Request
+
+import pytest
+
+from src.modules.daily_tender_run import manager_synthesis
+from src.shared.llm import local_wake as w
+from src.tender_research.rag.llm import LocalChatLlmClient
+from src.tender_research.rag.search_types import RagSearchHit
+
+
+class Response:
+    def __init__(self, payload=None, error=None):
+        self.payload = payload
+        self.error = error
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *args):
+        return False
+
+    def read(self):
+        if self.error:
+            raise self.error
+        return json.dumps(self.payload).encode()
+
+
+@pytest.fixture
+def clock(monkeypatch):
+    times = [0]
+    delays = []
+    monkeypatch.setattr(w.time, "monotonic", lambda: times[0])
+
+    def sleep(n):
+        delays.append(n)
+        times[0] += n
+
+    monkeypatch.setattr(w.time, "sleep", sleep)
+    return times, delays
+
+
+def request(url=w.ENDPOINT):
+    return Request(url, data=b"{}", method="POST")
+
+
+def fake_open(monkeypatch, outcomes):
+    calls = []
+    iterator = iter(outcomes)
+
+    def op(req, timeout):
+        calls.append((req.full_url, req.data, timeout))
+        result = next(iterator)
+        if isinstance(result, BaseException):
+            raise result
+        return result
+
+    monkeypatch.setattr(w, "_direct_open", op)
+    return calls
+
+
+def test_wake_reconnect_after_disconnect_and_refusal(monkeypatch, clock):
+    response = Response({})
+    calls = fake_open(
+        monkeypatch,
+        [
+            RemoteDisconnected(),
+            URLError(ConnectionRefusedError(errno.ECONNREFUSED, "refused")),
+            response,
+        ],
+    )
+    assert w.open_completion(request(), model=w.MODEL, timeout=180) is response
+    assert clock[1] == [10, 20]
+    assert len(calls) == 3 and len({(u, b) for u, b, _ in calls}) == 1
+    assert all(t == 180 for _, _, t in calls)
+
+
+def test_persistent_failure_stops_after_four_attempts(monkeypatch, clock):
+    calls = fake_open(monkeypatch, [RemoteDisconnected() for _ in range(4)])
+    with pytest.raises(w.LocalWakeRecoveryExhausted):
+        w.open_completion(request(), model=w.MODEL, timeout=180)
+    assert len(calls) == 4 and clock[1] == [10, 20, 40]
+
+
+def test_elapsed_budget_caps_reconnect(monkeypatch, clock):
+    calls = []
+
+    def slow(req, timeout):
+        calls.append(timeout)
+        clock[0][0] += min(175, timeout)
+        raise RemoteDisconnected()
+
+    monkeypatch.setattr(w, "_direct_open", slow)
+    with pytest.raises(w.LocalWakeRecoveryExhausted):
+        w.open_completion(request(), model=w.MODEL, timeout=180)
+    assert calls == [180, 85]
+    assert clock[1] == [10]
+
+
+@pytest.mark.parametrize(
+    "error",
+    [
+        TimeoutError("timeout"),
+        ConnectionResetError(errno.ECONNRESET, "reset"),
+        HTTPError(w.ENDPOINT, 503, "busy", {}, None),
+        URLError("unknown"),
+    ],
+)
+def test_no_retry_for_other_errors(monkeypatch, clock, error):
+    calls = fake_open(monkeypatch, [error])
+    with pytest.raises(type(error)):
+        w.open_completion(request(), model=w.MODEL, timeout=180)
+    assert len(calls) == 1 and not clock[1]
+
+
+@pytest.mark.parametrize(
+    "url,model",
+    [
+        ("https://example.invalid/v1/chat/completions", w.MODEL),
+        ("http://127.0.0.1:8088/v1/chat/completions", w.MODEL),
+        (w.ENDPOINT, "other-model"),
+    ],
+)
+def test_no_retry_for_other_origins_or_models(monkeypatch, clock, url, model):
+    calls = []
+
+    def original(req, timeout):
+        calls.append(req.full_url)
+        raise RemoteDisconnected()
+
+    monkeypatch.setattr(w.urllib.request, "urlopen", original)
+    with pytest.raises(RemoteDisconnected):
+        w.open_completion(request(url), model=model, timeout=180)
+    assert calls == [url] and not clock[1]
+
+
+def test_response_body_failure_not_replayed(monkeypatch, clock):
+    calls = fake_open(monkeypatch, [Response(error=RemoteDisconnected())])
+    with (
+        pytest.raises(RemoteDisconnected),
+        w.open_completion(request(), model=w.MODEL, timeout=180) as r,
+    ):
+        r.read()
+    assert len(calls) == 1 and not clock[1]
+
+
+def test_direct_opener_disables_proxy_and_redirect(monkeypatch):
+    seen = []
+
+    class Opener:
+        def open(self, req, timeout):
+            return req
+
+    def build(*handlers):
+        seen.extend(handlers)
+        return Opener()
+
+    monkeypatch.setattr(w.urllib.request, "build_opener", build)
+    req = request()
+    assert w._direct_open(req, 10) is req
+    assert seen[0].proxies == {}
+    assert (
+        seen[1].redirect_request(None, None, 302, "", {}, "https://example.invalid")
+        is None
+    )
+
+
+def test_rag_recovers_single_inference(monkeypatch, clock):
+    calls = fake_open(
+        monkeypatch,
+        [
+            RemoteDisconnected(),
+            Response(
+                {
+                    "choices": [
+                        {
+                            "finish_reason": "stop",
+                            "message": {"content": "Test chunk_id=chunk-1"},
+                        }
+                    ]
+                }
+            ),
+        ],
+    )
+    hit = RagSearchHit(
+        chunk_id="chunk-1",
+        score=1,
+        registry_number="123",
+        tender_id="t",
+        tender_title="Synthetic",
+        customer_name=None,
+        document_id="d",
+        file_name="synthetic.txt",
+        chunk_index=0,
+        preview="Test",
+        text="Test",
+    )
+    result = LocalChatLlmClient(
+        base_url=w.ENDPOINT.rsplit("/", 2)[0], model_name=w.MODEL
+    ).generate_answer("Test?", [hit], registry_number="123")
+    assert result.error is None and len(calls) == 2 and clock[1] == [10]
+
+
+def test_manager_reconnect_and_exhaustion_not_schema_fallback(monkeypatch, clock):
+    value = {"recommendation": "NEEDS_REVIEW", "rationale": "Synthetic"}
+    calls = fake_open(
+        monkeypatch,
+        [
+            RemoteDisconnected(),
+            Response({"choices": [{"message": {"content": json.dumps(value)}}]}),
+        ],
+    )
+    kwargs = {
+        "base_url": w.ENDPOINT.rsplit("/", 2)[0],
+        "model": w.MODEL,
+        "timeout_seconds": 180,
+        "prompt": {"messages": []},
+    }
+    assert manager_synthesis._request_json(**kwargs) == value
+    assert len(calls) == 2 and clock[1] == [10]
+    calls = fake_open(monkeypatch, [RemoteDisconnected() for _ in range(4)])
+    with pytest.raises(w.LocalWakeRecoveryExhausted):
+        manager_synthesis._request_json(**kwargs)
+    assert len(calls) == 4
