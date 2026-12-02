@@ -8,6 +8,7 @@ import json
 import os
 import runpy
 import sys
+from contextlib import ExitStack
 from pathlib import Path
 from uuid import uuid4
 
@@ -19,6 +20,7 @@ from scripts.ops.recover_daily_index import (
     pending_journal,
     private_directory,
 )
+from scripts.ops.reviewed_analysis_retry import load_review, reviewed_retry_journal
 
 JOURNAL_ROOT = Path(
     "/Volumes/ArvectumSSD/Arvectum/private/tender-agent/daily-analysis-recovery"
@@ -55,7 +57,10 @@ def main():
     p.add_argument("--apply", action="store_true")
     p.add_argument("--confirm-release")
     p.add_argument("--expected-identity-sha")
+    p.add_argument("--reviewed-retry-sha")
     args = p.parse_args()
+    if args.reviewed_retry_sha and not args.apply:
+        p.error("reviewed retry requires exact apply admission")
     daily = runpy.run_path(str(LAUNCHER))
     release = daily["RELEASE"]
     if (
@@ -113,7 +118,7 @@ def execute(args, release):
         with SessionLocal() as session:
             repo = TenderRepository(session)
 
-            def scope():
+            def scope(*, source_release=release):
                 session.expire_all()
                 plan = plan_target(session, target)
                 if (
@@ -144,7 +149,7 @@ def execute(args, release):
                     else None,
                 }
                 payload = {
-                    "release": release,
+                    "release": source_release,
                     "target": asdict(target),
                     "collection_id": snapshot.collection_id,
                     "contract": asdict(snapshot.contract),
@@ -177,21 +182,52 @@ def execute(args, release):
                 return 0
             if digest != args.expected_identity_sha:
                 raise RuntimeError("analysis plan identity changed")
-            if JOURNAL_ROOT.exists():
+            if JOURNAL_ROOT.exists() and not args.reviewed_retry_sha:
                 private_directory(JOURNAL_ROOT)
                 pending_journal(JOURNAL_ROOT, target.registry_number)
             with (
                 _run_execution_guard(session, target.run_id),
                 admit_analysis_compute(),
-                journal(
-                    JOURNAL_ROOT,
-                    target.registry_number,
-                    {"identity_sha256": digest, "phase": "read_only_generation"},
-                ) as record,
+                ExitStack() as attempt,
             ):
                 session.execute(text("SET TRANSACTION READ ONLY"))
                 if scope()[1] != digest:
                     raise RuntimeError("analysis evidence changed after admission")
+                if args.reviewed_retry_sha:
+                    review = load_review(
+                        JOURNAL_ROOT,
+                        args.reviewed_retry_sha,
+                        target=asdict(target),
+                        release=release,
+                        plan_sha=digest,
+                        count=count,
+                    )
+                    previous_digest = scope(source_release=review["previous_release"])[
+                        1
+                    ]
+                    record = attempt.enter_context(
+                        reviewed_retry_journal(
+                            JOURNAL_ROOT,
+                            target.registry_number,
+                            review_sha=args.reviewed_retry_sha,
+                            review=review,
+                            previous_plan_sha=previous_digest,
+                            reports=Path(load_config().data_dir).resolve()
+                            / "rag"
+                            / "reports",
+                        )
+                    )
+                else:
+                    record = attempt.enter_context(
+                        journal(
+                            JOURNAL_ROOT,
+                            target.registry_number,
+                            {
+                                "identity_sha256": digest,
+                                "phase": "read_only_generation",
+                            },
+                        )
+                    )
                 record("analysis_started", {"verified_chunks": count})
                 result = analyze_tender(
                     registry_number=target.registry_number,
