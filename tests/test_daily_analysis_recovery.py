@@ -184,6 +184,8 @@ def test_report_preservation(tmp_path):
         "after_report",
         "after_commit",
         "missing_owner",
+        "review_lost_at_write_gate",
+        "review_lost_during_final_scope",
     ],
 )
 @pytest.mark.parametrize("chained", [False, True])
@@ -248,10 +250,30 @@ def test_reviewed_retry_operator_execution(
     monkeypatch.setattr(
         index_reconciliation, "reconcile", lambda *a: {"complete": True}
     )
+
+    def lose_review_proof():
+        # Both v1 and v2 must preserve authority evidence. For v2 lose
+        # the prior proof, rather than only the current review.
+        evidence = receipt
+        if chained:
+            evidence = json.loads(
+                (reviews / (receipt["previous_review_sha256"] + ".json")).read_bytes()
+            )
+        path = reviews / (evidence["independent_review_sha256"] + ".md")
+        if path.exists():
+            path.unlink()
+
+    def list_chunks(*args):
+        if (
+            failure == "review_lost_during_final_scope"
+            and calls
+            and calls[-1] == "write_gate"
+        ):
+            lose_review_proof()
+        return [NS(id="fixture-chunk", text="fixture")]
+
     monkeypatch.setattr(
-        repository.TenderRepository,
-        "list_chunks_by_tender",
-        lambda *a: [NS(id="fixture-chunk", text="fixture")],
+        repository.TenderRepository, "list_chunks_by_tender", list_chunks
     )
     monkeypatch.setattr(
         recovery_plan, "build_tender_collection_id", lambda *a: "fixture-collection"
@@ -273,6 +295,8 @@ def test_reviewed_retry_operator_execution(
         calls.append("write_gate")
         if failure == "write_gate":
             raise InterruptedError("write gate")
+        if failure == "review_lost_at_write_gate":
+            lose_review_proof()
         yield 10, {"fixture": True}
 
     monkeypatch.setattr(service, "_run_execution_guard", guard)
@@ -423,6 +447,9 @@ def test_reviewed_retry_operator_execution(
     args.owner_approved_retry_sha = None if failure == "missing_owner" else h
     if failure == "none":
         assert op.execute(args, new_release) == 0
+    elif failure.startswith("review_lost_"):
+        with pytest.raises((RuntimeError, FileNotFoundError)):
+            op.execute(args, new_release)
     else:
         with pytest.raises((InterruptedError, ValueError)):
             op.execute(args, new_release)
@@ -456,13 +483,20 @@ def test_reviewed_retry_operator_execution(
             rows[0]["data"]["previous_review_sha256"]
             == receipt["previous_review_sha256"]
         )
-    assert rows[-1]["event"] == (
-        "verified_batch" if failure == "none" else "requires_review"
-    )
+    if failure.startswith("review_lost_"):
+        # A missing mandatory proof also prevents appending requires_review.
+        # The consumed marker survives and the incomplete journal is HOLD.
+        assert rows[-1]["event"] == "generation_completed"
+        assert "write_admitted" not in [r["event"] for r in rows]
+        assert "complete" not in calls
+    else:
+        assert rows[-1]["event"] == (
+            "verified_batch" if failure == "none" else "requires_review"
+        )
     assert len(list(reports.glob("*.md"))) == int(
         failure in ("none", "after_report", "after_commit")
     )
     before = list(calls)
-    with pytest.raises(RuntimeError):
+    with pytest.raises((RuntimeError, FileNotFoundError)):
         op.execute(args, new_release)
     assert calls.count("generate") == before.count("generate")

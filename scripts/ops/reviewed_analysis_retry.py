@@ -11,7 +11,7 @@ import json
 import os
 import re
 import stat
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from datetime import UTC, datetime
 
 from scripts.ops.recover_daily_index import identity_digest
@@ -102,10 +102,13 @@ def load_review(root, review_sha, *, target, release, plan_sha, count):
         )
 
 
-def _review_bytes(root, directory, review_sha):
+def _review_bytes(root, directory, review_sha, *, pinned_reviews=None):
     reviews = root / "reviewed-retries"
-    with _directory(reviews) as fd:
+    with (
+        _directory(reviews) if pinned_reviews is None else nullcontext(pinned_reviews)
+    ) as fd:
         _same_directory(root, directory)
+        _same_directory(reviews, fd)
         b = _private_bytes(fd, review_sha + ".json", limit=16384)
         if hashlib.sha256(b).hexdigest() != review_sha:
             raise RuntimeError("review receipt hash mismatch")
@@ -374,12 +377,33 @@ def reviewed_retry_journal(
     # Durable consumption marker is keyed to the previous failed journal,
     # not the review SHA: deleting only the successor cannot re-enable it.
     # Same-UID destructive removal of all evidence is outside this contract.
-    with _directory(root) as directory:
+    with (
+        _directory(root) as directory,
+        _directory(root / "reviewed-retries") as pinned_reviews,
+    ):
         _hash(review_sha)
         if not re.fullmatch(r"[0-9]{19}", registry):
             raise ValueError("invalid registry")
-        if json.loads(_review_bytes(root, directory, review_sha)) != review:
-            raise RuntimeError("review changed after admission")
+
+        def check_reviews():
+            if (
+                json.loads(
+                    _review_bytes(
+                        root, directory, review_sha, pinned_reviews=pinned_reviews
+                    )
+                )
+                != review
+            ):
+                raise RuntimeError("review changed after admission")
+            if review["schema"] == _V2:
+                _review_bytes(
+                    root,
+                    directory,
+                    review["previous_review_sha256"],
+                    pinned_reviews=pinned_reviews,
+                )
+
+        check_reviews()
         checked = _verify_failed_attempt(
             directory,
             registry,
@@ -389,6 +413,7 @@ def reviewed_retry_journal(
             reports=reports,
             initial_plan_sha=initial_plan_sha,
         )
+        check_reviews()
         _same_directory(root, directory)
         marker = _consumed_name(registry, review)
         flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW
@@ -408,6 +433,7 @@ def reviewed_retry_journal(
 
             def record(event, data):
                 _same_directory(root, directory)
+                check_reviews()
                 for ancestor, expected_sha in checked.items():
                     if (
                         hashlib.sha256(_private_bytes(directory, ancestor)).hexdigest()

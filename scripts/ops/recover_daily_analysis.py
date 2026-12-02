@@ -274,11 +274,11 @@ def execute(args, release):
                 # Recheck the exact evidence in a fresh read-only transaction
                 # while holding the mutation fence, before saving anything.
                 with admit_analysis_commit() as (_, receipt):
-                    record("write_admitted", {"prewrite": receipt})
                     session.execute(text("SET TRANSACTION READ ONLY"))
                     if scope()[1] != digest:
                         raise RuntimeError("analysis evidence changed before commit")
                     session.rollback()
+                    record("write_admitted", {"prewrite": receipt})
                     report, report_hash = persist_report(
                         Path(load_config().data_dir).resolve() / "rag" / "reports",
                         target.registry_number,

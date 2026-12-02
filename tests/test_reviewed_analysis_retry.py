@@ -416,3 +416,62 @@ def test_chain_ancestor_change_after_admission_blocks_event(chain_case):
         invoke_chain(chain_case),
     ):
         pytest.fail("reused")
+
+
+@pytest.mark.parametrize(
+    "which", ["prior_receipt", "prior_proof", "current_receipt", "current_proof"]
+)
+@pytest.mark.parametrize("operation", ["delete", "change"])
+def test_chain_review_evidence_loss_after_admission_blocks_write(
+    chain_case, which, operation
+):
+    root, reports, original, failed, review, h = chain_case
+    reviews = root / "reviewed-retries"
+    prior = json.loads(
+        (reviews / (review["previous_review_sha256"] + ".json")).read_bytes()
+    )
+    paths = {
+        "prior_receipt": reviews / (review["previous_review_sha256"] + ".json"),
+        "prior_proof": reviews / (prior["independent_review_sha256"] + ".md"),
+        "current_receipt": reviews / (h + ".json"),
+        "current_proof": reviews / (review["independent_review_sha256"] + ".md"),
+    }
+    old = {p: p.read_bytes() for p in (original, failed, *root.glob("*.consumed"))}
+    with pytest.raises((RuntimeError, OSError)), invoke_chain(chain_case) as record:
+        record("analysis_started", {"verified_chunks": 235})
+        if operation == "delete":
+            paths[which].unlink()
+        else:
+            paths[which].write_bytes(b"changed")
+        record("generation_completed", {"sections": 1})
+        record("write_admitted", {"prewrite": {}})
+        pytest.fail("write admitted with missing or changed review evidence")
+    assert all(p.read_bytes() == b for p, b in old.items())
+    assert len(list(root.glob("*.consumed"))) == 2
+    assert not list(reports.iterdir())
+    events = [
+        json.loads(l)["event"]
+        for l in (root / (REG + "-" + h + ".jsonl")).read_bytes().splitlines()
+    ]
+    assert "write_admitted" not in events
+
+
+def test_chain_reviews_directory_replacement_with_identical_bytes_blocks_write(
+    chain_case,
+):
+    import shutil
+
+    root, _, _, _, _, h = chain_case
+    reviews = root / "reviewed-retries"
+    displaced = root / "displaced-reviews"
+    with (
+        pytest.raises(RuntimeError, match="directory identity changed"),
+        invoke_chain(chain_case) as record,
+    ):
+        record("analysis_started", {"verified_chunks": 235})
+        reviews.rename(displaced)
+        shutil.copytree(displaced, reviews)
+        record("write_admitted", {"prewrite": {}})
+        pytest.fail("replacement directory accepted")
+    assert len(list(root.glob("*.consumed"))) == 2
+    assert "write_admitted" not in (root / (REG + "-" + h + ".jsonl")).read_text()
