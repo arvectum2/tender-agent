@@ -1,16 +1,16 @@
 task_id: TA-SPEC-006-20261202
-status: blocked
+status: in_progress
 goal: Recover exactly five preserved original attachments of notice 0187200001726001774 under existing recovery protocol
 definition_of_done: [AC01 exact current revision original identity and bytes reviewed, AC02 all five extracted and indexed with durable provenance and idempotency, AC03 affected report verified and human decision unchanged, independent criterion acceptance]
 completed: [PR768 merged and postmerge CI PASS, five original hashes and current inventory PASS, all five projections verified, 235 permanent indexed resources verified, 76 batches and zero pending journals, fresh read-only analysis plan ready]
-current_stage: wake_pass_exact_reviewed_retry_owner_decision_pending
+current_stage: owner_approved_exact_reviewed_retry_in_progress
 remaining: [exact owner retry receipt approval, one guarded analysis recovery, report and DB evidence verification, independent AC03 acceptance]
 last_verified_commit: 0ef564b5577b170037683c4aefc2710febae3e9a
 merged_source: 72a249d0030a192f3f1b04b41e5d83fba3c4e3ab
 active_plan_sha256: f484d3815ac7d2d23cbb0f8d36724f73de9df83fec891e7cb21a8056a68407d8
 receipt_sha256: 2f2db09ac0c927f91d4e88d0843743789c6b76fbb30544fac30069377111dc71
 test_results: [five original projections and 235 indexed chunks verified, 76 index journals complete, report recovery job exit1 RemoteDisconnected, journal requires_review before write, zero report and history rows, DTR FAILED no decision, fresh index reconciliation235 PASS, local model list200]
-resume_instruction: Real natural wake PASS job5ffcb1b6, HTTP200,48.352s, same PID35650,0 reconnects, no native reload failure; does not prove actual reconnect path. Exact retry receipt SHA 68bb7dd184929e310eab9aed6738b1e3f74e4aa99fd22497f79df63d8647d3d0 staged privately and native load_review/verify_failed_attempt PASS; fresh plan e4e6e5fb235 chunks, prior plan d01ec6e4, no-write independently confirmed. Obtain explicit owner approval of exact receipt before native --apply with matching --reviewed-retry-sha and --owner-approved-retry-sha; recheck scope, do not repeat after consumption, verify report/history and unchanged human decision. AC03 OPEN.
+resume_instruction: Owner explicitly approved single exact retry receipt SHA 68bb7dd184929e310eab9aed6738b1e3f74e4aa99fd22497f79df63d8647d3d0 for registry 0187200001726001774. Fresh native read-only plan e4e6e5fb and original journal revalidated, resource10. Execute once via active native operator using matching --reviewed-retry-sha and --owner-approved-retry-sha. Before any continuation reconcile actual job, consumed marker, journals, report and DB. Never replay after consumption. No reindex, human decision, DTR replay, DP/LLM restart.
 production_modified: true
 owner_authority: one exact project_document step only; no rollout or replay
 arc_job_id: 70e8d99b-4f14-4ea8-80a9-703b5e95b893
@@ -108,3 +108,5 @@ active_analysis_plan_sha256: e4e6e5fb9420ab5dcccd9717acc1d1780815931a163b08ed654
 wake_result_sha256: 12f3a7e9b7595e5dd1ed20bbfc03cacb2f9123cd3ac45ee5d94aa237a23f89f3
 reviewed_retry_proposal_sha256: 68bb7dd184929e310eab9aed6738b1e3f74e4aa99fd22497f79df63d8647d3d0
 retry_proposal_reference_sha256: c7ef7787ecf636981a93f6218284fa9cf641bd6d526487756853457ab8ec158a
+reviewed_retry_owner_decision: approved_single_exact_attempt
+reviewed_retry_owner_approved_at: 2026-12-02T15:04:12.604823+00:00
