@@ -14,7 +14,7 @@ current_stage: spec006_dp_search_budget_v2_candidate_verified_independent_review
 remaining: [independent second no-write and exact candidate review, scoped release admission and bounded live retrieval validation, separate owner-approved v2 retry receipt, report verification and AC03 acceptance]
 last_verified_commit: cff4c3cf306a6387035a23c73ffa693ab1201a72
 test_results: [PR766_11_of_11, PR765_10_of_10, 21_local_spec_tests_pass, three_resolvers_pass, 3_public_detail_probes_success_17_links, read_only_PG_rollback]
-resume_instruction: New failure no-write author reconciliation SHA92a78ab9. Cold embedding wake30.304s vs TA timeout30 (correlation, no request trace). Exact candidate52ad2e9a626a4a7b6d881fa2c7a843b1d64edf5a extends local read-only recovery to120s and adds bounded v2 failed chain. Offline125 PASS, actual historical chain structural/hash check PASS. Review packet SHA 58e60312499c003b0186bc923001b252ba9fd04317ef643e41297575a6ef9d5d. GUI observed held REL/MAX-R-137; submit when legitimately free, no duplicate. Require independent second no-write and candidate GO, bounded real retrieval validation and separate owner activation/retry approval. No removal of old journal/marker or replay.
+resume_instruction: New failure no-write author reconciliation SHA92a78ab9. Cold embedding wake30.304s vs TA timeout30 (correlation, no request trace). Exact candidate52ad2e9a626a4a7b6d881fa2c7a843b1d64edf5a extends local read-only recovery to120s and adds bounded v2 failed chain. Offline125 PASS, actual historical chain structural/hash check PASS. Review packet SHA 58e60312499c003b0186bc923001b252ba9fd04317ef643e41297575a6ef9d5d. Native SDK0.4.1 offline transport four-case PASS; supplemental probe plan SHA 972f1c88cd3a54b5c1c09f6e9c03bc100045ad9fe366ec2cf4e445084fb49f7e. GUI observed held REL/MAX-R-137; submit both packet and supplement when legitimately free, no duplicate. Require independent second no-write and candidate GO, bounded real retrieval validation and separate owner activation/retry approval. No removal of old journal/marker or replay.
 
 latest_batch_20261201:
   - PR767 exact 63984201 CI11/11, merged protected main cff4c3cf; accepted 003 and verified exact merged files.
@@ -295,3 +295,7 @@ dp_search_v2_candidate: 52ad2e9a626a4a7b6d881fa2c7a843b1d64edf5a
 dp_search_v2_candidate_tests: 125 PASS
 dp_search_v2_review_packet_sha256: 58e60312499c003b0186bc923001b252ba9fd04317ef643e41297575a6ef9d5d
 dp_search_v2_review_submitted: false
+
+dp_search_sdk_transport_evidence_sha256: 972f1c88cd3a54b5c1c09f6e9c03bc100045ad9fe366ec2cf4e445084fb49f7e
+dp_search_native_sdk_offline: PASS_4_mock_requests
+dp_search_live_probe: NOT_RUN_pending_independent_acceptance
