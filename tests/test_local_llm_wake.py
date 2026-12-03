@@ -64,12 +64,12 @@ def fake_open(monkeypatch, outcomes):
     return calls
 
 
-def test_wake_reconnect_after_disconnect_and_refusal(monkeypatch, clock):
+def test_wake_reconnect_after_direct_and_wrapped_refusal(monkeypatch, clock):
     response = Response({})
     calls = fake_open(
         monkeypatch,
         [
-            RemoteDisconnected(),
+            ConnectionRefusedError(errno.ECONNREFUSED, "refused"),
             URLError(ConnectionRefusedError(errno.ECONNREFUSED, "refused")),
             response,
         ],
@@ -81,7 +81,10 @@ def test_wake_reconnect_after_disconnect_and_refusal(monkeypatch, clock):
 
 
 def test_persistent_failure_stops_after_four_attempts(monkeypatch, clock):
-    calls = fake_open(monkeypatch, [RemoteDisconnected() for _ in range(4)])
+    calls = fake_open(
+        monkeypatch,
+        [ConnectionRefusedError(errno.ECONNREFUSED, "refused") for _ in range(4)],
+    )
     with pytest.raises(w.LocalWakeRecoveryExhausted):
         w.open_completion(request(), model=w.MODEL, timeout=180)
     assert len(calls) == 4 and clock[1] == [10, 20, 40]
@@ -93,7 +96,7 @@ def test_elapsed_budget_caps_reconnect(monkeypatch, clock):
     def slow(req, timeout):
         calls.append(timeout)
         clock[0][0] += min(175, timeout)
-        raise RemoteDisconnected()
+        raise ConnectionRefusedError(errno.ECONNREFUSED, "refused")
 
     monkeypatch.setattr(w, "_direct_open", slow)
     with pytest.raises(w.LocalWakeRecoveryExhausted):
@@ -174,7 +177,7 @@ def test_rag_recovers_single_inference(monkeypatch, clock):
     calls = fake_open(
         monkeypatch,
         [
-            RemoteDisconnected(),
+            ConnectionRefusedError(errno.ECONNREFUSED, "refused"),
             Response(
                 {
                     "choices": [
@@ -211,7 +214,7 @@ def test_manager_reconnect_and_exhaustion_not_schema_fallback(monkeypatch, clock
     calls = fake_open(
         monkeypatch,
         [
-            RemoteDisconnected(),
+            ConnectionRefusedError(errno.ECONNREFUSED, "refused"),
             Response({"choices": [{"message": {"content": json.dumps(value)}}]}),
         ],
     )
@@ -223,7 +226,10 @@ def test_manager_reconnect_and_exhaustion_not_schema_fallback(monkeypatch, clock
     }
     assert manager_synthesis._request_json(**kwargs) == value
     assert len(calls) == 2 and clock[1] == [10]
-    calls = fake_open(monkeypatch, [RemoteDisconnected() for _ in range(4)])
+    calls = fake_open(
+        monkeypatch,
+        [ConnectionRefusedError(errno.ECONNREFUSED, "refused") for _ in range(4)],
+    )
     with pytest.raises(w.LocalWakeRecoveryExhausted):
         manager_synthesis._request_json(**kwargs)
     assert len(calls) == 4
@@ -252,7 +258,13 @@ def loading_error(payload=None):
 def test_loading_model_is_retried_during_launchd_recovery(monkeypatch, clock):
     response = Response({})
     calls = fake_open(
-        monkeypatch, [RemoteDisconnected(), loading_error(), loading_error(), response]
+        monkeypatch,
+        [
+            ConnectionRefusedError(errno.ECONNREFUSED, "refused"),
+            loading_error(),
+            loading_error(),
+            response,
+        ],
     )
     assert w.open_completion(request(), model=w.MODEL, timeout=180) is response
     assert clock[1] == [10, 20, 40] and len(calls) == 4
@@ -277,7 +289,10 @@ def test_loading_response_exhaustion_is_not_success(monkeypatch, clock):
 
 
 def test_oversleep_never_starts_request_outside_reconnect_window(monkeypatch, clock):
-    calls = fake_open(monkeypatch, [RemoteDisconnected(), Response({})])
+    calls = fake_open(
+        monkeypatch,
+        [ConnectionRefusedError(errno.ECONNREFUSED, "refused"), Response({})],
+    )
 
     def oversleep(delay):
         clock[1].append(delay)
@@ -415,3 +430,21 @@ def test_json_decoder_recursion_error_retains_original_status(monkeypatch, clock
     assert caught.value.code == 503
     assert caught.value.read() == raw
     assert len(calls) == 1 and body.closed and not clock[1]
+
+
+@pytest.mark.parametrize("wrapped", [False, True])
+def test_accepted_post_disconnect_is_never_replayed(monkeypatch, clock, wrapped):
+    accepted = []
+    error = RemoteDisconnected("response lost after request accepted")
+
+    def transport(req, timeout):
+        accepted.append(req.data)
+        if len(accepted) == 1:
+            raise URLError(error) if wrapped else error
+        return Response({})
+
+    monkeypatch.setattr(w, "_direct_open", transport)
+    with pytest.raises(URLError if wrapped else RemoteDisconnected):
+        w.open_completion(request(), model=w.MODEL, timeout=180)
+    assert accepted == [b"{}"]
+    assert not clock[1]
