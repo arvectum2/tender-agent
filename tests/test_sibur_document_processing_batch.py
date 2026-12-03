@@ -26,6 +26,9 @@ def test_verify_original_structure_and_sha(tmp_path):
 
 
 def test_batch_keeps_priority_and_resumes(tmp_path):
+    from tests.test_sibur_queue_ready_receipts import add_reconciled_fixture
+
+    add_reconciled_fixture(tmp_path)
     rows = {
         "a": {"sha256": "a", "bytes": 1, "references": [{"external_id": "other"}]},
         "b": {"sha256": "b", "bytes": 10, "references": [{"external_id": "priority"}]},
@@ -75,6 +78,9 @@ def test_pdf_transport_failure_stops_future_requests(tmp_path, monkeypatch):
 
 
 def test_recovered_server_resource_suppresses_blind_retry(tmp_path):
+    from tests.test_sibur_queue_ready_receipts import add_reconciled_fixture
+
+    add_reconciled_fixture(tmp_path)
     from scripts.research.process_sibur_document_batch import COLLECTION
 
     p = tmp_path / "dp-export-reconciliation-20261114.json"
@@ -94,6 +100,9 @@ def test_recovered_server_resource_suppresses_blind_retry(tmp_path):
 
 
 def test_capped_legacy_preview_requires_full_receipt_before_index(tmp_path):
+    from tests.test_sibur_queue_ready_receipts import add_reconciled_fixture
+
+    add_reconciled_fixture(tmp_path)
     from scripts.research import process_sibur_document_batch as m
     sha="a"*64
     rows={sha:{"sha256":sha,"bytes":1,"references":[]}}
@@ -119,6 +128,9 @@ def test_capped_legacy_preview_requires_full_receipt_before_index(tmp_path):
 
 
 def test_indexed_capped_preview_not_reextracted(tmp_path):
+    from tests.test_sibur_queue_ready_receipts import add_reconciled_fixture
+
+    add_reconciled_fixture(tmp_path)
     from scripts.research import process_sibur_document_batch as m
     sha="a"*64
     (tmp_path/"a.dp-result.json").write_text(json.dumps({"source_sha256":sha,"result":{"text":"x"*m.LEGACY_PREVIEW_CAP,"extraction_status":"extracted","chunks":[{}]}}))

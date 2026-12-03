@@ -1,7 +1,9 @@
 """Bound slow serial embedding work without changing document provenance."""
 import json
 from unittest.mock import Mock
+
 import pytest
+
 from scripts.research import process_sibur_document_batch as m
 
 
@@ -74,6 +76,9 @@ def test_forged_timeout_rejected_before_transport(tmp_path,monkeypatch):
 
 
 def test_reuses_existing_validated_preflight_receipts(tmp_path,monkeypatch):
+    from tests.test_sibur_queue_ready_receipts import add_reconciled_fixture
+
+    add_reconciled_fixture(tmp_path)
     h="a"*64
     monkeypatch.setattr(m,"load_extraction_receipts",Mock(side_effect=AssertionError("unnecessary repeat scan")))
     receipts={h:receipt(h,36)}

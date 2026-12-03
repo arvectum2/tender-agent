@@ -1,6 +1,10 @@
-import hashlib,json,zipfile
+import hashlib
+import json
+import zipfile
 from pathlib import Path
+
 import pytest
+
 from scripts.research import compare_sibur_queue_plans as m
 
 
@@ -23,7 +27,24 @@ def test_snapshot_bounds_and_symlink(tmp_path):
     with pytest.raises(ValueError,match='regular'):s.path(q).read_bytes()
 
 
-def test_actual_pinned_planners_same_full_plan(tmp_path):
+def test_actual_pinned_planners_same_full_plan(tmp_path, monkeypatch):
+    # CI uses a shallow checkout. Test only: supply byte-exact historical
+    # Git blobs, not a rewritten baseline or a runtime fallback.
+    pins = {'2af672dcdc3970ff78634aa4c8326422e3385aad': {'run_sibur_archive_members': '68b773945eeeb2b2ca77c0392e5a12d1de0587e56b0a40123ce747bcb2064100', 'prepare_sibur_member_index': '1cee533069c4cdaa447d7c8b6e38367e73782af9ddd3d16d2e1ebf7930c4e65e'}, 'e179fc6cec280b44ecbc2081661785fded52194d': {'run_sibur_archive_members': 'fa4f26271746ca3e5fa57ec7fc18c44e5f5b95bab74e4e4a685791ce64f9ab76', 'prepare_sibur_member_index': 'ac3fd9863fbc007943f51dea3b6900306a9860ff42ebe58f2c40439d97ed5a32'}}
+    fixtures = Path(__file__).parent / "fixtures" / "sibur_pinned_planners"
+    real = m.subprocess.check_output
+
+    def pinned_show(args, **kwargs):
+        if args[:2] == ["git", "show"]:
+            pin, path = args[2].split(":", 1)
+            name = Path(path).stem
+            assert path == f"scripts/research/{name}.py"
+            raw = (fixtures / pin / (name + ".py.txt")).read_bytes()
+            assert hashlib.sha256(raw).hexdigest() == pins[pin][name]
+            return raw
+        return real(args, **kwargs)
+
+    monkeypatch.setattr(m.subprocess, "check_output", pinned_show)
     base=tmp_path/'sibur-archive-expansion-v86/committed-members';base.mkdir(parents=True)
     source=tmp_path/'sibur-archive-discovery/categories/documents';source.mkdir(parents=True)
     member=base/'x.docx'
