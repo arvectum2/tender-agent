@@ -475,3 +475,31 @@ def test_chain_reviews_directory_replacement_with_identical_bytes_blocks_write(
         pytest.fail("replacement directory accepted")
     assert len(list(root.glob("*.consumed"))) == 2
     assert "write_admitted" not in (root / (REG + "-" + h + ".jsonl")).read_text()
+
+
+@pytest.mark.parametrize("chained", [False, True])
+@pytest.mark.parametrize("defect", ["competing_report", "replacement_directory"])
+def test_report_scope_rechecked_at_write_admission(request, chained, defect):
+    selected = request.getfixturevalue("chain_case" if chained else "case")
+    root, reports, _, _, _, h = selected
+    context = invoke_chain(selected) if chained else invoke(selected)
+    with (
+        pytest.raises((RuntimeError, OSError), match="report|directory"),
+        context as record,
+    ):
+        record("analysis_started", {"verified_chunks": 235})
+        record("generation_completed", {"sections": 1})
+        if defect == "competing_report":
+            (reports / ("analyze_tender_" + REG + "_recovery_other.md")).write_text(
+                "fixture"
+            )
+        else:
+            reports.rename(reports.with_name("displaced-reports"))
+            reports.mkdir()
+        record("write_admitted", {"prewrite": {}})
+        pytest.fail("changed report scope admitted")
+    events = [
+        json.loads(line)["event"]
+        for line in (root / (REG + "-" + h + ".jsonl")).read_text().splitlines()
+    ]
+    assert "write_admitted" not in events

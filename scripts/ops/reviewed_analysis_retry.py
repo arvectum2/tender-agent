@@ -353,14 +353,19 @@ def _verify_failed_attempt(
     else:
         raise RuntimeError("unknown review chain schema")
     with _directory(reports, private=False) as report_dir:
-        if any(
-            name.startswith("analyze_tender_" + registry + "_recovery_")
-            and name.endswith(".md")
-            for name in os.listdir(report_dir)
-        ):
-            raise RuntimeError("nonempty report artifact scope")
-        _same_directory(reports, report_dir, private=False)
+        require_empty_report_scope(reports, report_dir, registry)
     return checked
+
+
+def require_empty_report_scope(reports, report_dir, registry):
+    _same_directory(reports, report_dir, private=False)
+    if any(
+        name.startswith("analyze_tender_" + registry + "_recovery_")
+        and name.endswith(".md")
+        for name in os.listdir(report_dir)
+    ):
+        raise RuntimeError("nonempty report artifact scope")
+    _same_directory(reports, report_dir, private=False)
 
 
 @contextmanager
@@ -380,6 +385,7 @@ def reviewed_retry_journal(
     with (
         _directory(root) as directory,
         _directory(root / "reviewed-retries") as pinned_reviews,
+        _directory(reports, private=False) as pinned_reports,
     ):
         _hash(review_sha)
         if not re.fullmatch(r"[0-9]{19}", registry):
@@ -414,6 +420,7 @@ def reviewed_retry_journal(
             initial_plan_sha=initial_plan_sha,
         )
         check_reviews()
+        require_empty_report_scope(reports, pinned_reports, registry)
         _same_directory(root, directory)
         marker = _consumed_name(registry, review)
         flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW
@@ -449,6 +456,8 @@ def reviewed_retry_journal(
                     linked.st_ino,
                 ):
                     raise RuntimeError("successor journal identity changed")
+                if event == "write_admitted":
+                    require_empty_report_scope(reports, pinned_reports, registry)
                 f.write(
                     json.dumps(
                         {
