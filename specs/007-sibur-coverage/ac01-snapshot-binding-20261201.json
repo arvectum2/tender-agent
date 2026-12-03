@@ -1,0 +1,40 @@
+{
+  "archive_observations": 48536,
+  "archive_unique_ids": 48332,
+  "current_source_status_verified": false,
+  "duplicate_observations": 204,
+  "fresh_archive_replay": false,
+  "historical_missing": 18251,
+  "historical_missing_ids_sha256": "93c182bf2b3866568fa4a4a1e42a183072a85836ab7c51417fb2973773f57533",
+  "historical_overlap": 30081,
+  "historical_proof_sha256": "4dae9e36df79dbbf678fab5264a4e60de378d71fd391e8b7d7e71280e39151a8",
+  "independent_acceptance_of_new_binding": "PENDING",
+  "mass_import_authorized": false,
+  "pages_previously_replayed": 4052,
+  "per_category_missing": {
+    "107": 2035,
+    "108": 4883,
+    "109": 1008,
+    "112": 3925,
+    "132": 3891,
+    "999_08": 653,
+    "999_10": 803,
+    "999_11": 994,
+    "999_19": 59
+  },
+  "previous_import_selection_evidence_commit": "755a56a4059a91e77b84059fbc7ed286ef48c49d",
+  "production_authorized": false,
+  "schema": "sibur_ac01_historical_snapshot_binding_v1",
+  "source_archive_ids_sha256": "975b1169a557caf7bcad9fb49ba8abc66540038a46000b41d66fb78d31f4a68d",
+  "working_db": {
+    "cluster_identifier": "7694400479046774822",
+    "database": "arvectum_local",
+    "ids_sha256": "9d595bd2c72180de1f8c582e8b8cab2008eca7903a2006bada9e0fa2431ad49e",
+    "observed_at": "2026-12-01T16:47:14.058355+00:00",
+    "prior_exact_id_set_match": true,
+    "rows": 30632,
+    "transaction": "REPEATABLE READ READ ONLY",
+    "unique_ids": 30632
+  },
+  "working_only": 551
+}

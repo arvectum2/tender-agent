@@ -1,0 +1,11 @@
+task_id: TA-SPEC-007-20261201
+status: completed
+goal: Complete frozen documentary SIBUR coverage acceptance
+definition_of_done: [AC01 PASS, AC02 PASS, AC03 documentary PASS, report preserved, acceptance recorded]
+completed: [exact ID binding, cohort ledger, indexed sample, full-plan parity, independent documentary acceptance]
+current_stage: closed_documentary
+remaining: []
+last_verified_commit: c21b869432f1925813e81177c1601808a3ae7d5b
+test_results: [45 author focused PASS, both structural gates PASS, independent documentary AC01-03 PASS]
+review_sha256: efe45002ba2d1c8e69682164455dd926bc065dd680ad3f17e935902dd1693ba4
+resume_instruction: Do not repeat completed scope. Reassess pending6879 blocked163 and issue686 separately; production HOLD.

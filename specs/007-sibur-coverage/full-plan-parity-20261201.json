@@ -1,0 +1,58 @@
+{
+  "baseline": "2af672dcdc3970ff78634aa4c8326422e3385aad",
+  "candidate": "e179fc6cec280b44ecbc2081661785fded52194d",
+  "counts": {
+    "batch_review": 0,
+    "eligible_after_exclusion": 6879,
+    "eligible_priority_tiers": {
+      "3": 1,
+      "4": 6878
+    },
+    "existing_index_overlap": 8094,
+    "new_preflight": 10,
+    "other_reviews": {
+      "empty_member": 1,
+      "extension_alias_review": 1,
+      "format_review": 3858
+    },
+    "registered_lineage_refresh_candidates": 0,
+    "reuse": 0,
+    "supported_candidates": 15136,
+    "unique_members": 18996,
+    "verified_batch": 10,
+    "verified_priority_tiers": {
+      "3": 1,
+      "4": 9
+    }
+  },
+  "elapsed_seconds": 42.557,
+  "evidence_boundary": "Author-run aggregate receipt reconstructed from exact ARC job stdout; frozen observed in-memory inputs, not atomic filesystem snapshot; raw plan and snapshot not retained; independent review pending.",
+  "exact_ordered_bytes_equal": true,
+  "exit_code": 0,
+  "finished_at": "2026-12-01T17:12:00.501Z",
+  "harness_commit": "c21b869432f1925813e81177c1601808a3ae7d5b",
+  "index_authorized": false,
+  "input_sha256": "a679ab6f47a401672e35cdd91e1a383dfe9cb2a7502e7e38bfebf821e6bd4d95",
+  "job_id": "b9215831-7606-49c4-9c93-2cafb7b42034",
+  "plan_bytes": {
+    "baseline": 58394,
+    "candidate": 58394
+  },
+  "plan_sha256": {
+    "baseline": "05f06f2f4e440be05baa4373c9ce1c0a5e667d5a5c576e243d95291de0585dc8",
+    "candidate": "05f06f2f4e440be05baa4373c9ce1c0a5e667d5a5c576e243d95291de0585dc8"
+  },
+  "production_authorized": false,
+  "published": false,
+  "schema": "sibur_full_plan_snapshot_parity_v1",
+  "seconds": {
+    "baseline": 2.171296,
+    "candidate": 22.496928
+  },
+  "snapshot_bytes": 60084956,
+  "snapshot_file_count": 21215,
+  "snapshot_manifest_sha256": "6a20a6cf039967dbff417ffc518bbb0ab34a5f44d0eba799cd927bdf1a27fa0e",
+  "snapshot_metadata_count": 40782,
+  "started_at": "2026-12-01T17:11:17.741Z",
+  "timing_comparable": false
+}

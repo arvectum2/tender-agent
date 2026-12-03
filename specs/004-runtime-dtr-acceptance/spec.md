@@ -1,6 +1,6 @@
 # TA-004 — Runtime / DTR / DP integration
 
-Status: candidate; not execution admission. Existing scope: APR03/07; TA-EIS-COVERAGE-20261127; DP #133/#137.
+Status: blocked; not execution admission. Existing scope: APR03/07; TA-EIS-COVERAGE-20261127; DP #133/#137.
 
 ## User outcome
 Operator receives a verifiable daily result for both profiles, without confusing availability with quality.
@@ -17,3 +17,6 @@ Existing runner and DP diagnostic contract; no deployment, threshold relaxation 
 - TA-004-AC03: Measure search and ingest separately for seven UTC days, report sample size/missing timing and existing targets (search p95 ≤1500ms, ingest p95 ≤10000ms); each has ≥40 observations, no hidden failures, no threshold change. If insufficient or RED, remain blocked; no production SLO claim.
 
 All required criteria must pass with exact source commit, artifact SHA256, receipt reference, verifier and review decision. A blocked or UNKNOWN required criterion cannot close the stage. Use existing canonical checkpoints and approvals; no new authority. Freeze scope before execution. Record residual demand at closure; create successor only after review.
+
+## Evidence update — 03 Dec 2026
+Merged independent code GO on PR769/770 and main CI PASS at 3b2a9fbc; active 8e741462 unchanged. 03-Dec dual-profile receipts 44fz 19 manager-ready/1 failed, 223fz 0/3 analyzed, all three failed source acquisition. AC01–03 remain open; seven-day latency evidence UNKNOWN. No forced replay, fresh release approval separate.

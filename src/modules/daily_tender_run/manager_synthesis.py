@@ -7,6 +7,12 @@ from typing import Literal
 
 from pydantic import Field, ValidationError
 
+from src.shared.llm.local_wake import (
+    ENDPOINT,
+    MODEL,
+    LocalWakeRecoveryExhausted,
+    open_completion,
+)
 from src.shared.types.common import APIModel
 from src.tender_research.config import load_config
 from src.tender_research.rag.schemas import TenderAnalysisResult
@@ -80,7 +86,11 @@ def _request_json(*, base_url: str, model: str, timeout_seconds: int, prompt: di
         },
     ]
     last_error: Exception | None = None
-    for body in bodies:
+    # For the pinned Gemma endpoint, only the transport helper may reconnect,
+    # and only on a proven pre-inference refusal/loading response. Changing
+    # response formats after an ambiguous error would submit another POST.
+    pinned_gemma = f"{base_url.rstrip('/')}/chat/completions" == ENDPOINT and model == MODEL
+    for body in bodies[:1] if pinned_gemma else bodies:
         request = urllib.request.Request(
             f"{base_url.rstrip('/')}/chat/completions",
             data=json.dumps(body, ensure_ascii=False).encode("utf-8"),
@@ -88,10 +98,12 @@ def _request_json(*, base_url: str, model: str, timeout_seconds: int, prompt: di
             method="POST",
         )
         try:
-            with urllib.request.urlopen(request, timeout=timeout_seconds) as response:
+            with open_completion(request, model=model, timeout=timeout_seconds) as response:
                 payload = json.loads(response.read().decode("utf-8"))
             content = payload["choices"][0]["message"]["content"]
             return _extract_json_text(content)
+        except LocalWakeRecoveryExhausted:
+            raise
         except (
             urllib.error.HTTPError,
             urllib.error.URLError,
@@ -103,6 +115,8 @@ def _request_json(*, base_url: str, model: str, timeout_seconds: int, prompt: di
             ValueError,
         ) as exc:
             last_error = exc
+            if pinned_gemma:
+                break
             continue
     raise RuntimeError(
         f"local manager synthesis failed: {type(last_error).__name__ if last_error else 'unknown'}"

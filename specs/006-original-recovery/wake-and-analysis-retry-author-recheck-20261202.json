@@ -1,0 +1,53 @@
+{
+  "active_release": "0ef564b5577b170037683c4aefc2710febae3e9a",
+  "analysis_history_rows": 0,
+  "analysis_stdout_sha256": "34d0f3a3d85719616df74fad7551b474f86913469187d5e174d0ae8fffb5b6a2",
+  "author_readonly_arc_execution": "7bcd1268-f6e2-4359-be86-42a9412ea8da",
+  "candidate_release": "fee16dbdcd7158f51a117f952e1acb0b141dac11",
+  "chars": 299511,
+  "ci_checks_success": 10,
+  "ci_checks_total": 10,
+  "ci_mergeable": true,
+  "dtr_status": "FAILED",
+  "failed_journal_sha256": "5ba25f932c2919f686dbcf8540c12b43d99bc625a67fbab3e8a594559c9cffa7",
+  "failed_journal_unchanged": true,
+  "frozen_projections_unchanged": true,
+  "human_decisions": 0,
+  "independent": false,
+  "independent_review_submitted": false,
+  "index_plan_sha256": "d552120a40e7875f603cb9fd8aab7b18d95297a2bd38c35b0693411a220e0b2e",
+  "index_stdout_sha256": "a05edde6bc4b93a96bd786df030cb114f4db4ecc527e07342d151e51ec07b606",
+  "live_service_changed": false,
+  "member_receipts_verified": 10,
+  "model_copied": false,
+  "observed_at_utc": "2026-12-02T10:42:41Z",
+  "old_analysis_plan_sha256": "d01ec6e456a047b9218cd1a57f5f832777e5ea92c7df9d4fe25e70ba1c546b47",
+  "originals_verified": 5,
+  "pr769_ci_run": 46861681634,
+  "pr769_head": "bcca8346e06c8aa995c88fb59ea033c68aa786bf",
+  "pr769_mirror_run": 46861672343,
+  "receipt_hashes_verified": 5,
+  "recovery_report_files": 0,
+  "review_blocker": "Foreground Mac mini Safari procurement session observed; concrete separate reviewer chat scope not yet explicitly approved; no GUI actions taken",
+  "schema": "spec006_author_recheck_v1",
+  "synthetic_http": {
+    "identical_payload": true,
+    "isolated_ephemeral_loopback": true,
+    "patched_delays_seconds": [
+      0.01,
+      0.02,
+      0.04
+    ],
+    "production_endpoint_contacted": false,
+    "requests": 4,
+    "sequence": [
+      "disconnect",
+      "loading503",
+      "loading503",
+      "200"
+    ],
+    "status": "PASS"
+  },
+  "synthetic_http_arc_execution": "d9010071-4569-4dae-a308-7c72ba5a6c10",
+  "verified_resources": 235
+}

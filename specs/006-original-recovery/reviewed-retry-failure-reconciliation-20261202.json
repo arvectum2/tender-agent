@@ -1,0 +1,39 @@
+{
+  "ac03": "OPEN",
+  "active_analysis_jobs": 0,
+  "author_reconciliation": "no_write_observed",
+  "authorization_consumed": true,
+  "companion_projections_verified": 5,
+  "consumed_marker_sha256": "aa36aec0203d6278431f047e0ad00dcf3148dae7457cf363c2e8fcfef116bfde",
+  "error": "Data Platform request failed: timed out",
+  "error_class": "DataPlatformUnavailableError",
+  "exit_code": 1,
+  "failure_stage": "read_only_generation/retriever.search_documents/search_with_profile",
+  "finished_at_utc": "2026-12-02T15:05:03.351Z",
+  "history_rows": 0,
+  "independent_no_write_reconciliation": "PENDING",
+  "job": "71498c9a-86ba-451f-aaa5-dbc9b9815b60",
+  "journals": {
+    "5ba25f932c2919f686dbcf8540c12b43d99bc625a67fbab3e8a594559c9cffa7": [
+      "admitted",
+      "analysis_started",
+      "requires_review"
+    ],
+    "7b48b48c84d2707910cb49856c938e940f5fa6a6477ac4419d4c7efebfeab361": [
+      "admitted",
+      "analysis_started",
+      "requires_review"
+    ]
+  },
+  "native_plan_unchanged": true,
+  "originals_verified": 5,
+  "permanent_index_complete": true,
+  "plan_sha256": "e4e6e5fb9420ab5dcccd9717acc1d1780815931a163b08ed654057017a77c43c",
+  "recovery_report_files": 0,
+  "release": "fd47578c7a97455dfd33c4b47b8f423a1e0637a0",
+  "retry_authorized": false,
+  "review_receipt_sha256": "68bb7dd184929e310eab9aed6738b1e3f74e4aa99fd22497f79df63d8647d3d0",
+  "schema": "spec006_reviewed_retry_failure_v1",
+  "started_at_utc": "2026-12-02T15:04:29.211Z",
+  "unique_chunks_verified": 235
+}

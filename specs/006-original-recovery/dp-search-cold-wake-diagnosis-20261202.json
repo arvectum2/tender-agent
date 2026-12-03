@@ -1,0 +1,42 @@
+{
+  "candidate_search_timeout_seconds": 120,
+  "diagnosis": "high-confidence temporal correlation, not a directly traced request",
+  "dp_access_log_last_search_status": 200,
+  "dp_access_log_observed_mtime_utc": "2026-12-02T15:04:33.016010Z",
+  "effective_ta_dp_timeout_seconds": 30,
+  "embedding_model": "Qwen3-Embedding-4B-Q8_0",
+  "estimated_slot_initialization_utc": "2026-12-02T15:05:03.344937Z",
+  "estimated_wake_exit_utc": "2026-12-02T15:04:33.040739Z",
+  "failed_job": "71498c9a-86ba-451f-aaa5-dbc9b9815b60",
+  "job_end_utc": "2026-12-02T15:05:03.351Z",
+  "job_start_utc": "2026-12-02T15:04:29.211Z",
+  "last_native_elapsed_timestamp": "591.38.915.036",
+  "live_diagnostic_search_performed": false,
+  "native_load_call_to_slot_initialization_seconds": 30.303948,
+  "native_log_path": "/Users/master/Library/Logs/Arvectum/embeddings.error.log",
+  "native_wake_to_slot_initialization_seconds": 30.304198,
+  "normal_search_timeout_seconds": 30,
+  "observed_log_mtime_utc": "2026-12-02T15:10:04.539193+00:00",
+  "production_changed": false,
+  "request_correlation_id_available": false,
+  "schema": "spec006_dp_search_timeout_diagnosis_v1",
+  "search_profile": "unchanged hybrid lexical_weight=1.0 vector_weight=4.0",
+  "selected_log_lines": [
+    {
+      "line": "586.07.416.582 I srv  handle_sleep: server is exiting sleeping state",
+      "sha256": "133aef5000148e42eb6eb336a44fa29067d2179756772fd613f1e0470ba2ebcc"
+    },
+    {
+      "line": "586.07.416.832 I srv    load_model: loading model '/Volumes/ArvectumSSD/Models/embeddings/embeddings/Qwen3-Embedding-4B-GGUF/Qwen3-Embedding-4B-Q8_0.gguf'",
+      "sha256": "5c1e4253b4b01d1e6c873fb826ca7c62443a49435e69f92be1b0706343913e3e"
+    },
+    {
+      "line": "586.37.720.780 I srv    load_model: initializing, n_slots = 1, n_ctx_slot = 8192, kv_unified = 'false'",
+      "sha256": "ec1d006820f90696cbd348fe30ddae2e76020bd93812aa2b99d45ec056f42aeb"
+    },
+    {
+      "line": "591.38.915.036 I srv  handle_sleep: server is entering sleeping state",
+      "sha256": "de94a4e6a006db9d67434141be0bc6ec05c70e6667d8f69ffd2253ea46b8c58a"
+    }
+  ]
+}

@@ -1404,3 +1404,15 @@ geh_importer_repair_2026_11_27:
   checkpoint: .agent/checkpoints/TA-GEH-IMPORTER-REPAIR-20261127.yaml
   current_stage: active_research_fix_verified_next_normal_job_pending
   last_verified_commit: e7a7679c
+
+
+spec006_active_checkpoint: .agent/checkpoints/TA-SPEC-006-20261202.yaml
+spec006_owner_approved_proposal: 3b47dce7898c8e3ec7232b298de8259d0ac03f2910ccbcc042ca8c323bfc8b7d
+
+product_status_snapshot_2026_12_03: docs/roadmap/PRODUCT_PROGRESS_2026-12-03.md
+repository_reconciliation_2026_12_03: docs/roadmap/REPOSITORY_RECONCILIATION_2026-12-03.md
+spec006_owner_approved_proposal_status: historical_consumed_or_exhausted_no_replay
+spec007_documentary_acceptance: specs/007-sibur-coverage/acceptance.json
+
+repository_reconciliation_checkpoint: .agent/checkpoints/TA-REPOSITORY-RECONCILIATION-20261203.yaml
+dtr_platform_diagnostics_checkpoint: .agent/checkpoints/TA-DTR-FAILURE-DIAGNOSTICS-20261203.yaml

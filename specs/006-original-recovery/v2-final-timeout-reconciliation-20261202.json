@@ -1,0 +1,45 @@
+{
+  "ac03": "OPEN",
+  "author_reconciliation": "no write observed; incomplete journal after SIGKILL",
+  "dp_log_latest_mtime": "2026-12-02T19:22:00.255348+00:00",
+  "duration_seconds": 1800.072,
+  "exit_code": null,
+  "finished_utc": "2026-12-02T19:24:51.175Z",
+  "history_and_active_jobs": "none per native plan",
+  "independent_reconciliation": "PENDING",
+  "job": "f1496f91-a7e7-40d6-b2c8-6c511c5fc186",
+  "journals": {
+    "5ba25f932c2919f686dbcf8540c12b43d99bc625a67fbab3e8a594559c9cffa7": [
+      "admitted",
+      "analysis_started",
+      "requires_review"
+    ],
+    "7b48b48c84d2707910cb49856c938e940f5fa6a6477ac4419d4c7efebfeab361": [
+      "admitted",
+      "analysis_started",
+      "requires_review"
+    ],
+    "a76b15716c610af87883e10831f714450f789b34017221de68b78b4bf186f614": [
+      "admitted",
+      "analysis_started"
+    ]
+  },
+  "llm_log_latest_mtime": "2026-12-02T19:28:01.026622+00:00",
+  "log_correlation_limit": "no per-section durable progress or request correlation; exact completed section count unknown",
+  "markers_sha256": [
+    "7414b9141b3631b50497419f4758ae6e819f36f2f45c17b6eacd4f4f7d700d90",
+    "aa36aec0203d6278431f047e0ad00dcf3148dae7457cf363c2e8fcfef116bfde"
+  ],
+  "native_readonly_plan": "PASS",
+  "plan_sha256": "405664582ffc0c06fcc63543e837e37c8a37d049a3f5447495a4065ed3345f8a",
+  "release": "8e741462943c4e46c7f6fa41e949a89c9dccf737",
+  "report_artifacts": 0,
+  "retry_authority": "exhausted; no replay",
+  "review_receipt_sha256": "43114199b1e36df972c6fc81a7dc70c59df5031f8c160d74ec543127d8b41002",
+  "schema": "spec006_final_v2_timeout_reference_v1",
+  "signal": "SIGKILL",
+  "started_utc": "2026-12-02T18:54:51.103Z",
+  "timed_out": true,
+  "timeout_ms": 1800000,
+  "verified_chunks": 235
+}

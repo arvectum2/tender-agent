@@ -4022,3 +4022,63 @@ product_status_snapshot_2026_11_23:
   single_watchdog_unchanged: true
   execution_queue_unchanged: true
   external_actions_authorized: false
+
+product_status_snapshot_2026_12_03:
+  role: dated_management_overlay_not_executor_authority
+  status_document: docs/roadmap/PRODUCT_PROGRESS_2026-12-03.md
+  reconciliation_document: docs/roadmap/REPOSITORY_RECONCILIATION_2026-12-03.md
+  reviewed_main: 3b2a9fbcb8e084cea0145e4bac8371376957691a
+  reviewed_tree: 341809c75aa2193f17605ca5776287fe4d8e7d2a
+  main_ci_run: 47158560752
+  main_ci: success
+  production_ta: 8e741462943c4e46c7f6fa41e949a89c9dccf737
+  release_equals_reviewed_main: false
+  pr769_770: merged_independent_code_go
+  production_activation_authorized: false
+  apr:
+    APR_01: bounded_done
+    APR_02: bounded_done_current_coverage_open
+    APR_03: partial_release_dtr_slo_pitr_gates_open
+    APR_03B: development_accepted_live_gate_open
+    APR_04: partial
+    APR_05: partial_paid_public_off
+    APR_06: development_only_human_gold_open
+    APR_07: partial_weekly_slo_unknown
+    APR_08: development_accepted_live_gate_open
+    APR_09: trigger_gated
+    APR_10: trigger_gated
+  spec_stages:
+    '004': blocked_release_and_weekly_evidence
+    '005': candidate_current_v2_receipts_unverified
+    '006': blocked_exhausted_retry_ac03_open
+    '007': closed_documentary_only
+    008: blocked_ocr_quality_and_retirement
+    009: gated
+    '010': gated
+    '011': gated_paper_only
+    '012': candidate
+  dtr_2026_12_03:
+    44fz:
+      discovered: 61
+      duplicate: 17
+      screened_out: 24
+      manager_ready: 19
+      failed: 1
+    223fz:
+      discovered: 8
+      screened_out: 5
+      manager_ready: 0
+      failed: 3
+      cause: source_acquisition_not_found_parse_error
+  sibur_frozen_documentary:
+    eligible: 15136
+    indexed: 8094
+    pending: 6879
+    blocked: 163
+    unknown: 0
+    production_authorized: false
+  historical_recovery: hold_no_replay
+  archive_bridge: local_candidate_cross_runtime_and_memory_gate_open
+  execution_queue_unchanged: true
+  single_watchdog_unchanged: true
+  external_actions_authorized: false

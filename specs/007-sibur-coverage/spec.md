@@ -1,6 +1,6 @@
 # TA-007 — SIBUR source and indexing reconciliation
 
-Status: candidate; not execution admission. Existing scope: TA-SIBUR-GEH-CLOSURE-20261123; #527/#686.
+Status: closed (documentary acceptance only); not execution admission. Existing scope: TA-SIBUR-GEH-CLOSURE-20261123; #527/#686.
 
 ## User outcome
 Produce a reliable source-to-index coverage ledger for business prospecting.

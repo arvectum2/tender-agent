@@ -1,0 +1,11 @@
+# Gemma wake reconnect — supersedes internal SSD proposal
+
+Owner rejected copying/moving model to internal SSD. Leave GGUF on ArvectumSSD and sleep120 unchanged. No live changes, copies or restart. Prior relocation proposal is historical evidence, not executable authority.
+
+Installed llama-server 12774/171527522 supports sleep-idle and server HTTP timeout but no wake retry flag. Exact public upstream commit171527522610996f5f0acf12334e185156ca8f44, server-context.cpp blob a9040260c4d82f4769c65d897c0666b68e1ce883, handler invokes load_model once then aborts on failure. Do not blindly loop partial C++ model initialization. EPERM cause remains unresolved.
+
+Source-only candidate PR769, head 85ac155a6eb89daf4486d8adf1a435292bee9a85, base 72a249d0030a192f3f1b04b41e5d83fba3c4e3ab, tree a866abc2566096647aaaffae2474261b795b10ef, diff SHA256 4d0d26dad319444395c75a811da82535e35e85d5fb42fc2a8fe8c477893ea034. Worktree /Users/master/ArvectumSafe/worktrees/ta-llm-wake-retry-20261202.
+
+Exact loopback Gemma 8081 POST inference only. Initial request plus up to three reconnects after 10/20/40s delays on RemoteDisconnected or ECONNREFUSED before response headers, via launchd's existing automatic recovery; original inference socket timeout retained, attempt-start deadline original timeout+90s and reconnect start window90s. This is not a strict whole-response wall-clock guarantee. No retry for other models/URLs, HTTP errors, socket timeout, ambiguous generic reset or body read; direct opener disables proxy/redirect. Exhaustion raises explicit OSError so both RAG and synthesis stop rather than imply success. Request itself may have reached server before disconnect, so this is safe only for local inference with no external/business side effect. Not a native in-process wake retry and does not guarantee correction of persistent EPERM. No automatic report retry, no journal bypass.
+
+35 focused tests PASS (10 inherited warnings), Ruff touched files PASS except unchanged preexisting BLE001 in rag/llm.py (verified in base), diff PASS. Synthetic mocks only. Need exact CI and independent source review, narrow active release candidate and approval before rollout, real bounded synthetic sleep/wake test after activation. Failed SPEC006 report journal unchanged. Reconcile separately before approved retry. Do not copy model or disable sleep.
