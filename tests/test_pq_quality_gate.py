@@ -146,3 +146,14 @@ def test_negative_and_boolean_counts_are_not_valid_arithmetic_evidence():
     c["primary_original_source_types"]["original_b2b_center_unique_cards"] = True
     with pytest.raises(ValueError):
         audit(coverage=c, projects=p, market=m)
+
+
+def test_explicit_lot_partition_retains_legacy_residual_without_miscounting():
+    c, p, m = _sources()
+    m.update(non_223_or_nonstandard_leads=3,
+             non_223_or_nonstandard_candidate_rows=2,
+             source_223_extra_lot_rows_sharing_notice=1)
+    assert audit(coverage=c, projects=p, market=m)["source_arithmetic_consistency_passed"]
+    m["source_223_extra_lot_rows_sharing_notice"] = 2
+    with pytest.raises(ValueError, match="legacy residual"):
+        audit(coverage=c, projects=p, market=m)

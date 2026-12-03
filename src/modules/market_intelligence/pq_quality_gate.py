@@ -1,6 +1,6 @@
 """Source-accountable S10 quality gate for a partial Power Quality market study.
 
-A passing consistency audit permits publication of a clearly partial result.
+A passing consistency audit describes supplied partial artifacts only; it grants no publication authority.
 It is never evidence of exhaustive market discovery or signed contract prices.
 """
 from __future__ import annotations
@@ -61,6 +61,18 @@ def audit(*, coverage: dict, projects: dict, market: dict,
     ):
         if field in market:
             count(market[field])
+    # Current producer preserves the legacy residual for old consumers.
+    # Historical extended artifacts instead used that field for other rows.
+    if "non_223_or_nonstandard_candidate_rows" in market:
+        other_rows = count(market["non_223_or_nonstandard_candidate_rows"])
+        extra_lots = count(market["source_223_extra_lot_rows_sharing_notice"])
+        if (
+            extra_lots != market["source_223_lot_candidate_rows"] - market["source_number_223_leads"]
+            or market["non_223_or_nonstandard_leads"] != other_rows + extra_lots
+        ):
+            raise ValueError("Inconsistent legacy residual and explicit lot counts")
+    else:
+        other_rows = market["non_223_or_nonstandard_leads"]
     checks = [
         {
             "id": "candidate_partitions",
@@ -83,7 +95,7 @@ def audit(*, coverage: dict, projects: dict, market: dict,
             "id": "true_non_223_candidate_rows",
             "passed": (
                 coverage["commercial_or_nonstandard_candidate_rows"] ==
-                market["non_223_or_nonstandard_leads"] ==
+                other_rows ==
                 observed - coverage["numbered_223_candidate_lot_rows"]
             ),
         },
