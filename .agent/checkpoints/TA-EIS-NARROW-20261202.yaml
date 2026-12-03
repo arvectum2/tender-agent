@@ -1,0 +1,21 @@
+task_id: TA-EIS-NARROW-20261202
+status: completed
+goal: Independently accepted narrow EIS/DTR source candidate
+definition_of_done: [F09 F10 closed, F11 source restriction accepted, F12 resolved, exact CI green, independent merge decision]
+completed: [narrow scope accepted, F01-F10 and F12-F15 closed, F11 source-only accepted, independent source GO, exact CI10/10, PR768 merged and exact tree verified]
+current_stage: source_merge_verified
+remaining: []
+last_verified_commit: 72a249d0030a192f3f1b04b41e5d83fba3c4e3ab
+test_results: [263 focused PASS, exact candidate CI10/10 SUCCESS run46830131897 mirror46830121643, independent source GO, merged tree and both parents verified]
+review_sha256: b7b4527badb4c7e71f76747e17a900b08c2dd14b38b98b764ed10848f67ce658
+resume_instruction: Source-only child completed. Do not repeat review or merge. Parent SPEC006 AC01-03 remain OPEN; proceed with separately admitted original recovery; production HOLD.
+
+rereview_packet_sha256: 43bf8617a20bffacf12d40bf32c9ea061aadccff3add0002df6ac2dd1d7f8de3
+patch_sha256: cb68bf54c71572fd48975ce88ba0be5873e1cfd67033569b52b77dac5e30b66a
+latest_independent_report_sha256: 97ed107a6bb1f26a1a65300345b81194f87d8d1eb70747c6dc68e805eb4401f4
+f13_f15_packet_sha256: 2a0b2aeb0ed07a59b84dc8333ec666e4ec485e53df58df13e9480e63e20d56a1
+final_independent_review_sha256: 95abacf415d1bc6976ea9b30fae9a4a8d62ae5427dff1a776be55b0b90cefcc5
+merged_pr: 768
+merged_at_utc: 2026-12-02T07:21:28Z
+merged_tree: 509e542fdeef20c574e14313d2ff16d70bfc72a8
+production_authorized: false

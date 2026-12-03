@@ -1,0 +1,74 @@
+{
+  "active_plan_sha256": "f484d3815ac7d2d23cbb0f8d36724f73de9df83fec891e7cb21a8056a68407d8",
+  "active_release": "0ef564b5577b170037683c4aefc2710febae3e9a",
+  "apply_executed": false,
+  "document_count": 5,
+  "documents": [
+    {
+      "bytes": 557101,
+      "chunks": 0,
+      "companion_pdf": true,
+      "extraction_status": "pending",
+      "id_sha256": "c2fb336e4651ce0724297f6b00f131804557bf5c8ad4d47689d0df3103e0cdf0",
+      "sha256": "439f4d37dd247cecdb3d933fa60b1b98e964da19b9864258868fca7f23d190e2",
+      "type": "signed_office_zip"
+    },
+    {
+      "bytes": 215090,
+      "chunks": 0,
+      "companion_pdf": true,
+      "extraction_status": "pending",
+      "id_sha256": "854d68688deeaa4dc9827be245e7e92dd33ae6de36af90f2e9233895f645eb83",
+      "sha256": "f950155334c6890d4b60da3370337fda5f1091b720e50c70a08fefa5618adab6",
+      "type": "signed_office_zip"
+    },
+    {
+      "bytes": 155266,
+      "chunks": 0,
+      "companion_pdf": true,
+      "extraction_status": "pending",
+      "id_sha256": "cd18df821a71855518edf0c8d5f814bdc7d2fd5ac63a0737d9ce4cec17a48bee",
+      "sha256": "c36d887a7a8b96f2266106d36243415203b5d902ed7136a2d87ad621e5f54a56",
+      "type": "signed_office_zip"
+    },
+    {
+      "bytes": 115025,
+      "chunks": 0,
+      "companion_pdf": true,
+      "extraction_status": "pending",
+      "id_sha256": "b5327b894f2b4c648b0e22e192bf494f187e7f6381e2eb6f5f18d8307b5ed354",
+      "sha256": "4dfa72b8b4778eb8aef64d8115700a7b64b156453a639380e2140aed4d62f699",
+      "type": "signed_office_zip"
+    },
+    {
+      "bytes": 205445,
+      "chunks": 0,
+      "companion_pdf": true,
+      "extraction_status": "pending",
+      "id_sha256": "22e84bbf23ccf37dcc2a116bfe8c93e8fbef086d34d032777fb95813d4baaf6d",
+      "sha256": "022abf54f86ae574b7eacecaeb1e46485cca8f049e6ad3f1a50b22c0eb56aef7",
+      "type": "signed_office_zip"
+    }
+  ],
+  "dry_run_arc_execution": "90a422cb-7fb3-4e69-ac89-8a604716149c",
+  "dry_run_stdout_sha256": "847bad5f925dd5a1802c81321893673d97f36c73aa1ba7e43b7c3a1d06bb7d02",
+  "first_document_unchanged": true,
+  "historical_plan_sha256": "96900a23e45a7fb7b14a27e7baa35609aaa95a9289bbc55833e6183007b0b1b2",
+  "independent_review": "PENDING",
+  "inventory_sha256": "1f8c45609fa1e29a513bff84e77bd401c00d54e8e7dd096ae162e083e4d6656c",
+  "local_inventory_arc_execution": "3b38eaa6-72fa-4197-b8ab-860749a313f1",
+  "local_original_hashes": "PASS",
+  "merged_source": "72a249d0030a192f3f1b04b41e5d83fba3c4e3ab",
+  "new_binary_download": false,
+  "observed_date": "2026-12-02",
+  "prewrite_for_apply": "NOT_EXECUTED",
+  "production_modified": false,
+  "registry": "0187200001726001774",
+  "schema": "spec006_readonly_current_source_inventory_v1",
+  "scope": "five attachments of one 44-FZ notice",
+  "signature_cryptographic_validity": "NOT_VERIFIED",
+  "signed_zip_structure": "PASS",
+  "source_inventory_current_revision_check": "PASS",
+  "stage": "project_document",
+  "verified_bytes": 1247927
+}

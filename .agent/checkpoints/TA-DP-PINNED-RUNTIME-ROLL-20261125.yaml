@@ -1,0 +1,35 @@
+version: 1
+repository: arvectum2/tender-agent
+upstream_repository: arvectum2/data-platform
+task_id: TA-DP-PINNED-RUNTIME-ROLL-20261125
+status: completed
+goal: Owner-authorized staged, pinned, reversible Data Platform diagnostics release from exact ec6cac92; deploy only when host admission, rollback and live service continuity are independently checked. No claim of SLO recovery until observed.
+definition_of_done:
+  - Confirm protected DP PR138/139/140 source head and exact deployed old build; preserve rollback before any live change.
+  - Preflight fresh actual host capacity with explicit authorization and no active ingest/jobs; stop if no stability.
+  - Stage immutable isolated candidate from DP source SHA ec6cac92 and cloned compatible venv, prove focus tests, packaging and no schema/dependency diffs.
+  - Perform owner-authorized pinned atomic launcher update and restart only if all operational admission gates pass; health/auth/readiness and fallback tested, rollback on any failure.
+  - Record observed production SLO phase/cohort readiness separately from source CI; never declare RED resolved without >=20 relevant cohort samples and sustained window.
+  - Canonical checkpoint updated with exact source/production commit and test results. Parent TA-ROADMAP-EXEC remains in_progress.
+completed:
+  - '25-Nov prior Tender Agent checkpoint PR751 exact CI9/9 merged main d520d58bb75cfae1519db69887843638df16f762.'
+  - '25-Nov confirmed existing DP source release pinned e4fdda34067dfd341e22a5ed53ea7d22f3d372f0, new merged source ec6cac92fa42897df8a908f4b7c3d5a3d292febe, no DB migration or dependency changes.'
+  - '25-Nov 07:52 runtime 0.6.0 healthy HTTP but RED search p95 11468ms/80, ingest 37608ms/256, embedding phase 37330ms; source-only CI does not fix SLO.'
+  - '25-Nov governor normal/10, free49-50%, memory pressure1, swap15640MiB. Strict 2GiB safety gate is blocked.'
+  - '25-Nov staged immutable candidate exact DP source ec6cac92, 78MiB with cloned pinned Python3.15.2 venv. 42 offline focused tests and exact runtime imports PASS.'
+  - 'Old pinned launcher SHA256 1dea946debe5478ff5a08e9f2efe9e1d69942f9f532e934f39126d4a62c9c809 backed up; candidate 4 replacements SHA256 4e9bd3ab2553ca4e457f08871c51e1390805c7a257aed10b96e591d81a015beb; bash syntax PASS, live unchanged.'
+  - '25-Nov at 07:54:54 MSK official model-stage check-only exit2 BLOCKED: memory_headroom_low, memory_pressure_high_or_unknown, swap_used_too_high_or_unknown.'
+  - '25-Nov owner expressly approved maintenance; protected TA PR752 CI9/9 SUCCESS and main merge 7e15bc275c7f9fface80382c2b15257fe20f020d.'
+  - '25-Nov 09:09 MSK free65%, governor normal10 but memory pressure1 and swap~16707MiB; strict capacity gate blocked.'
+  - 'Read-only vmmap: idle 8081 Gemma process approx8.0GiB swapped; Docker VM approx5.5GiB swapped. Docker hosts production PostgreSQL, both WAL receivers and test workloads, so no arbitrary VM stop.'
+  - 'FileVault ON and macOS autoLoginUser not configured: remote reboot could require physical unlock before ARC/DP/TA start. No unattended reboot or process stop.'
+  - 'DP GET-only 09:09: search p95 11014ms/110 RED, ingest p95 1144ms/256 GREEN but all 256 recent ingests single chunk: do not claim large-document throughput recovery.'
+  - 'Rollback and admission runbook docs/ops/TA_DP_PINNED_RELEASE_STAGING_2026-11-25.md prepared; zero Qwen launch, service restart or DB modification.'
+  - '25-Nov 15:02 owner-approved operation-specific rollout completed: DP ec6cac92 exact activated PID8896, health200/auth readiness200/anonymous401, new search and embedding batch/retry metric contract verified; old launcher rollback retained unchanged. Insufficient data for SLO acceptance; issues133/137 remain open.'
+current_stage: activated_verified_slo_separate
+remaining: []
+last_verified_commit: d520d58bb75cfae1519db69887843638df16f762
+tests: {candidate_source: 42_pass, runtime_import: pass, rollback_sha: pass, launcher_syntax: pass, strict_admission: blocked_exit2, live_search_slo: red, live_ingest_slo: red}
+resume_instruction: 'Scoped deployment complete. Do not redeploy. Follow TA-DP-COORDINATED-RELEASE-20261125 for target recovery and observe representative SLO; #133/#137 open.'
+production_modified: true
+related_issues: [744, 133, 137]
