@@ -450,3 +450,65 @@ def test_direct_analysis_rejects_public_223_history_without_retained_provenance(
     assert any('public 223' in error.lower() for error in result.errors)
     assert doc.download_status == 'downloaded' and local.read_bytes() == BODY and not session.dirty
     session.close()
+
+
+def test_original_grows_after_stat_is_rejected(tmp_path, monkeypatch):
+    import os
+
+    original = tmp_path / "growing.pdf"
+    original.write_bytes(b"a")
+    doc = SimpleNamespace(sha256=hashlib.sha256(b"ab").hexdigest(),
+                          local_path=str(original), size_bytes=1)
+    real_open = os.open
+
+    def grow_on_open(path, flags, *args, **kwargs):
+        if path == original:
+            with original.open("ab") as output:
+                output.write(b"b")
+        return real_open(path, flags, *args, **kwargs)
+
+    monkeypatch.setattr(document_store.os, "open", grow_on_open)
+    assert document_store._original_file_problem(doc, 1) is not None
+
+
+@pytest.mark.parametrize("change", ["grow", "truncate", "replace"])
+def test_original_rejects_mutation_during_bounded_read(tmp_path, monkeypatch, change):
+    import os
+
+    original = tmp_path / "original.pdf"
+    original.write_bytes(b"abc")
+    doc = SimpleNamespace(sha256=hashlib.sha256(b"abc").hexdigest(),
+                          local_path=str(original), size_bytes=3)
+    real_fdopen = os.fdopen
+    reads = []
+
+    class Reader:
+        def __init__(self, stream):
+            self.stream = stream
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            self.stream.close()
+
+        def fileno(self):
+            return self.stream.fileno()
+
+        def read(self, amount):
+            reads.append(amount)
+            if len(reads) == 1:
+                if change == "grow":
+                    with original.open("ab") as output:
+                        output.write(b"d" * 100)
+                elif change == "truncate":
+                    original.write_bytes(b"a")
+                else:
+                    replacement = original.with_suffix(".new")
+                    replacement.write_bytes(b"abc")
+                    replacement.replace(original)
+            return self.stream.read(amount)
+
+    monkeypatch.setattr(document_store.os, "fdopen", lambda *a, **k: Reader(real_fdopen(*a, **k)))
+    assert document_store._original_file_problem(doc, 3) is not None
+    assert reads and max(reads) <= 4

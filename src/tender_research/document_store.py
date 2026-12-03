@@ -3,6 +3,7 @@ from __future__ import annotations
 import hashlib
 import os
 import re
+import stat
 import tempfile
 import urllib.request
 from pathlib import Path
@@ -348,18 +349,45 @@ def _original_file_problem(doc, max_bytes: int, *, path: Path | None = None) -> 
     original = path if path is not None else Path(doc.local_path) if doc.local_path else None
     if original is None or original.is_symlink() or not original.is_file():
         return "original file missing or symlinked"
+    if type(max_bytes) is not int or max_bytes <= 0:
+        return "invalid original size limit"
+
+    def identity(info):
+        return (
+            info.st_dev, info.st_ino, info.st_mode, info.st_size,
+            info.st_mtime_ns, info.st_ctime_ns,
+        )
+
     try:
-        size = original.stat().st_size
-        if not 0 < size <= max_bytes:
-            return "original file empty or beyond size limit"
-        digest = hashlib.sha256()
-        with original.open("rb") as stream:
-            while chunk := stream.read(1024 * 1024):
+        named_before = original.stat(follow_symlinks=False)
+        fd = os.open(original, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+        with os.fdopen(fd, "rb", buffering=0) as stream:
+            before = os.fstat(stream.fileno())
+            if not stat.S_ISREG(before.st_mode) or identity(named_before) != identity(before):
+                return "original identity changed"
+            size = before.st_size
+            if not 0 < size <= max_bytes:
+                return "original file empty or beyond size limit"
+            if doc.size_bytes is not None and size != doc.size_bytes:
+                return "original recorded length mismatch"
+            digest = hashlib.sha256()
+            total = 0
+            # Read at most the pinned length plus one byte. Never chase a
+            # growing file and never accept an initial stat as actual length.
+            while total <= size:
+                chunk = stream.read(min(1024 * 1024, size + 1 - total))
+                if not chunk:
+                    break
+                total += len(chunk)
+                if total > size or total > max_bytes:
+                    return "original actual length exceeded"
                 digest.update(chunk)
-        if digest.hexdigest() != doc.sha256:
-            return "original SHA-256 mismatch"
-        if doc.size_bytes is not None and size != doc.size_bytes:
-            return "original recorded length mismatch"
+            after = os.fstat(stream.fileno())
+            named_after = original.stat(follow_symlinks=False)
+            if total != size or identity(before) != identity(after) or identity(after) != identity(named_after):
+                return "original identity or length changed during read"
+            if digest.hexdigest() != doc.sha256:
+                return "original SHA-256 mismatch"
     except OSError:
         return "original file unreadable"
     return None
