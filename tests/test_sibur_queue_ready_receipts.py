@@ -1,7 +1,9 @@
 """Queue reads skip irrelevant originals without changing full-audit semantics."""
 import json
 from pathlib import Path
+
 import pytest
+
 from scripts.research import process_sibur_document_batch as batch
 
 
@@ -69,6 +71,7 @@ def test_queue_requires_verified_index_identity_input(tmp_path):
 def add_reconciled_fixture(directory):
     """A distinct verified historical source; never treat absence as zero coverage."""
     from hashlib import sha256
+
     from scripts.research.reconciled_sibur_index import COLLECTION, MANIFEST
 
     raw = b"synthetic historical source"
@@ -114,8 +117,9 @@ def test_reuse_index_does_not_change_selection(tmp_path):
 
 
 def test_check_only_plan_matches_publish_without_writes(tmp_path, monkeypatch, capsys):
-    from scripts.research import prepare_sibur_member_queue as queue
     from hashlib import sha256
+
+    from scripts.research import prepare_sibur_member_queue as queue
     base = tmp_path/'sibur-archive-expansion-v86'
     folder = tmp_path/'sibur-sales-map-20261115'
     base.mkdir(); folder.mkdir()

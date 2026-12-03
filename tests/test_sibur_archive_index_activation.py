@@ -1,5 +1,7 @@
 import pytest
-from scripts.research.link_sibur_archive_index import attach,COLLECTION
+
+from scripts.research.link_sibur_archive_index import COLLECTION, attach
+
 
 def test_attach_preserves_capture_and_refuses_replacement():
     sha='a'*64;c={'url':'https://www.sibur.ru/1'};actual={'capture_receipts':[c,{'url':'more'}],'dp_index':None,'other':1};dp={'collection_id':COLLECTION,'canonical_uri':'content-sha256://'+sha,'extraction_status':'extracted','chunks':2,'embeddings':2}
@@ -10,9 +12,13 @@ def test_attach_preserves_capture_and_refuses_replacement():
 
 
 def test_adaptive_budget_preserves_priority_and_bounds_chunks(tmp_path):
+    from tests.test_sibur_queue_ready_receipts import add_reconciled_fixture
+
+    add_reconciled_fixture(tmp_path)
     import json
-    from scripts.research.process_sibur_document_batch import select_batch
+
     from scripts.research.archive_index_batch import ARCHIVE_INDEX_CHUNK_BUDGET
+    from scripts.research.process_sibur_document_batch import select_batch
     rows={}
     # Priority first even when a later nonpriority item is smaller.
     for i,(count,priority) in enumerate([(90,True),(95,True),(40,False),(50,False)]):
@@ -27,8 +33,12 @@ def test_adaptive_budget_preserves_priority_and_bounds_chunks(tmp_path):
 
 
 def test_selective_stage_checks_selected_bytes_before_use(tmp_path):
-    import hashlib,json,io,zipfile
-    from scripts.research.archive_index_batch import bridge_rows,stage_selected,stage
+    import hashlib
+    import io
+    import json
+    import zipfile
+
+    from scripts.research.archive_index_batch import bridge_rows, stage, stage_selected
     src=tmp_path/"sibur-archive-discovery/categories/documents";src.mkdir(parents=True)
     dst=tmp_path/"documents";dst.mkdir()
     b=tmp_path/"sibur-sales-map-20261115";b.mkdir()
@@ -59,6 +69,7 @@ def test_selective_stage_checks_selected_bytes_before_use(tmp_path):
 
 def test_archive_extraction_two_workers_and_stop_next_wave(tmp_path, monkeypatch):
     import threading
+
     from scripts.research import archive_index_batch as m
     gate=tmp_path/"gate.json";gate.write_text("{}")
     monkeypatch.setattr(m,"require_prewrite",lambda _:None)
@@ -81,6 +92,7 @@ def test_archive_extraction_two_workers_and_stop_next_wave(tmp_path, monkeypatch
 ])
 def test_archive_pdf_and_index_remain_serial(tmp_path, monkeypatch, mode, files):
     import threading
+
     from scripts.research import archive_index_batch as m
     gate=tmp_path/"gate.json";gate.write_text("{}")
     caller=threading.get_ident();events=[]
@@ -95,7 +107,11 @@ def test_archive_pdf_and_index_remain_serial(tmp_path, monkeypatch, mode, files)
 
 
 def test_heavy_fallback_singleton_only_after_normal_drains(tmp_path):
+    from tests.test_sibur_queue_ready_receipts import add_reconciled_fixture
+
+    add_reconciled_fixture(tmp_path)
     import json
+
     from scripts.research.process_sibur_document_batch import select_batch
     rows={}
     for i,(count,p0,chars,status) in enumerate([
@@ -122,6 +138,7 @@ def test_heavy_fallback_singleton_only_after_normal_drains(tmp_path):
 
 def test_direct_queue_skips_durable_file_review_without_touching_bridge(tmp_path):
     import json
+
     from scripts.research.archive_index_batch import active_bridge_rows
     src = tmp_path / "sibur-archive-expansion-v86"
     src.mkdir()
