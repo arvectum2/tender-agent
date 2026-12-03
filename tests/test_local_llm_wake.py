@@ -448,3 +448,32 @@ def test_accepted_post_disconnect_is_never_replayed(monkeypatch, clock, wrapped)
         w.open_completion(request(), model=w.MODEL, timeout=180)
     assert accepted == [b"{}"]
     assert not clock[1]
+
+
+@pytest.mark.parametrize(
+    "failure", ["wrapped_disconnect", "timeout", "body_timeout", "bad_json", "http_500"]
+)
+def test_manager_never_replays_ambiguous_inference(monkeypatch, clock, failure):
+    value = {"recommendation": "NEEDS_REVIEW", "rationale": "fixture"}
+    errors = {
+        "wrapped_disconnect": URLError(RemoteDisconnected("accepted")),
+        "timeout": TimeoutError("accepted"),
+        "body_timeout": Response(error=TimeoutError("accepted")),
+        "bad_json": Response({"choices": [{"message": {"content": "not JSON"}}]}),
+        "http_500": HTTPError(w.ENDPOINT, 500, "unknown outcome", {}, io.BytesIO(b"")),
+    }
+    calls = fake_open(
+        monkeypatch,
+        [
+            errors[failure],
+            Response({"choices": [{"message": {"content": json.dumps(value)}}]}),
+        ],
+    )
+    with pytest.raises((RuntimeError, OSError)):
+        manager_synthesis._request_json(
+            base_url=w.ENDPOINT.rsplit("/", 2)[0],
+            model=w.MODEL,
+            timeout_seconds=180,
+            prompt={"messages": []},
+        )
+    assert len(calls) == 1 and not clock[1]
