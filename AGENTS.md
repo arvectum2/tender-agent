@@ -23,6 +23,19 @@ Build and maintain the Arvectum procurement automation platform with small, revi
 6. Run targeted lint/tests first, then broaden verification only when the change justifies it.
 7. Report changed files, decisions, assumptions, commands run, results, and remaining risks.
 
+## Git worktree lifecycle and disk hygiene
+
+Mac mini Git worktrees share source history but consume real SSD space, especially ignored virtualenvs, node_modules, build outputs and locally generated artifacts. Treat the existing canonical checkout and current task worktree as the default; creating a new directory is not a prerequisite for investigation.
+
+- Read-only analysis, searches, status/CI/PR review: use git -C with an existing repo and existing files; **do not create a worktree or clone**.
+- Before an edit, reuse a clean, unassigned existing task worktree when safe. Create **at most one** new worktree only if isolation is necessary to avoid disturbing another branch, document its owner/task, and avoid nested worktrees or repeated backup copies.
+- On completion or PR merge/closure, reconcile GitHub PR state and HEAD, check full git status --porcelain --untracked-files=normal, review **ignored** files separately, and check running process/launchd references. Use normal git worktree remove only when safe; leave branch refs and Git history intact.
+- Never use git worktree remove --force, rm -rf, git clean -fdx, or broad prune commands to dispose of unverified files. Ignored .env, credentials, databases, dumps, private reports or customer artifacts may be the only copies.
+- Do not create precautionary dumps, backups of backups, ad hoc monitoring tasks, or a second dependency installation as a substitute for a proven canonical recovery path. Report unresolved retention blockers instead of deleting them.
+- Avoid copying node_modules, Python virtualenvs, models, Docker volumes or package caches into task worktrees. Prefer the existing governed environment and declared lockfiles.
+
+These are filesystem hygiene rules; they do not authorize deleting protected data or relaxing required CI, customer, production or owner-approval boundaries.
+
 ## Skill routing
 
 Use the most specific matching skill. Common routes:
@@ -129,7 +142,6 @@ Read docs/architecture/TENDER_AGENT_SINGLE_OPERATOR_UI.md before UI tasks.
 
 For the existing PQ Market Intelligence research task, follow `docs/tender_research/market_intelligence/SPECKIT_CHATGPT_ARC.md` and `specs/001-power-quality-evidence-closure/` along with the canonical research protocol, AES-001 and existing checkpoint. The `.specify/memory/constitution.md` is a **non-authoritative adapter**, not a second ratified constitution. ChatGPT executes the Spec Kit stages via ARC, without Hermes/Codex or agent command dispatch. Do not rewrite `.agent/current-task.yaml`, create extra corpus stores, infer market volume from bid prices, or change the one Tender Agent Watchdog.
 
-## Mac mini remote access and public-source retrieval
+## Finite Spec Kit stages
 
-- Use Arvectum Remote Cloud (ARC) for all routine remote work. RDC is permitted only when ARC is unavailable and solely to restore ARC.
-- Mac mini uses the configured PAC by default. If a public website fails through the normal route, retry that same public URL directly with `curl --noproxy '*'` (or an equivalent per-request proxy bypass). Record the route and outcome. Keep TLS verification enabled; do not change system PAC/proxy configuration. Do not bypass access controls or transmit credentials to unexpected origins. If both routes fail, do not claim the original was retrieved; record the blocker and use verifiable public sources where appropriate.
+For substantial work, consult `specs/STAGES.md` and the applicable `spec.md`, `plan.md`, `tasks.md` before starting. Follow `specs/003-stage-lifecycle/plan.md`: fixed scope and acceptance, existing admission, implementation, criterion-level verification and review, then close/update the canonical checkpoint and reassess business need before drafting a successor. Candidate specs do not grant execution authority. Preserve existing active checkpoints, original criteria, historical scope and one Watchdog.

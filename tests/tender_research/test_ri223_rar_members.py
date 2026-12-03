@@ -33,7 +33,7 @@ def _mock_listing(monkeypatch, filenames, verbose):
     # on the GitHub quality runner. The runtime absence remains fail-closed.
     monkeypatch.setattr(rar.shutil, "which", lambda _: "/mocked/bsdtar")
     results = iter([filenames, verbose])
-    monkeypatch.setattr(rar, "_run_listing", lambda _args: next(results))
+    monkeypatch.setattr(rar, "_run_listing", lambda _args, _deadline: next(results))
 
 
 def test_source_bound_rar_only_and_no_44fz_assumptions():
@@ -54,7 +54,7 @@ def test_regular_member_is_returned_with_original_bytes(monkeypatch, tmp_path):
                   ["docs/notice.pdf", "docs/"],
                   ["-rw-r--r-- 0 0 0 6 Jan 1 00:00 docs/notice.pdf",
                    "drwxr-xr-x 0 0 0 0 Jan 1 00:00 docs"])
-    monkeypatch.setattr(rar, "_stream_member", lambda _archive, name, size: b"source" if size == 6 else None)
+    monkeypatch.setattr(rar, "_stream_member", lambda _archive, name, size, _deadline: b"source" if size == 6 else None)
     result = rar.extract_ri223_rar_members(file)
     assert len(result) == 1
     assert result[0].path == "docs/notice.pdf"
@@ -215,3 +215,70 @@ def test_existing_data_platform_projection_ingests_child_files_without_rar(monke
         assert container.raw_meta["rar_analysis"]["text_projection_complete"] is True
         assert container.raw_meta["rar_analysis"]["members_text_extracted"] == 1
         assert container.raw_meta["rar_analysis"]["content_analysis_complete"] is False
+
+
+@pytest.mark.parametrize("names", [["Dir/A.pdf", "dir/a.pdf"], ["-unsafe.pdf"], ["dir:unsafe.pdf"], ["../unsafe.pdf"]])
+def test_7z_unsafe_names_fail_closed(monkeypatch, tmp_path, names):
+    archive = tmp_path / "fixture.7z"
+    archive.write_bytes(b"7z\xbc\xaf\x27\x1c" + b"fixture")
+    _mock_listing(monkeypatch, names, [f"-rw-r--r-- 0 0 0 5 Jan 1 00:00 {name}" for name in names])
+    monkeypatch.setattr(rar, "_stream_member", lambda *_: pytest.fail("unsafe member read"))
+    with pytest.raises(rar.Ri223RarError):
+        rar.inspect_public_223_7z_members(archive)
+
+
+def test_7z_review_inspector_does_not_change_archive(monkeypatch, tmp_path):
+    archive = tmp_path / "fixture.7z"
+    raw = b"7z\xbc\xaf\x27\x1c" + b"fixture"
+    archive.write_bytes(raw)
+    _mock_listing(monkeypatch, ["safe.pdf"], ["-rw-r--r-- 0 0 0 6 Jan 1 00:00 safe.pdf"])
+    monkeypatch.setattr(rar, "_stream_member", lambda *_: b"source")
+    members = rar.inspect_public_223_7z_members(archive)
+    assert members[0].content == b"source"
+    assert archive.read_bytes() == raw
+    assert list(tmp_path.iterdir()) == [archive]
+
+
+def test_listing_cap_enforced_while_streaming():
+    import sys
+    with pytest.raises(rar.Ri223RarError, match="stdout exceeds"):
+        rar._bounded_stdout([sys.executable, "-c", "print('x'*100000)"], 16, 5)
+
+
+def test_shared_inspection_deadline_stops_before_next_member(monkeypatch, tmp_path):
+    archive = _fake_archive(tmp_path)
+    _mock_listing(monkeypatch, ['a.pdf','b.pdf'], [
+        '-rw-r--r-- 0 0 0 6 Jan 1 00:00 a.pdf', '-rw-r--r-- 0 0 0 6 Jan 1 00:00 b.pdf'])
+    clock = [0.0]
+    monkeypatch.setattr(rar.time, 'monotonic', lambda: clock[0])
+    seen = []
+    def stream(_archive, name, _size, deadline):
+        seen.append((name, deadline))
+        clock[0] = deadline
+        return b'source'
+    monkeypatch.setattr(rar, '_stream_member', stream)
+    with pytest.raises(rar.Ri223RarError, match='deadline exhausted'):
+        rar.extract_ri223_rar_members(archive)
+    assert seen == [('a.pdf', float(rar.INSPECTION_TIMEOUT_SECONDS))]
+
+
+def test_shared_deadline_caps_each_listing_and_member_timeout(monkeypatch, tmp_path):
+    archive = _fake_archive(tmp_path)
+    clock = [0.0]
+    monkeypatch.setattr(rar.time, 'monotonic', lambda: clock[0])
+    monkeypatch.setattr(rar.shutil, 'which', lambda _: '/mocked/bsdtar')
+    monkeypatch.setattr(rar, 'INSPECTION_TIMEOUT_SECONDS', 50)
+    seen = []
+    def output(args, limit, timeout):
+        seen.append(timeout)
+        if args[1] == '-tf':
+            clock[0] += 19
+            return b'a.pdf\nb.pdf\n'
+        if args[1] == '-tvf':
+            clock[0] += 19
+            return b'-rw-r--r-- 0 0 0 6 Jan 1 00:00 a.pdf\n-rw-r--r-- 0 0 0 6 Jan 1 00:00 b.pdf\n'
+        clock[0] += 5
+        return b'source'
+    monkeypatch.setattr(rar, '_bounded_stdout', output)
+    assert len(rar.extract_ri223_rar_members(archive)) == 2
+    assert seen == [20,20,12,7]

@@ -3,6 +3,8 @@ from __future__ import annotations
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
+import pytest
+
 from src.tender_research.rag.analysis_service import (
     _build_report_markdown,
     _save_report,
@@ -104,7 +106,8 @@ class TestSaveReport:
 
 
 class TestDataPlatformAnalysis:
-    def test_analysis_uses_data_platform_retriever_without_json_store(self):
+    @pytest.mark.parametrize("recovery", [False, True])
+    def test_analysis_uses_data_platform_retriever_without_json_store(self, recovery):
         from src.tender_research.config import TenderResearchConfig
 
         mock_tender = MagicMock()
@@ -119,6 +122,8 @@ class TestDataPlatformAnalysis:
         platform_client = MagicMock()
         platform_client.collection_stats.return_value = {
             "resources": 2,
+            "documents": 2,
+            "chunks": 2,
             "embeddings": 2,
         }
         retriever = MagicMock()
@@ -126,7 +131,9 @@ class TestDataPlatformAnalysis:
 
         config = TenderResearchConfig(
             rag_retrieval_backend="data_platform",
-            rag_data_platform_base_url="http://data-platform.test",
+            rag_data_platform_base_url="http://127.0.0.1:8094"
+            if recovery
+            else "http://data-platform.test",
         )
 
         with (
@@ -145,7 +152,7 @@ class TestDataPlatformAnalysis:
             patch(
                 "src.tender_research.rag.analysis_service.build_data_platform_client",
                 return_value=platform_client,
-            ),
+            ) as build_client,
             patch(
                 "src.tender_research.rag.analysis_service.DataPlatformRagRetriever",
                 return_value=retriever,
@@ -156,12 +163,17 @@ class TestDataPlatformAnalysis:
                 session=MagicMock(),
                 use_llm=False,
                 record_history=False,
+                **({"recovery_search_timeout_seconds": 120} if recovery else {}),
             )
 
         assert result.retrieval_provider == "data_platform"
         assert result.retrieval_model == "hybrid"
         assert result.sections_count == len(ANALYSIS_SECTIONS)
         platform_client.close.assert_called_once()
+        assert build_client.call_args.args[0].rag_data_platform_timeout_seconds == (
+            120 if recovery else 30
+        )
+        assert config.rag_data_platform_timeout_seconds == 30
 
     def test_analysis_fails_closed_for_incomplete_platform_index(self):
         from src.tender_research.config import TenderResearchConfig
@@ -208,7 +220,6 @@ class TestDataPlatformAnalysis:
         assert any("Data Platform index" in error for error in result.errors)
 
 
-
 def test_record_history_failure_rolls_back_shared_session(session):
     from unittest.mock import Mock, patch
 
@@ -243,7 +254,6 @@ def test_record_history_failure_rolls_back_shared_session(session):
     assert run_id is None
     rollback_spy.assert_called_once()
     assert session.scalar(text("select 1")) == 1
-
 
 
 def test_record_history_normalizes_oversize_source(session):
@@ -302,26 +312,83 @@ class TestRi223RegimeBoundAnalysis:
         repo.get_tender_by_registry_number.return_value = tender
         repo.count_chunks_by_tender.return_value = 2
         client = MagicMock()
-        client.collection_stats.return_value = {"resources": 2, "embeddings": 2}
+        client.collection_stats.return_value = {
+            "resources": 2,
+            "documents": 2,
+            "chunks": 2,
+            "embeddings": 2,
+        }
         retriever = MagicMock()
         retriever.search_documents.return_value = []
         with (
-            patch("src.tender_research.rag.analysis_service.TenderRepository", return_value=repo),
-            patch("src.tender_research.rag.analysis_service.load_config",
-                  return_value=TenderResearchConfig(rag_retrieval_backend="data_platform")),
-            patch("src.tender_research.rag.analysis_service.build_tender_collection_id",
-                  return_value="tender:test"),
-            patch("src.tender_research.rag.analysis_service.build_data_platform_client",
-                  return_value=client),
-            patch("src.tender_research.rag.analysis_service.DataPlatformRagRetriever",
-                  return_value=retriever),
+            patch(
+                "src.tender_research.rag.analysis_service.TenderRepository",
+                return_value=repo,
+            ),
+            patch(
+                "src.tender_research.rag.analysis_service.load_config",
+                return_value=TenderResearchConfig(
+                    rag_retrieval_backend="data_platform"
+                ),
+            ),
+            patch(
+                "src.tender_research.rag.analysis_service.build_tender_collection_id",
+                return_value="tender:test",
+            ),
+            patch(
+                "src.tender_research.rag.analysis_service.build_data_platform_client",
+                return_value=client,
+            ),
+            patch(
+                "src.tender_research.rag.analysis_service.DataPlatformRagRetriever",
+                return_value=retriever,
+            ),
         ):
-            result = analyze_tender("32616445795", session=MagicMock(),
-                                    record_history=False, use_llm=False)
+            result = analyze_tender(
+                "32616445795", session=MagicMock(), record_history=False, use_llm=False
+            )
 
         expected = analysis_sections_for_regime("223fz")
-        assert [s.question for s in result.sections] == [s["question"] for s in expected]
+        assert [s.question for s in result.sections] == [
+            s["question"] for s in expected
+        ]
         assert retriever.search_documents.call_count == len(ANALYSIS_SECTIONS)
         assert result.sections_count == len(ANALYSIS_SECTIONS)
         assert result.used_llm is False
         client.close.assert_called_once()
+
+
+@pytest.mark.parametrize(
+    "kwargs",
+    [
+        {"record_history": True},
+        {"save_report": True, "record_history": False},
+        {"record_history": False, "recovery_search_timeout_seconds": 121},
+    ],
+)
+def test_recovery_search_budget_rejects_non_readonly_or_unbounded_use(kwargs):
+    with pytest.raises(ValueError):
+        analyze_tender(
+            "123",
+            session=MagicMock(),
+            **({"recovery_search_timeout_seconds": 120} | kwargs),
+        )
+
+
+def test_recovery_search_budget_rejects_remote_platform():
+    from src.tender_research.config import TenderResearchConfig
+
+    config = TenderResearchConfig(rag_data_platform_base_url="https://remote.example")
+    with (
+        patch(
+            "src.tender_research.rag.analysis_service.load_config", return_value=config
+        ),
+        pytest.raises(ValueError, match="local"),
+    ):
+        analyze_tender(
+            "123",
+            session=MagicMock(),
+            record_history=False,
+            recovery_search_timeout_seconds=120,
+        )
+    assert config.rag_data_platform_timeout_seconds == 30

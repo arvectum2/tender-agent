@@ -15,27 +15,22 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from scripts.research.capture_sibur_public_snapshot import NoRedirect
-from src.modules.tender_connectors.sibur.parser import parse_page
+from scripts.research.verify_sibur_public_snapshot import replay_verified_originals
 
 MAX_BYTES = 25 * 1024 * 1024
 SUPPORTED = {".docx", ".xlsx", ".pdf"}
-CAPTURE_ONLY = {".doc", ".xls", ".ppt", ".msg", ".xlsm", ".xlsb", ".pptx",
-                ".jpg", ".png", ".heic", ".rar", ".7z"}
 
 
 def source_refs(snapshot):
-    receipt = json.loads((snapshot / "receipts.json").read_text())
-    if not receipt["advertised_pages_traversed"] or receipt["errors"]:
-        raise ValueError("incomplete source snapshot")
+    """Only accept links derived from a full first-party SHA-replayed archive."""
     refs = defaultdict(list)
-    for entry in receipt["pages"]:
-        page = parse_page((snapshot / f"page-{entry['page']:03d}.json").read_bytes(), entry["page"])
-        if page.sha256 != entry["sha256"]:
-            raise ValueError("source receipt mismatch")
-        for row in page.records:
+    for group in replay_verified_originals(snapshot):
+        for row in group["observations"]:
             for url in row["documentation_urls"]:
-                refs[url].append({"external_id": row["external_id"], "source_sha256": page.sha256,
-                                  "source_row": row["source_row"], "source_url": row["source_url"]})
+                refs[url].append({"external_id": row["external_id"],
+                                  "source_sha256": row["source_sha256"],
+                                  "source_row": row["source_row"],
+                                  "source_url": row["source_url"]})
     return dict(refs)
 
 
@@ -71,39 +66,12 @@ def fetch(opener, url):
 def type_matches(raw, ext):
     if ext == ".pdf":
         return raw.startswith(b"%PDF-")
-    if ext in {".docx", ".xlsx", ".xlsm", ".xlsb", ".pptx"}:
+    if ext in {".docx", ".xlsx"}:
         return raw.startswith(b"PK\x03\x04")
-    if ext in {".doc", ".xls", ".ppt", ".msg"}:
-        return raw.startswith(bytes.fromhex("d0cf11e0a1b11ae1"))
-    if ext == ".zip":
-        return raw.startswith((b"PK\x03\x04", b"PK\x05\x06", b"PK\x07\x08"))
-    if ext == ".rar":
-        return raw.startswith(b"Rar!\x1a\x07")
-    if ext == ".7z":
-        return raw.startswith(b"7z\xbc\xaf\x27\x1c")
-    if ext == ".jpg":
-        return raw.startswith(b"\xff\xd8\xff")
-    if ext == ".png":
-        return raw.startswith(b"\x89PNG\r\n\x1a\n")
-    if ext == ".heic":
-        return len(raw) >= 12 and raw[4:8] == b"ftyp" and raw[8:12] in {
-            b"heic", b"heix", b"mif1", b"msf1", b"hevc", b"hevx"
-        }
     return False
 
 
-def order_candidates(refs, priority_ids, allowed=SUPPORTED):
-    return sorted(
-        refs,
-        key=lambda u: (
-            Path(urlsplit(u).path).suffix.lower() not in allowed,
-            not any(r["external_id"] in priority_ids for r in refs[u]),
-            u,
-        ),
-    )
-
-
-def acquire(snapshot, output, limit, priority_ids=frozenset(), include_legacy=False):
+def acquire(snapshot, output, limit):
     if not 1 <= limit <= 60:
         raise ValueError("invalid bounded batch")
     if output.resolve().is_relative_to(Path(__file__).resolve().parents[2]):
@@ -112,12 +80,11 @@ def acquire(snapshot, output, limit, priority_ids=frozenset(), include_legacy=Fa
     refs = source_refs(snapshot)
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect(),
                                          urllib.request.HTTPSHandler(context=ssl.create_default_context()))
-    allowed = SUPPORTED | CAPTURE_ONLY if include_legacy else SUPPORTED
-    candidates = order_candidates(refs, priority_ids, allowed)
+    candidates = sorted(refs, key=lambda u: (Path(urlsplit(u).path).suffix.lower() not in SUPPORTED, u))
     count = 0
     for url in candidates:
         ext = Path(urlsplit(url).path).suffix.lower()
-        if ext not in allowed:
+        if ext not in SUPPORTED:
             continue
         identity = hashlib.sha256(url.encode()).hexdigest()
         receipt = output / f"{identity}.json"
@@ -162,20 +129,17 @@ def acquire(snapshot, output, limit, priority_ids=frozenset(), include_legacy=Fa
 
 
 def main():
+    """Audit an existing bounded first-party archive without downloading or writing."""
+    from scripts.research.audit_sibur_saved_documents import audit_saved_documents
+
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--snapshot", required=True, type=Path)
     parser.add_argument("--output", required=True, type=Path)
-    parser.add_argument("--limit", type=int, default=30)
-    parser.add_argument("--priority-queue", type=Path)
-    parser.add_argument("--capture-legacy", action="store_true")
     args = parser.parse_args()
-    os.umask(0o077)
-    priority = frozenset()
-    if args.priority_queue:
-        priority = frozenset(
-            r["external_id"] for r in json.loads(args.priority_queue.read_text()) if r["priority"]
-        )
-    print("attempted", acquire(args.snapshot, args.output, args.limit, priority, args.capture_legacy))
+    report = audit_saved_documents(args.snapshot, args.output)
+    print(json.dumps(report, ensure_ascii=False, sort_keys=True))
+    if report["status"] != "verified_historical_offline":
+        raise SystemExit(2)
 
 
 if __name__ == "__main__":

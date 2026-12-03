@@ -1,0 +1,42 @@
+{
+  "active_release": "0ef564b5577b170037683c4aefc2710febae3e9a",
+  "analysis_commit_executed": false,
+  "analysis_count": 0,
+  "analysis_history_rows": 0,
+  "analysis_plan_sha256": "d01ec6e456a047b9218cd1a57f5f832777e5ea92c7df9d4fe25e70ba1c546b47",
+  "arc_job_id": "7ca624f8-3bff-4779-86a9-3844a18a3013",
+  "diagnostic": {
+    "configured_model_present": true,
+    "connection_failure_cause": "UNCONFIRMED",
+    "dp_search_log_observed": true,
+    "local_llm_model_list_http_status": 200,
+    "rag_and_synthesis_urllib_handlers_do_not_explicitly_catch_RemoteDisconnected": true
+  },
+  "dtr_rows": 1,
+  "dtr_status": "FAILED",
+  "error": "http.client.RemoteDisconnected: Remote end closed connection without response",
+  "exit_code": 1,
+  "finished_at": "2026-12-02T09:28:33.830Z",
+  "human_decision_count": 0,
+  "journal_events": [
+    "admitted",
+    "analysis_started",
+    "requires_review"
+  ],
+  "journal_sha256": "5ba25f932c2919f686dbcf8540c12b43d99bc625a67fbab3e8a594559c9cffa7",
+  "owner_authority_consumed": true,
+  "postfailure_exact_index_reconciliation": {
+    "complete": true,
+    "identity_sha256": "d552120a40e7875f603cb9fd8aab7b18d95297a2bd38c35b0693411a220e0b2e",
+    "requires_review": false,
+    "verified_resource": 235
+  },
+  "recovery_report_files": 0,
+  "registry": "0187200001726001774",
+  "report_persisted": false,
+  "retry_authorized": false,
+  "schema": "spec006_analysis_attempt_v1",
+  "started_at": "2026-12-02T09:28:26.091Z",
+  "stderr_sha256": "e83577301b50e8096232945151cb78368e209d82a683725ebbf1c1b7ed994896",
+  "write_admission": false
+}

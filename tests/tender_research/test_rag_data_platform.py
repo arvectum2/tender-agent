@@ -141,7 +141,9 @@ class FakeDataPlatformClient:
                 "text": text,
             }
         )
-        return {"chunks": 1, "embeddings": 1}
+        return {"collection_id": collection_id, "canonical_uri": f"tender-chunk://{chunk_id}",
+                "resource_id": f"r-{chunk_id}", "document_id": f"d-{chunk_id}",
+                "extraction_status": "extracted", "chunks": 1, "embeddings": 1}
 
     def collection_stats(self, collection_id: str):
         return {
@@ -918,3 +920,166 @@ def test_cli_retrieval_runtime_skips_legacy_embedding_provider(monkeypatch) -> N
     assert vector_store is None
     retriever.close()
     platform_client.close.assert_called_once()
+
+
+def test_signed_docx_zip_projected_without_replacing_original(tmp_path):
+    import hashlib
+    import io
+    import zipfile
+
+    from src.tender_research.config import TenderResearchConfig
+
+    inner = io.BytesIO()
+    with zipfile.ZipFile(inner, "w") as z:
+        z.writestr("[Content_Types].xml", "<Types/>")
+        z.writestr("word/document.xml", "<document/>")
+    parent = tmp_path / "originals"
+    parent.mkdir()
+    source = parent / "contract.docx.zip"
+    with zipfile.ZipFile(source, "w") as z:
+        z.writestr("contract.docx", inner.getvalue())
+        z.writestr("contract.docx_author.sig", b"signature")
+    digest = hashlib.sha256(source.read_bytes()).hexdigest()
+    repo = _repo()
+    tender = repo.upsert_tender({"source":"eis","external_id":"signed-zip","registry_number":"DP-ZIP","title":"ZIP test"})
+    document = repo.upsert_document({"tender_id":tender.id,"file_name":source.name,"local_path":str(source),"sha256":digest,"download_status":"downloaded","text_extraction_status":"unsupported"})
+    repo._session.commit()
+    client = FakeDataPlatformClient(process_text="Terms of the contract.")
+    projector = DataPlatformDocumentProjector(repo, client, TenderResearchConfig(data_dir=str(tmp_path)))
+    first = projector.build_for_tender(tender)
+    assert first.extracted_documents == 1
+    assert client.ingested[0]["content"] == inner.getvalue()
+    assert client.ingested[0]["filename"] == "contract.docx"
+    assert "/member/" in client.ingested[0]["canonical_uri"]
+    repo._session.refresh(document)
+    assert document.sha256 == digest
+    assert document.local_path == str(source)
+    assert document.raw_meta["signed_zip"]["archive_sha256"] == digest
+    assert hashlib.sha256(source.read_bytes()).hexdigest() == digest
+    first_ids = [c.id for c in repo.list_document_chunks(document.id)]
+    second = projector.build_for_tender(tender)
+    assert second.documents_skipped_existing == 1
+    assert len(client.ingested) == 1
+    assert [c.id for c in repo.list_document_chunks(document.id)] == first_ids
+
+
+def test_signed_zip_hash_mismatch_never_sent_to_data_platform(tmp_path):
+    import pytest
+
+    from src.tender_research.config import TenderResearchConfig
+
+    repo = _repo()
+    tender = repo.upsert_tender({"source":"eis","external_id":"bad-zip","registry_number":"DP-BAD-ZIP","title":"ZIP test"})
+    source = tmp_path / "contract.docx.zip"
+    source.write_bytes(b"tampered")
+    document = repo.upsert_document({"tender_id":tender.id,"file_name":source.name,"local_path":str(source),"sha256":"0"*64,"download_status":"downloaded","text_extraction_status":"unsupported"})
+    repo._session.commit()
+    client = FakeDataPlatformClient()
+    with pytest.raises(ValueError, match="hash mismatch"):
+        DataPlatformDocumentProjector(repo, client, TenderResearchConfig(data_dir=str(tmp_path))).build_for_tender(tender)
+    assert client.ingested == []
+    assert repo.list_document_chunks(document.id) == []
+    assert source.read_bytes() == b"tampered"
+
+
+@pytest.mark.parametrize("change", [
+    {"embeddings": 0}, {"chunks": 2}, {"canonical_uri": "tender-chunk://wrong"},
+    {"collection_id": "foreign"}, {"resource_id": ""}, {"document_id": ""},
+    {"embeddings": True}, {"extraction_status": "failed"},
+])
+def test_indexer_rejects_bad_receipt(change):
+    repo = _repo()
+    tender, _, _ = _seed_chunk(repo)
+    client = FakeDataPlatformClient()
+    orig = client.ingest_chunk
+    client.ingest_chunk = lambda **kw: {**orig(**kw), **change}
+    with pytest.raises(DataPlatformError, match="receipt"):
+        DataPlatformTenderIndexer(repo, client).build_for_tender(tender.id)
+
+
+def test_indexer_rejects_extra_or_missing_vectors_after_ingest():
+    repo = _repo()
+    tender, _, _ = _seed_chunk(repo)
+    client = FakeDataPlatformClient()
+    client.collection_stats = lambda _cid: {"resources": 1, "documents": 1, "chunks": 1, "embeddings": 2}
+    with pytest.raises(DataPlatformError, match="count mismatch"):
+        DataPlatformTenderIndexer(repo, client).build_for_tender(tender.id)
+
+
+@pytest.mark.parametrize("mode", ["different", "identical", "incomplete", "foreign", "bad_hash", "truncated", "unresolved", "bad_offset"])
+def test_signed_office_pdf_projection_keeps_members_and_fails_closed(tmp_path, mode):
+    import hashlib
+    import io
+    import zipfile
+    from pathlib import Path
+
+    from src.tender_research.config import TenderResearchConfig
+
+    inner = io.BytesIO()
+    with zipfile.ZipFile(inner, "w") as archive:
+        archive.writestr("[Content_Types].xml", "<Types/>")
+        archive.writestr("xl/workbook.xml", "<workbook/>")
+    parent = tmp_path / "originals"
+    parent.mkdir()
+    source = parent / "contract.xlsx.zip"
+    with zipfile.ZipFile(source, "w") as archive:
+        archive.writestr("contract.xlsx", inner.getvalue())
+        archive.writestr("contract.xlsx.sig", b"signature")
+        archive.writestr("contract.xlsx.pdf", b"%PDF-1.7\nsynthetic")
+    digest = hashlib.sha256(source.read_bytes()).hexdigest()
+    repo = _repo()
+    tender = repo.upsert_tender({"source": "eis", "external_id": "office", "title": "Office envelope"})
+    doc = repo.upsert_document({
+        "tender_id": tender.id, "file_name": source.name, "local_path": str(source),
+        "sha256": digest, "download_status": "downloaded",
+    })
+    repo._session.commit()
+    client = FakeDataPlatformClient()
+    original = client.process_document
+
+    def process(**kwargs):
+        is_pdf = kwargs["filename"].endswith(".pdf")
+        client.process_text = "Office text" if not is_pdf or mode == "identical" else "PDF extra terms"
+        payload = original(**kwargs)
+        suffix = "pdf" if is_pdf else "office"
+        payload["resource_id"] = suffix + "-resource"
+        payload["document_id"] = suffix + "-document"
+        for item in payload["chunks"]:
+            item["content_hash"] = hashlib.sha256(item["text"].encode()).hexdigest()
+        if is_pdf and mode == "incomplete":
+            payload["extraction_status"] = "failed"
+        if is_pdf and mode == "foreign":
+            payload["canonical_uri"] = "unbound"
+        if is_pdf and mode == "bad_hash":
+            payload["chunks"][0]["content_hash"] = "unbound"
+        if is_pdf and mode == "truncated":
+            payload["metadata"]["text_truncated"] = True
+        if is_pdf and mode == "unresolved":
+            payload["metadata"]["ocr"] = {"unresolved_page_numbers": [2]}
+        if is_pdf and mode == "bad_offset":
+            payload["chunks"][0]["char_start"] = 1
+        return payload
+
+    client.process_document = process
+    projector = DataPlatformDocumentProjector(repo, client, TenderResearchConfig(data_dir=str(tmp_path)))
+    if mode in {"incomplete", "foreign", "bad_hash", "truncated", "unresolved", "bad_offset"}:
+        with pytest.raises(DataPlatformError):
+            projector.build_for_tender(tender)
+        assert repo.list_document_chunks(doc.id) == []
+        assert doc.text_extraction_status == "pending"
+    else:
+        result = projector.build_for_tender(tender)
+        assert result.extracted_documents == 1
+        chunks = repo.list_document_chunks(doc.id)
+        assert len(chunks) == (1 if mode == "identical" else 2)
+        refs = [r for c in chunks for r in c.raw_meta["data_platform"]["archive_members"]]
+        assert {r["member_name"] for r in refs} == {"contract.xlsx", "contract.xlsx.pdf"}
+        assert {r["resource_id"] for r in refs} == {"office-resource", "pdf-resource"}
+        assert doc.raw_meta["signed_zip"]["pdf_companion"]["semantic_equivalence"] == "not_verified"
+        assert doc.raw_meta["signed_zip"]["signature_verification"] == "not_performed"
+        text = Path(doc.extracted_text_path).read_text()
+        for chunk in chunks:
+            assert text[chunk.char_start:chunk.char_end] == chunk.text
+        assert projector.build_for_tender(tender).documents_skipped_existing == 1
+    assert len(client.ingested) == 2
+    assert hashlib.sha256(source.read_bytes()).hexdigest() == digest

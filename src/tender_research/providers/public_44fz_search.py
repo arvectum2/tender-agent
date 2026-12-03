@@ -14,7 +14,7 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import parse_qs, urlencode, urljoin, urlparse
 from urllib.request import HTTPSHandler, ProxyHandler, Request, build_opener
 
-from src.shared.network.http_client import create_urllib_context
+from src.shared.network.http_client import create_urllib_context, create_urllib_opener
 
 logger = logging.getLogger(__name__)
 
@@ -319,7 +319,7 @@ class Public44FzSearchProvider:
             params["searchString"] = query
         return f"https://{EIS_44FZ_HOST}{EIS_44FZ_SEARCH_PATH}?{urlencode(params)}"
 
-    def _fetch_page(self, url: str) -> dict[str, Any]:
+    def _fetch_page(self, url: str, *, follow_redirects: bool = True) -> dict[str, Any]:
         parsed = urlparse(url)
         hostname = (parsed.hostname or "").lower()
         if not (hostname == EIS_44FZ_HOST or hostname.endswith(f".{EIS_44FZ_HOST}")):
@@ -330,7 +330,9 @@ class Public44FzSearchProvider:
         request = Request(url, headers={"User-Agent": USER_AGENT}, method="GET")
         ssl_ctx, policy_bypass = create_urllib_context(url)
         should_bypass = policy_bypass or (self._bypass_proxy and _hostname_matches_no_proxy(hostname, self._no_proxy_domains))
-        if should_bypass:
+        if not follow_redirects:
+            opener = create_urllib_opener(url, follow_redirects=False, source_direct_connection=should_bypass)
+        elif should_bypass:
             opener = build_opener(HTTPSHandler(context=ssl_ctx), ProxyHandler({}))
         else:
             opener = build_opener(HTTPSHandler(context=ssl_ctx))

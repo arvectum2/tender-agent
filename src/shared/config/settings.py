@@ -19,6 +19,31 @@ class Settings(BaseSettings):
     pilot_auth_username: str | None = None
     pilot_auth_password: str | None = None
     saas_foundation_enabled: bool = False  # Opt-in internal pilot only, not public SaaS
+    saas_company_discovery_enabled: bool = False  # Separate opt-in for source requests
+    saas_company_schedule_enabled: bool = False  # Independent unattended execution gate
+    saas_commercial_capture_enabled: bool = False  # Explicit public card capture gate
+    saas_commercial_attachment_intake_enabled: bool = False  # Explicit user-provided bytes only
+    saas_company_lifecycle_enabled: bool = False
+    saas_company_readiness_evidence_enabled: bool = False
+    saas_company_lifecycle_artifacts_enabled: bool = False
+    saas_company_price_scenarios_enabled: bool = False
+    saas_company_price_itemized_enabled: bool = False
+    saas_company_cost_evidence_enabled: bool = False
+    saas_company_actual_costs_enabled: bool = False
+    saas_company_actual_evidence_enabled: bool = False
+    saas_company_actual_samples_enabled: bool = False
+    saas_application_review_enabled: bool = False
+    saas_customer_draft_export_enabled: bool = False
+    saas_original_form_review_enabled: bool = False
+    saas_retention_operator_enabled: bool = False  # Proposed schedules only
+    saas_company_cost_norms_enabled: bool = False
+    saas_company_cost_norm_binding_enabled: bool = False
+    saas_company_historical_comparables_enabled: bool = False
+    saas_company_reviewed_contract_registry_enabled: bool = False
+    saas_company_commercial_readiness_required: bool = False
+    saas_commercial_requirement_review_enabled: bool = False
+    saas_commercial_text_projection_enabled: bool = False
+    saas_commercial_pdf_projection_enabled: bool = False  # Separate parser process gate
     market_intelligence_report_delivery_enabled: bool = False  # Additional opt-in gate
     pilot_auth_protected_prefixes: str = "/api,/demo,/pilot,/customers,/docs,/redoc,/openapi.json,/health/ready"
     pilot_auth_public_paths: str = "/health"
@@ -90,9 +115,11 @@ class Settings(BaseSettings):
     rag_retrieval_backend: str = "data_platform"
     rag_data_platform_base_url: str = "http://127.0.0.1:8094"
     rag_data_platform_api_key: str = ""
-    rag_data_platform_consumer: str = ""
-    rag_data_platform_consumer_key: str = ""
     rag_data_platform_timeout_seconds: int = 30
+    # Candidate two-mode RAG: opt-in, no changes to production by default.
+    rag_async_ingest_enabled: bool = False
+    rag_async_ingest_min_chunks: int = Field(default=9, ge=2, le=1000)
+    rag_async_ingest_batch_size: int = Field(default=8, ge=1, le=8)
     rag_use_llm: bool = False
     local_llm_base_url: str = "http://127.0.0.1:8088/v1"
     local_llm_model: str = "qwen2.5-14b"

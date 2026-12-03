@@ -1,0 +1,12 @@
+task_id: TA-STAGE-SPECS-INTEGRATION-20261130
+status: completed
+goal: Integrate candidate stage validation into existing CI and submit exact documentation candidate for review; reconcile read-only operational evidence without duplicate actions.
+definition_of_done: [validate_stage_index_and_closure_guards, integrate_existing_ci, run_focused_checks, publish_review_candidate, record_operational_evidence_and_remaining_gates]
+completed: [verified_local_candidate_b3772e9d, verified_remote_main_fe936c81, read_parent_and_stage_index, health_200_200]
+current_stage: protected_merged_verified
+remaining: []
+last_verified_commit: 62f9d3f8a39d345f2ee9f6df2da8fa4ba7bcb80a
+review_pr: 766
+test_results: [13_stage_tests_pass, 8_native_tests_pass, both_structural_checks_pass, diff_check_pass]
+operational_results: [TA_DP_HTTP_200, TA_natural_base_and_restore_receipts_pass_retry_VERIFIED, DP_V2_not_cutover, DTR_exit_20, DTR_44_failed_0_223_failed_3_shared_index_error]
+resume_instruction: PR766 merged after exact 11/11 CI and technical review; retain existing operational approvals. Continue DTR diagnosis and DP cutover preconditions independently without replay or duplicating workers.

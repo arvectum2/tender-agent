@@ -1,5 +1,7 @@
 import json
 
+import pytest
+
 from scripts.diagnose_zakupki_soap import run_diagnostics, save_diagnostics
 from src.modules.tender_operator_agent_demo.procurement_schemas import DocsArchiveResult
 from src.modules.tender_operator_agent_demo.settings import ZakupkiSoapSettings
@@ -201,7 +203,11 @@ def test_download_ri223_documents_xml_and_dedupe(monkeypatch, tmp_path):
     assert captured[0].name == "project.docx"
 
 
-def test_real_namespace_ri223_rar_is_source_bound_and_uninspected(monkeypatch, tmp_path):
+@pytest.mark.parametrize("url,accepted", [
+    ("https://zakupki.gov.ru/223/purchase/public/download/download.html?id=3727", True),
+    ("https://zakupki.gov.ru/docs/3727.rar", False),
+])
+def test_real_namespace_ri223_rar_is_source_bound_and_uninspected(monkeypatch, tmp_path, url, accepted):
     import hashlib
     import zipfile
 
@@ -215,7 +221,7 @@ def test_real_namespace_ri223_rar_is_source_bound_and_uninspected(monkeypatch, t
         '<purchaseNotice xmlns="http://zakupki.gov.ru/223fz/purchase/1">'
         "<body><item><purchaseNoticeData><attachments><document>"
         "<contentUid>rar-001</contentUid><fileName>3727_МИ.rar</fileName>"
-        "<url>https://zakupki.gov.ru/docs/3727.rar</url>"
+        f"<url>{url}</url>"
         "</document></attachments></purchaseNoticeData></item></body>"
         "</purchaseNotice>"
     )
@@ -223,27 +229,34 @@ def test_real_namespace_ri223_rar_is_source_bound_and_uninspected(monkeypatch, t
         output.writestr("purchaseNotice_1.xml", xml)
     rar = b"Rar!\x1a\x07\x01\x00" + b"opaque-content"
     observed = []
+    fetched = []
 
     def bounded_fake_download(attachments, **kwargs):
         observed.extend(attachments)
-        return real_download(
-            attachments,
-            **kwargs,
-            transport=lambda _url, _size_limit: (rar, "application/vnd.rar"),
-        )
+        def fake_transport(target, _size_limit):
+            fetched.append(target)
+            return rar, "application/vnd.rar"
+        return real_download(attachments, **kwargs, transport=fake_transport)
 
     monkeypatch.setattr(module, "download_procurement_attachments", bounded_fake_download)
     folder = tmp_path / "downloads"
     result = module.download_xml_referenced_attachments(archive, folder)
 
-    assert result["downloaded"] == result["expected"] == 1
-    assert result["complete"] is True  # Retrieval, not document text analysis.
+    assert result["expected"] == 1
+    assert result["downloaded"] == int(accepted)
+    assert result["complete"] is accepted  # Retrieval, not document text analysis.
     assert result["requires_manual_review"] is True
-    assert result["opaque_unparsed_count"] == 1
+    assert result["opaque_unparsed_count"] == int(accepted)
     assert result["content_analysis_complete"] is False
+    assert fetched == ([url] if accepted else [])
     assert observed[0].provenance["source_regime"] == "223fz"
     assert observed[0].provenance["archive_sha256"] == hashlib.sha256(archive.read_bytes()).hexdigest()
-    assert next(iter(folder.iterdir())).read_bytes() == rar
+    if accepted:
+        assert next(iter(folder.iterdir())).read_bytes() == rar
+        assert result["errors"] == []
+    else:
+        assert not list(folder.iterdir())
+        assert result["errors"] == [{"file": "3727_МИ.rar", "reason": "url_rejected"}]
 
 
 def test_route_tls_diagnostics_use_production_verified_ca_context(monkeypatch):

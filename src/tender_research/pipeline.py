@@ -10,6 +10,14 @@ from typing import Any
 
 from sqlalchemy.orm import Session
 
+from src.modules.procurement_learning_corpus.service import (
+    append_candidate,
+    learning_capture_enabled,
+)
+from src.modules.procurement_learning_corpus.web_source_capture import (
+    make_fetched_web_source_candidate,
+)
+
 from src.tender_research.browser.fetcher import WebPageFetcher
 from src.tender_research.browser.requests_fetcher import RequestsFetcher
 from src.tender_research.config import TenderResearchConfig, load_config
@@ -23,7 +31,12 @@ from src.tender_research.errors import (
     classify_eis_error,
 )
 from src.tender_research.ingest_checkpoint import IngestCheckpointStore
-from src.tender_research.providers.public_223fz_search import Public223FzSearchProvider
+from src.tender_research.providers.public_223fz_search import (
+    Public223FzSearchProvider,
+    official_223_file_identity,
+    parse_223fz_detail,
+    source_bound_223_documents_url,
+)
 from src.tender_research.providers.public_44fz_search import (
     Public44FzSearchProvider,
     PublicTenderDetail,
@@ -38,6 +51,7 @@ from src.tender_research.registry_discovery import (
     RegistryNumberDiscovery,
     SourceType,
 )
+from src.tender_research.rag.missing_attachments import preserve_recovered_inventory
 from src.tender_research.repository import TenderRepository
 from src.tender_research.search_provider import SearchProvider
 from src.tender_research.schemas import EisDocumentRaw, EisTenderRaw, TenderUpsertData
@@ -338,13 +352,20 @@ class TenderResearchPipeline:
             "errors": [],
         }
 
-    def ingest_public_by_registry_number(self, registry_number: str) -> tuple[Any, dict[str, int]]:
+    def ingest_public_by_registry_number(
+        self, registry_number: str, *, law_type: str | None = None
+    ) -> tuple[Any, dict[str, int]]:
         """Ingest or refresh one public EIS procurement by registry number."""
         normalized = str(registry_number or "").strip()
         if not normalized:
             raise ValueError("registry_number is required")
         existing = self._repo.get_tender_by_registry_number(normalized)
-        discovered = self._lookup_public_discovered_item(normalized, existing)
+        if law_type not in (None, "44fz", "223fz"):
+            raise ValueError("Unsupported public procurement law")
+        if law_type == "223fz":
+            discovered = self._lookup_public_discovered_item(normalized, existing, law_type="223fz")
+        else:
+            discovered = self._lookup_public_discovered_item(normalized, existing)
         tender, summary = self._ingest_discovered_tender(discovered)
         self._session.commit()
         return tender, summary
@@ -534,14 +555,20 @@ class TenderResearchPipeline:
             logger.warning("EIS registry fetch failed for %s: %s", registry_number, exc)
             return None, "error"
 
-    def _lookup_public_discovered_item(self, registry_number: str, existing_tender=None) -> DiscoveredRegistryNumber:
-        page = self._public_provider.search(query=registry_number, page_size=10)
+    def _lookup_public_discovered_item(
+        self, registry_number: str, existing_tender=None, *, law_type: str | None = None
+    ) -> DiscoveredRegistryNumber:
+        regime = law_type or getattr(existing_tender, "law_type", None) or "44fz"
+        is_223 = regime == "223fz"
+        provider = self._public_223fz_provider if is_223 else self._public_provider
+        source_type = SourceType.EXTERNAL_PUBLIC_223FZ if is_223 else SourceType.EXTERNAL_PUBLIC_44FZ
+        page = provider.search(query=registry_number, page_size=10)
         for item in page.items:
             if item.registry_number == registry_number:
                 return DiscoveredRegistryNumber(
                     registry_number=item.registry_number,
-                    source="external_public_44fz",
-                    source_type="external_public_44fz",
+                    source=source_type,
+                    source_type=source_type,
                     tender_title=item.title,
                     purchase_number=item.purchase_number,
                     customer_name=item.customer_name,
@@ -550,15 +577,15 @@ class TenderResearchPipeline:
                     publication_date=item.publication_date,
                     application_deadline=item.application_deadline,
                     nmck_amount=float(item.nmck_amount) if item.nmck_amount is not None else None,
-                    law_type=item.law_type,
+                    law_type=regime,
                     source_url=item.source_url,
                     card_url=item.card_url,
                     raw=item.raw,
                 )
         return DiscoveredRegistryNumber(
             registry_number=registry_number,
-            source="external_public_44fz",
-            source_type="external_public_44fz",
+            source=source_type,
+            source_type=source_type,
             tender_title=getattr(existing_tender, "title", None),
             purchase_number=getattr(existing_tender, "purchase_number", None),
             customer_name=getattr(existing_tender, "customer_name", None),
@@ -567,7 +594,7 @@ class TenderResearchPipeline:
             publication_date=getattr(existing_tender, "publication_date", None),
             application_deadline=getattr(existing_tender, "application_deadline", None),
             nmck_amount=getattr(existing_tender, "nmck_amount", None),
-            law_type=getattr(existing_tender, "law_type", None) or "44fz",
+            law_type=regime,
             source_url=getattr(existing_tender, "platform_url", None),
             card_url=getattr(existing_tender, "eis_url", None),
             raw={"lookup_status": page.status, "lookup_error": page.error},
@@ -583,7 +610,10 @@ class TenderResearchPipeline:
         include_public_documents: bool = True,
     ) -> TenderUpsertData:
         soap_documents = self._load_soap_documents(soap_raw)
-        public_documents = [] if soap_documents or not include_public_documents else self._public_documents_to_rows(detail)
+        preserve_inventory = include_public_documents and preserve_recovered_inventory(
+            existing_tender, detail, soap_documents=bool(soap_documents)
+        )
+        public_documents = [] if soap_documents or not include_public_documents or preserve_inventory else self._public_documents_to_rows(detail)
         existing_title = None
         if existing_tender is not None and not _is_placeholder_title(existing_tender.title, discovered.registry_number):
             existing_title = existing_tender.title
@@ -727,8 +757,29 @@ class TenderResearchPipeline:
 
     def _public_documents_to_rows(self, detail: PublicTenderDetail) -> list[dict[str, Any]]:
         rows: list[dict[str, Any]] = []
-        for link in detail.document_links:
+        page = detail.card_url or ""
+        if detail.law_type == "223fz" and source_bound_223_documents_url(page, detail.registry_number) != page:
+            # Historical/noncanonical pages are metadata observations only.
+            return rows
+        links = detail.document_links
+        if detail.law_type == "223fz":
+            parsed = parse_223fz_detail(detail.common_info_html or "", page, detail.registry_number)
+            if parsed.raw.get("attachment_scope_structurally_observed") is not True:
+                return rows
+            if {(x.url, x.file_name) for x in links} != {(x.url, x.file_name) for x in parsed.document_links}:
+                raise ValueError("Unbound public 223 document inventory")
+        for link in links:
             source_document_id = (link.raw or {}).get("uid")
+            bound_meta = {}
+            page = detail.card_url or ""
+            if detail.law_type == "223fz" and source_bound_223_documents_url(page, detail.registry_number) == page:
+                identity = official_223_file_identity(link.url)
+                if identity is None or link.raw.get("revision_review_required") is not True or not detail.common_info_html:
+                    raise ValueError("Unbound public 223 document provenance")
+                source_document_id = ":".join(identity)
+                bound_meta = {"revision": "public_guid_unverified", "revision_source_url": page,
+                              "active_revision_verified": False,
+                              "source_page_sha256": hashlib.sha256(detail.common_info_html.encode()).hexdigest()}
             rows.append({
                 "source_document_id": source_document_id or link.url,
                 "file_name": link.file_name or link.title or _derive_doc_name_from_url(link.url),
@@ -742,6 +793,7 @@ class TenderResearchPipeline:
                     "title": link.title,
                     "card_url": detail.card_url,
                     "raw": link.raw,
+                    **bound_meta,
                 },
             })
         return rows
@@ -771,7 +823,8 @@ class TenderResearchPipeline:
             / _safe_dirname(tender.external_id)
             / "raw"
         )
-        raw_dir.mkdir(parents=True, exist_ok=True)
+        if detail.law_type != "223fz":
+            raw_dir.mkdir(parents=True, exist_ok=True)
         artifacts = [
             ("public_detail_common_info", detail.common_info_html, "public_detail_common_info.html"),
             ("public_detail_documents", detail.documents_html, "public_detail_documents.html"),
@@ -779,12 +832,23 @@ class TenderResearchPipeline:
         for artifact_type, html_content, file_name in artifacts:
             if not html_content:
                 continue
+            if detail.law_type == "223fz":
+                from src.tender_research.retained_public_page import store_public_223_page
+
+                root = Path(self._config.data_dir).resolve()
+                directory = root / "tenders" / "eis" / _safe_dirname(tender.external_id) / "raw"
+                store_public_223_page(self._repo, root, directory, tender_id=tender.id,
+                    artifact_type=artifact_type, data=html_content.encode("utf-8"), raw_meta={
+                        "registry_number": detail.registry_number, "card_url": detail.card_url,
+                        "source_url": detail.source_url,
+                    })
+                continue
             local_path = raw_dir / file_name
             local_path.write_text(html_content, encoding="utf-8")
             self._repo.upsert_artifact({
                 "tender_id": tender.id,
                 "artifact_type": artifact_type,
-                "source": "external_public_44fz",
+                "source": "external_public_223fz" if detail.law_type == "223fz" else "external_public_44fz",
                 "local_path": str(local_path),
                 "sha256": hashlib.sha256(html_content.encode("utf-8")).hexdigest(),
                 "size_bytes": local_path.stat().st_size,
@@ -804,6 +868,24 @@ class TenderResearchPipeline:
             return {"downloaded": 0, "failed": 0, "error": "Tender not found"}
         self._session.refresh(tender)
         result = download_tender_documents(self._repo, tender, self._config)
+        self._session.commit()
+        return result
+
+    def register_public_223_archive_review(
+        self, tender_id: str, *, parent_document_id: str,
+        expected_page_sha256: str, expected_archive_sha256: str,
+    ) -> dict:
+        """Explicit review-only operation; never called by normal ingestion."""
+        from src.tender_research.archive_review_store import (
+            register_public_archive_review,
+        )
+
+        artifact = register_public_archive_review(
+            self._repo, self._config.data_dir, tender_id=tender_id,
+            parent_document_id=parent_document_id, expected_page_sha256=expected_page_sha256,
+            expected_archive_sha256=expected_archive_sha256,
+        )
+        result = {"artifact_id": artifact.id, "sha256": artifact.sha256, **artifact.raw_meta}
         self._session.commit()
         return result
 
@@ -893,12 +975,24 @@ class TenderResearchPipeline:
             )
             wp_path = self._save_web_page(tender, fetch_result)
             wp_path["search_result_id"] = sr.id
-            self._repo.upsert_web_page(wp_path)
-            if fetch_result.status == "fetched":
-                fetched += 1
-            else:
-                failed += 1
-            self._session.flush()
+            try:
+                self._repo.upsert_web_page(wp_path)
+                if learning_capture_enabled():
+                    # The page and the unreviewed source evidence share one
+                    # PostgreSQL transaction; no separate store or legal GO.
+                    candidate = make_fetched_web_source_candidate(
+                        tender.registry_number or tender.external_id, fetch_result
+                    )
+                    if candidate is not None:
+                        append_candidate(self._session, candidate)
+                if fetch_result.status == "fetched":
+                    fetched += 1
+                else:
+                    failed += 1
+                self._session.flush()
+            except Exception:  # Roll back the page and candidate atomically.
+                self._session.rollback()
+                raise
         self._session.commit()
         return {"fetched": fetched, "failed": failed}
 
@@ -1165,7 +1259,7 @@ def _json_safe_discovered(discovered: DiscoveredRegistryNumber) -> dict[str, Any
 
 
 def _json_safe_detail(detail: PublicTenderDetail) -> dict[str, Any]:
-    return {
+    result = {
         "registry_number": detail.registry_number,
         "title": detail.title,
         "customer_name": detail.customer_name,
@@ -1192,6 +1286,15 @@ def _json_safe_detail(detail: PublicTenderDetail) -> dict[str, Any]:
         "network_status": detail.network_status,
         "error_message": detail.error_message,
     }
+
+    if detail.law_type == "223fz":
+        # This public acquisition path has no active-revision authority,
+        # even when a SOAP payload or historical document inventory exists.
+        result["active_revision_verified"] = False
+        result["revision_review_required"] = True
+        revision = detail.raw.get("revision_status")
+        result["revision_status"] = "ambiguous" if revision == "ambiguous" else "unknown"
+    return result
 
 
 def _derive_doc_name_from_url(url: str) -> str:
