@@ -592,6 +592,23 @@ def _advance_item(session: Session, item: DailyTenderRunItem) -> None:
         )
         return
 
+    if item.law == "223fz":
+        # The public 223-FZ workflow has no authoritative active-revision
+        # verifier. A human bid decision is not proof of document revision.
+        # Keep the decision and historical execution evidence; do not build
+        # or advance readiness/submission automatically from old prerequisites.
+        state["revision_review"] = {
+            "status": "BLOCKED",
+            "reason": "223fz_public_notice_revision_unverified",
+            "active_revision_verified": False,
+        }
+        state["readiness"] = {
+            "status": "BLOCKED",
+            "reason": "223fz_public_notice_revision_unverified",
+        }
+        _persist_item(session, item, stage="POST_DECISION", status="READINESS_BLOCKED", state=state)
+        return
+
     item.stage = "POST_DECISION"
     item.status = "POST_DECISION"
     _persist_item(session, item, state=state)

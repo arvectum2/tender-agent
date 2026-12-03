@@ -496,7 +496,8 @@ def analyze_tender(
         # The presence of historical embeddings must never override missing,
         # altered or not-yet-downloaded original EIS documents.
         original_issue = source_originals_not_ready(
-            tender, config.document_download_max_size_mb * 1024 * 1024
+            tender, config.document_download_max_size_mb * 1024 * 1024,
+            repo=repo, data_dir=config.data_dir,
         )
         if original_issue is not None:
             result = TenderAnalysisResult(

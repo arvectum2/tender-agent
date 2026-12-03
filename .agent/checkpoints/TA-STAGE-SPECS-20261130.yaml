@@ -1,0 +1,10 @@
+task_id: TA-STAGE-SPECS-20261130
+status: completed
+goal: Adopt finite, evidence-gated stage specs for all existing Tender Agent tracks.
+definition_of_done: [preserve_native_specs_and_master, map_tracks_to_current_stage_or_gate, create_bounded_next_stage_specs, validate_traceability_and_structure, commit]
+completed: [verified_origin_main, inspected_native_specs_and_governance, reconciled_existing_track_checkpoints]
+current_stage: candidate_packages_and_structural_gate_verified
+remaining: []
+test_results: [12_stage_links, 10_new_package_triples, 6_new_gate_tests_pass, 8_native_criterion_tests_pass, historical_master_and_parent_unchanged, diff_check_pass]
+last_verified_commit: ca405b73860f88bb93c521a3706be3c192d90ccd
+resume_instruction: Candidate documentation and gate complete; review/integrate branch separately. Resume existing admitted runtime/PITR/original-recovery checkpoints using stage candidates only after scope reconciliation; do not duplicate jobs.

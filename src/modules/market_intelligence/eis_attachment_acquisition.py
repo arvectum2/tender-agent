@@ -46,6 +46,8 @@ from src.tender_research.providers.public_44fz_search import (
 )
 from src.tender_research.providers.public_223fz_search import (
     Public223FzSearchProvider,
+    is_official_223_file_url,
+    parse_223fz_detail,
 )
 
 MAX_ARCHIVE_XML_MEMBERS = 10000
@@ -162,7 +164,8 @@ def acquire_223fz_eis_attachments(
     seen_links: set[str] = set()
     page_hashes: list[str] = []
     errors: list[str] = []
-    revision_review = source_guid_count > 1
+    # Original XML binds historical filename/GUID, not active revision.
+    revision_review = True
     for guid in guids[:MAX_EIS_PUBLIC_PAGES]:
         url = (
             "https://zakupki.gov.ru/epz/order/notice/notice223/documents.html?"
@@ -175,16 +178,21 @@ def acquire_223fz_eis_attachments(
             errors.append("public_documents_page_unavailable")
             continue
         page_html = detail.common_info_html or ""
+        parsed = parse_223fz_detail(page_html, url, registry_number)
+        if (parsed.network_status != PublicSearchStatus.SUCCESS
+                or parsed.raw.get("attachment_scope_structurally_observed") is not True):
+            errors.append("public_documents_identity_unconfirmed")
+            continue
         page_hashes.append(hashlib.sha256(page_html.encode()).hexdigest())
         revision_review = revision_review or "revision_state_ambiguous" in (
             detail.raw.get("review_reasons") or []
         )
-        for link in detail.document_links:
+        for link in parsed.document_links:
             filename = link.file_name or ""
             bindings = source_names.get(_name_key(filename))
             if not bindings:
                 continue
-            if not link.url:
+            if not link.url or not is_official_223_file_url(link.url):
                 continue
             url_sha = _public_filestore_digest(link.url)
             if not url_sha or url_sha in seen_links:
