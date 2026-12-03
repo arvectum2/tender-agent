@@ -55,3 +55,5 @@ See [stage index](../../specs/STAGES.md), [SPEC007 independent acceptance](../..
 6. 012/001/011: narrow existing source owners, actual current evidence; no duplicated connectors, paper only. Paid pilot and external VPS separate owner decision; trigger-gated APR09/10/ARV069 unchanged.
 
 Repository disposition: [reconciliation audit](REPOSITORY_RECONCILIATION_2026-12-03.md). Neither this status nor a PR's CI grants authority to bid, submit, sign, communicate externally, spend, deploy or write production.
+
+Результат очистки: 5 устаревших PR закрыты без удаления веток; 9 остаточных PR и один docs PR771 остаются открыты. Сверка исходников этих девяти — отдельные незавершённые задачи, а не разрешение повторно реализовать их.

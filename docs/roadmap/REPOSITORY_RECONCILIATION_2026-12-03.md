@@ -65,3 +65,13 @@ not claiming every old commit merged. Actual closing receipts separately
 verified. Remaining unique code not automatically accepted or merged; next
 reviews/CI on exact current base. Product status and existing Spec Kit are
 the single authoritative status projection, not a second queue.
+
+## Verified retirement outcome
+
+Initial count corrected to 14 open PRs. PR761,728,727,599,479 CLOSED and exact
+remote refs individually reverified. 10 open after adding docs PR771: nine
+unique code/history PRs plus one consolidated docs PR. No new worktree or branch.
+Canonical audit and DTR checkpoint copies are now included in this existing
+docs owner branch; original local archive-code owner remains distinct. The
+actual DTR checkpoint includes pending deployment and archive bridge gates;
+do not treat historical approval or old CI entries as current admission.
