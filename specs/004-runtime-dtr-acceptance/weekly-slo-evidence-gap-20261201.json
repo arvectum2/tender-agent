@@ -1,0 +1,56 @@
+{
+  "bounded_log_tail": {
+    "full_log_audited": false,
+    "ingest_access_lines": 2845,
+    "lines": 3485,
+    "matched_duration_fields": 0,
+    "search_access_lines": 212,
+    "stdout_bytes": 6980192,
+    "tail_bytes_max": 262144,
+    "timestamp_prefix_lines": 0
+  },
+  "criterion_result": "UNKNOWN",
+  "dp_source_commit": "ec6cac92fa42897df8a908f4b7c3d5a3d292febe",
+  "observed_at": "2026-12-01T18:24:34.985696+00:00",
+  "previous_readiness": {
+    "ingest": {
+      "p95_ms": 1351,
+      "window_samples": 256
+    },
+    "observed_at": "2026-12-01T17:46:27.894660+00:00",
+    "search": {
+      "p95_ms": 257,
+      "window_samples": 256
+    }
+  },
+  "production_authorized": false,
+  "schema": "ta004_weekly_slo_evidence_gap_v1",
+  "source_contract": {
+    "latency_samples_persisted_by_readiness": false,
+    "request_window_samples": 256,
+    "usage_deduplicates_request_identity": true,
+    "usage_excludes_401_403": true,
+    "usage_ingest_operation_supported": false,
+    "usage_requires_consumer_headers": true
+  },
+  "targets": {
+    "ingest_p95_ms": 10000,
+    "min_samples_per_operation": 40,
+    "search_p95_ms": 1500,
+    "utc_days": 7
+  },
+  "usage_query": {
+    "all_events": 0,
+    "database": "arvectum_data",
+    "from_utc": "2026-11-25T00:00:00Z",
+    "ingest_events": 0,
+    "interval_not_complete_at_observation": true,
+    "read_only": true,
+    "search_events": 0,
+    "until_utc_exclusive": "2026-12-02T00:00:00Z"
+  },
+  "weekly_p95": {
+    "ingest": null,
+    "search": null
+  }
+}

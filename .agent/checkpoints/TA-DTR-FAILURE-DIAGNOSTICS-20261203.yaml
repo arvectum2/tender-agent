@@ -1,0 +1,595 @@
+repository: arvectum2/tender-agent
+task_id: TA-DTR-FAILURE-DIAGNOSTICS-20261203
+status: in_progress
+parent_task: TA-ROADMAP-EXEC-20261012
+goal: Restore evidence-based diagnosis of recurring DTR document processing failures
+  without production changes.
+definition_of_done:
+- Verify actual DTR failure evidence and pinned TA/DP code.
+- Build and test a content-free DP internal error diagnostic candidate.
+- Reproduce underlying failure on an isolated representative fixture; do not infer
+  historical root cause from a generic 500.
+- Verify oversized-document handling and preserve original-source integrity.
+- Review candidate and checkpoint remaining release gates; no production deployment
+  or DB mutation.
+completed:
+- Observed Dec 2 DTR receipts: 60 44-FZ and 1 223-FZ; 13 failed, zero deep analyses.
+- Confirmed generic HTTP 500 after collection creation, 413 during document extraction,
+  and no historical exception detail.
+- 'DP candidate: bounded phase/category logging for internal exceptions, without message,
+  document data, or traceback; unchanged external 500 contract.'
+- 'TA candidate: typed SDK HTTP failure categories preserved across preparation and
+  DTR boundaries; oversized and internal errors remain fail-closed.'
+- 'Synthetic HTTP fixture: 413 before processing on both upload routes; injected 500
+  at embedding phase; generic response and safe diagnostics verified.'
+- 'Scoped DP tests: 24 passed on Python 3.15.2 with existing runtime dependencies
+  and test-only pytest harness; TA tests: 40 passed on Python 3.14.10 in SQLite memory;
+  scoped Ruff and diff checks passed.'
+- 'Read-only production PostgreSQL evidence for five exact failed notices: original
+  counts 7/5/4/5/4; 306 chunks across the four 500 cases. Two prior failed DP collections
+  now contain 51 and 2 resources; two remain empty. Today''s scheduled DTR is active;
+  no attribution of new resources to this work.'
+- 'Exact oversized 44-FZ notice 0162200011826004180: all 7 originals downloaded, zero
+  extracted and zero chunks. Two RAR originals 17817304 and 17717307 bytes, saved
+  SHA-256 verified before and after bounded listing.'
+- Both RAR listings contain 7 regular documents (2 DOCX, 1 PDF, 4 XLSX), no unsupported
+  member extension; totals 23482715 and 23367758 bytes; one member in each exceeds
+  10MB (22851999 and 22787867 bytes). No member extraction or indexing performed;
+  do not raise global upload limit or declare source readiness.
+- Timestamped embedding launcher retries on 2026-12-02 05:01:15/05:01:26 UTC overlap
+  failed DTR; current Qwen process start 05:18:25 UTC. Existing model log also contains
+  historical external SSD access failures, not time-bound to exact failed requests.
+  Model outage is strongly supported but exact historical 500 exception unavailable.
+- DP candidate uses real LlamaCppEmbeddingProvider with synthetic upstream HTTP/transport
+  responses, bounded existing retry for 502/503/504; after exhausted retries synchronous
+  document ingest returns safe 503 and phase/category, other API contracts unchanged.
+  No automatic replay or persistence.
+- 70 targeted DP tests passed on Python 3.15.2; Ruff and diff check pass.
+- Newer remote TA main 72a249d0030a192f3f1b04b41e5d83fba3c4e3ab verified; main already
+  contains structural PreparationNotReady and 223-FZ candidate work. Prior isolated
+  TA patch overlaps error_codes/service; reconcile on newer base rather than overwrite
+  or duplicate PR765.
+- Consolidated on exact remote main 72a249d0 in the existing worktree; original local
+  branch and commits retained solely as historical evidence. No new directory.
+- Reused main PreparationNotReady class and structural precedence; no duplicate class
+  or service.py replacement. Typed status and SDK transport outage classification
+  are the remaining distinct behavior.
+- 61 focused tests PASS on current main successor; Ruff and diff checks PASS; existing
+  structural diagnostic tests and 223 source gates retained.
+- 'Compared PR765 local error_codes.py with current main: identical before this candidate;
+  no patch of PR765 or PR769.'
+- '2026-12-03 08:39 UTC read-only DTR receipt: 61 items, 17 duplicate, 24 screened
+  out, 13 MANAGER_READY, 5 shortlisted, 1 processing INDEX_DATA_PLATFORM, 1 failed.
+  Run DTR-20261203T050011Z-22a2ddaf still RUNNING; final counts absent; no attribution
+  to undeployed candidates.'
+- Confirmed both largest RAR members are PDFs, 22851999 and 22787867 bytes. Saved
+  parents are EIS 44fz originals, downloaded, source-bound registry 0162200011826004180.
+  Existing bounded RAR extractor and DP PDF pipeline already available; no global
+  limit increase or duplicate extractor needed.
+- DP PDF cascade already preserves native text across all pages, OCR budget 10 pages,
+  explicit unresolved/truncated metadata; TA has no pypdf dependency. Keep PDF processing
+  in DP and preserve page/source identity.
+- 'Implemented saved 44fz RAR review in existing TA candidate: pinned SHA before/after,
+  ephemeral original snapshot, shared bounded archive reader, member SHA and complete
+  inventory, explicit oversized PDF disposition; no registration or indexing authority.
+  73 archive/regression tests passed including prior 223-FZ gates.'
+- DP isolated review of pinned PDF uses existing ingest_bytes and native page extraction,
+  exact member SHA, 24MiB/200-page/2M-character review bounds, parent/manifest/path
+  correlation; no upload route change, external OCR/VLM, embedding or persistence.
+  Real synthetic PDF of >22.8MB with 12 native pages passed, scanned and truncated
+  documents fail closed. 46 scoped tests passed, existing HTTP boundary unchanged.
+- Both candidates committed locally; no new worktree. ARC prior write failure resolved
+  by smaller scoped operation.
+- DP isolated receipt-only worker d2d95c2474a5cdc9e801589cbc6c3845e7161c9a validates
+  pinned complete manifest schema, count/size/path uniqueness, member SHA, disposition,
+  no revision/index authority. CPU 30s, file-size 32MiB, Linux-only address-space
+  limit 768MiB; no hard RSS limit on macOS. 57 scoped tests passed including actual
+  DP subprocess protocol and tampering.
+- TA bridge 304196138df823a862c0104df7b4e5f55044efda verifies full inventory bytes,
+  runs selected oversized PDFs sequentially with 45s per member / 120s batch / at
+  most 4 selected, validates receipt identity and coverage, returns receipt only.
+  82 focused tests passed including existing archive guards, changed non-PDF member,
+  bad receipt and timeout. Ruff/diff passed.
+- Combined actual TA Python 3.14 to DP Python 3.15 synthetic cross-runtime smoke call
+  was blocked by tool safety before a result; do not claim integration test pass or
+  bypass. DP worker real subprocess tests and TA bridge isolated tests passed independently.
+- 'Dec3 DTR read-only observation at 09:09 UTC: 61 total; 15 manager-ready, 3 shortlisted,
+  1 ANALYZE processing, 1 failed, 17 duplicates, 24 screened out; launchd remained
+  active.'
+- 'Author self-review hardened exact TA inventory/receipt validation: member safe
+  path/name, normalized casefold uniqueness, allowed extension, bytes/size/count/total
+  caps; complete strict manifest shape, parent identity, ratio and integer types;
+  observed/unresolved page arrays strictly typed, sorted, unique and in range even
+  for NEEDS_REVIEW. Commit 9ff4e375; 101 focused tests PASS (19 additional regression
+  cases), Ruff and diff pass.'
+- Added actual SDK DataPlatformUnavailableError(status_code=None) to preparation test;
+  bounded platform_unavailable reason and sanitized warnings confirmed. Commit 3a67c29d;
+  62 preparation/DTR tests PASS, Ruff/diff pass.
+- 'Read-only current Dec3 DTR receipt: 61 items; 17 manager-ready, 1 shortlisted,
+  1 ANALYZE processing, 1 failed (registry 0162200011826004180 source_or_index_not_ready),
+  17 duplicates, 24 screened out. No completion receipt yet.'
+- Resource governor sampled 09:53:06 UTC status pass/mode reduced, memory_free 12%,
+  pressure 2, GPU 98%, CPU 38.86%, swap used 17131.06 MiB. Independent memory_pressure
+  observation 15%. Do not admit real archives or added heavy work. Existing scripts/runtime/macmini_daily_tender.py
+  require_full_resource_admission checks owned nofollow bounded fresh governor receipt,
+  normal mode and batch_limit10; reuse governance pattern, not a parallel governor.
+  DP Qwen synthetic staging preflight is model-specific, not PDF admission proof.
+  macOS RLIMIT_AS/RSS reported unlimited; no effective hard RSS cap established.
+- 'Naturally completed Dec 3 scheduled profiles verified in repeatable read: 44fz
+  DTR-20261203T050011Z-22a2ddaf WAITING_HUMAN at 10:16:10 UTC, 61 discovered/17 duplicates/24
+  screened out/19 deep analyzed manager-ready/1 failed. 223fz DTR-20261203T101611Z-d627ce59
+  COMPLETED_WITH_ERRORS at 10:16:37 UTC, 8 discovered/5 screened out/3 failed. launchd
+  stopped naturally, last exit20; no replay.'
+- Exact three failed 223fz registry numbers 32616649228,32616647671,32616651496 each
+  have SOAP not_found, public_detail parse_error, zero links/documents/downloads/extractions/chunks.
+  Same generic item readiness failure; source acquisition not vectorization. Existing
+  PR765 owns this scope. 44fz 0162200011826004180 retains 7/7 originals and zero text/chunks.
+- Active TA release marker commit 8e741462943c4e46c7f6fa41e949a89c9dccf737; main 72a249d0030a192f3f1b04b41e5d83fba3c4e3ab.
+  Active not ancestor of main; merge base 0ef564b5577b170037683c4aefc2710febae3e9a.
+  Main includes newer provider identity/revision gates, 306-line provider diff; do
+  not assume direct fast-forward or deploy stale candidate. Exact PR765 remote head
+  3bba0cab4c2719c9525d0155fea77f32f57151b8, all 10 hosted checks SUCCESS, draft DIRTY;
+  local 2ce573ae ahead2, remote CI not evidence for local head. No duplicate 223 implementation
+  or protected merge.
+- Governor normal/batch10 after DTR completion, memory_free77%, pressure1, GPU0%,
+  CPU12.03% at 10:25:12 UTC. Later memory_pressure77%, swap used15955MiB. Host capacity
+  improved but previous cross-runtime block remains, macOS hard memory cap unverified,
+  swap high; real archive admission not yet established. TA and DP health endpoints
+  HTTP200.
+- 'Production/main reconciliation: exact active 8e741462943c4e46c7f6fa41e949a89c9dccf737,
+  main 72a249d0030a192f3f1b04b41e5d83fba3c4e3ab, common ancestor 0ef564b5577b170037683c4aefc2710febae3e9a,
+  divergence 11 active-only/17 main-only commits. PR769 head 4bef7d9071bec45fbe083fd59b2cb59335f0b665
+  already byte-identical on all four Gemma wake files; exact hosted CI10/10, draft
+  CLEAN, review not recorded. Reuse it, no duplicate patch.'
+- 'Existing recovery owner worktree ta-recovery-search-budget-20261202 on active exact
+  SHA, matching remote branch, no PR; six remaining paths relative to PR769: two recovery
+  operator scripts, analysis_service.py, three test files. Only analysis_service.py
+  changed on both sides. Preserve both the existing source-provenance guard with repo/data_dir
+  and exact read-only local 120s recovery budget. No authority gates relaxed.'
+- 'Read-only-to-refs git merge-tree preview d0aaa5061d829665628eae05ed3f937e9dd2f97e
+  completed without conflicts in full Git store. Verified entire tree: 83 main-only
+  paths and 9 active-only paths preserved byte-for-byte; one both-changed path analysis_service.py
+  contains both fixes. Four wake paths match PR769 exactly. No merge commit, no branch
+  movement or deployment.'
+- 'Exact preview tree exported into a temporary disposable source directory (not registered
+  worktree); isolated minimal environment, SQLite memory, no integration flags, scoped
+  seven suites: 215 passed, 28 known-class warnings, exit0 in 6.41s. Includes wake,
+  recovery, reviewed retry, RAG analysis, original integrity, 223 dispatch and public
+  223 provider. Temporary directory cleaned by context manager. This is author-side
+  focused acceptance, not hosted CI or independent review, and does not include unmerged
+  TA/DP archive bridge.'
+- Reused existing recovery owner branch/worktree. Local non-protected merge commit
+  2dd81bba3b7ae467e7777ef39505260f4321e2b0, parents exact active 8e741462 and wake
+  PR769 4bef7d90, tree exactly verified d0aaa5061d829665628eae05ed3f937e9dd2f97e.
+  Existing 215-test result applicable by tree identity; no duplicate tests. Fast-forward
+  pushed existing recovery branch; draft stacked PR770 base fix/ta-llm-wake-retry-20261202
+  opened, six paths relative to PR769. Active release source is separate immutable
+  release directory, not edited worktree. No protected merge or production changes.
+- 'PR770 verified remotely: exact head 2dd81bba and base 4bef7d90, draft, precisely
+  six recovery paths; first observed five hosted checks SUCCESS (dependency-lock,
+  mirror, p6-03 bridge, migrations, security), five IN_PROGRESS. No full CI pass claimed.'
+- 'PR765 exact local ahead2 reconciliation against main: five of 12 changed paths
+  already byte-identical (post_go, procurement_intake, 223 dispatch test, APR06 test,
+  daily run test); seven differ. Main contains stricter structural response GUID +
+  same-container attachment binding, retained attachment scope/identity recheck, and
+  direct RAG source provenance gate that the old branch does not have. Do not replace
+  main parser/document store/pipeline with old PR765 versions. Local PR765 also has
+  separate GEH/resource changes; preserve their existing owner and scope. No duplicate
+  code or unsafe merge.'
+- Exact PR769 4bef7d90 and stacked PR770 2dd81bba hosted CI10/10 SUCCESS each, merge
+  state CLEAN, draft, no independent reviewDecision.
+- 'Reconciled existing PR765 branch without new worktree or history rewrite. Merge
+  7c7645fae46354f9f46aca74278f20ee0366469d retained old local 2ce573ae and exact main72a249d0
+  as parents; resolved twelve source/test conflicts with main. All src/ and all existing
+  changed 223 test files byte-identical to main, historical EIS and root checkpoints
+  retain main version. 19 remaining paths: 5 GEH modules, 5 tests, shared lease fd
+  return, 8 historical/docs/checkpoint paths. 76 focused GEH/shared lease tests PASS,2
+  inherited warnings, Ruff/diff PASS. Checkpoint-only d734fc0f5410bcc96f110fe978b4709de3395015
+  published as fast-forward on existing PR765; renamed scope to GEH bounded recurrence
+  and review-only stages, explanatory comment posted. Exact successor CI started,
+  2/10 success 8 running at observation. No live processing or schedule changes.'
+- 'All three PRs exact current hosted CI10/10 SUCCESS, draft CLEAN, no assigned reviewers
+  or independent reviews: PR769 4bef7d90 run46895177954, PR770 2dd81bba run47103786910,
+  PR765 d734fc0f run47110074897.'
+- 'Read-only rollout prerequisite evidence: active 8e741462 release source and venv
+  present, 8 critical Python files plus pyproject.toml exact Git bytes; uv.lock absent
+  in deployed source. No changes in checked dependency/migration/runtime paths between
+  active and candidate. Actual schema128, TA/DP health200, DTR stopped naturally,
+  governor normal/10 memory74% pressure1 GPU1% thermal0 at 13:59:03UTC. No full artifact
+  attestation, rebind or rollback execution.'
+- Prepared immutable independent-review handoff e623527048c02e70387b806eea480c0f38fe607b,
+  SHA256 331bb9550c6b7f50a939494d3b7a78b2eb813f49fac294949e5857eb7e0f89ae. Separate
+  reviewer must critically assess PR769, PR770 and combined tree; no self-approval.
+  No independent reviewer channel assigned; separate GUI ChatGPT dispatch needs explicit
+  concrete permission. No production changes.
+- Owner explicitly authorized separate ChatGPT desktop chat dispatch. Verified handoff
+  SHA and remote exact heads; ARC GUI accessibility/screen recording available. Opened
+  new chat, submitted bounded independent PR769/770 review request; screenshot confirms
+  sent message and Thinking state. No result yet; no other chat modified, no production
+  changes.
+- 'Independent reviewer report observed in separate GUI chat Независимая проверка
+  PR769 PR770: exact package and reviewed SHAs match; F01/F02 reproduced independently,
+  F03 static; HOLD/NO-GO.'
+- F01 direct and wrapped accepted-POST disconnect regression 2/2 fail before repair,
+  31/31 focused pass after repair; 89efa6b97a113c0f05ee891fc441f31cb65cfc00. Connection
+  refusal/exact loading response only; ambiguous disconnect no replay.
+- F02 four report scope negative cases reproduced after correcting fixture isolation,
+  then 71/71 focused pass at 9f650bb8. Additional pinned directory FD persistence
+  and second empty-scope check at c9255221; two negative tests. No claim protection
+  from arbitrary noncooperating concurrent filesystem writers.
+- F03 six operator fixture cases (modified/deleted original, changed DB filename,
+  both chain versions) reproduced pre-fix; ed409766 binds current verified source
+  manifest to every scope digest and rechecks actual original bytes via existing guard
+  including under write admission; old plan digests deliberately incompatible, separate
+  reconciliation required. 115 then 117 targeted pass.
+- Combined successor 48391c9060551f98258402ca99eca4083fc87b60 tree bf5713069e7c376950b272acc7fbe3660302cbbc,
+  229 passed 34 inherited warnings, scoped Ruff and diff pass. Existing wake/recovery
+  branches fast-forward pushed atomically; first push failed due zsh refspec syntax
+  before ref changes, corrected and verified. PR comments posted, old SHA CI no longer
+  applicable. No main/production change.
+- Re-review F01-F03 sent to same separate independent reviewer via authorized ARC
+  GUI; screenshot confirms message submitted and Thinking. No verdict yet.
+- Second independent review exact previous 89efa6b9/48391c90 confirmed F02 GO, Git
+  reconciliation PASS, F01-R1 and F03-R1 HOLD. F03-COMPAT separate historical plan
+  reconciliation required; no further F02 rework.
+- F01-R1 reproduced 5/5 pre-fix failures (wrapped disconnect, timeout, body timeout,
+  malformed JSON, HTTP500). PR769 784b77fcb0f76854d6e27a91ca4211639571da73 disables
+  manager schema fallback for pinned Gemma only, preserves other endpoints. 80 focused
+  wake/DTR tests PASS.
+- F03-R1 reproduced old acceptance of original growing after stat. e055a4a029f7635b72b0ca1cf1f9fb2f56f11d0d
+  changes shared _original_file_problem to descriptor regular-file verification, no-follow/nonblocking
+  open, actual bytes <= initial length+1, length and identity recheck, pinned digest.
+  Four regression cases (growth before open, growth/truncation/replacement during
+  read). 121 scoped tests PASS; no guarantee against arbitrary noncooperating writers
+  after verification.
+- Combined b7efde3b20560a0c63023d97dbd426fa06d3119f tree 341809c75aa2193f17605ca5776287fe4d8e7d2a,
+  282 focused tests PASS, 61 existing warning instances, Ruff/diff PASS. Fast-forward
+  atomic push to existing PR769/770 and exact remote heads verified; main unchanged.
+  No live operations.
+- Proposed F03-COMPAT read-only protocol docs/ops/TA_DTR_RECOVERY_HISTORICAL_PLAN_RECONCILIATION_20261203.md,
+  commit ffbae15252eabc004fe0338eff38c639dc363cbd, SHA256 00919084c99144860703811386f3547cf87e68d7fb428ff5c9ec0f10b46a2f02.
+  Old digests remain fail-closed; no migration bridge, old authority reuse or live
+  historical evidence reads.
+- Third independent review of exact successor F01-R1/F03-R1 and proposed compatibility
+  protocol dispatched to existing separate review chat via ARC; screenshot confirmed
+  submitted and Thinking. F02 GO preserved.
+- 'Third independent verdict retrieved in exact existing review chat via ARC: F01-R1/F02/F03-R1
+  GO/CLOSED, PR769/770 and combined code GO, no new blocking findings. Independent
+  caller no-replay and bounded original tests including growth/truncate/replace/symlink/FIFO/same-size
+  mutation passed. F03-COMPAT protocol GO only, implementation/execution HOLD. No
+  production authority.'
+- 'Exact ancestry and tree reverified: main -> PR769 -> PR770, active ancestor of
+  combined, 8-path recovery delta, diff check PASS. Full CI still awaiting quality,
+  9/10 and 17/19 observations, no failures. No matching queue auto_merge admission
+  found.'
+- Prepared conditional integration/release decision packet commit 7a27a2dabdf73550808758d62ec85460c0f5f6b8
+  SHA256 2112385bcc76c2668cab9aff9bbc77c9c5e4dad97306bc2f1c16751210c7cd6a. Active
+  old source/venv present, TA/DP health200, governor normal/10 memory72%,pressure1,thermal0,disk139.78
+  GiB at 14:44:18 UTC. Numeric replacement thresholds met; remaining operational admission
+  not verified. No merge, stage activation or rollback execution.
+- Owner explicitly approved exact two PR merges conditional on full CI; rechecked
+  exact heads/base, 10/10 and 19/19 hosted checks SUCCESS, both draft CLEAN/MERGEABLE;
+  repository allows merge commits and does not auto-delete branches.
+- 'PR769 merged ordinarily after exact approved CI10/10 and independent GO at 2026-12-03T15:37:57Z:
+  main 1e4c16a1a16353189961097bf1c064a5b7c157fb, tree exactly accepted 24fa2b15f2d12ad60e1525f453df4aca3e431eca;
+  accepted head ancestor and source branch retained.'
+- 'PR770 retargeted existing draft to main 1e4c16a1; preview exact accepted combined
+  tree 341809c75aa2193f17605ca5776287fe4d8e7d2a, eight-path diff unchanged. GitHub
+  reported BEHIND. Existing recovery branch updated by ordinary merge of main only:
+  f8185bd36b3d21fd7c0a4fad1ae8d2e2d580dcdb; parents accepted b7efde3b and main 1e4c16a1,
+  exact tree 341809c7, git diff --exit-code against accepted head PASS. Fast-forward
+  push verified; remote PR view initially stale. Fresh exact head CI required. No
+  branch deletions or deployment.'
+- Exact retargeted PR770 f8185bd36b3d21fd7c0a4fad1ae8d2e2d580dcdb hosted CI run47141088525
+  9/9 jobs SUCCESS plus mirror, overall10/10; base1e4c16a1, CLEAN/MERGEABLE, no content
+  change from independently accepted b7efde3b.
+- Owner-approved ordinary merge PR770 completed 2026-12-03T17:06:31Z, main 3b2a9fbcb8e084cea0145e4bac8371376957691a;
+  remote main fetched and verified exact accepted tree 341809c75aa2193f17605ca5776287fe4d8e7d2a,
+  both PR heads and active production SHA are ancestors. Both source branches retained.
+  Production marker remains 8e741462.
+- 'Post-merge read-only preflight: old release source/venv exist, TA and DP health200,
+  DTR not running, governor normal/10 free72%,pressure1,thermal0,disk139.85GiB at
+  17:06:37 UTC. Post-merge main CI47158560752 and mirror47158560640 running. No staging,
+  rebind or activation performed.'
+current_stage: integration_completed_release_preparation_pending_separate_admission
+remaining:
+- Prepare exact release preflight and rollback evidence for merged main 3b2a9fbc;
+  separate owner approval of production activation and WSF07B exact rebind, current
+  backups/PITR, resource and operational locks. Do not deploy until authorized.
+- Historical recovery implementation/execution HOLD, GEH PR765 and archive TA/DP bridge
+  separate. DTR real EIS source acquisition and large archive fixes not proven by
+  this merge.
+last_verified_commit: 3a67c29ddde0bfd54c53ce93ffde7d2942308b24
+dp_base: ec6cac92fa42897df8a908f4b7c3d5a3d292febe
+test_results:
+  data_platform: 70 passed, 1 inherited warning; targeted offline fixture with actual
+    provider and mocked network
+  tender_agent: 61 passed, 30 warnings (dependency/model and SQLite teardown); scoped
+    Ruff/diff pass
+  ruff: scoped pass in both repositories
+  diff_check: pass in both repositories
+  production: No mutation, no deployment, no worker restart or DTR replay.
+  archive_inventory: 2/2 read-only listings and SHA-before/after matches; no member
+    extraction
+  archive_review: 73 passed, 28 existing warnings; scoped Ruff and diff pass
+  pinned_pdf_review: 46 passed, 1 inherited warning; real synthetic 22.8MB PDF, 12
+    pages, fail-closed scan/truncation and digest/size/page limits; scoped Ruff and
+    diff pass
+  dp_manifest_worker: 57 passed, 1 existing warning; Ruff/diff pass; real DP worker
+    subprocess verified
+  ta_archive_pdf_bridge: 101 passed, 28 existing warnings; 19 added negative regressions;
+    Ruff/diff pass; separate unit/contract only
+  cross_runtime_smoke: BLOCKED by tool safety, no result; no real archive processing
+    or live calls
+  ta_preparation_dtr: 62 passed, 30 existing warnings; actual SDK transport-unavailable
+    exception tested without HTTP status; scoped Ruff/diff pass
+  release_merge_preview: 215 passed, 28 warnings, exit0; exact merged tree d0aaa506;
+    seven focused suites, disposable archive, SQLite in-memory; not hosted or independent
+    acceptance
+  geh_reconciled_scope: 76 passed,2 inherited warnings; scoped Ruff/diff PASS; exact
+    src tree equals main
+resume_instruction: Integration complete, both PRs merged; exact main3b2a9fbc tree341809c7.
+  Verify post-merge main CI47158560752. Prepare exact candidate staging and rollback/backup/rebind
+  evidence under existing release policy. Separate owner activation and WSF07B rebind
+  approvals required; no deployment. Historical recovery HOLD; archive and GEH separate.
+  Do not repeat completed reviews or merges.
+parent_checkpoint_commit: 43e4832e7c2f559bed616409b1e5ff5eedd4e07b
+dp_candidate_commit: d2d95c2474a5cdc9e801589cbc6c3845e7161c9a
+live_dtr_observation:
+  run_id: DTR-20261203T050011Z-22a2ddaf
+  observed_updated_at_utc: '2026-12-03T10:16:10.729142+00:00'
+  status: WAITING_HUMAN
+  total_items: 61
+  duplicate: 17
+  screened_out: 24
+  manager_ready: 19
+  shortlisted: 0
+  processing: 0
+  failed: 1
+  final_receipt: true
+  current_stage: WAIT_HUMAN
+  failed_registry: 0162200011826004180
+  failed_reason: source_or_index_not_ready
+resource_admission_observation:
+  checked_at_utc: '2026-12-03T10:25:12.988767+00:00'
+  governor_status: pass
+  mode: normal
+  memory_free_percent: 77
+  pressure: 1
+  gpu_busy_percent: 0
+  swap_used_mib: 15955
+  dtr_running: false
+  real_archive_admission: not_yet_verified
+  macos_hard_rss_limit_verified: false
+live_223_observation:
+  run_id: DTR-20261203T101611Z-d627ce59
+  status: COMPLETED_WITH_ERRORS
+  completed_at_utc: '2026-12-03T10:16:37.282090+00:00'
+  discovered: 8
+  screened_out: 5
+  failed: 3
+  deep_analyzed: 0
+  failed_registries:
+  - '32616649228'
+  - '32616647671'
+  - '32616651496'
+  soap_status: not_found
+  public_detail_status: parse_error
+  documents: 0
+  chunks: 0
+  owner_pr: 765
+  remote_head: 3bba0cab4c2719c9525d0155fea77f32f57151b8
+  hosted_checks_passed: 10
+  local_head: 2ce573ae
+  draft: true
+  merge_state: DIRTY
+release_reconciliation:
+  active: 8e741462943c4e46c7f6fa41e949a89c9dccf737
+  main: 72a249d0030a192f3f1b04b41e5d83fba3c4e3ab
+  base: 0ef564b5577b170037683c4aefc2710febae3e9a
+  active_only_commits: 11
+  main_only_commits: 17
+  preview_tree: d0aaa5061d829665628eae05ed3f937e9dd2f97e
+  main_only_paths_preserved: 83
+  active_only_paths_preserved: 9
+  both_changed_path: src/tender_research/rag/analysis_service.py
+  wake_pr: 769
+  wake_head: 4bef7d9071bec45fbe083fd59b2cb59335f0b665
+  wake_exact_paths: 4
+  wake_hosted_ci_passed: 10
+  recovery_owner_branch: fix/ta-recovery-search-budget-20261202
+  recovery_pr: 770
+  remaining_paths_relative_to_pr769:
+  - scripts/ops/recover_daily_analysis.py
+  - scripts/ops/reviewed_analysis_retry.py
+  - src/tender_research/rag/analysis_service.py
+  - tests/tender_research/test_rag_analysis_service.py
+  - tests/test_daily_analysis_recovery.py
+  - tests/test_reviewed_analysis_retry.py
+  preview_tests_passed: 215
+  preview_test_warnings: 28
+  preview_exit: 0
+  independent_acceptance: false
+  production_changed: false
+  candidate_commit: 2dd81bba3b7ae467e7777ef39505260f4321e2b0
+  recovery_pr_base: fix/ta-llm-wake-retry-20261202
+  recovery_pr_draft: true
+  published_tree_verified: true
+  hosted_ci:
+    success: 10
+    in_progress: 0
+    exact_head: 2dd81bba3b7ae467e7777ef39505260f4321e2b0
+    full_pass: true
+    merge_state: CLEAN
+    review_decision: null
+  successor:
+    wake_head: 784b77fcb0f76854d6e27a91ca4211639571da73
+    recovery_head: b7efde3b20560a0c63023d97dbd426fa06d3119f
+    tree: 341809c75aa2193f17605ca5776287fe4d8e7d2a
+    tests_passed: 282
+    warnings: 61
+    hosted_ci:
+      wake_success: 10
+      wake_pending: 0
+      recovery_success: 19
+      recovery_pending: 0
+      failures: 0
+      recovery_duplicate_runs: true
+      both_mergeable_clean: true
+    independent_acceptance: true
+    historical_plan_compatibility: fail_closed_separate_reconciliation
+  integration:
+    pr769_state: MERGED
+    pr769_merge_commit: 1e4c16a1a16353189961097bf1c064a5b7c157fb
+    pr769_merged_at_utc: '2026-12-03T15:37:57Z'
+    pr769_tree: 24fa2b15f2d12ad60e1525f453df4aca3e431eca
+    pr770_state: MERGED
+    pr770_base: 1e4c16a1a16353189961097bf1c064a5b7c157fb
+    pr770_reviewed_head: b7efde3b20560a0c63023d97dbd426fa06d3119f
+    pr770_current_head: f8185bd36b3d21fd7c0a4fad1ae8d2e2d580dcdb
+    pr770_tree: 341809c75aa2193f17605ca5776287fe4d8e7d2a
+    content_changes_after_review: false
+    fresh_ci:
+      run_id: 47141088525
+      head: f8185bd36b3d21fd7c0a4fad1ae8d2e2d580dcdb
+      success: 10
+      failures: 0
+    production_changed: false
+    pr770_merge_commit: 3b2a9fbcb8e084cea0145e4bac8371376957691a
+    pr770_merged_at_utc: '2026-12-03T17:06:31Z'
+    main: 3b2a9fbcb8e084cea0145e4bac8371376957691a
+    main_tree: 341809c75aa2193f17605ca5776287fe4d8e7d2a
+    active_ancestor_verified: true
+    integration_complete: true
+    post_merge_main_ci:
+      run_id: 47158560752
+      head: 3b2a9fbcb8e084cea0145e4bac8371376957691a
+      status: in_progress
+      mirror_run_id: 47158560640
+pr765_reconciliation:
+  local_head: d734fc0f5410bcc96f110fe978b4709de3395015
+  remote_head: d734fc0f5410bcc96f110fe978b4709de3395015
+  ahead2_paths_equal_main: 5
+  ahead2_paths_differ_main: 7
+  main_stricter_provenance_gates: true
+  whole_branch_merge: not_admitted
+  separate_geh_scope_preserved: true
+  merge_commit: 7c7645fae46354f9f46aca74278f20ee0366469d
+  previous_head_preserved: 2ce573aecdebf280f9a42c6f4e186f82f8129221
+  source_tree_equals_main: true
+  scope: GEH review/recurrence, shared lease descriptor, historical evidence
+  remaining_paths: 19
+  resolved_conflicts: 12
+  focused_tests: 76
+  hosted_ci_success: 10
+  hosted_ci_running: 0
+  draft: true
+  hosted_ci_exact_head: d734fc0f5410bcc96f110fe978b4709de3395015
+  merge_state: CLEAN
+  independent_acceptance: false
+independent_review_handoff:
+  path: docs/ops/TA_DTR_RELEASE_INDEPENDENT_REVIEW_20261203.md
+  sha256: 331bb9550c6b7f50a939494d3b7a78b2eb813f49fac294949e5857eb7e0f89ae
+  commit: e623527048c02e70387b806eea480c0f38fe607b
+  reviewer_assigned: true
+  status: received_hold
+  independent_acceptance: false
+  channel: separate ChatGPT desktop chat via authorized ARC GUI on Mac mini
+  chat_title_prefix: Независимая приёмка Tender Agent — PR769
+  dispatched_at_utc: '2026-12-03T14:09:07.779018+00:00'
+  reviewed_wake_head: 4bef7d9071bec45fbe083fd59b2cb59335f0b665
+  reviewed_recovery_head: 2dd81bba3b7ae467e7777ef39505260f4321e2b0
+  reviewed_tree: d0aaa5061d829665628eae05ed3f937e9dd2f97e
+  verdict:
+    PR769: HOLD
+    PR770: HOLD
+    git_reconciliation: PASS
+    combined: HOLD
+    production: NO-GO
+  findings:
+  - F01 P1 reproduced accepted POST replay after ambiguous disconnect
+  - F02 P1 reproduced report inventory not rechecked under write admission
+  - F03 P1 static original integrity absent in final plan scope; subsequently reproduced
+    by author tests
+successor_review:
+  status: received_partial_hold
+  chat_title: Независимая проверка PR769 PR770
+  wake_head: 89efa6b97a113c0f05ee891fc441f31cb65cfc00
+  recovery_head: 48391c9060551f98258402ca99eca4083fc87b60
+  dispatched_at_utc: '2026-12-03T14:22:19.182471+00:00'
+  independent_acceptance: false
+  verdict:
+    F01: HOLD
+    F02: GO
+    F03: HOLD
+    PR769: HOLD
+    PR770: HOLD
+    combined: HOLD
+  findings:
+  - F01-R1 manager response-format fallback replays ambiguous inference
+  - F03-R1 actual original reads and length not bounded by initial stat
+  - F03-COMPAT separate historical plan reconciliation before real recovery
+historical_plan_reconciliation:
+  status: protocol_independent_GO_implementation_execution_HOLD
+  path: docs/ops/TA_DTR_RECOVERY_HISTORICAL_PLAN_RECONCILIATION_20261203.md
+  sha256: 00919084c99144860703811386f3547cf87e68d7fb428ff5c9ec0f10b46a2f02
+  old_authority_reuse: false
+third_review:
+  status: received_code_go
+  chat_title: Независимая проверка PR769 PR770
+  wake_head: 784b77fcb0f76854d6e27a91ca4211639571da73
+  recovery_head: b7efde3b20560a0c63023d97dbd426fa06d3119f
+  tree: 341809c75aa2193f17605ca5776287fe4d8e7d2a
+  dispatched_at_utc: '2026-12-03T14:37:20.455194+00:00'
+  independent_acceptance: true
+  verdict:
+    F01_R1: GO_CLOSED
+    F02: GO_CLOSED
+    F03_R1: GO_CLOSED
+    F03_COMPAT_protocol: GO
+    F03_COMPAT_implementation_execution: HOLD
+    PR769_code: GO
+    PR770_code: GO
+    combined_code: GO
+    merge_readiness: HOLD_pending_CI_and_separate_decision
+    production: NO_GO
+    historical_recovery: HOLD
+  new_blocking_code_findings: 0
+merge_decision_packet:
+  path: docs/ops/TA_DTR_MERGE_DECISION_20261203.md
+  sha256: 2112385bcc76c2668cab9aff9bbc77c9c5e4dad97306bc2f1c16751210c7cd6a
+  commit: 7a27a2dabdf73550808758d62ec85460c0f5f6b8
+  status: approved_integration_completed
+  merge_authority_verified: true
+  owner_approval: согласовано — 2026-12-03 18:36 MSK, in response to exact PR769/770
+    merge request conditional on green CI; excludes deployment
+  approved_heads:
+  - 784b77fcb0f76854d6e27a91ca4211639571da73
+  - b7efde3b20560a0c63023d97dbd426fa06d3119f
+release_preflight_observation:
+  active: 8e741462943c4e46c7f6fa41e949a89c9dccf737
+  candidate: 3b2a9fbcb8e084cea0145e4bac8371376957691a
+  candidate_tree: 341809c75aa2193f17605ca5776287fe4d8e7d2a
+  old_source_exists: true
+  old_venv_exists: true
+  ta_health_http: 200
+  dp_health_http: 200
+  dtr_running: false
+  governor_observed_utc: '2026-12-03T17:06:37.383231+00:00'
+  governor_mode: normal
+  memory_free_percent: 72
+  pressure: 1
+  gpu_busy_percent: 1
+  thermal: 0
+  disk_free_gib: 139.85
+  numeric_replacement_thresholds_observed: true
+  full_release_admission: false
+  activation_authorized: false
+  remaining_gates:
+  - post-merge main CI
+  - exact source and environment staging
+  - current backup/PITR and rollback evidence
+  - WSF07B exact release rebind approval
+  - affected workload and deployment locks
+  - fresh resource check
+  - separate owner activation approval

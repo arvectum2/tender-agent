@@ -1,0 +1,61 @@
+{
+  "all_eligible_classified": true,
+  "author_readback": "PASS",
+  "counts": {
+    "blocked": 163,
+    "indexed": 8094,
+    "pending": 6879
+  },
+  "elapsed_seconds": 53.119,
+  "eligible": 15136,
+  "excluded": 3860,
+  "independent_review": "PENDING",
+  "index_authorized": false,
+  "indexed_chunks": 77685,
+  "job_exit_code": 0,
+  "job_id": "9a4ac2ce-926a-429b-8682-4bfe56a95674",
+  "live_dp_snapshot_sha256": "315ff813676db687f0c08934cd30c3eca19dd6bcca773f18e63121700fc81fa7",
+  "local_index_sha256": "933efae53d4c5e3bf2490cf8a8b3070f4fa988ffb0746d613ad6958aebb26be8",
+  "observed": 18996,
+  "observed_at": "2026-12-01T17:10:07.429064+00:00",
+  "plan_counts": {
+    "batch_review": 0,
+    "eligible_after_exclusion": 6879,
+    "eligible_priority_tiers": {
+      "3": 1,
+      "4": 6878
+    },
+    "existing_index_overlap": 8094,
+    "new_preflight": 10,
+    "other_reviews": {
+      "empty_member": 1,
+      "extension_alias_review": 1,
+      "format_review": 3858
+    },
+    "registered_lineage_refresh_candidates": 0,
+    "reuse": 0,
+    "supported_candidates": 15136,
+    "unique_members": 18996,
+    "verified_batch": 10,
+    "verified_priority_tiers": {
+      "3": 1,
+      "4": 9
+    }
+  },
+  "priority_sha256": "2144ae07994846b26daf9607cdda1f1e5c6d7ce523c1e0fa62a93ac66ca2dcce",
+  "private_receipt_name": "sibur-ac02-coverage-20261201T170915Z.json",
+  "production_authorized": false,
+  "receipt_bytes": 7952190,
+  "receipt_mode": "0600",
+  "receipt_scope": "per-hash captured member cohort only",
+  "receipt_sha256": "1d9436719f5f6be3b0772381272fb0f8134cf9b78d9937a6b8c9fc1b45050887",
+  "registry_sha256": "2c1c53494b317c1e5dc465d603588d4fa13abeeef77290d269959b43af3bb1b3",
+  "research_db_snapshot_sha256": "9cde354c123f56cbcc9a5b41f25b6dd2411ac086132243c741548b283d57767a",
+  "schema": "sibur_member_coverage_ledger_v1",
+  "scope_limit": "captured_member_groups_only_not_whole_market",
+  "scope_sha256": "f27ad2453ab4cd9eba7c893e12e1a11d189fc9228a8ea5251ad70c86c5e7754c",
+  "snapshot_manifest_sha256": "c24489e86787e5862767f49b66bd46890dc76a9822520d48b92bf158d29dd25f",
+  "source_commit": "c21b869432f1925813e81177c1601808a3ae7d5b",
+  "structural_ledger_sha256": "8441281562128f0f2459b8886494970133342a39bbe0d32242d92f69a05af65f",
+  "unexplained": 0
+}

@@ -1,6 +1,6 @@
 # TA-008 — GEH retained document recovery
 
-Status: candidate; not execution admission. Existing scope: TA-GEH-IMPORTER-REPAIR-20261127; ba035a04; 8129cf9f.
+Status: blocked; not execution admission. Existing scope: TA-GEH-IMPORTER-REPAIR-20261127; ba035a04; 8129cf9f.
 
 ## User outcome
 Resolve the existing OCR failure and validate the next bounded archive stage.
@@ -17,3 +17,6 @@ Preserve inflight, exact host/source pins, normal admission and all leases. No r
 - TA-008-AC03: Next three approved archives processed once with immutable receipts; independent reconciliation of originals, outputs and counts; all three extracted or explicit unresolved blockers. No claim that remaining 94 or 646 errors are closed.
 
 All required criteria must pass with exact source commit, artifact SHA256, receipt reference, verifier and review decision. A blocked or UNKNOWN required criterion cannot close the stage. Use existing canonical checkpoints and approvals; no new authority. Freeze scope before execution. Record residual demand at closure; create successor only after review.
+
+## Evidence update — 03 Dec 2026
+PNG/stdin exact synthetic transport accepted; deskew holdout 6/7, automatic deskew rejected. Retained inflight unchanged, old retirement/retry separately gated. PR765 and existing OCR host successor require exact residual review; no additional worker or live processing.

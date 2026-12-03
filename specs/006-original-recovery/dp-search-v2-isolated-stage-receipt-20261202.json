@@ -1,0 +1,28 @@
+{
+  "activation_authority": "NOT_GRANTED",
+  "active_plan_chunks": 235,
+  "active_plan_recheck": "PASS",
+  "active_plan_sha256": "e4e6e5fb9420ab5dcccd9717acc1d1780815931a163b08ed654057017a77c43c",
+  "author_tests": 138,
+  "business_retry_authority": "NOT_GRANTED",
+  "candidate_readonly_db_binding": "PASS",
+  "environment_files": 2471,
+  "packages": 44,
+  "previous_journals_and_marker_unchanged": true,
+  "previous_release": "fd47578c7a97455dfd33c4b47b8f423a1e0637a0",
+  "probe_authority": "NOT_GRANTED",
+  "probe_executed": false,
+  "probe_implementation": "proposal only; exact guarded runner and offline checks to prepare before execution",
+  "production_modified": false,
+  "release": "8e741462943c4e46c7f6fa41e949a89c9dccf737",
+  "schema": "spec006_dp_search_v2_stage_reference_v1",
+  "sdk_exact_wheel_verified": true,
+  "stage_hashes": {
+    "activate.py": "edc873207ff342e60b2ecf85e246bcda0b4d2a892b8dc3bef428a4d0f94c6c3e",
+    "owner-decision-proposal.json": "0d071c43401ccd5bf59fa525e80f8091498a0d83d564a1e9fad03ef819672f3e",
+    "retrieval-probe-proposal.json": "1dc9d4f7933a2beea75a7b0ec15ee442c91b365329effaf659dd76138f00f4ca",
+    "stage-manifest.json": "f0a1426903d7bbb16d193e1068e5ebd657deb4dee194c49c757dbb303898f9cf"
+  },
+  "stage_path": "/Volumes/ArvectumSSD/Arvectum/private/tender-agent/spec006-release-stage-8e741462",
+  "technical_review_sha256": "56683807b2b066000762d9f45e48d003fabf483ba7b9658fdb2968ca8d03a1c4"
+}
