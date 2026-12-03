@@ -21,10 +21,13 @@ FILE_URL = ("https://zakupki.gov.ru/223/filestore/public/1.0/"
 def _provider(html_number: str = NUMBER):
     card = SimpleNamespace(registry_number=NUMBER, card_url=CARD)
     link = SimpleNamespace(file_name="evidence.pdf", url=FILE_URL)
+    page_html = ('<section><div class="data-block__title">Номер закупки</div><div class="data-block__value">'+html_number+'</div>'
+                 '<div class="data-block__title">GUID извещения</div><div class="data-block__value">'+GUID+'</div>'
+                 f'<a href="{FILE_URL}">evidence.pdf</a></section>')
     return SimpleNamespace(
         search=Mock(return_value=SimpleNamespace(status="success", items=[card])),
         fetch_detail=Mock(return_value=SimpleNamespace(
-            network_status="success", common_info_html='<div class="data-block__title">Номер закупки</div><div class="data-block__value">'+html_number+'</div>',
+            network_status="success", common_info_html=page_html,
             document_links=[link],
         )),
     )
@@ -66,8 +69,9 @@ def test_download_source_page_receipt_redacts_uid_and_is_idempotent(tmp_path: Pa
     assert ("a" * 32) not in text
     evidence = json.loads(text)
     assert evidence["revision_review_required"] is True
+    assert evidence["active_revision_verified"] is False
     assert evidence["signed_contract_verified"] is False
-    assert evidence["source_level"] == "verified_public_page_not_original_soap_xml"
+    assert evidence["source_level"] == "structural_public_page_observation_not_original_soap_xml"
     again = acquire(registry_number=NUMBER, target_root=tmp_path,
                     provider=provider, download=download)
     assert again["status"] == "existing_receipt"
@@ -104,6 +108,7 @@ def test_final_protocol_precedes_other_attachments(tmp_path: Path):
                             url=FILE_URL.replace("a" * 32, "b" * 32))
     detail = provider.fetch_detail.return_value
     detail.document_links.append(other)
+    detail.common_info_html = detail.common_info_html.replace("</section>", f'<a href="{other.url}">{other.file_name}</a></section>')
     downloader = _downloader()
     result = acquire(registry_number=NUMBER, target_root=tmp_path,
                      provider=provider, max_files=1, download=downloader)
@@ -114,3 +119,14 @@ def test_final_protocol_precedes_other_attachments(tmp_path: Path):
     assert receipt["source_links_discovered"] == 2
     assert receipt["source_links_selected"] == 1
     assert receipt["coverage_incomplete"] is True
+
+
+def test_pq_does_not_trust_adapter_links_outside_observed_scope(tmp_path):
+    provider = _provider()
+    detail = provider.fetch_detail.return_value
+    detail.common_info_html = detail.common_info_html.replace(f'<a href="{FILE_URL}">evidence.pdf</a>', '')
+    detail.common_info_html += f'<aside><a href="{FILE_URL}">evidence.pdf</a></aside>'
+    download = _downloader()
+    result = acquire(registry_number=NUMBER, target_root=tmp_path, provider=provider, download=download)
+    assert result["files_saved"] == 0
+    download.assert_not_called()

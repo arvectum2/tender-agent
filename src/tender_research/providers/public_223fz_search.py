@@ -200,41 +200,6 @@ def parse_223fz_search_results(html_str: str) -> list[PublicTenderSearchItem]:
     return items
 
 
-class _223FzDocumentAnchorParser(HTMLParser):
-    """Parse actual EIS 223 anchor attrs safely, including quoted HTML tooltips.
-
-    The historical regex parser truncated start tags when data-tooltip had
-    an embedded <span> tag; filenames then contained fragments of HTML and
-    files were incorrectly rejected by the download extension allowlist.
-    """
-
-    def __init__(self) -> None:
-        super().__init__(convert_charrefs=True)
-        self.links: list[tuple[str, str | None, str | None]] = []
-        self._current: tuple[str, str | None, list[str]] | None = None
-
-    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
-        if tag != "a":
-            return
-        values = dict(attrs)
-        href = values.get("href")
-        if href:
-            self._current = (href, values.get("data-tooltip"), [])
-
-    def handle_data(self, data: str) -> None:
-        if self._current is not None:
-            self._current[2].append(data)
-
-    def handle_endtag(self, tag: str) -> None:
-        if tag != "a" or self._current is None:
-            return
-        href, tooltip, label = self._current
-        # Tooltip carries the true extension even when visible label
-        # omits .zip, .pdf or .docx. No HTML tags enter the filename.
-        self.links.append((href, _clean_text(tooltip), _clean_text("".join(label))))
-        self._current = None
-
-
 class _NoticeIdentityFields(HTMLParser):
     """Recognize only adjacent, explicit title/value fields, not free HTML text.
 
@@ -244,14 +209,17 @@ class _NoticeIdentityFields(HTMLParser):
 
     _titles = frozenset({"registry-entry__body-title", "data-block__title"})
     _values = frozenset({"registry-entry__body-value", "data-block__value"})
-    _blocked = frozenset({"script", "style", "template", "noscript", "a", "nav", "aside"})
+    _blocked = frozenset({"script", "style", "template", "noscript", "a", "nav", "aside", "header", "footer"})
     _void = frozenset({"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "param", "source", "track", "wbr"})
     _labels = frozenset({"номер закупки", "реестровый номер", "номер извещения", "реестровый номер закупки", "guid извещения"})
 
     def __init__(self):
         super().__init__(convert_charrefs=True)
-        self.stack = [{"tag": None, "blocked": False, "last": None, "kind": None, "text": []}]
+        self.stack = [{"tag": None, "blocked": False, "last": None, "kind": None, "text": [], "scope": 0, "anchor": None}]
         self.fields = []
+        self.anchors = []
+        self.unsupported_anchor_hrefs = []
+        self.sequence = 0
         self.invalid = False
 
     def handle_starttag(self, tag, attrs):
@@ -259,10 +227,17 @@ class _NoticeIdentityFields(HTMLParser):
         parent = self.stack[-1]
         if parent["kind"] is not None:
             parent["kind"] = None  # Only plain text fields are supported.
+        if parent["anchor"] is not None:
+            self.unsupported_anchor_hrefs.append(parent["anchor"][0])
+            parent["anchor"] = None  # Nested anchor content is unsupported.
         classes = set((values.get("class") or "").split())
-        blocked = (parent["blocked"] or tag in self._blocked or "hidden" in values
+        hidden = (parent["blocked"] or "hidden" in values
                    or (values.get("aria-hidden") or "").lower() == "true"
                    or bool(re.search(r"(?:display\s*:\s*none|visibility\s*:\s*hidden)", values.get("style") or "", re.IGNORECASE)))
+        blocked = hidden or tag in self._blocked
+        anchor = None
+        if tag == "a" and not hidden and values.get("href"):
+            anchor = (values["href"], values.get("data-tooltip"))
         kind = None
         if not blocked and tag in {"div", "span", "td", "dt", "dd"}:
             if classes & self._titles and not classes & self._values:
@@ -272,7 +247,9 @@ class _NoticeIdentityFields(HTMLParser):
         if kind != "value":
             parent["last"] = None
         if tag not in self._void:
-            self.stack.append({"tag": tag, "blocked": blocked, "last": None, "kind": kind, "text": []})
+            self.sequence += 1
+            self.stack.append({"tag": tag, "blocked": blocked, "last": None, "kind": kind, "text": [],
+                               "scope": self.sequence, "anchor": anchor})
 
     def handle_startendtag(self, tag, attrs):
         self.handle_starttag(tag, attrs)
@@ -281,7 +258,7 @@ class _NoticeIdentityFields(HTMLParser):
 
     def handle_data(self, data):
         frame = self.stack[-1]
-        if frame["kind"] is not None:
+        if frame["kind"] is not None or frame["anchor"] is not None:
             frame["text"].append(data)
         elif data.strip():
             frame["last"] = None
@@ -297,10 +274,13 @@ class _NoticeIdentityFields(HTMLParser):
             label = value.lower().rstrip(":").strip()
             parent["last"] = label if label in self._labels else None
         elif frame["kind"] == "value" and parent["last"]:
-            self.fields.append((parent["last"], value))
+            self.fields.append((parent["last"], value, parent["scope"], parent["tag"]))
             parent["last"] = None
         else:
             parent["last"] = None
+        if frame["anchor"] is not None:
+            href, tooltip = frame["anchor"]
+            self.anchors.append((href, _clean_text(tooltip), _clean_text(value), parent["scope"]))
 
 
 def bound_223_page_identity(html_str: str, page_url: str, number: str) -> tuple[bool, bool]:
@@ -314,12 +294,47 @@ def bound_223_page_identity(html_str: str, page_url: str, number: str) -> tuple[
     parser = _NoticeIdentityFields()
     parser.feed(html_str)
     parser.close()
-    numbers = [v for k, v in parser.fields if k != "guid извещения"]
-    guids = [v.lower() for k, v in parser.fields if k == "guid извещения"]
+    numbers = [v for k, v, _, _ in parser.fields if k != "guid извещения"]
+    guids = [v.lower() for k, v, _, _ in parser.fields if k == "guid извещения"]
     expected_guid = parse_qs(urlsplit(page_url).query)["noticeGuid"][0].lower()
     matched = not parser.invalid and len(parser.stack) == 1 and numbers == [number]
     guid_match = guids == [expected_guid]
     return matched and (not guids or guid_match), matched and guid_match
+
+
+def bound_223_attachment_links(html_str: str, page_url: str, number: str) -> list[tuple[str, str | None, str | None]] | None:
+    """Conservative structural observation, not current-revision authority.
+
+    Support only explicit number + response GUID and plain file anchors under
+    the same immediate non-root container. No real EIS layout is certified by
+    this contract. Unsupported layout retains metadata only.
+    """
+    if source_bound_223_documents_url(page_url, number) != page_url:
+        return None
+    parser = _NoticeIdentityFields()
+    parser.feed(html_str)
+    parser.close()
+    if parser.invalid or len(parser.stack) != 1:
+        return None
+    numbers = [(v, scope, tag) for k, v, scope, tag in parser.fields if k != "guid извещения"]
+    guids = [(v.lower(), scope, tag) for k, v, scope, tag in parser.fields if k == "guid извещения"]
+    expected = parse_qs(urlsplit(page_url).query)["noticeGuid"][0].lower()
+    if len(numbers) != 1 or numbers[0][0] != number:
+        return None
+    _, scope, tag = numbers[0]
+    if not scope or tag not in {"div", "section", "article"} or guids != [(expected, scope, tag)]:
+        return None
+    if any(is_official_223_file_url(urljoin(page_url, href)) for href in parser.unsupported_anchor_hrefs):
+        return None
+    links = []
+    for href, tooltip, label, parent_scope in parser.anchors:
+        url = urljoin(page_url, href)
+        if not is_official_223_file_url(url):
+            continue
+        if parent_scope != scope:
+            return None
+        links.append((href, tooltip, label))
+    return links
 
 
 def parse_223fz_detail(html_str: str, source_url: str, registry_number: str | None = None) -> PublicTenderDetail:
@@ -333,9 +348,8 @@ def parse_223fz_detail(html_str: str, source_url: str, registry_number: str | No
     seen: dict[str | tuple[str, str], str | None] = {}
     conflicting_names = False
     bound = source_bound_223_documents_url(source_url, resolved_registry or "") == source_url
-    parser = _223FzDocumentAnchorParser()
-    parser.feed(html_str)
-    for href, tooltip_filename, label in parser.links:
+    observed = bound_223_attachment_links(html_str, source_url, resolved_registry) if bound else None
+    for href, tooltip_filename, label in observed or []:
         lowered = href.lower()
         if not any(marker in lowered for marker in ("download", "file", "attachment")):
             continue
@@ -363,6 +377,9 @@ def parse_223fz_detail(html_str: str, source_url: str, registry_number: str | No
         links = []
         unsupported_layout = True
         review_reasons.append("public_notice_identity_unconfirmed")
+    if bound and observed is None:
+        links = []
+        review_reasons.append("public_notice_attachment_scope_unconfirmed")
     if not bound:
         links = []
         review_reasons.append("public_notice_guid_binding_unavailable")
@@ -377,6 +394,7 @@ def parse_223fz_detail(html_str: str, source_url: str, registry_number: str | No
     revision_markers = re.findall(r"(?:редакци[яи]|верси[яи])\s*№?\s*(\d+)", _clean_text(html_str) or "", re.IGNORECASE)
     if len(set(revision_markers)) > 1:
         review_reasons.append("revision_state_ambiguous")
+        links = []
     detail = PublicTenderDetail(
         registry_number=resolved_registry,
         title=title,
@@ -402,6 +420,10 @@ def parse_223fz_detail(html_str: str, source_url: str, registry_number: str | No
         detail.raw["response_number_structurally_matched"] = identity_match
         detail.raw["response_guid_observed"] = response_guid_match
         detail.raw["active_revision_verified"] = False
+        detail.raw["attachment_scope_structurally_observed"] = observed is not None
+        detail.raw["requires_review"] = True
+        for link in detail.document_links:
+            link.raw["revision_review_required"] = True
     if review_reasons:
         detail.error_message = "; ".join(review_reasons)
     return detail

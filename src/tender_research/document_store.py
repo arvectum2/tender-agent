@@ -13,6 +13,8 @@ from src.tender_research.config import TenderResearchConfig
 from src.tender_research.models import ProcurementTender
 from src.tender_research.providers.public_223fz_search import (
     is_official_223_file_url,
+    official_223_file_identity,
+    parse_223fz_detail,
     source_bound_223_documents_url,
 )
 from src.tender_research.providers.ri223_rar_members import (
@@ -41,6 +43,62 @@ def _is_public_223_review_document(doc) -> bool:
             and isinstance(digest, str) and bool(re.fullmatch(r"[a-f0-9]{64}", digest))
             and isinstance(meta.get("raw"), dict)
             and meta["raw"].get("revision_review_required") is True)
+
+
+def _retained_223_attachment_scope(repo, tender, doc, data_dir: str) -> bool:
+    """Recheck retained bytes and file identity before ordinary retrieval/reuse."""
+    from sqlalchemy import select
+
+    from src.tender_research.archive_review_store import _verified_bytes
+    from src.tender_research.models import ProcurementRawArtifact
+    from src.tender_research.retained_public_page import MAX_PAGE_BYTES
+
+    meta = doc.raw_meta
+    page = meta["revision_source_url"]
+    digest = meta["source_page_sha256"]
+    number = tender.registry_number or ""
+    identity = official_223_file_identity(doc.file_url or "")
+    if (tender.law_type != "223fz" or source_bound_223_documents_url(page, number) != page
+            or identity is None or doc.source_document_id != ":".join(identity)):
+        return False
+    artifact = repo._session.scalars(select(ProcurementRawArtifact).where(
+        ProcurementRawArtifact.tender_id == tender.id,
+        ProcurementRawArtifact.sha256 == digest,
+        ProcurementRawArtifact.source == "external_public_223fz",
+        ProcurementRawArtifact.artifact_type == "public_detail_common_info",
+    )).one_or_none()
+    if (artifact is None or artifact.raw_meta != {"registry_number": number, "card_url": page, "source_url": page}):
+        return False
+    path = Path(artifact.local_path)
+    try:
+        if not path.resolve().is_relative_to(Path(data_dir).resolve()):
+            return False
+        html = _verified_bytes(path, digest, MAX_PAGE_BYTES).decode("utf-8")
+        detail = parse_223fz_detail(html, page, number)
+    except (OSError, ValueError):
+        return False
+    return (detail.raw.get("attachment_scope_structurally_observed") is True
+            and len([link for link in detail.document_links
+                     if link.url == doc.file_url and link.file_name == doc.file_name]) == 1)
+
+
+def _public_223_provenance_problem(repo, tender, doc, data_dir: str | None) -> str | None:
+    """Common read-only gate for public 223 originals before download or RAG reuse."""
+    if not (_is_public_223_document(doc) or getattr(tender, "source", None) == "external_public_223fz"):
+        return None
+    if not _is_public_223_review_document(doc) or repo is None or not data_dir:
+        return "public 223 provenance requires review"
+    identity, _ = repo._compute_identity_hash(doc.tender_id, {
+        "source_document_id": doc.source_document_id, "file_url": doc.file_url,
+        "file_name": doc.file_name, "size_bytes": doc.size_bytes,
+        "content_type": doc.content_type, "raw_meta": doc.raw_meta,
+    })
+    if not identity or doc.document_identity_hash != identity:
+        return "public 223 document identity changed"
+    with repo._session.no_autoflush:
+        if not _retained_223_attachment_scope(repo, tender, doc, data_dir):
+            return "public 223 retained attachment scope unconfirmed"
+    return None
 
 
 def _read_public_223_original(doc, max_bytes: int, *, archive_review_only: bool = False) -> bytes:
@@ -94,8 +152,9 @@ def download_tender_documents(
     failed = 0
     expanded = 0
     for doc in list(documents):
-        if _is_public_223_document(doc) and not _is_public_223_review_document(doc):
-            _block_unverified_original(repo, doc, "public 223 provenance requires review")
+        provenance_issue = _public_223_provenance_problem(repo, tender, doc, config.data_dir)
+        if provenance_issue is not None:
+            _block_unverified_original(repo, doc, provenance_issue)
             failed += 1
             continue
         if doc.download_status == "downloaded":
@@ -250,7 +309,7 @@ def _expand_source_bound_ri223_rar(repo: TenderRepository, document, doc_dir: Pa
     return len(members)
 
 
-def source_originals_not_ready(tender, max_bytes: int) -> str | None:
+def source_originals_not_ready(tender, max_bytes: int, *, repo=None, data_dir: str | None = None) -> str | None:
     """Read-only integrity gate before directly using an existing RAG index.
 
     A verified vector collection alone does not establish that its source
@@ -258,8 +317,11 @@ def source_originals_not_ready(tender, max_bytes: int) -> str | None:
     """
     docs = getattr(tender, "documents", ())
     source = getattr(tender, "source", None)
-    source_bound = source in {"eis", "external_public_44fz"}
+    source_bound = source in {"eis", "external_public_44fz", "external_public_223fz"}
     for doc in docs:
+        provenance_issue = _public_223_provenance_problem(repo, tender, doc, data_dir)
+        if provenance_issue is not None:
+            return "Source original integrity failed: " + provenance_issue
         status = getattr(doc, "download_status", None)
         error = getattr(doc, "error_message", None)
         if status == "failed" and isinstance(error, str) and error.startswith(

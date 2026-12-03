@@ -34,6 +34,7 @@ from src.tender_research.ingest_checkpoint import IngestCheckpointStore
 from src.tender_research.providers.public_223fz_search import (
     Public223FzSearchProvider,
     official_223_file_identity,
+    parse_223fz_detail,
     source_bound_223_documents_url,
 )
 from src.tender_research.providers.public_44fz_search import (
@@ -760,7 +761,14 @@ class TenderResearchPipeline:
         if detail.law_type == "223fz" and source_bound_223_documents_url(page, detail.registry_number) != page:
             # Historical/noncanonical pages are metadata observations only.
             return rows
-        for link in detail.document_links:
+        links = detail.document_links
+        if detail.law_type == "223fz":
+            parsed = parse_223fz_detail(detail.common_info_html or "", page, detail.registry_number)
+            if parsed.raw.get("attachment_scope_structurally_observed") is not True:
+                return rows
+            if {(x.url, x.file_name) for x in links} != {(x.url, x.file_name) for x in parsed.document_links}:
+                raise ValueError("Unbound public 223 document inventory")
+        for link in links:
             source_document_id = (link.raw or {}).get("uid")
             bound_meta = {}
             page = detail.card_url or ""

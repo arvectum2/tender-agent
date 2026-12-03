@@ -1395,27 +1395,12 @@ eis_coverage_2026_11_27:
   task_id: TA-EIS-COVERAGE-20261127
   status: in_progress
   checkpoint: .agent/checkpoints/TA-EIS-COVERAGE-20261127.yaml
-  current_stage: first_scheduled_run_observed_223_routing_candidate_verified
+  current_stage: active_release_verified_first_scheduled_run_pending
   last_verified_commit: 0ef564b5577b170037683c4aefc2710febae3e9a
 
 geh_importer_repair_2026_11_27:
   task_id: TA-GEH-IMPORTER-REPAIR-20261127
   status: in_progress
   checkpoint: .agent/checkpoints/TA-GEH-IMPORTER-REPAIR-20261127.yaml
-  current_stage: ocr_image_ingestion_failure_localized_png_candidate_pending_acceptance
-  last_verified_commit: 8129cf9f27d98f219dc3e4e1dc7465daedc15353
-
-
-dtr_dual_profile_diagnostics_2026_11_28:
-  task_id: TA-DTR-DUAL-PROFILE-DIAGNOSTICS-20261128
-  status: in_progress
-  checkpoint: .agent/checkpoints/TA-DTR-DUAL-PROFILE-DIAGNOSTICS-20261128.yaml
-  current_stage: review_only_registration_and_geh_candidate_verified_ci_release_gate
-  last_verified_commit: 00d92dc29839f86f6b2e04dfa11341e1bc805fb1
-
-resource_optimization_2026_11_28:
-  task_id: TA-RESOURCE-OPTIMIZATION-20261128
-  status: blocked
-  checkpoint: .agent/checkpoints/TA-RESOURCE-OPTIMIZATION-20261128.yaml
-  current_stage: candidate_verified_service_approval_and_activation_pending
-  last_verified_commit: 50a7641a44ec4c73a8218413389a4a77b412935c
+  current_stage: active_research_fix_verified_next_normal_job_pending
+  last_verified_commit: e7a7679c

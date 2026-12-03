@@ -17,7 +17,7 @@ MEMBERS = (Ri223RarMember("x/a.docx", "a.docx", b"first"), Ri223RarMember("y/b.p
 @pytest.fixture
 def detail(monkeypatch):
     provider = Public223FzSearchProvider()
-    monkeypatch.setattr(provider, "_fetch_page", lambda *_, **kw: {"status": "success", "html": f'<div class="data-block__title">Номер закупки</div><div class="data-block__value">{NUMBER}</div><a href="{FILE}">sample.7z</a>'})
+    monkeypatch.setattr(provider, "_fetch_page", lambda *_, **kw: {"status": "success", "html": f'<section><div class="data-block__title">Номер закупки</div><div class="data-block__value">{NUMBER}</div><div class="data-block__title">GUID извещения</div><div class="data-block__value">aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee</div><a href="{FILE}">sample.7z</a></section>'})
     monkeypatch.setattr(review, "fetch_review_archive", lambda *a, **k: RAW)
     monkeypatch.setattr(review, "inspect_public_223_7z_members", lambda p: MEMBERS)
     return provider.fetch_detail(card_url=PAGE, registry_number=NUMBER)
@@ -247,6 +247,7 @@ def test_guid_change_does_not_rebind_original(registration, detail):
     repo._session.flush()
     old_meta = dict(parent.raw_meta)
     detail.card_url = detail.source_url = PAGE.replace('aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee','11111111-2222-3333-4444-555555555555')
+    detail.common_info_html = detail.common_info_html.replace('aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee','11111111-2222-3333-4444-555555555555')
     row = {**pipe._public_documents_to_rows(detail)[0], 'tender_id':tender.id}
     second = repo.upsert_document(row)
     assert second.id != parent.id
@@ -310,6 +311,7 @@ def test_same_original_sha_across_guid_scopes_refuses_merge(registration, detail
     parent.sha256 = SHA
     repo._session.flush()
     detail.card_url = detail.source_url = PAGE.replace('aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee','11111111-2222-3333-4444-555555555555')
+    detail.common_info_html = detail.common_info_html.replace('aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee','11111111-2222-3333-4444-555555555555')
     row = {**pipe._public_documents_to_rows(detail)[0], 'tender_id': tender.id, 'sha256': SHA}
     with pytest.raises(DocumentIdentityConflictError, match='revision provenance'):
         repo.upsert_document(row)

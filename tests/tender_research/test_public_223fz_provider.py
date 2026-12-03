@@ -76,7 +76,7 @@ def test_real_eis_tooltip_with_embedded_html_yields_safe_file_extension():
         + """data-tooltip='<span class="custom-tooltiptext">26-004167 ЗД.zip</span>' >26-004167 ЗД</a>"""
     )
     html = _pair("Номер закупки", _NUMBER) + html
-    detail = parse_223fz_detail(html, _DOCS, _NUMBER)
+    detail = parse_223fz_detail(_scope(html), _DOCS, _NUMBER)
     assert len(detail.document_links) == 1
     assert detail.document_links[0].file_name == "26-004167 ЗД.zip"
     assert detail.document_links[0].raw["filename_from_official_tooltip"] is True
@@ -87,7 +87,7 @@ def test_223fz_file_anchor_plain_text_fallback_without_tooltip():
         '<a href="/223/purchase/public/download/download.html?id=1234">Документ.pdf</a>'
     )
     html = _pair("Номер закупки", _NUMBER) + html
-    detail = parse_223fz_detail(html, _DOCS, _NUMBER)
+    detail = parse_223fz_detail(_scope(html), _DOCS, _NUMBER)
     assert [ref.file_name for ref in detail.document_links] == ["Документ.pdf"]
 
 
@@ -100,10 +100,14 @@ _DOCS = ("https://zakupki.gov.ru/epz/order/notice/notice223/documents.html"
 _FILE = "https://zakupki.gov.ru/223/filestore/public/1.0/download/fz223/file.html?uid=" + "a" * 32
 
 
+def _scope(body):
+    return '<section>' + _pair('GUID извещения', _GUID) + body + '</section>'
+
+
 def test_signature_modal_is_resolved_to_number_guid_bound_documents(monkeypatch):
     body = _pair("Номер закупки", _NUMBER) + _pair("Заказчик", "АО Тест") + f'<a href="{_FILE}">ТЗ.pdf</a>'
     provider = Public223FzSearchProvider()
-    fetch = Mock(return_value={"status": PublicSearchStatus.SUCCESS, "html": body})
+    fetch = Mock(return_value={"status": PublicSearchStatus.SUCCESS, "html": _scope(body)})
     monkeypatch.setattr(provider, "_fetch_page", fetch)
     detail = provider.fetch_detail(card_url=_MODAL, registry_number=_NUMBER)
     fetch.assert_called_once_with(_DOCS, follow_redirects=False)
@@ -155,7 +159,7 @@ def test_bound_documents_filter_unofficial_and_ambiguous_links(monkeypatch):
     body = _pair("Заказчик", "АО Тест") + _pair("Номер закупки", _NUMBER) + f'<a href="{_FILE}">ТЗ.pdf</a>'
     body += f'<a href="{_FILE.replace("zakupki.gov.ru", "evil.example")}">Подмена.pdf</a>'
     body += '<a href="https://zakupki.gov.ru/44fz/filestore/public/1.0/download/priz/file.html?uid=' + 'a' * 32 + '">44.pdf</a>'
-    fetch = Mock(return_value={"status": PublicSearchStatus.SUCCESS, "html": body})
+    fetch = Mock(return_value={"status": PublicSearchStatus.SUCCESS, "html": _scope(body)})
     monkeypatch.setattr(provider, "_fetch_page", fetch)
     detail = provider.fetch_detail(card_url=_DOCS, registry_number=_NUMBER)
     assert [link.url for link in detail.document_links] == [_FILE]
@@ -187,7 +191,7 @@ def test_bound_notice_conflicting_duplicate_filename_blocks_inventory(monkeypatc
     body = _pair("Номер закупки", _NUMBER) + _pair('Заказчик','АО Тест') + f'<a href="{_FILE}">{first}</a><a href="{_FILE}">{second}</a><a href="{_FILE}">{first}</a>'
     body += '<a href="'+_FILE.replace('a'*32,'b'*32)+'">unrelated.pdf</a>'
     provider=Public223FzSearchProvider()
-    monkeypatch.setattr(provider,'_fetch_page',lambda *a,**kw:{'status':PublicSearchStatus.SUCCESS,'html':body})
+    monkeypatch.setattr(provider,'_fetch_page',lambda *a,**kw:{'status':PublicSearchStatus.SUCCESS,'html':_scope(body)})
     detail=provider.fetch_detail(card_url=_DOCS,registry_number=_NUMBER)
     assert detail.raw['requires_review'] is True
     assert 'conflicting_public_223_attachment_names' in detail.raw['review_reasons']
@@ -196,14 +200,14 @@ def test_bound_notice_conflicting_duplicate_filename_blocks_inventory(monkeypatc
 
 def test_bound_notice_duplicate_same_tooltip_keeps_single_link():
     body=_pair("Номер закупки", _NUMBER)+f'<a href="{_FILE}" data-tooltip="one.pdf">Download</a><a href="{_FILE}" data-tooltip="one.pdf">one.pdf</a>'
-    detail=parse_223fz_detail(body,_DOCS,_NUMBER)
+    detail=parse_223fz_detail(_scope(body),_DOCS,_NUMBER)
     assert [x.file_name for x in detail.document_links]==['one.pdf']
     assert 'conflicting_public_223_attachment_names' not in detail.raw['review_reasons']
 
 
 @pytest.mark.parametrize('url',[_DOCS,_MODAL,_DOCS.replace('documents.html','common-info.html')])
 def test_guid_route_without_separate_registry_is_strict(monkeypatch,url):
-    fetch=Mock(return_value={'status':PublicSearchStatus.SUCCESS,'html':_pair('Номер закупки',_NUMBER)+_pair('Заказчик','АО Тест')+f'<a href="{_FILE}">one.pdf</a>'})
+    fetch=Mock(return_value={'status':PublicSearchStatus.SUCCESS,'html':_scope(_pair('Номер закупки',_NUMBER)+_pair('Заказчик','АО Тест')+f'<a href="{_FILE}">one.pdf</a>')})
     provider=Public223FzSearchProvider();monkeypatch.setattr(provider,'_fetch_page',fetch)
     detail=provider.fetch_detail(card_url=url)
     fetch.assert_called_once_with(_DOCS,follow_redirects=False)
@@ -221,14 +225,14 @@ def test_incomplete_guid_route_refused_without_registry(monkeypatch,url):
 @pytest.mark.parametrize('alias',[_FILE.replace('zakupki.gov.ru','zakupki.gov.ru:443'),_FILE.replace('uid=a','uid=%61'),_FILE.replace('a'*32,'A'*32)])
 def test_equivalent_official_file_urls_conflicting_names_refused(alias):
     body=_pair("Номер закупки", _NUMBER)+_pair('Заказчик','АО Тест')+f'<a href="{_FILE}">one.pdf</a><a href="{alias}">two.7z</a>'
-    detail=parse_223fz_detail(body,_DOCS,_NUMBER)
+    detail=parse_223fz_detail(_scope(body),_DOCS,_NUMBER)
     assert not detail.document_links and 'conflicting_public_223_attachment_names' in detail.raw['review_reasons']
 
 
 def test_equivalent_file_urls_same_name_keep_first_observed_url():
     alias=_FILE.replace('zakupki.gov.ru','zakupki.gov.ru:443')
     body=_pair("Номер закупки", _NUMBER)+_pair('Заказчик','АО Тест')+f'<a href="{alias}">one.pdf</a><a href="{_FILE}">one.pdf</a>'
-    detail=parse_223fz_detail(body,_DOCS,_NUMBER)
+    detail=parse_223fz_detail(_scope(body),_DOCS,_NUMBER)
     assert [x.url for x in detail.document_links]==[alias]
 
 
@@ -253,7 +257,7 @@ def test_bound_notice_weak_or_conflicting_identity_is_metadata_only(monkeypatch,
 def test_bound_notice_structured_guid_matches_without_revision_authority(monkeypatch):
     body=_pair('Номер закупки',_NUMBER)+_pair('GUID извещения',_GUID)+_pair('Заказчик','АО Тест')+f'<a href="{_FILE}">one.pdf</a>'
     provider=Public223FzSearchProvider()
-    monkeypatch.setattr(provider,'_fetch_page',Mock(return_value={'status':'success','html':body}))
+    monkeypatch.setattr(provider,'_fetch_page',Mock(return_value={'status':'success','html':'<section>'+body+'</section>'}))
     detail=provider.fetch_detail(card_url=_DOCS)
     assert detail.raw['response_number_structurally_matched'] is True
     assert detail.raw['response_guid_observed'] is True
@@ -286,3 +290,36 @@ def test_common_info_is_metadata_only_even_with_file_anchor(monkeypatch, path):
     detail = provider.fetch_detail(card_url=url, registry_number=_NUMBER)
     fetch.assert_called_once_with(url, follow_redirects=False)
     assert detail.document_links == [] and detail.raw["requires_review"] is True
+
+
+@pytest.mark.parametrize("kind", ["missing_guid", "other_container", "template", "hidden", "nav", "separate_guid", "root"])
+def test_attachment_scope_requires_same_explicit_container(kind):
+    number = _pair("Номер закупки", _NUMBER)
+    guid = _pair("GUID извещения", _GUID)
+    anchor = f'<a href="{_FILE}">file.pdf</a>'
+    body = {
+        "missing_guid": '<section>'+number+anchor+'</section>',
+        "other_container": '<section>'+number+guid+'</section><div>'+anchor+'</div>',
+        "template": '<section>'+number+guid+'<template>'+anchor+'</template></section>',
+        "hidden": '<section>'+number+guid+'<div hidden>'+anchor+'</div></section>',
+        "nav": '<section>'+number+guid+'<nav>'+anchor+'</nav></section>',
+        "separate_guid": '<section>'+number+anchor+'</section><div>'+guid+'</div>',
+        "root": number+guid+anchor,
+    }[kind]
+    detail = parse_223fz_detail(body, _DOCS, _NUMBER)
+    assert not detail.document_links and detail.raw["requires_review"] is True
+
+
+@pytest.mark.parametrize('outside', [False, True])
+def test_nested_official_anchor_refuses_entire_inventory(outside):
+    number = _pair('Номер закупки',_NUMBER)
+    guid = _pair('GUID извещения',_GUID)
+    plain = f'<a href="{_FILE}">A.pdf</a>'
+    nested = f'<a href="{_FILE.replace("a"*32,"b"*32)}"><span>B.pdf</span></a>'
+    body = '<section>'+number+guid+plain+(nested if not outside else '')+'</section>'
+    if outside:
+        body += '<div>'+nested+'</div>'
+    detail = parse_223fz_detail(body,_DOCS,_NUMBER)
+    assert not detail.document_links
+    assert detail.raw['attachment_scope_structurally_observed'] is False
+    assert detail.raw['requires_review'] is True
