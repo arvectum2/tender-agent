@@ -1,10 +1,10 @@
 import hashlib
 import io
 import zipfile
-from pathlib import Path
 from unittest.mock import patch
 
 import pytest
+
 from scripts.research import technical_document_evidence as m
 
 
@@ -32,8 +32,8 @@ def test_bad_member_name(name):
 
 def test_unsafe_special_member_is_rejected(tmp_path):
     p=tmp_path/'input.rar';raw=b'Rar!\x1a\x07\x00'+b'x'*100;p.write_bytes(raw)
-    with patch.object(m,'archive_stream',side_effect=[b'link.docx\n',b'lrwxrwxrwx 0 0 0 10 Nov 27 12:00 link.docx -> foo\n']):
-        with pytest.raises(ValueError,match='special member'):list(m.external_archive_members(p,raw,'.rar'))
+    with patch.object(m,'archive_stream',side_effect=[b'link.docx\n',b'lrwxrwxrwx 0 0 0 10 Nov 27 12:00 link.docx -> foo\n']), pytest.raises(ValueError,match='special member'):
+        list(m.external_archive_members(p,raw,'.rar'))
 
 
 def test_bad_member_size_is_partial(tmp_path):

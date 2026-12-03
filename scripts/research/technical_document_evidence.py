@@ -4,12 +4,12 @@ from __future__ import annotations
 import hashlib
 import io
 import os
-import select
-import time
-import tempfile
-import unicodedata
 import re
+import select
 import subprocess
+import tempfile
+import time
+import unicodedata
 import zipfile
 from pathlib import Path
 from xml.etree import ElementTree as ET
