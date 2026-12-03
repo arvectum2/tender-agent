@@ -7,6 +7,7 @@ import urllib.request
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
+from src.shared.llm.local_wake import open_completion
 from src.tender_research.rag.numeric_absence_guard import contradicted_absence
 from src.tender_research.rag.numeric_claim_evidence import (
     unsupported_explicit_numeric_claim,
@@ -205,8 +206,8 @@ class LocalChatLlmClient:
         )
 
         try:
-            with urllib.request.urlopen(
-                request, timeout=self.timeout_seconds
+            with open_completion(
+                request, model=self.model_name, timeout=self.timeout_seconds
             ) as response:
                 raw_body = response.read().decode("utf-8")
         except urllib.error.HTTPError as exc:

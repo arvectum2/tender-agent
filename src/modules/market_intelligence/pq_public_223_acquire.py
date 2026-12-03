@@ -12,11 +12,9 @@ import json
 import os
 import re
 import tempfile
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
-from urllib.parse import parse_qs, urlencode, urlsplit
 
-from .eis_attachment_manifest import _public_filestore_digest
 from src.modules.tender_operator_agent_demo.attachment_downloader import (
     download_procurement_attachments,
 )
@@ -25,12 +23,12 @@ from src.modules.tender_operator_agent_demo.procurement_schemas import (
 )
 from src.tender_research.providers.public_223fz_search import (
     Public223FzSearchProvider,
+    is_official_223_file_url,
+    parse_223fz_detail,
+    source_bound_223_documents_url,
 )
 
-UUID = re.compile(
-    r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-"
-    r"[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"
-)
+from .eis_attachment_manifest import _public_filestore_digest
 
 
 def _atomic(path: Path, payload: dict) -> None:
@@ -65,23 +63,7 @@ def _attachment_priority(name: str) -> int:
 
 
 def _source_documents_url(card_url: str, number: str) -> str | None:
-    """Only a real EIS source card's exact notice number and GUID authorize this URL."""
-    parts = urlsplit(card_url)
-    if (parts.scheme != "https" or parts.hostname != "zakupki.gov.ru"
-            or parts.username or parts.password or parts.fragment
-            or parts.port not in (None, 443)
-            or not parts.path.startswith("/epz/order/notice/notice223/")):
-        return None
-    query = parse_qs(parts.query)
-    num = query.get("purchaseNoticeNumber", [])
-    guids = query.get("purchaseNoticeGuid", []) or query.get("noticeGuid", [])
-    if len(num) != 1 or num[0] != number or len(guids) != 1:
-        return None
-    guid = guids[0]
-    if not UUID.fullmatch(guid):
-        return None
-    params = urlencode({"purchaseNoticeNumber": number, "noticeGuid": guid})
-    return f"https://zakupki.gov.ru/epz/order/notice/notice223/documents.html?{params}"
+    return source_bound_223_documents_url(card_url, number)
 
 
 def acquire(*, registry_number: str, target_root: Path,
@@ -107,15 +89,16 @@ def acquire(*, registry_number: str, target_root: Path,
                 "status": "exact_guid_unavailable", "files_saved": 0}
     detail = provider.fetch_detail(card_url=docs_url, registry_number=registry_number)
     page_html = detail.common_info_html or ""
-    if (str(detail.network_status) != "success"
-            or registry_number not in page_html):
+    parsed = parse_223fz_detail(page_html, docs_url, registry_number)
+    if (str(detail.network_status) != "success" or parsed.network_status != "success"
+            or parsed.raw.get("attachment_scope_structurally_observed") is not True):
         return {"registry_number": registry_number,
                 "status": "documents_page_unavailable_or_mismatch", "files_saved": 0}
     page_sha = hashlib.sha256(page_html.encode("utf-8")).hexdigest()
     attachments = []
     seen = set()
-    for row in detail.document_links[:100]:
-        digest = _public_filestore_digest(row.url or "")
+    for row in parsed.document_links[:100]:
+        digest = _public_filestore_digest(row.url or "") if is_official_223_file_url(row.url or "") else None
         if not digest or digest in seen or not row.file_name:
             continue
         seen.add(digest)
@@ -123,7 +106,7 @@ def acquire(*, registry_number: str, target_root: Path,
             attachment_id=digest, name=row.file_name,
             url=row.url, can_download=True,
             provenance={"source_regime": "223fz",
-                        "binding": "verified_public_eis_notice_page_only",
+                        "binding": "structural_public_eis_notice_observation_only",
                         "source_public_html_sha256": page_sha,
                         "source_url_sha256": digest,
                         "revision_review_required": True,
@@ -160,7 +143,8 @@ def acquire(*, registry_number: str, target_root: Path,
         "schema_version": "pq-223-public-page-download/1",
         "registry_number": registry_number,
         "status": "public_page_files_downloaded" if source_files else "no_files_saved",
-        "source_level": "verified_public_page_not_original_soap_xml",
+        "source_level": "structural_public_page_observation_not_original_soap_xml",
+        "active_revision_verified": False,
         "public_page_sha256": page_sha, "files_saved": len(source_files),
         "files": source_files,
         "source_links_discovered": len(attachments),
@@ -187,7 +171,7 @@ def batch(*, gaps: Path, target_root: Path, journal: Path,
     tried = {str(x["registry_number"]) for x in state["attempts"]
              if x.get("status") in ("public_page_files_downloaded", "existing_receipt")}
     latest = {str(x.get("registry_number")): x for x in state["attempts"]}
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     new = []
     for case in cases:
         if len(new) >= max_cases:

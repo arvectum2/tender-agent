@@ -44,6 +44,22 @@ def _revision_scopes_equivalent(left: dict | None, right: dict | None) -> bool:
     return left_identity is not None and left_identity == right_identity
 
 
+def _bound_public_meta(meta: dict | None) -> bool:
+    return isinstance(meta, dict) and meta.get("revision") == "public_guid_unverified"
+
+
+def _require_bound_provenance(doc, data: dict, *, content_update: bool) -> None:
+    old, new = doc.raw_meta, data.get("raw_meta")
+    if not (_bound_public_meta(old) or _bound_public_meta(new)):
+        return
+    if (not _bound_public_meta(old) or not _bound_public_meta(new)
+            or not _revision_scopes_equivalent(old, new)
+            or doc.source_document_id != data.get("source_document_id")
+            or doc.file_name != data.get("file_name")
+            or (content_update and (old != new or doc.file_url != data.get("file_url")))):
+        raise DocumentIdentityConflictError("Bound public document provenance conflict")
+
+
 class TenderRepository:
     def __init__(self, session: Session):
         self._session = session
@@ -315,6 +331,8 @@ class TenderRepository:
                     "Document content hash matches an existing row but revision provenance does not; "
                     "refusing to merge distinct or ambiguous source revisions"
                 )
+            if existing_by_sha is not None:
+                _require_bound_provenance(existing_by_sha, data, content_update=True)
             existing = existing_by_sha
         elif existing and sha256:
             if existing.sha256 and existing.sha256 != sha256:
@@ -328,6 +346,8 @@ class TenderRepository:
                 )
             ).scalar_one_or_none()
             if existing_by_sha and existing_by_sha.id != existing.id:
+                if _bound_public_meta(existing.raw_meta) or _bound_public_meta(existing_by_sha.raw_meta) or _bound_public_meta(data.get("raw_meta")):
+                    raise DocumentIdentityConflictError("Bound public document provenance refuses implicit merge")
                 if not _revision_scopes_equivalent(existing_by_sha.raw_meta, data.get("raw_meta")):
                     raise DocumentIdentityConflictError(
                         "Document SHA collision spans different revision provenance; refusing implicit merge"
@@ -344,6 +364,11 @@ class TenderRepository:
                 return existing
 
         if existing:
+            _require_bound_provenance(existing, data, content_update=bool(sha256))
+            if not sha256 and _bound_public_meta(existing.raw_meta):
+                # A metadata re-observation must not replace original evidence
+                # or reset an already processed document.
+                return existing
             if existing.sha256 and sha256 and existing.sha256 != sha256:
                 raise DocumentIdentityConflictError(
                     "Existing source document changed content without a distinct revision identity"
