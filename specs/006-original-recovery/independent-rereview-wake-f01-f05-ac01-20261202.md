@@ -1,0 +1,17 @@
+# SPEC006 repeat independent review — F01–F05 and AC01
+
+Prior report SHA256 4e2d0920239af2875d22d8e1c504c5ba88ffac32580ba4182e9cfd1c4e627c8d. AC02 PASS, no-write confirmed, parity GO; AC01 UNKNOWN, AC03 OPEN. No live authority.
+
+PR769: /Users/master/ArvectumSafe/worktrees/ta-llm-wake-retry-20261202; prior bcca8346e06c8aa995c88fb59ea033c68aa786bf; exact 8c17375aca37f2b55c8d9925b6aef0ad5450a955; tree 6473b400dc592a55898fb2b7627df2b6c7739941; delta SHA256 f8018465d4aaf6a43503c897568bf2930698a470694215613848c039156b2e08; 45 focused tests PASS (author).
+
+pinned: /Users/master/ArvectumSafe/worktrees/ta-llm-wake-pinned-20261202; prior 52db7e45dfdcad217e1ade26c09c70f0fb2abcc2; exact 2bd50ecc6e32ed3331b88e3c887b8593b0e5ed5b; tree ba458dd9040de61f252e79c837b6326e7d735c94; delta SHA256 f8018465d4aaf6a43503c897568bf2930698a470694215613848c039156b2e08; 55 focused tests PASS (author).
+
+combined: /Users/master/ArvectumSafe/worktrees/ta-analysis-retry-20261202; prior fee16dbdcd7158f51a117f952e1acb0b141dac11; exact 806f57a6adc7aaa99bd7f19f618ae7e3571be0ed; tree dee5348e48d7dccd44a2bb98ec80031b3b362d1f; delta SHA256 faafb6b187dd785fd20584cf4fcf6af0606e9d98fcda9763967f951872a5dc01; 80 focused tests PASS (author).
+
+## Required assessment
+F01/F02: three baseline counterexamples reproduced; review post-sleep dual deadlines, incomplete/timeout/oversize HTTP error handling, status retention, closure, duplicate JSON keys. No native wake repair claimed.
+F03: separate operational owner authority, not authentication. Before retry require reviewer GO on exact candidate and no-write evidence, fresh exact plan/release and private receipt. Present owner exact receipt SHA, old/new plan SHA, release, registry, review SHA, one-attempt scope. Record explicit owner decision separately in canonical checkpoint before passing --owner-approved-retry-sha equal to --reviewed-retry-sha. Do not synthesize approval; hashes are not signatures or secrets. No approval issued. Review procedure adequacy.
+F04: directory-component O_NOFOLLOW, descriptor-relative reads/creates, directory identity checks, exclusive durable consumed marker keyed to old journal SHA. Preserve old journal, successor, marker and authority evidence throughout audit and backups; no removal/reset. Same-UID deliberate destruction of all evidence outside trust model.
+F05: execute path SQLite fixture and mocked external index/network/host gates, real report and history/item persistence. Six scenarios success/generation/write gate/after report/after commit/missing owner; no replay. Helper interruption after marker before successor. Real PG guards/process kill not tested.
+AC01: fresh official HTTPS pages HTTP200 without redirect, retained response bytes; receipt /Volumes/ArvectumSSD/Arvectum/private/tender-agent/spec006-source-capture-20261202T121324679737Z/receipt.json SHA256 0598b3d465003e2034c18d4279e092c4fd8d13852bc40d9d00c9bd8f2088ff21; aggregate ref SHA256 9a3118c66d404094f41c0a1ce67194db0dad4757a120210eb561453a0e695e9e; offline replay PASS revision1, five matching UID/URL/name, inventory digest 9a17c8b9a161c74176e0dad695775ab54d91440dcd6634b014865322972a9b6b. Read retained HTML, independently recompute selection/inventory, compare with originals/metadata. Capture-time verdict only. No new EIS request.
+Give separate verdicts source/parity/reviewed retry/AC01, preserve prior AC02/no-write if unchanged. AC03 OPEN. Read-only documentary, no live requests/tests/DB writes/files/GUI/delegation.

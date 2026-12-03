@@ -1,0 +1,476 @@
+task_id: TA-REPOSITORY-RECONCILIATION-20261203
+status: in_progress
+goal: One canonical task owner per scope; no duplicate implementation or unsafe worktree
+  deletion.
+definition_of_done:
+- Exact current main and open PR inventory reconciled
+- Unique DTR fix rebased without duplicate diagnostics
+- Only proven integrated PRs retired; diverged or missing heads reviewed separately
+- Worktree removal only after dirty/ignored/runtime ownership checks
+- Canonical checkpoint and resume pointers preserved
+- Classify every current open PR by exact unique delta and existing owner; integrate
+  only verified admitted nonduplicative changes, retire only proven superseded PRs
+  with preserved refs.
+- Publish current roadmap/spec status overlay with distinct merged, deployed, accepted
+  and blocked states; preserve historical registry and acceptance gates.
+main: 3b2a9fbcb8e084cea0145e4bac8371376957691a
+completed:
+- Open PR head ancestry inspected across two existing clones
+- Typed status candidate consolidated in existing worktree; no new worktree
+- 26 exact ancestor-integrated PR heads identified; no branch deletion
+- Primary SSD checkout remains dirty on old feature branch; not reset
+- Owner approved retirement of the 26 exact ancestor-integrated PRs. GitHub closure
+  verified individually for all 26; remote branch heads preserved at audited SHA;
+  no branch deletion or merge.
+- Classified all 18 remaining PRs; identified 3 exact ancestor sub-PRs of open PR500.
+  Inventoried both Git stores and inspected 25 retired exact-head worktrees; preserve
+  ignored artifacts and local PR662 successor.
+- Owner-approved retirement of PR497/498/499 verified; PR500 remains open at exact
+  covering head; all four branch refs preserved.
+- Owner-approved 18 exact retired worktrees removed using normal git worktree remove
+  after clean status, cache-only regular-file checks, exact main ancestry, remote
+  refs, launchd/process/container references and targeted lsof checks. Verified deregistration,
+  local/remote branch preservation; 347 remain.
+- 'Owner requested repository-wide reconciliation after PR769/770 merged: current
+  main 3b2a9fbc, 13 open PRs; prior 29 retirements and 18 worktree removals remain
+  verified history, do not repeat.'
+- 'Corrected initial inventory count: 14 open PRs at current main 3b2a9fbc (not 13);
+  GitHub exact file-list comparison for all 14, not merely local missing objects.
+  Main CI run47158560752 success. Prior 29 retired PRs and 18 removed worktrees retained
+  as history.'
+- Found existing unmerged roadmap stage branch 99c94fe7 with 101 commits and independently
+  closed frozen documentary SPEC007; checked all three evidence SHA256 and independent
+  report SHA256. Reused its existing worktree, merged exact main 4f294297, kept candidate
+  skill versions out of main tree. No runtime code/CI/tests/queue/authority changes.
+  Dated roadmap overlay and Spec Kit updated, both structural checkers PASS, 21 focused
+  tests PASS. Historical MASTER_ROADMAP and native criteria unchanged; one exact review
+  artifact whitespace preserved.
+- Published draft PR771 at 28fa06e927723f4cebc71da3873249e89235b7b6 (base3b2a9fbc),
+  tree a1aa978ac596464fc39190c12a0b7b51345d73fc. No new branch/worktree. Five obsolete
+  PRs 761/728/727/599/479 closed with explicit supersession reason; all remote refs
+  and exact SHA reverified. No branch deletion.
+- Remote-head inventory 698 refs /696 distinct tips,391 exact ancestors of main,307
+  not exact ancestor or unavailable. 252 registered worktrees in accessed store; no
+  new full two-store safety audit. Found existing SIBUR c21b8694 and GEH eec71aa3
+  remote owners without PR; preserve, no duplicate.
+current_stage: obsolete_PR_retirement_verified_roadmap_docs_PR771_pending_CI_and_unique_owner_review
+pull_requests:
+  diverged_review_required:
+  - pr: 769
+    head: 4bef7d9071bec45fbe083fd59b2cb59335f0b665
+    branch: fix/ta-llm-wake-retry-20261202
+    title: 'fix(llm): bounded Gemma wake reconnects'
+  - pr: 765
+    head: 3bba0cab4c2719c9525d0155fea77f32f57151b8
+    branch: fix/ta-dtr-dual-profile-diagnostics-20261128
+    title: 'DTR: dual-profile status and safe readiness diagnostics'
+  - pr: 761
+    head: 6c8b93570182a1024ed1a16b9a5b0131cbaaa9f8
+    branch: ops/ta-dtr-prewrite-release-checkpoint-20261125
+    title: 'ops: persist staged exact recovery release and unchanged-scope admission
+      blocker'
+  - pr: 660
+    head: e42cbf8e36d326de7bdde55ce8524e7ae63ef0a5
+    branch: feat/ta-private-draft-bundle-20261118
+    title: APR04 private review-only bundle assembly and integrity verification
+  - pr: 639
+    head: 9f3af30187d28fcc5091aef395b8140aea469bd2
+    branch: fix/ta-technical-zip-review-20261118
+    title: 'Technical evidence: quarantine unsupported ZIP compression safely'
+  - pr: 599
+    head: 2e7ec636b12d7ac09ce865a17c2c483146f2fda6
+    branch: feat/ta-price01-contract-registry-20261117
+    title: PRICE-01 reviewed contract publication registry
+  - pr: 528
+    head: 6fd845998d672e0deb290da63b9a756459a2e010
+    branch: feat/gpb-public-discovery-20261114
+    title: 'GPB: public source discovery and SSR card parser'
+  - pr: 527
+    head: 85d2495198a876f4e0433175ddd3b8c28d85cb5d
+    branch: feat/sibur-document-linkage-20261114
+    title: 'SIBUR: link verified documents and persistent DP index'
+  - pr: 521
+    head: 124c70f69d06185bea9ee121af0908df09bb8f3f
+    branch: feature/pq-etp-provenance-ledger-20261028
+    title: 'feat(mi): Spec Kit PQ evidence coverage, B2B source verification, project
+      dedup and S10 audit'
+  - pr: 500
+    head: b9cf7ce716ce65c7d2cac71e49f3afe0ed692724
+    branch: feat/ta-gemma-cited-fallback-fix-20261019
+    title: 'fix(procurement): source-verified EIS retrieval and fail-closed Gemma
+      numeric/citation repair'
+  - pr: 499
+    head: 6fd3a711082c5459e888d57972c427f38eb6564a
+    branch: feat/ta-protected-runtime-bootstrap-20261019
+    title: 'feat(procurement): reuse existing Mac mini runtime for Gemma source-quality
+      rerun'
+  - pr: 498
+    head: fec52ac99adeb04056c1658adee81f474ce7b072
+    branch: feat/ta-gemma-xml-index-percent-20261019
+    title: 'feat(procurement): source-proven EIS criteria weights and stable XML/DOCX
+      evidence (RAG index gated)'
+  - pr: 497
+    head: a931accd8dd37250ce1d21647506d90491d1560e
+    branch: feat/ta-gemma-xml-reasoning-benchmark-20261019
+    title: 'feat(procurement): verified EIS XML, deep Gemma evidence context and reasoning
+      benchmark'
+  - pr: 483
+    head: 3602e48d301dc2a7d9e93a6416e5a89fd60c6bc0
+    branch: docs/b2b-current-it-20261018
+    title: 'feat(b2b): recheck 21 original Workspace public IT cards and disqualify
+      stale leads'
+  - pr: 479
+    head: 693622cdd32fde98b65db769fd3adb55c502dbf9
+    branch: docs/ta-roadmap-checkpoint-20261018
+    title: 'docs(agent): reconcile PRICE-01 verification in canonical roadmap checkpoint'
+  - pr: 477
+    head: 59c86588a98917a7ac4d8ebe7db91385d621ec5b
+    branch: feat/ta-b2b-llc-eligibility-20261017
+    title: 'B2B: первичные закупки, допуск юридического лица и стоимость первого отклика'
+  missing_object_review_required:
+  - pr: 728
+    head: 96d0921df2dc7e5e3170dbe81a62d0a8304a6524
+    branch: ops/maintenance-ci-ready-pg18-scope-20261123
+    title: 'checkpoint(ops): verify staged EIS parser cutover CI; distinguish PG18
+      host from shared Docker PG17'
+  - pr: 727
+    head: d80033f1fe6786f0a837d62fd816ff7fa3120717
+    branch: checkpoint/ta-maintenance-wait-window-20261123
+    title: 'checkpoint(maintenance): mark parser+PG17 cutover BLOCKED until owner
+      starts outage'
+  ancestor_integrated:
+  - pr: 662
+    head: 5ef2b43c21abd7a80f39157181512d125d73cd25
+    branch: feat/ta-authenticated-application-review-20261119
+    title: APR04 authenticated internal application review and exact archive acknowledgement
+  - pr: 661
+    head: 9237e1e9d7c65c3e0f95074688d4bcc1344bc193
+    branch: feat/ta-evidence-approval-gate-20261118
+    title: APR04 exact evidence-version approval for private reviewed bundles
+  - pr: 659
+    head: 227950d0bea3f1ca52db161a8012f5b60de39abe
+    branch: feat/ta-saas-documentary-readiness-20261118
+    title: Tenant-scoped documentary readiness and owned-run application review
+  - pr: 658
+    head: 9e4f7a66ec2fb08a6f5050a371c5fa943d17c6d1
+    branch: feat/ta-workspace-application-review-20261118
+    title: Private workspace source-led application requirement review
+  - pr: 656
+    head: 846dece712f06ba9c23d891f7e10a5dbb8af7301
+    branch: feat/ta-checklist-bundle-gate-20261118
+    title: APR04 source-derived checklist bundle and structural coverage gate
+  - pr: 655
+    head: 720365984c82d0f4c9d4a8c95b86163c638c3ab6
+    branch: feat/ta-reviewed-offer-declarations-20261118
+    title: APR04 reviewed commercial offer and declaration drafts
+  - pr: 654
+    head: a0e9dbdfa0787f2d13bb08b787d6e33dd2c8ff1a
+    branch: feat/ta-private-draft-package-20261118
+    title: APR04 private draft review bundle and completeness report
+  - pr: 653
+    head: e7a6020e6f67f1349b65048c0455c6464b34e268
+    branch: feat/ta-source-bound-form-fill-20261118
+    title: APR04 reviewed source-bound identity draft autofill
+  - pr: 652
+    head: 62a07f47698d0da658ef7f6042c97a6a093eb6ef
+    branch: feat/ta-application-checklist-20261118
+    title: APR04 source-led application checklist candidate
+  - pr: 651
+    head: e446b45d259061cb8d6d65d20764f8312e33b34e
+    branch: feat/ta-profile-qualification-readiness-20261118
+    title: APR04 tenant-scoped documentary qualification readiness
+  - pr: 650
+    head: 071c9857bf93b6d5a6dba62d1970d0f7dfc1ea15
+    branch: feat/ta-staged-settlement-20261118
+    title: PRICE01 monthly, discretionary advance and unrecovered withholding scenarios
+  - pr: 649
+    head: d7d7d6f028845a4d9c555f009b15356fe33d85a9
+    branch: feat/ta-contract-payment-calendar-20261118
+    title: PRICE01 conditional payment calendar from verified draft terms
+  - pr: 648
+    head: 56e52d54e723c0f850d35be3b5a6a458ccea7d0b
+    branch: feat/ta-cashflow-calendar-20261118
+    title: PRICE01 explicit dated cash flow and liquidity scenarios
+  - pr: 647
+    head: 210a64740bb44657c605d41fec6893e4799cf760
+    branch: feat/ta-ri223-linked-contract-economics-20261118
+    title: Source-bound linked contract conditions and economic sensitivity
+  - pr: 646
+    head: a511566f33fd3e5c774075a17dfffcc8bca3f277
+    branch: fix/ta-index-linkage-audit-20261118
+    title: Audit exact index linkage and validate tender index receipts
+  - pr: 645
+    head: cd2733bb14202066b83ca548627fe9f04a8f00d6
+    branch: feat/ta-apr067-ri223-clause-ranking-20261118
+    title: APR06/07 clause-aware retrieval and bounded chunk preflight experiment
+  - pr: 644
+    head: 3a3f0359d397d0d4644d9aae51f2f6dd4ee93583
+    branch: feat/ta-apr067-ri223-inflection-search-20261118
+    title: APR06/07 opt-in Russian inflection retrieval experiment (no default promotion)
+  - pr: 643
+    head: effe9bf0011acc4a1913361547242c1eabcc9ef8
+    branch: feat/ta-apr067-ri223-projection-reuse-20261118
+    title: APR06/07 scoped exact-byte archive projection reuse
+  - pr: 642
+    head: 8e8b005b8ed56dc4290a710324b51cfd56d32428
+    branch: feat/ta-apr067-ri223-gap-review-20261118
+    title: APR06/07 source-bound RI223 gap review and archived orders
+  - pr: 641
+    head: b6b9ee4b0f576782238b47bec26912c097bf0d77
+    branch: feat/ta-apr067-ri223-domain-coverage-20261118
+    title: APR06/07 archived RI223 fixed-probe domain coverage benchmark
+  - pr: 638
+    head: 75dfa5ff06acfcd283626917b2737221bbba38c4
+    branch: feat/ta-apr03b-ri223-contract-risk-20261118
+    title: APR03B archived RI223 original contract risk review
+  - pr: 636
+    head: f0b96054dbc9e84d646b409675aa02f18ac2cde1
+    branch: feat/ta-apr03b-ri223-fit-20261117
+    title: APR03B local RI223 owner review and lot-bound explicit economics
+  - pr: 635
+    head: a466eb10eea906b3207df78acc6e338b6e748cb3
+    branch: feat/ta-apr03b-ri223-dossier-20261117
+    title: APR03B verified RI223 archived dossier and pinned scoring
+  - pr: 634
+    head: 49fc850900451cdb1da0a80423a05a97201accc0
+    branch: feat/ta-apr03b-ri223-zip-20261117
+    title: APR03B bounded RI223 ZIP member evidence
+  - pr: 633
+    head: 64b81063f1e3b4afd54e2580db07a87b88f25550
+    branch: feat/ta-apr03b-ri223-container-20261117
+    title: APR03B opt-in receipt-bound RI223 RAR member evidence
+  - pr: 630
+    head: fe908ebb5374afddd4a12307c4f463189fee4930
+    branch: feat/ta-apr03b-ri223-receipt-intake-20261117
+    title: APR03B trusted RI223 catalog and offline archive intake
+active_scopes:
+  dtr_platform_diagnostics:
+    branch: fix/ta-dtr-platform-diagnostics-consolidated-20261203
+    worktree: /Users/master/ArvectumSafe/worktrees/ta-dtr-failure-diagnostics-20261203
+    code: 2ff332d9398741f688bc65be122a3b02879c028e
+    checkpoint: .agent/checkpoints/TA-DTR-FAILURE-DIAGNOSTICS-20261203.yaml
+  dtr_223_source_revision:
+    pr: 765
+    remote_head: 3bba0cab4c2719c9525d0155fea77f32f57151b8
+    local_head: 2ce573aecdebf280f9a42c6f4e186f82f8129221
+    note: local ahead 2; review existing successor, not duplicate or overwrite
+  gemma_wake:
+    pr: 769
+    note: distinct from Qwen embedding transport
+  dp_embedding_transport:
+    repo: arvectum2/data-platform
+    branch: fix/dp-dtr-failure-diagnostics-20261203
+    code: 49aece02c895f935486b0b50fa39a2c4fbb447a9
+  44fz_large_archives:
+    checkpoint: .agent/checkpoints/TA-DTR-FAILURE-DIAGNOSTICS-20261203.yaml
+    note: dependent on existing bounded archive mechanism; no parallel extractor
+superseded_local_branch:
+  name: fix/ta-dtr-failure-diagnostics-20261203
+  head: b3d0a269968436b26c0b07f5b7dfa8434c2af4d2
+  retained: true
+  do_not_resume: true
+remaining:
+- Verify exact PR771 successor CI/tree and merge after green; checkpoint/retirement
+  supplement included.
+- Review unique PR765/660/639/528/527/521/500/483/477 by narrow existing owner scope;
+  do not wholesale merge stale branches or repeat closed stages.
+- Preserve no-PR current SIBUR and GEH owners, DTR local archive candidate, historical
+  refs, protected worktrees. No broad removal or deployment.
+last_verified_commit: 2ff332d9398741f688bc65be122a3b02879c028e
+test_results:
+  targeted: 61 pass
+  ruff: pass
+  diff_check: pass
+resume_instruction: PR769/770 merged, five historical PRs closed, exact refs preserved.
+  Existing PR771 includes latest roadmap, exact SPEC007 documentary acceptance and
+  DTR/repository checkpoints. Verify exact latest PR771 head CI and merge; review
+  nine remaining code PRs narrowly, no duplicate worktrees or production changes.
+remote_retirement:
+  main_verified: 72a249d0030a192f3f1b04b41e5d83fba3c4e3ab
+  closed_prs:
+  - 662
+  - 661
+  - 659
+  - 658
+  - 656
+  - 655
+  - 654
+  - 653
+  - 652
+  - 651
+  - 650
+  - 649
+  - 648
+  - 647
+  - 646
+  - 645
+  - 644
+  - 643
+  - 642
+  - 641
+  - 638
+  - 636
+  - 635
+  - 634
+  - 633
+  - 630
+  branch_heads_preserved: 26
+  remaining_open_prs:
+  - 769
+  - 765
+  - 761
+  - 728
+  - 727
+  - 660
+  - 639
+  - 599
+  - 528
+  - 527
+  - 521
+  - 500
+  - 499
+  - 498
+  - 497
+  - 483
+  - 479
+  - 477
+  remaining_open_count: 18
+remaining_pr_review:
+  main: 72a249d0030a192f3f1b04b41e5d83fba3c4e3ab
+  active:
+  - 769
+  - 765
+  - 527
+  documentary_reconcile:
+  - 761
+  - 728
+  - 727
+  - 479
+  unique_delta_review:
+  - 660
+  - 639
+  - 599
+  - 528
+  - 521
+  - 483
+  - 477
+  retained_gemma_pr: 500
+  contained_in_500:
+  - 497
+  - 498
+  - 499
+  notes:
+  - PR497/498/499 exact head ancestry in PR500 proven; not merged into main.
+  - PR727/728/521 remote comparison confirms common history; local clone shallow.
+  - PR528 and PR639 overlap but neither contains the other; four changed GPB files
+    differ since common base.
+  - PR478 and PR603 already merged; do not repeat PRICE01 acceptance.
+  - PR765 local ahead two commits and overlaps GEH; coordinate existing owners.
+worktree_inventory:
+  registered_total: 365
+  stores:
+  - 113
+  - 252
+  exact_retired_heads: 25
+  clean_tracked_untracked: 25
+  cache_only_reported: 18
+  other_ignored_artifacts: 7
+  changed_local_head_pr: 662
+  changed_local_head: 06658ed73d2aa32126a4288eaaafc6c3224f813b
+  open_file_check_complete: false
+  removal_admitted: 18
+  registered_total_after: 347
+  stores_after:
+  - 95
+  - 252
+  open_file_check_complete_for_approved_18: true
+  removed_pr_worktrees:
+  - 641
+  - 642
+  - 643
+  - 644
+  - 645
+  - 646
+  - 647
+  - 648
+  - 649
+  - 650
+  - 651
+  - 652
+  - 653
+  - 654
+  - 655
+  - 656
+  - 658
+  - 661
+  removed_verified: 18
+  local_and_remote_branch_refs_preserved: true
+  protected_noncache_worktrees: 7
+  protected_divergent_worktrees: 1
+contained_pr_retirement:
+  verified:
+  - headRefName: feat/ta-gemma-xml-reasoning-benchmark-20261019
+    headRefOid: a931accd8dd37250ce1d21647506d90491d1560e
+    number: 497
+    state: CLOSED
+  - headRefName: feat/ta-gemma-xml-index-percent-20261019
+    headRefOid: fec52ac99adeb04056c1658adee81f474ce7b072
+    number: 498
+    state: CLOSED
+  - headRefName: feat/ta-protected-runtime-bootstrap-20261019
+    headRefOid: 6fd3a711082c5459e888d57972c427f38eb6564a
+    number: 499
+    state: CLOSED
+  - headRefName: feat/ta-gemma-cited-fallback-fix-20261019
+    headRefOid: b9cf7ce716ce65c7d2cac71e49f3afe0ed692724
+    number: 500
+    state: OPEN
+  remaining_open:
+  - 769
+  - 765
+  - 761
+  - 728
+  - 727
+  - 660
+  - 639
+  - 599
+  - 528
+  - 527
+  - 521
+  - 500
+  - 483
+  - 479
+  - 477
+  branches_preserved: true
+post_DTR_merge_audit:
+  initial_open_count: 14
+  baseline_main: 3b2a9fbcb8e084cea0145e4bac8371376957691a
+  main_ci_run: 47158560752
+  main_ci: success
+  closed_verified:
+    761: 6c8b93570182a1024ed1a16b9a5b0131cbaaa9f8
+    728: 96d0921df2dc7e5e3170dbe81a62d0a8304a6524
+    727: d80033f1fe6786f0a837d62fd816ff7fa3120717
+    599: 2e7ec636b12d7ac09ce865a17c2c483146f2fda6
+    479: 693622cdd32fde98b65db769fd3adb55c502dbf9
+  open_unique:
+  - 765
+  - 660
+  - 639
+  - 528
+  - 527
+  - 521
+  - 500
+  - 483
+  - 477
+  open_count_including_docs: 10
+  remote_refs_preserved: true
+  remote_heads: 698
+  main_ancestor_heads: 391
+  other_or_missing_heads: 307
+  docs_pr: 771
+  docs_head: 28fa06e927723f4cebc71da3873249e89235b7b6
+  focused_specs_tests: 21
+  doc_gate: pending_CI
+  production_changed: false
+  docs_head_role: previous_published_head_before_checkpoint_and_retirement_supplement

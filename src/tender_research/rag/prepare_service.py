@@ -18,12 +18,43 @@ from src.tender_research.rag.data_platform import (
     DataPlatformTenderIndexer,
     build_data_platform_client,
     build_tender_collection_id,
+    complete_index_counts,
     resolve_tender_collection_id,
     retrieval_backend_name,
 )
+from src.tender_research.rag.missing_attachments import recover_missing_attachments
 from src.tender_research.repository import TenderRepository
 
 logger = logging.getLogger(__name__)
+
+
+def _missing_indexable_source_reason(
+    *, documents_total: int, documents_downloaded: int, extracted_texts_total: int,
+) -> str:
+    """Classify a blocked source stage without treating missing originals as an index fault.
+
+    Diagnostics only. Every outcome remains not-ready and requires original
+    provenance; this never triggers fetches, retries, or a reduced citation gate.
+    """
+    if documents_total == 0:
+        return (
+            "source_document_metadata_unavailable: no registered source attachment links; "
+            "verify notice revision and original EIS/SOAP document metadata"
+        )
+    if documents_downloaded == 0:
+        return (
+            "source_original_download_unavailable: attachment links exist but no "
+            "source original is recorded as downloaded"
+        )
+    if extracted_texts_total == 0:
+        return (
+            "source_text_extraction_unavailable: downloaded source attachments "
+            "have no extracted text"
+        )
+    return (
+        "data_platform_projection_empty: extracted source text exists but "
+        "no indexable document chunks were produced"
+    )
 
 
 class TenderPreparationStep:
@@ -118,6 +149,7 @@ def prepare_tender_for_analysis(
     rebuild_embeddings: bool = False,
     session: Session | None = None,
     progress_callback=None,
+    data_platform_timeout_seconds: int | None = None,
 ) -> TenderPreparationResult:
     check_ingestion_allowed()
 
@@ -131,6 +163,10 @@ def prepare_tender_for_analysis(
         warnings: list[str] = []
         errors: list[str] = []
         config = load_config()
+        if data_platform_timeout_seconds is not None:
+            if not 30 <= data_platform_timeout_seconds <= 300:
+                raise ValueError("invalid Data Platform preparation timeout")
+            config.rag_data_platform_timeout_seconds = max(config.rag_data_platform_timeout_seconds, data_platform_timeout_seconds)
 
         def emit_progress(progress_percent: int, current_step: str, message: str = "") -> None:
             if progress_callback is None:
@@ -208,7 +244,7 @@ def prepare_tender_for_analysis(
                         steps=steps,
                         errors=errors,
                     )
-            except Exception as e:
+            except Exception as e:  # noqa: BLE001 - legacy ingestion/download boundary
                 logger.error("Failed to ingest tender %s: %s", registry_number, e)
                 step.status = "failed"
                 step.message = f"Ingestion failed: {e}"
@@ -229,6 +265,16 @@ def prepare_tender_for_analysis(
         steps.append(step)
         emit_progress(25, "load_or_ingest_tender", step.message)
 
+        # Retry a previously failed public card inventory, not an already
+        # populated inventory or an ambiguous/new revision.
+        try:
+            recovered = recover_missing_attachments(repo, tender)
+            if recovered:
+                session.commit()
+                steps.append(TenderPreparationStep("recover_attachments", "completed", f"Recovered {recovered} document link(s)"))
+        except (ValueError, OSError) as exc:
+            warnings.append(f"Missing document inventory recovery refused: {exc}")
+
         step = TenderPreparationStep("download_documents", "in_progress", "Starting document download...")
         steps.append(step)
         emit_progress(40, "download_documents", step.message)
@@ -240,6 +286,10 @@ def prepare_tender_for_analysis(
             )
             downloaded = result.get("downloaded", 0)
             failed = result.get("failed", 0)
+            # Original files exist on disk independently of Data Platform.
+            # Persist verified local paths, hashes and refusal states before
+            # any external processing call can fail/rollback this session.
+            session.commit()
             if downloaded > 0 or failed == 0:
                 step.status = "completed"
                 step.message = f"Downloaded {downloaded} document(s)"
@@ -253,12 +303,42 @@ def prepare_tender_for_analysis(
                 step.status = "completed"
                 step.message = "Documents already downloaded"
             emit_progress(40, "download_documents", step.message)
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 - legacy ingestion/download boundary
             logger.error("Document download failed for %s: %s", registry_number, e)
             step.status = "failed"
             step.message = f"Download failed: {e}"
             warnings.append(f"Document download failed: {e}")
             emit_progress(40, "download_documents", step.message)
+
+        # Treat damaged/missing originals as a blocking failure even when an
+        # old chunk index happens to remain in the database. Never permit
+        # those stale vectors to make a tender appear ready for analysis.
+        unverified = [
+            doc for doc in tender.documents
+            if doc.download_status == "failed"
+            and isinstance(doc.error_message, str)
+            and doc.error_message.startswith("Original integrity failed:")
+        ]
+        if unverified:
+            reason = f"Original document verification failed for {len(unverified)} file(s)"
+            steps.append(TenderPreparationStep("verify_originals", "failed", reason))
+            errors.append(reason)
+            emit_progress(100, "verify_originals", reason)
+            session.commit()  # Persist the refusal; do not re-fetch or index.
+            return TenderPreparationResult(
+                status="failed",
+                registry_number=registry_number,
+                ready_for_analysis=False,
+                steps=steps,
+                tender_found=True,
+                documents_total=len(tender.documents),
+                documents_downloaded=sum(
+                    doc.download_status == "downloaded" for doc in tender.documents
+                ),
+                warnings=warnings,
+                errors=errors,
+                tender_id=tender.id,
+            )
 
         platform_projection = None
         try:
@@ -277,7 +357,26 @@ def prepare_tender_for_analysis(
                 registry_number,
                 e,
             )
-            warnings.append(f"Data Platform document processing failed: {e}")
+            # A partial projection must never be promoted by stale chunks.
+            session.rollback()
+            reason = "source_document_projection_failed"
+            steps.append(TenderPreparationStep("extract_text", "failed", reason))
+            errors.append(reason)
+            emit_progress(100, "extract_text", reason)
+            return TenderPreparationResult(
+                status="failed",
+                registry_number=registry_number,
+                ready_for_analysis=False,
+                steps=steps,
+                tender_found=True,
+                documents_total=len(tender.documents),
+                documents_downloaded=sum(
+                    doc.download_status == "downloaded" for doc in tender.documents
+                ),
+                warnings=warnings,
+                errors=errors,
+                tender_id=tender.id,
+            )
 
         step = TenderPreparationStep("extract_text", "in_progress", "Checking extracted text...")
         steps.append(step)
@@ -346,6 +445,7 @@ def prepare_tender_for_analysis(
         chunks_count = repo.count_chunks_by_tender(tender.id)
         embeddings_created_count = 0
         indexed_chunks_count = 0
+        background_progress = None
 
         step = TenderPreparationStep(
             "build_embeddings",
@@ -361,34 +461,67 @@ def prepare_tender_for_analysis(
         else:
             try:
                 with build_data_platform_client(config) as platform_client:
-                    platform_result = DataPlatformTenderIndexer(
-                        repo,
-                        platform_client,
-                    ).build_for_tender(tender.id)
-                indexed_chunks_count = platform_result.chunks_indexed
-                embeddings_created_count = platform_result.embeddings_created
-                if (
-                    indexed_chunks_count == chunks_count
-                    and embeddings_created_count > 0
-                ):
-                    step.status = "completed"
+                    if (
+                        config.rag_async_ingest_enabled
+                        and chunks_count >= config.rag_async_ingest_min_chunks
+                    ):
+                        from src.tender_research.rag.durable_async import (
+                            DurableTenderAsyncIndex,
+                        )
+
+                        background_progress = DurableTenderAsyncIndex(
+                            repo, platform_client,
+                            minimum_async_chunks=config.rag_async_ingest_min_chunks,
+                            batch_size=config.rag_async_ingest_batch_size,
+                        ).advance(tender.id)
+                        indexed_chunks_count = background_progress.completed
+                        embeddings_created_count = background_progress.completed
+                    else:
+                        platform_result = DataPlatformTenderIndexer(
+                            repo, platform_client,
+                        ).build_for_tender(tender.id)
+                        indexed_chunks_count = platform_result.chunks_indexed
+                        embeddings_created_count = platform_result.embeddings_created
+                if background_progress is not None and not background_progress.ready:
+                    step.status = "pending"
                     step.message = (
-                        "Indexed "
-                        f"{indexed_chunks_count} tender chunk(s) in Data Platform"
+                        "Data Platform background indexing pending: "
+                        f"completed={background_progress.completed}/{background_progress.expected}, "
+                        f"queued_or_running={background_progress.running}"
                     )
                     step.details = (
-                        f"collection={platform_result.collection_id}; "
-                        f"platform_chunks={platform_result.platform_chunks_created}; "
-                        f"embeddings={embeddings_created_count}"
-                    )
-                else:
-                    step.status = "failed"
-                    step.message = (
-                        "Data Platform indexing incomplete: "
-                        f"indexed={indexed_chunks_count}/{chunks_count}, "
-                        f"embeddings={embeddings_created_count}"
+                        f"collection={background_progress.collection_id}; "
+                        f"submitted={background_progress.submitted}; "
+                        f"next_offset={background_progress.next_offset}"
                     )
                     warnings.append(step.message)
+                elif background_progress is not None:
+                    step.status = "completed"
+                    step.message = f"Background index verified ({background_progress.completed} chunks)"
+                    step.details = f"collection={background_progress.collection_id}"
+                else:
+                    if (
+                        indexed_chunks_count == chunks_count
+                        and embeddings_created_count == chunks_count
+                    ):
+                        step.status = "completed"
+                        step.message = (
+                            "Indexed "
+                            f"{indexed_chunks_count} tender chunk(s) in Data Platform"
+                        )
+                        step.details = (
+                            f"collection={platform_result.collection_id}; "
+                            f"platform_chunks={platform_result.platform_chunks_created}; "
+                            f"embeddings={embeddings_created_count}"
+                        )
+                    else:
+                        step.status = "failed"
+                        step.message = (
+                            "Data Platform indexing incomplete: "
+                            f"indexed={indexed_chunks_count}/{chunks_count}, "
+                            f"embeddings={embeddings_created_count}"
+                        )
+                        warnings.append(step.message)
             except (DataPlatformError, ValueError) as e:
                 logger.error(
                     "Data Platform indexing failed for %s: %s",
@@ -414,7 +547,7 @@ def prepare_tender_for_analysis(
         ready = (
             final_chunks > 0
             and indexed_chunks_count == final_chunks
-            and final_embeddings > 0
+            and final_embeddings == final_chunks
         )
         if ready:
             step.status = "completed"
@@ -422,9 +555,21 @@ def prepare_tender_for_analysis(
                 "Ready for analysis via Data Platform "
                 f"(chunks={final_chunks}, embeddings={final_embeddings})"
             )
+        elif background_progress is not None and not background_progress.ready:
+            step.status = "pending"
+            step.message = (
+                "Data Platform background index is not yet searchable "
+                f"({background_progress.completed}/{final_chunks} chunks complete)"
+            )
         elif final_chunks == 0:
             step.status = "failed"
-            step.message = "No chunks available for Data Platform indexing"
+            step.message = _missing_indexable_source_reason(
+                documents_total=len(tender.documents),
+                documents_downloaded=sum(
+                    doc.download_status == "downloaded" for doc in tender.documents
+                ),
+                extracted_texts_total=final_docs_with_text,
+            )
             errors.append(step.message)
         else:
             step.status = "failed"
@@ -501,6 +646,12 @@ def check_preparation_status(
             }
 
         docs_total = len(tender.documents)
+        integrity_blocked = any(
+            doc.download_status == "failed"
+            and isinstance(doc.error_message, str)
+            and doc.error_message.startswith("Original integrity failed:")
+            for doc in tender.documents
+        )
         docs_downloaded = sum(1 for d in tender.documents if d.download_status == "downloaded")
         docs_with_text = repo.count_extracted_documents_by_tender(tender.id)
         chunks_total = repo.count_chunks_by_tender(tender.id)
@@ -508,7 +659,7 @@ def check_preparation_status(
         canonical_collection_id = build_tender_collection_id(repo, tender.id)
         platform_collection_id = canonical_collection_id
         embeddings_total = 0
-        if canonical_collection_id and chunks_total > 0:
+        if canonical_collection_id and chunks_total > 0 and not integrity_blocked:
             try:
                 with build_data_platform_client(config) as platform_client:
                     resolved_collection_id = resolve_tender_collection_id(
@@ -518,18 +669,31 @@ def check_preparation_status(
                         raise DataPlatformError("Data Platform tender index is missing")
                     platform_collection_id = resolved_collection_id
                     stats = platform_client.collection_stats(resolved_collection_id)
-                resources_indexed = int(stats.get("resources", 0))
                 embeddings_total = int(stats.get("embeddings", 0))
-                platform_ready = (
-                    resources_indexed == chunks_total
-                    and embeddings_total >= chunks_total
-                )
+                platform_ready = complete_index_counts(stats, chunks_total)
+                if config.rag_async_ingest_enabled:
+                    from src.tender_research.rag.durable_async import (
+                        AsyncTenderIndexPending,
+                        require_existing_background_ready,
+                    )
+
+                    try:
+                        require_existing_background_ready(
+                            repo, tender.id, enabled=True,
+                            minimum_async_chunks=config.rag_async_ingest_min_chunks,
+                            collection_stats=stats,
+                        )
+                    except AsyncTenderIndexPending:
+                        platform_ready = False
+                        platform_error = "async_index_pending"
             except (DataPlatformError, ValueError) as exc:
                 platform_ready = False
                 platform_error = type(exc).__name__
         else:
             platform_ready = False
         missing = []
+        if integrity_blocked:
+            missing.append("original_integrity")
         if not tender:
             missing.append("tender")
         if docs_total == 0:
@@ -540,7 +704,7 @@ def check_preparation_status(
             missing.append("chunks")
         if not platform_ready:
             missing.append("data_platform_index")
-        ready = chunks_total > 0 and platform_ready
+        ready = chunks_total > 0 and platform_ready and not integrity_blocked
 
         return {
             "registry_number": registry_number,

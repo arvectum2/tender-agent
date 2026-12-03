@@ -1,0 +1,30 @@
+{
+  "absolute_probe_deadline_seconds": 240,
+  "activation_attempt_sha256": "8554af8643bb032e2dbd03493e875569dc4aa1c0249182be808ec65eb46c27f5",
+  "activation_evidence": {
+    "authenticated_workspace_http_not_tested": true,
+    "daily_preflight": "PASS",
+    "docs": 401,
+    "dp_unchanged": true,
+    "health": 200,
+    "openapi": 401,
+    "pid": 62262,
+    "source_ids_present": 12,
+    "venv_verified": true,
+    "workspace_anonymous": 403,
+    "workspace_receipt_verified": true
+  },
+  "activation_job": "b64e7b35-ae74-4e1c-a8e7-a735c2ffc369",
+  "activation_result_sha256": "021790850a2494215fa6eaa0988fb55659f0080ec795989f13ab53a375667370",
+  "active_release": "8e741462943c4e46c7f6fa41e949a89c9dccf737",
+  "business_retry_authorized": false,
+  "candidate_plan_sha256": "405664582ffc0c06fcc63543e837e37c8a37d049a3f5447495a4065ed3345f8a",
+  "natural_sleep_preobserved": true,
+  "offline_sdk_guard_cases": 7,
+  "probe_job": "c8d85f28-2463-4527-b231-1f8ea95cf7f2",
+  "probe_proposal_sha256": "1dc9d4f7933a2beea75a7b0ec15ee442c91b365329effaf659dd76138f00f4ca",
+  "probe_script_sha256": "f298b5fb5eaeeabd02f0521ac6ae313d47d80fbc0a58a30955f57755e1bf8850",
+  "probe_verdict": "PENDING",
+  "read_only_precheck": "PASS",
+  "schema": "spec006_dp_search_v2_activation_probe_reference_v1"
+}

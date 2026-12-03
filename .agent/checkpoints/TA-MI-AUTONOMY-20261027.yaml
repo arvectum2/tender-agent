@@ -1,0 +1,347 @@
+version: 1
+repository: arvectum2/tender-agent
+task_id: TA-MI-AUTONOMY-20261027
+status: in_progress
+goal: >-
+  Convert source-grounded PQ market research into a documented, auditable,
+  durable and eventually end-to-end autonomous Tender Agent workflow,
+  accumulating reviewed training examples for Procurement LLM.
+definition_of_done:
+  - "Published versioned market-research methodology S0-S11, documented PQ casebook, trace schema and safe candidate examples."
+  - "Implement read-only durable S0-S11 research orchestration, including source retry/fallback, coverage tracking, evidence linking and restart without user iterations."
+  - "Integrate approved EIS/223-FZ/commercial ETP discovery and original protocols through Tender Agent, reusable extraction through Data Platform."
+  - "Verify dedup notice/lot/project/contract, outcome and EPC financial allocations on audited PQ fixture corpus, including 2024 backfill."
+  - "Publish one-request-to-final-report E2E acceptance with source evidence, no invented winners, honest coverage limits, and a separate permissioned training gold pipeline."
+  - "Record final verification/test commands, exact git commit and status completed."
+completed:
+  - "2026-10-27: Inspected current unrelated .agent/current-task.yaml and left it untouched; inspected Tender Agent original research pipeline and Data Platform boundary."
+  - "2026-10-27: Recovered prior PQ scratch-history method from git: 20 candidate notices, mixed EPC and repeat tender caveats, 2024 source gap; duplicate draft removed from main in favor of MI-013 v20."
+  - "2026-10-27: Published AUTONOMOUS_RESEARCH_PROTOCOL.md (S0-S11), PQ_CASEBOOK_20261027.md, RESEARCH_EVENT_SCHEMA.json and 3 example records in PQ_TRAINING_CANDIDATES.jsonl."
+  - "2026-10-27: Fetched all 4 new files back from GitHub; parsed JSON Schema and all 3 example JSONL entries; verified required fields and all examples marked non-gold."
+  - "2026-10-27: Added a stable Market Intelligence README index."
+  - "2026-10-28: Source-reverified original Bidzaar HTML for 358-830, 306-644 and 351-062; all 3 first-party cards SHA-bound and source-quote classified without invented price or award."
+  - "2026-10-28: Fixed EIS ZIP/canonical/direct manifest case-budget truncation. All 37+ original EIS receipt folders are included, 247 current SHA-distinct canonical documents read/marked by Data Platform."
+  - "2026-10-28: Recovered extra 223 notice 32616355390 by exact primary EIS filestore URLs with two independently matching original document SHA-256; both extracted by Data Platform, review marked uncertain manufacturing-input scope."
+  - "2026-10-28: Six source-quoted original commission outcomes audited: 2024 Khani adjacent EPC, 2025 two filter capacitors plus Ufimka capacitor EPC, 2026 Chadan design and 24-unit BSK capacitors."
+  - "2026-10-28: Source-integrity-audited 101-candidate market snapshot generated, includes 33 numeric 223 cases (31 with originals, two no files), 3 original commercial ETP cases, 6 commission decisions and 3 public contract-register entries."
+  - "2026-10-28: 51 focused tests passed; one external Starlette deprecation warning. No verified signed supplier identified; sampled capacitor bid-price sum 10,998,960 RUB VAT-inclusive not reported as market volume."
+current_step: "Broaden first-party commercial ETP original protocols, resolve signed contract suppliers and build project/lot 2024-2026 reconciliation without extrapolating samples."
+remaining:
+  - "Recover original commercial ETP protocols and award files for 68 non-11-digit leads; 3 Bidzaar primary cards already source-verified."
+  - "Investigate two official 223 cases with no downloadable files (32615966040, 32616400421) without claiming procurement absent."
+  - "Verify legally accessible signed contracts/supplier identities separately from award protocols; public 223 registry cannot disclose certain supplier records."
+  - "Deduplicate repeated projects/lots and exclude adjacent EPC, design-only, future price studies, and equipment already installed."
+  - "Extend earlier 2024 and commercial 44-FZ evidence and produce complete source-audited market report; until then only partial verified snapshot."
+  - "Re-run complete relevant tests/E2E and mark completed only on satisfaction of all Definition of Done items."
+last_verified_commit: "259cb715121617216c57cd35f5ef600278174f05"
+last_test_results: "51 passing focused pytest tests (one external Starlette warning); market report Markdown regenerated with source-verified 3 public register prices, offline unified 101-case cycle complete; 247 SHA-distinct canonical EIS files processed; 2 exact-filestore SHA originals; 33 primary 223 cases with 31 downloadable, 3 Bidzaar, 6 commission facts, 3 public-contract register records; 0 validated signed suppliers."
+resume_instruction: >-
+  Read this checkpoint and actual main HEAD, inspect verified-market-snapshot.json and
+  pq-agent-pilot-live/last-recovery-cycle.json. Do NOT repeat SHA-verified batches.
+  Recover first-party commercial ETP protocols from v29 nonstandard IDs (Bidzaar
+  original HTML already captured), revisit two no-files 223 notices only after
+  bounded retry, verify company identities/award/signed outcomes via exact original
+  quotes and SHA. Update owner-facing 2024-2026 deduplicated tender report, maintain
+  exactly one hourly Tender Agent Watchdog, leave unrelated current-task.yaml untouched.
+
+implementation_update_20261027:
+  commit: 344738aec8e9d992b3988d37f9f7fd1f725a3624
+  existing_corpus: /Volumes/ArvectumSSD/arvectum/runtime/mi013-pq-import/data/market_intelligence/power_quality
+  runtime_output: /tmp/ta-mi013-autonomous-20261027
+  execution: offline MI-013 v20 successful; 12 stage event records; source checksums recorded
+  tests: 19 existing PQ pilot passed; 1 new guard passed; 1 corpus-dependent test skipped in clean checkout
+  remaining: live source acquisition, actual S0-S11 execution, audited reporting, corpus-mounted regression, durable runtime storage
+
+continuation_20261027:
+  last_commit: ec663c9eab29b947fbd4b6b76352dad08ebd76c3
+  implemented: existing MI-013 v20 offline run, manifest SHA binding, 12 stage journal, bounded EIS plan and collector adapter, contract source index fix
+  verification: offline execution passed on Mac mini; 20 tests passed and 1 corpus-dependent skipped before latest EIS adapter; latest test invocation blocked by tool safety
+  blocked: cannot claim live EIS execution or full S0-S11 autonomous loop; next session must validate and implement remaining phases
+  resume_instruction: Run existing tests against current main; exercise run_eis_batch dry-run on archived source root; validate SOAP credentials without exposing them; execute bounded live batch only with allowed access, then persist source receipts and publish audited coverage report.
+
+continuation_after_reauthorization_20261027:
+  status: in_progress
+  last_verified_commit: 84670de52e9f191c3e53cc542fce5314b941d314
+  verified_tests: 33 Market Intelligence passed with one corpus skip; 2/2 real mounted corpus passed; 14/14 EIS history tests passed; 16/16 combined latest tests passed
+  improvements: canonical corpus regression via MI013_PQ_CORPUS; offline stages pending not accepted; resume journal validation
+  blockers: live EIS collection and original-document outcomes not yet executed; recursive filesystem search killed by host; no verified commercial ETP live acquisition
+  resume_instruction: Find configured bounded EIS archive root using known configuration (avoid recursive filesystem scan); run source plan dry-run; run explicitly authorized bounded live collection; audit receipts; connect verified evidence to outcome graph; produce source-bound final report; keep status in_progress until E2E verified.
+
+verified_live_eis_20261027:
+  status: in_progress
+  last_verified_commit: 9df83849f75d27261be0f79368d61c018910b696
+  execution: real authenticated EIS SOAP via existing history collector on Mac mini
+  batches:
+    - "2024-04-15 region 78 PRIZ: 6 ZIP, 539 XML, verified_day"
+    - "2024-06-15 region 77 PRIZ: 1 ZIP, 3 XML, verified_day"
+    - "2024-03-15 region 78 RI223: 1 ZIP, 99 XML, verified_day"
+    - "2024-08-15 region 78 PRIZ: 3 ZIP, 295 XML, verified_day"
+  total_new_verified: 11 ZIP archives and 936 XML documents across 4 source-days
+  runtime: /Volumes/ArvectumSSD/Arvectum/runtime/market-intelligence/autonomous-mi013-20261027
+  tests: 16 passed against mounted canonical MI-013 v20 and EIS history plan
+  limitations: not 936 distinct tenders; no ETP live acquisition; no signed award verification from these source-days
+  resume_instruction: Continue bounded 2024 historical EIS source-day rounds, parse evidence from archived XML, acquire original attachments and verify award outcomes; extend commercial ETP coverage; publish report only when provenance checks complete.
+
+continuation_source_audit_20261027:
+  status: in_progress
+  last_verified_commit: 6118866694df1a0968bda33e7541b633faceb928
+  live_2024_additional:
+    - "2024-11-15 region 78 RI223: 2 ZIP, 102 XML, verified_day"
+    - "2024-07-15 region 78 PRIZ: 4 ZIP, 360 XML, verified_day"
+    - "2024-04-15 region 77 RI223: 5 ZIP, 406 XML, verified_day"
+  full_2024_audit: "26 verified source-days, 1438 missing cells, 92 SHA-verified ZIP, 7563 XML inspected, 2 regions and 2 statutory subsystems"
+  audit_file: /Volumes/ArvectumSSD/Arvectum/runtime/market-intelligence/autonomous-mi013-20261027/eis_2024_source_audit.json
+  tests: "31 passed: PQ source audit, autonomous MI-013, EIS history plan, original source ledger"
+  remaining: original annex downloads and PQ-specific evidence, signed contract/winner verification, commercial ETP acquisition, wider source coverage and final evidence-backed market report
+  resume_instruction: Inspect 2024 official ZIP receipts and extract candidate PQ notices with source SHA, then attach original technical annexes; resolve official contract outcomes; continue bounded live source acquisition, update independent coverage audit, and never infer market TAM from XML counts.
+
+automated_methodology_alignment_20261027:
+  status: in_progress
+  last_verified_commit: 08b9fde2ba4709bbfe5eef03539c5a71a82b14e9
+  method: "MI-013 source-grade research: source SHA, ontology search, notice/protocol linkage, annex reference audit, then original technical documents and signed outcomes"
+  new_module: src/modules/market_intelligence/pq_evidence_pipeline.py
+  runtime_output: /Volumes/ArvectumSSD/Arvectum/runtime/market-intelligence/autonomous-mi013-20261027/pq_primary_evidence_triage_2024.json
+  verified_run: "30 original ZIP, 2698 XML source records, 12603 attachment reference occurrences, 0 metadata lexical PQ candidates"
+  tests: "19 passed with mounted v20 corpus"
+  remaining: "download original technical annexes, text/OCR if required, classify 6-35kV equipment demand, dedup rebids, verify signed contracts and bidder roles, commercial ETP coverage, end-to-end report"
+  resume_instruction: "Implement bounded secure original attachment acquisition from 12603 source-bound references; extract native PDF/DOCX/XLSX technical text, match ontology and preserve source SHA and exact location; then join contracts and review results."
+
+agent_orchestrator_20261027:
+  status: in_progress
+  last_verified_commit: f913108764c5db4c5911d881c8fad69466e4d30a
+  component: src/modules/market_intelligence/pq_research_agent.py
+  achieved: "Original SHA-verified EIS 223 notice discovery, bounded official attachment acquisition through Tender Agent, per-notice durable receipts and idempotent resume"
+  real_pilot: "2024-04-15 region77 RI223: 384 original notice numbers discovered; 1 notice executed; 8 original attachments downloaded"
+  runtime: /Volumes/ArvectumSSD/Arvectum/runtime/market-intelligence/pq-agent-pilot-live
+  tests: "21 passed, one third-party deprecation warning"
+  scope_limitations: "Pilot notice was deterministic sample, not proven PQ relevant; no semantic attachment reading or Data Platform ingestion yet; no winner/price verification"
+  resume_instruction: "Inspect actual downloaded file manifest and text formats, implement safe text extraction and semantic ranking across verified attachments, invoke authenticated tenant-scoped Data Platform ingest, deduplicate procedure chains, verify signed outcomes, test E2E and produce sourced report."
+
+chatgpt_reasoning_pilot_20261027:
+  status: in_progress
+  last_verified_commit: 82c81154ffff25a60daaa646d1a58c045a536e46
+  extraction: "Native text extracted from eight original EIS PDFs, each SHA256-bound; source packet saved locally"
+  model: "GPT-6 in ChatGPT conversation, not local Qwen; no autonomous ChatGPT API credential or backend model invocation assumed"
+  validated_case: "223-FZ 32313113128, AO MOSGAZ vehicle purchase, irrelevant to PQ; false positive ambiguous STK"
+  evidence_review: "Quote validated against original PDF extracted text, review saved locally"
+  runtime: /Volumes/ArvectumSSD/Arvectum/runtime/market-intelligence/pq-agent-pilot-live
+  tests: "22 passed"
+  blocker: "Unattended LLM invocation from backend requires an authenticated OpenAI API integration; current chat model cannot be directly called as a background process without such integration"
+  resume_instruction: "Wire review packet to approved authenticated ChatGPT/OpenAI API executor or interactive review queue, then batch-rank attachments, ingest source-verified text into tenant-scoped Data Platform and verify original signed contract outcomes; do not claim fully unattended model execution until tested."
+
+chatgpt_review_queue_20261027:
+  status: in_progress
+  last_verified_commit: 1631f7b9f611a4e0f4dc6e7009c314efd4e23e2b
+  component: src/modules/market_intelligence/pq_review_queue.py
+  completed: "Durable deterministic packet queue, source SHA review verification, idempotent replay, immutable accepted reviews; real MOSGAZ case reviewed as irrelevant"
+  verified_runtime: /Volumes/ArvectumSSD/Arvectum/runtime/market-intelligence/pq-agent-pilot-live/review-queue
+  tests: "2 focused passed, broader regression was blocked by ARC safety gateway"
+  remaining: "Automated model execution integration, batch PQ ranking and source-bound Data Platform ingestion, EIS signed outcomes, ETP and final report"
+  resume_instruction: "Use existing controlled OpenAI-compatible LLM provider in Tender Agent after verifying configured credentials without exposing secrets. Connect approved model execution to durable queue with strict source quote validation, retry and budget controls. Then ingest verified documents in tenant scope and run end-to-end tests."
+
+api_reviewer_20261027:
+  status: in_progress
+  last_verified_commit: bea342d0b80631db7db0475045794252bf901f46
+  component: src/modules/market_intelligence/pq_api_reviewer.py
+  achieved: "Explicit official OpenAI HTTPS model executor with bounded request/response, credential fail-closed, source excerpt quote validation, durable reviewed status; five focused tests passed"
+  credential_preflight: "OPENAI_API_KEY absent in Mac mini ARC process environment; LLM_PROVIDER and LLM_MODEL unset. No live model call made"
+  runtime: "Existing reviewed MOSGAZ queue replay returns already_reviewed"
+  limitation: "This is OpenAI API integration, not guaranteed identical to GPT-6 ChatGPT chat configuration; no full unattended model or Data Platform E2E without credential"
+  resume_instruction: "Add mocked provider response acceptance test, secure credential provisioning if authorized, batch PQ relevance prioritization, source-qualified Data Platform ingestion and signed outcome linkage; do not invent market totals."
+
+arc_chatgpt_architecture_20261027:
+  status: in_progress
+  last_verified_commit: d6942cab9bd8476f9e5ed18ffa6f28b01fe436f2
+  owner_instruction: "Use GPT-6 in the active ChatGPT conversation via ARC, NOT OpenAI API"
+  component: src/modules/market_intelligence/pq_arc_chat.py
+  achieved: "Bounded ARC handoff next/accept, SHA-grounded immutable review queue; 3 focused tests passed; live queue empty because prior MOSGAZ sample already reviewed"
+  api_integration: "pq_api_reviewer.py remains optional unused code; not part of active execution"
+  resume_instruction: "Enqueue source-prioritized relevant procurement technical documents from v29 lead corpus, use ARC next to present exact original excerpts to current ChatGPT, classify in conversation and ARC accept each review, then Data Platform ingest and signed-contract verification; repeat within active turn."
+
+continuation_20261027_latest:
+  status: in_progress
+  goal: "Restore missing official PQ procurement evidence across EIS, commercial ETP and Data Platform"
+  definition_of_done: "Source-backed complete-corpus discovery, bounded retry journal, downloaded originals, extracted text, reviewed decisions and signed contract reconciliation with tests"
+  completed: "58-lead gap inventory; 8 live EIS searches matched; 156 ZIP indexed to 9074 exact notice numbers; Data Platform PDF fallback verified at 2685 characters; 4 tests passed"
+  current_step: "Unify source search, indexed acquisition, Data Platform ingestion and ARC review queue into one durable runner"
+  remaining: "Full v29 corpus integration; reliable ETP adapters; missing annex recovery; signed contract and winner reconciliation; full E2E tests"
+  last_verified_commit: "fafb5fcfce4eddaf2c1087abf0572579165c9ab4"
+  last_test_results: "4 focused tests passed on Mac mini; PDF extracted with fallback; 0 exact overlaps for 58 cases in 9074 archived notice numbers"
+  resume_instruction: "Implement and test idempotent pq_recovery_cycle orchestration per docs/market_intelligence/PQ_RECOVERY_RUNBOOK_20261027.md; use ARC isolated worktree, never modify dirty main checkout; run bounded real case batches and persist receipts."
+
+recovery_cycle_verified_20261027:
+  status: in_progress
+  last_verified_commit: "1c7fc25b21a8f0188708bf3d70870a08a357febe"
+  completed: "Unified pq_recovery_cycle implemented and run offline + online; 58 leads inventoried, 2 reviewed packets reused, 33 durable EIS attempts previously logged, 0 new downloads in this run"
+  current_step: "Expand complete corpus and source acquisition beyond exact indexed XML overlap"
+  remaining: "Broader official 2024-2026 archive acquisition, commercial ETP originals, signed contract/winner verification, queue-driven review of newly recovered documents"
+  last_test_results: "6 focused pytest passed, one external Starlette deprecation warning"
+  resume_instruction: "Inspect full MI-013 corpus versions and provenance; expand bounded live EIS and commercial ETP discovery, acquire verified original documents, feed Data Platform and ChatGPT ARC queue; retain source-attempt journal and don't count already attempted searches as new."
+
+v20_source_recovery_acceptance_20261027:
+  task_id: TA-MI-AUTONOMY-20261027
+  status: in_progress
+  goal: "Restore exact original evidence across EIS 223/44 FZ and commercial ETP and produce a procurement outcome study without invented awards"
+  definition_of_done: "Complete 100-case v20 source review and acquisition, verified protocols and signed-contract amounts, dedup across lots/projects/reissues, robust ETP adapters, full test and owner-readable evidence report"
+  completed:
+    - "Reconstructed 100 active v20 research rows from 15 immutable source inputs with SHA checks, stage counts and v19 unsupported duplicate retraction."
+    - "Audited 8 official EIS receipt-backed case folders: 39 of 39 downloaded attachment bytes matched receipt SHA256; staged 19 supported originals, 20 HTML/ZIP deferred, no SHA errors."
+    - "Data Platform read 19 staged files; 16 text extracted, 3 scanned PDFs recognized by bounded rus+eng OCR and flagged unverified."
+    - "Added source-SHA bound provisional OCR review queue with visual-check marker; reviewed 10 total queue packets, retained 1 unreadable old native-PDF packet."
+    - "Audited all 18 known commercial/ETP reference tasks with bounded HTTPS probes, preserving observed source tier, status and exact HTML SHA; journal 22 total entries including prior runs."
+    - "Unified pq_recovery_cycle supports verified-reestr, etp-queue, SHA staging, cached OCR, source gap inventory and ARC review packets."
+    - "Existing hourly Tender Agent Watchdog updated in place, preserved enabled and schedule; no duplicate Scheduled Task."
+  current_step: "Expand original ZIP attachment children, follow official tender/contract registry endpoints and reconcile signed supplier/price with commission protocols."
+  remaining:
+    - "Securely extract and SHA-bind 15 existing ZIP annexes and process PDF/DOCX/XLSX source files within; no unverified ZIP trust."
+    - "Expand primary live EIS search on all 100 cases and missing 2024-2026 source dates; retry only on journal schedule."
+    - "Resolve signed RD223 or 44-FZ contract registry records and winning supplier at lot level; de-duplicate reissues and mixed EPC budgets."
+    - "Add platform-specific original commercial ETP acquisition beyond public-card HTTP checks."
+    - "Finalize deduplicated source-backed market report with category, buyer, winner, EPC/supplier/designer, NMCK, contract sum and honest unknown coverage."
+  last_verified_commit: "c09c1b968286196775f3c4108092384c0d7adfe8"
+  last_test_results: "13 targeted pytest passed on Mac mini, 1 external Starlette deprecation warning. Full 100-row offline cycle: 8 official case folders, 19 staged documents, 16 extracted + 3 unverified OCR, no staging errors."
+  source_quality: "Selection/recommendation in original commission protocol is NOT a verified signed contract; OCR winner/amount remains provisional pending original visual and contract check."
+  resume_instruction: "Inspect git main and this checkpoint. Use isolated MI worktree, v20 leads at runtime/market-intelligence/pq-agent-pilot-live/leads-v20-materialized.json and docs/market_intelligence/PQ_RECOVERY_RUNBOOK_20261027.md. Extract safe source-bound ZIP children, index into Data Platform and ChatGPT queue. Then search EIS+ETP, retrieve original signed outcomes and cite exact source bytes. Preserve per-stage receipts, watchdog and worktree isolation; mark completed only after E2E report and tests."
+
+verified_v29_cycle_20261028:
+  task_id: TA-MI-AUTONOMY-20261027
+  status: in_progress
+  goal: "Complete evidence-backed PQ procurement outcomes with official EIS, ETP and Data Platform"
+  definition_of_done: "Audited original evidence, signed contract linkage, deduplicated roles and prices, verified final report and tests"
+  completed:
+    - "Ran both offline and online unified recovery cycles on latest 101-record v29 corpus in isolated worktree."
+    - "Verified 8 official receipt-backed case folders, 19 staged originals and 64 ZIP members with zero staging errors."
+    - "Data Platform extracted 16 native texts; 3 scanned PDFs remain OCR-unverified."
+    - "Inventory: 101 cases, 26 with local evidence, 11 with reviewed packets."
+    - "Indexed ZIP extraction cursor already complete at 64/64; did not repeat completed batches."
+    - "9 relevant pytest passed; 1 upstream StarletteDeprecationWarning."
+  current_step: "Acquire signed-contract and protocol originals and expand historical/corporate ETP coverage."
+  remaining:
+    - "Identify original contract registry XML and bind supplier, lot, signed sum, and source SHA without conflating proposal/contract."
+    - "Build ETP-native attachment acquisition from verified primary URLs; retain bounded retries and receipts."
+    - "Review 3 OCR-unverified cases and remaining original source packets using ChatGPT via ARC."
+    - "Publish audited deduplicated 2024-2026 report; maintain unknown fields where source is missing."
+  last_verified_commit: "5ba573f7 test(mi): SHA-gated ZIP member extraction and resumed Data Platform batches (worktree at start of run)"
+  last_test_results: "9 passed, 1 third-party warning; offline and online 101-case cycles successful; no new EIS searches (journal 33) and no new downloads."
+  resume_instruction: "Start by checking current main/worktree SHA, then inspect official RD223 and 44-FZ contract original ZIP archives under pq-official-contracts and reconcile with v29 lead numbers using exact XML source SHA. Add tests, run bounded source acquisition, update checkpoint. Preserve exactly one Tender Agent Watchdog."
+
+contract_register_xml_20261028:
+  task_id: TA-MI-AUTONOMY-20261027
+  status: in_progress
+  goal: "Reconcile source-backed Power Quality procurement outcomes and avoid duplicate contract editions"
+  definition_of_done: "Signed outcome, supplier and lot evidence verified for each relevant case; complete tested report"
+  completed:
+    - "Completed both offline and online recovery cycles against v29 101-case corpus."
+    - "Audited 3 local 223-FZ contract ZIP archives with exact procurement identifiers."
+    - "Matched 4 original XML records to 3 distinct contracts, preserving SHA-256 and revision source references."
+    - "Preserved price data as contract-register XML fields; signed status and supplier remain unverified."
+    - "Deduplicated one price-identical revision without doubling contract volume."
+  current_step: "Reconcile original signed outcomes and supplier records from original contract/protocol sources."
+  remaining:
+    - "Expand contract archives and 44-FZ source records across the 101-case corpus."
+    - "Join exact notice/lot/contract keys, resolve signed supplier and final price from first-party primary proof."
+    - "Implement platform-native commercial ETP original-document retrieval and 2024-2026 gap coverage."
+    - "Verify OCR-provisional evidence and publish audited market result without invented outcomes."
+  last_verified_commit: "7d5b7a77b9491010f167badf8f1eb2c6e49554f2"
+  last_test_results: "12 tests passed; one upstream Starlette deprecation warning; 3 contract archives, 4 revisions, 3 unique contract records, zero parse errors."
+  resume_instruction: "Extend pq_contract_xml_index to actual verified signature/supplier and 44-FZ sources, but never infer signed contract from a status code or contract date. Add exact notice+lot+contract dedup tests and run against 101 v29 cases; preserve the single hourly Watchdog and unrelated current-task checkpoint."
+
+public_223_primary_recovery_20261028:
+  task_id: TA-MI-AUTONOMY-20261027
+  status: in_progress
+  goal: "Build source-grounded full-cycle Power Quality procurement analysis without inventing suppliers, contracts or prices"
+  definition_of_done: "Broader 2024-2026 primary documents, deduplicated contracts/lots, independent supplier evidence, researched roles and amounts, full acceptance tests and report"
+  completed:
+    - "Verified 3 original 223-FZ contract-register entries from 4 XML revisions across 101 v29 candidate leads; original SHA rechecked; source-day scan matches one."
+    - "Legal restriction documented: Rule 1132 paragraph 19 excludes supplier fields and signed contract copy from open 223-FZ contract registry."
+    - "Extracted 2 conservative commission participant candidates from original reviewed minutes: Technoprom qualified bidder for 32615614821; Elektrikservis commission-proposed winner for 32616280467 (OCR unverified)."
+    - "Added official 223 public EIS document page fallback with exact search-result notice number + GUID, strict URL validation, binary SHA, redacted receipts and bounded retry journal."
+    - "Downloaded 26 public-page source files for four 223 notices (32313008364, 32615969197, 32616120582, 32615614821); 2023 case is not in core 2024-2026 window."
+    - "Expanded 11 public-page ZIP attachments across these cases; 30 unique safe files staged, 2 oversized-entry-count 2023 ZIP attempts rejected by guard, 0 source compromise."
+    - "Canonicalized files by SHA, 30 unique files read by Data Platform, 27 extracted, 3 scanned PDFs unresolved; first scanned 32615969197 PDF OCR 2 pages produced 2509 provisional characters."
+    - "Confirmed exact SHA match between newly downloaded EIS protocols and previously known original documents; reviewed 3 public-page sourced ChatGPT packets, no signed awards inferred."
+    - "Unified pq_recovery_cycle includes contract audit, commission candidates, public EIS fallback ZIP canonical extraction, Data Platform and ARC review queue."
+    - "29 focused tests passed, one third-party Starlette deprecation warning."
+  current_step: "Expand source documents for remaining 2024-2026 notice cases and reconcile platform-specific procurement outcomes"
+  remaining:
+    - "Get original procurement/evaluation protocols and native ETP originals for remaining leads, using primary sources and bounded retries."
+    - "Separate bidder selection, registry-reported contract value, supplier identity and paid equipment-only value; review OCR source visually."
+    - "Improve public EIS attachment revision completeness and source-tier tagging inside individual review queue records."
+    - "Run 44-FZ original contract registry matching and wider 2024 historical source-day coverage."
+    - "Publish final deduplicated market study across 101-case v29 corpus only after coverage and evidence checks, otherwise explicitly state omissions."
+  last_verified_commit: "cba2e02cf1140b97ecd927fe51999169446ad68d"
+  last_test_results: "29 passed, 1 warning; 26 downloads in 4 notices; 30 unique ZIP children; 27 native Data Platform extractions; 2 deliberate 2023 ZIP safety refusals."
+  runtime_root: "/Volumes/ArvectumSSD/Arvectum/runtime/market-intelligence/pq-agent-pilot-live"
+  resume_instruction: "Inspect actual HEAD, checkpoint and primary-source receipts. Continue bounded pq_public_223_acquire from public223-attempts.json on uncovered 2024-2026 cases, then rerun safe ZIP expansion/canonical extraction, Data Platform ingest and source-quoted ChatGPT reviews. Do not repeat completed SHA-bound batches. Inspect ETP-specific official original documents and 44-FZ contracts, update this checkpoint, preserve hourly Tender Agent Watchdog and unrelated current-task.yaml."
+
+public_223_incremental_direct_v2_20261028:
+  task_id: TA-MI-AUTONOMY-20261027
+  status: in_progress
+  goal: "Recover and classify source-grounded PQ tender evidence while keeping supplier, award and paid price unknown until independently proven"
+  definition_of_done: "Verified source bytes, source coverage, original lot/contract outcomes and final 2024-2026 report with tests"
+  completed:
+    - "Added SHA-keyed incremental Data Platform resume; new source files don't reprocess already ingested exact byte digests."
+    - "Added receipt-verified direct PDF/DOC/DOCX files to canonical source corpus, alongside original safe ZIP members."
+    - "12 official 223 notice cards downloaded and checked, 107 distinct canonical SHA files, all 107 ingested or marked empty; 2 guarded 2023 STATCOM ZIPs over member budget left unexpanded."
+    - "Reviewed source-bound newly found PQ cases: 32616497692 mixed EPC 10kV UKRM; 32616103025 reissued 26-004167 design no bids; 32616433248 mixed 35kV UKRM EPC, one-bid failed tender, commission proposal only; 32615852898 design PAR/N voltage regulator with reactive compensation."
+    - "Excluded new PQ sales inference from 32616412267 (pump commissioning with installed УКРМ-6,3-900), review classified uncertain rather than equipment supply."
+    - "Recovered two distinct equipment-only supply notices: 32515582393 one capacitor bank УКРМ Bashkirenergo, source initial 4,900,000 RUB ex VAT; 32616296475 automated compensation device for Vodokanal at 6 kV Meleuz treatment plant."
+    - "17 targeted tests passed on latest direct+incremental modules; 2 direct staging tests and journal safety checks; source review quote hashes validated."
+  current_step: "Expand remaining 223-FZ official source cases, primary ETP supplier/protocol evidence and outcome-price separation."
+  remaining:
+    - "21 of 33 numeric valid EIS lead IDs not yet downloaded via public-page fallback (some may be unavailable); source discovery searches exist for all 33."
+    - "Many commercial/ETP 68 nonstandard leads without verified native original protocols; build adapters and record honest gaps."
+    - "Improve source revision selection and safety handling for older >100-member ZIP (no safety bypass)."
+    - "Original proof of supplier, execution and signed contract still unavailable for three local 223 contract register entries."
+    - "Complete 44-FZ contract original XML matching, validate OCR, dedup reissues and issue source-backed 2024-2026 report."
+  last_verified_commit: "9df3f1e1308505a0d4c4f3d6d99f1bebdb7b3647"
+  last_test_results: "17 targeted passed after direct stage; 107 canonical SHA files across 12 cases processed by Data Platform in runtime; checkpointed resumes succeeded; 3 source-contract register prices confirmed and 0 signed supplier identities proven."
+  resume_instruction: "Check main and isolated worktree, then continue pq_public_223_acquire bounded batches against evidence-gaps-cycle.json using public223-attempts journal. Re-run pq_recovery_cycle offline with public223-source for incremental extraction, inspect and source-review new packets. Extend commercial original ETP sources, signed contract/lot reconciliation and final audit. Update checkpoint after each milestone, keep single Tender Agent Watchdog."
+
+verified_eis_223_public_discovery_20261028_final:
+  task_id: TA-MI-AUTONOMY-20261027
+  status: in_progress
+  goal: "Finish source-backed 2024-2026 Power Quality procurement, supplier/contract/price and EPC-vs-supply market analysis"
+  definition_of_done: "Original EIS+ETP documents, deduplicated procurement/lot/contract graph, verified signed economic outcomes and honest source-audited market report"
+  completed:
+    - "Finished bounded first-pass EIS public-page source acquisition for all 32 valid eleven-digit 223-FZ notices in current 101-case v29 research corpus."
+    - "Journal: 32 attempted, 29 downloaded statuses + one existing source receipt + 2 no-files-saved statuses; 30 actual case directories with downloaded source bytes; 69 v29 leads require other identifiers, 44-FZ or commercial primary ETP."
+    - "Unified original EIS public-page ZIP and direct PDF/DOC/XLS inputs with SHA, source-page SHA, strict allowlist, bounded extraction and 12-hour retry receipts."
+    - "Current canonical 223 EIS corpus: 217 distinct source-SHA files, all 217 Data Platform cursor complete, no extraction crash; source tier remains public EIS page rather than original SOAP XML binding."
+    - "Recovered two direct 2025 filter-capacitor supplies: 32514947144 Kузбасское ПМЭС commission awarded Ust-Kamenogorsky Capacitor Trading House 3,158,400 RUB incl VAT vs 3,186,960 NMCK; 32515029641 MES Yuga failed tender due sole qualified bidder, commission recommended signing with ESK YUG at 3,490,560 incl VAT vs 3,621,456 NMCK."
+    - "Recovered 32514476448 Ufimka 10kV 2x0.9Mvar BSK installation mixed EPC: procurement failed as one qualifying bidder, commission selects Ural Electroengineering Company Telpro at 2,922,405.35 RUB excluding VAT vs NMCK 3,176,527.55 excluding VAT; not equipment-only or signed final contract."
+    - "Three original commission fact records now source quote/SHA-verified in data/market_intelligence/power_quality/commission_facts.v1.json and runtime verified-commission-facts.json; neither is treated as signed supplier proof."
+    - "Classified several further source-grounded cases: 32515225588 design reactive-compensation reconstruction, 32515208744 unproven PQ subproject, 32616433248 UKRM 35 kV mixed EPC one-bid failed, 32616412267 merely mentions existing УКРМ-6,3-900 in pump commissioning; preserve unknown labels."
+    - "Resolved invalid ZIPs with guarded per-archive BadZipFile handling; 4 quarantined ZIP attempts remain in staging errors, including 2 2023 archives exceeding member-count budget and 2 32515044454 invalid payloads. Other archives continue."
+    - "Added incremental SHA-keyed Data Platform ingestion, public direct attachments, validated commission fact stage and tests; 38 tests passed, one upstream Starlette warning."
+  current_step: "Add native commercial ETP primary attachment discovery, signed contract supplier confirmation and source-bound duplicate project/lot graph; produce audited report."
+  remaining:
+    - "Recover 2 EIS notices with no public files on first pass under bounded retry; do not confuse no_files_saved with no procurement."
+    - "Cover remaining 69 non-11-digit leads, including commercial ETP identifiers and 44-FZ notices, using primary original protocols and lawful access."
+    - "Independently corroborate supplier and signed contract economic amounts for 223-FZ (public registry excludes suppliers and contract copies under No.1132 p19)."
+    - "Verify 2025 commission winner/or sole bidder vs executed contract; separate equipment-only economics from mixed EPC, design and maintenance."
+    - "Full 2024-2026 final dedup procurement/outcome report; ensure reviewed OCR pages confirmed if affecting award/price."
+  last_verified_commit: "6a52acf4526d159e54d51d16916ef64532d8eccf"
+  last_test_results: "38 focused tests passed, 1 external Starlette deprecation warning; 32/32 223 source attempted, 30 original case folders downloaded, 217 distinct canonical source files processed, 3 quote-bound commission outcomes."
+  runtime_root: "/Volumes/ArvectumSSD/Arvectum/runtime/market-intelligence/pq-agent-pilot-live"
+  resume_instruction: "Inspect latest GitHub main & ARC isolated worktree and status, recover queued original documents for non-11-digit commercial and 44-FZ v29 leads, avoid rerunning 32 completed official EIS searches until 12h retry, correlate commission selections with legitimate supplier/contract source, and publish source-verified deduplicated study. Preserve single existing hourly Watchdog and unrelated .agent/current-task.yaml; update checkpoint after every milestone."
+
+
+native_etp_and_market_snapshot_20261028:
+  task_id: TA-MI-AUTONOMY-20261027
+  status: in_progress
+  goal: "Original ETP and 223-FZ economic facts integrated into evidence-grounded market workflow"
+  completed:
+    - "Captured 3 verified first-party Bidzaar HTML cards with original SHA, title and exact procedure ID."
+    - "Added EIS exact filestore URL+SHA acquisition and SHA verified 2 files for previously uncovered notice 32616355390."
+    - "Removed bounded source-manifest truncation and verified complete 247-file Data Platform corpus."
+    - "6 committee-source quote/amount checks, 3 register lots, 3 original ETP case checks; all 33 numeric 223 leads have first-party source receipts, 31 with files."
+    - "Built source-rechecking verified_market_snapshot.json and Markdown report with 10,998,960 RUB limited capacitor bid sample and no estimated market total."
+  current_step: "Investigate native commercial ETP originals and contract winners across remaining 68 leads"
+  remaining:
+    - "Verify actual signed award/contract data and separate EPC vs equipment economics."
+    - "Broaden 2024 and primary commercial platform source coverage."
+    - "Produce full auditable 2024–2026 market report only after source completeness checks."
+  last_verified_commit: "259cb715121617216c57cd35f5ef600278174f05"
+  last_test_results: "51 passed, 1 external deprecation warning; 33/33 numeric 223 leads with source receipts, 31 with originals; 3 primary ETP cards, 6 commission facts, 3 registry lots"
+  resume_instruction: "Use latest top-level resume_instruction; do not duplicate Tender Agent Watchdog."

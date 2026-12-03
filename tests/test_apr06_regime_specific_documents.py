@@ -8,36 +8,13 @@ import pytest
 from src.modules.tender_operator_agent_demo import procurement_intake_service as service
 
 
-def test_223_source_uses_correct_parser_and_preserves_download_source(monkeypatch):
-    calls = []
-
-    class Fake223:
-        def __init__(self, *, bypass_proxy):
-            assert bypass_proxy
-            calls.append("223")
-
-        def fetch_detail(self, *, card_url):
-            assert "/223/" in card_url
-            return SimpleNamespace(
-                raw={"source_regime": "223fz", "requires_review": False},
-                document_links=[
-                    SimpleNamespace(
-                        title="ТЗ", file_name="Техническое задание.docx",
-                        url="https://zakupki.gov.ru/223/filestore/public/1.0/download/fz223/file.html?uid=ABC",
-                        raw={"source_regime": "223fz"},
-                    ),
-                ],
-            )
-
-    monkeypatch.setattr(service, "Public223FzSearchProvider", Fake223)
-    monkeypatch.setattr(service, "Public44FzSearchProvider", lambda **kwargs: pytest.fail("44-FZ used for 223-FZ"))
-    attachments = service._fetch_public_notice_attachments(
-        "https://zakupki.gov.ru/223/purchase/public/purchase/info/documents.html?purchaseNoticeNumber=32616197376&noticeGuid=c41a69d6-cd15-4723-8674-b992f1b6b31e",
-    )
-    assert calls == ["223"]
-    assert len(attachments) == 1
-    assert attachments[0].extension == ".docx"
-    assert attachments[0].can_download is True
+def test_223_legacy_route_rejected_before_provider(monkeypatch):
+    monkeypatch.setattr(service, "Public223FzSearchProvider", lambda **kw: pytest.fail("legacy route must not fetch"))
+    monkeypatch.setattr(service, "Public44FzSearchProvider", lambda **kw: pytest.fail("no 44-FZ fallback"))
+    with pytest.raises(service.PublicRevisionBindingError, match="unsupported or invalid"):
+        service._fetch_public_notice_attachments(
+            "https://zakupki.gov.ru/223/purchase/public/purchase/info/documents.html?purchaseNoticeNumber=32616197376&noticeGuid=c41a69d6-cd15-4723-8674-b992f1b6b31e",
+        )
 
 
 def test_223_ambiguous_revision_must_not_download(monkeypatch):
@@ -56,7 +33,7 @@ def test_223_ambiguous_revision_must_not_download(monkeypatch):
     monkeypatch.setattr(service, "Public223FzSearchProvider", Fake223)
     with pytest.raises(service.PublicRevisionBindingError, match="revision_state_ambiguous"):
         service._fetch_public_notice_attachments(
-            "https://zakupki.gov.ru/223/purchase/public/purchase/info/documents.html?purchaseNoticeNumber=32616197376&noticeGuid=c41a69d6-cd15-4723-8674-b992f1b6b31e",
+            "https://zakupki.gov.ru/epz/order/notice/notice223/documents.html?purchaseNoticeNumber=32616197376&noticeGuid=c41a69d6-cd15-4723-8674-b992f1b6b31e",
         )
 
 
@@ -128,15 +105,16 @@ def test_223_official_navigation_resolution_uses_real_guid(monkeypatch):
             )
 
     monkeypatch.setattr(service, "Public223FzSearchProvider", Fake223)
-    assert service._fetch_public_notice_attachments(
-        "https://zakupki.gov.ru/223/purchase/public/purchase/info/documents.html?regNumber=32616197376",
-    ) == []
+    with pytest.raises(service.PublicRevisionBindingError, match="provenance requires review"):
+        service._fetch_public_notice_attachments(
+            "https://zakupki.gov.ru/223/purchase/public/purchase/info/documents.html?regNumber=32616197376",
+        )
     assert len(seen) == 2
     assert "noticeGuid=" in seen[1]
     assert "purchaseNoticeNumber=32616197376" in seen[1]
 
 
-def test_223_html_fragment_file_name_recovers_real_extension_without_unsafe_allowlist(monkeypatch):
+def test_223_intake_refuses_missing_review_flag_even_with_file_links(monkeypatch):
     class Fake223:
         def __init__(self, **kwargs):
             pass
@@ -160,12 +138,11 @@ def test_223_html_fragment_file_name_recovers_real_extension_without_unsafe_allo
             )
 
     monkeypatch.setattr(service, "Public223FzSearchProvider", Fake223)
-    docs=service._fetch_public_notice_attachments(
-        "https://zakupki.gov.ru/epz/order/notice/notice223/documents.html?"
-        "purchaseNoticeNumber=32616197376&noticeGuid=c41a69d6-cd15-4723-8674-b992f1b6b31e"
-    )
-    assert [doc.extension for doc in docs] == [".pdf", ".docx"]
-    assert [doc.name for doc in docs] == ["Извещение.pdf", "Извещение о закупке у ед.поставщика.docx"]
+    with pytest.raises(service.PublicRevisionBindingError, match="provenance requires review"):
+        service._fetch_public_notice_attachments(
+            "https://zakupki.gov.ru/epz/order/notice/notice223/documents.html?"
+            "purchaseNoticeNumber=32616197376&noticeGuid=c41a69d6-cd15-4723-8674-b992f1b6b31e"
+        )
 
 
 def test_223_direct_url_rejects_spoofed_notice_guid_or_wrong_host():

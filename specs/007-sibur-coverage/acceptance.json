@@ -1,0 +1,53 @@
+{
+  "decision": "PASS",
+  "review_ref": "specs/007-sibur-coverage/independent-final-review-20261201.md#sha256=efe45002ba2d1c8e69682164455dd926bc065dd680ad3f17e935902dd1693ba4",
+  "next_need": "Reassess bounded indexing of 6879 pending and 163 documented blockers; #686 separately OPEN. Separate scope/admission and production decision required.",
+  "criteria": [
+    {
+      "criterion": "TA-007-AC01",
+      "result": "PASS",
+      "source_commit": "9183763175675f124b8774589c0081e604e0f36a",
+      "artifact_sha256": "087eae5de51b8f9fa29226b45b282534583eecebaecb9a868549b42feb6901c9",
+      "receipt_ref": "9183763175675f124b8774589c0081e604e0f36a:specs/007-sibur-coverage/ac01-snapshot-binding-20261201.json",
+      "verifier": "Separate ChatGPT independent documentary review via ARC; no independent live experiment replay",
+      "review_ref": "specs/007-sibur-coverage/independent-final-review-20261201.md#sha256=efe45002ba2d1c8e69682164455dd926bc065dd680ad3f17e935902dd1693ba4"
+    },
+    {
+      "criterion": "TA-007-AC02",
+      "result": "PASS",
+      "source_commit": "c21b869432f1925813e81177c1601808a3ae7d5b",
+      "artifact_sha256": "124a23549a9b8534d93114ff1ec1dad6805a3df224c25bb0b6d20322cae20dd1",
+      "receipt_ref": "9183763175675f124b8774589c0081e604e0f36a:specs/007-sibur-coverage/ac02-cohort-reconciliation-20261201.json",
+      "verifier": "Separate ChatGPT independent documentary review via ARC; no independent live experiment replay",
+      "review_ref": "specs/007-sibur-coverage/independent-final-review-20261201.md#sha256=efe45002ba2d1c8e69682164455dd926bc065dd680ad3f17e935902dd1693ba4"
+    },
+    {
+      "criterion": "TA-007-AC03",
+      "result": "PASS",
+      "source_commit": "c21b869432f1925813e81177c1601808a3ae7d5b",
+      "artifact_sha256": "2c36b96ed98a4bc9f99edf03b6916853a5238624215124bd561c6eb7659a3e0a",
+      "receipt_ref": "9183763175675f124b8774589c0081e604e0f36a:specs/007-sibur-coverage/indexed-original-sample-20261201.json",
+      "verifier": "Separate ChatGPT independent documentary review via ARC; no independent live experiment replay",
+      "review_ref": "specs/007-sibur-coverage/independent-final-review-20261201.md#sha256=efe45002ba2d1c8e69682164455dd926bc065dd680ad3f17e935902dd1693ba4"
+    }
+  ],
+  "scope": "frozen historical and captured-member documentary scope only",
+  "source_candidate": "c21b869432f1925813e81177c1601808a3ae7d5b",
+  "reviewed_evidence_commit": "9183763175675f124b8774589c0081e604e0f36a",
+  "independent_report_sha256": "efe45002ba2d1c8e69682164455dd926bc065dd680ad3f17e935902dd1693ba4",
+  "production_authorized": false,
+  "index_authorized": false,
+  "residual_findings": [
+    "F02 external admission, not OS sandbox",
+    "F04 inherited TOCTOU",
+    "F10 blocker receipt substance not exhaustively verified",
+    "F11 chunk content not rehashed",
+    "F12 sequential input capture, not global atomic snapshot",
+    "F13 shared helpers and raw plans/snapshot not retained"
+  ],
+  "residual_counts": {
+    "pending": 6879,
+    "blocked": 163,
+    "unknown": 0
+  }
+}

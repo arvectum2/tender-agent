@@ -157,9 +157,11 @@ completed:
   - '2026-10-13 CZN EIS restored via direct RU HTTPS: intermittent pub01 146-byte nginx404 vs pub02 HTTP200; PR404 bounded 404-only retry implemented in two adapters, plus corrected operator UTC 07:00 vs official 10:00 MSK. Official current v4 EOK 12 Oct 22:24, deadline 23 Oct 10:00, 7 original UID. Real read-only getDocsIP PRIZ SOAP from int.zakupki.gov.ru returned archive ZIP 76759 bytes SHA256 dad574a4bd996a675645bdf538ed13201cc59983417d2c153467bb3f9d2d4908, original v4 XML SHA256 bd6a4261995882d42dfe37d3809a26c722ea771d782e5bac6be4b76675d5fb6c; exact 7/7 UID+name+size crosscheck against three archived SHA originals and four newly downloaded verified files. Four new files moved to restricted ArvectumSSD local evidence and three ZIP CRC PASS (2 nested DOCX, 1 PDF). Offline verifier/negative tests in draft PR404 head ac972df99: 168 pytest PASS, Ruff PASS, original offline source test PASS; exact PR/push CI queued. DIGITAL SIGNATURE, ZIP CONTENT EXPERT REVIEW AND HUMAN GOLD NOT COMPLETED.'
   - '2026-10-13 PR404 exact tested checkpoint a076c8c8: GitHub PR38401431113 and push38401426507/38401426493 all SUCCESS; local 168 APR06 tests PASS/Ruff PASS; child direct-EIS checkpoint completed. New CZN v4 semantic review PR405 source report/test head ff76cc3 independently reads original 95p OОЗ, v4 nested contract/PIK DOCX, unchanged 44-FZ application/evaluation DOCX and two NMCK PDFs; official primary NMCK 685000 chatbot + 315000 youth + 245000 trainings = 1245000 RUB, tender evaluation 70% completed 44-FZ/223-FZ contracts incl chatbot, 30% price. Custom PHP/JS/SQL, 2/7/10/15 December deadlines, no advance, 12-month warranty. Original source-linked private binary bytes stay on Mac mini. Mac mini 172 tests PASS/Ruff PASS/real v4 SOAP 7/7 UID PASS; draft PR405 CI pending. Provisional DEFER conditional on qualifying references, NOT human gold or legal acceptance.'
   - '2026-10-13 CZN v4 source assessment follow-up: draft PR405 checkpoint latest head a15c68e2937f2225fb0e57189f306fba5415c6b1, source report/code head ff76cc3; Mac mini 172 focused pytest PASS, Ruff PASS, original EIS v4 UID verifier PASS. GitHub PR38407699617 and push38407689429 quality job make test still in progress, fast push38407689203 SUCCESS, other 8 PR jobs SUCCESS. New roadmap issue #406 tracks future general source-bound qualification-weight competitive-risk feature; no code implemented for it. PR405 do not merge, human-gold unapproved.'
-current: "TA-R4-20-COMPETITIVE-SEMANTIC-20261014 PR432 verified source2c40b4bf Mac mini FULL 4119 PASS/242 SKIP, exact GitHub 3/3 SUCCESS, 96/96 selected archived EIS original attachment SHA and texts, fail-closed runtime missing appendix, 47 historical LLM quotes checked. Canonical child checkpoint02cfe021; technical foundation green, FULL human legally grounded semantics across96 original documents and current EIS/Owner signoff0/20 still in progress. Other APR03B/APR04-07/B2B roadmap gates remain."
+current: "2026-11-22: First three explicit public source-discovery AUTO queue tasks SIBUR, GEH/Mosenergo and AI paper-trading were verified and protected-merged. Exact 4052-page SIBUR archived/PG16 historical 18251-ID gap reproduced read-only; issue #692 still open for root cause. Issue #679 blocked on three original EIS files, #685 blocked on independent seven-day PITR history, #686 original PPT format unknown. Production PG17 not changed; no real trading."
 
 pending:
+  - '2026-11-22 P0: Issue #679 OPEN/BLOCKED on current official source revision and three original DOCX/ZIP SHA. PR695 historical offline audit DONE; no blind EIS request.'
+  - '2026-11-22 P0: Issue #685 OPEN/BLOCKED on 7-day WAL integrity and BOTH DB historical target restore; PR697/698 one-point postbase WAL DONE. Daily runner follow-up separately requires read-only check and release gates.'
   - 'PR407: verify exact-head GitHub push and PR CI; repair verified failures and complete TA-QUALIFICATION-REFERENCE-LIST-20261013 child. Report UI automatic integration, authorized known Arvectum customer_id fact seeding and strict original EIS criterion hash crosscheck are separate remaining roadmap tasks; do not pretend done.'
   - 'APR-03B: obtain actual model report, full legal/source review and explicit owner visual/semantic acceptance; no unapproved external bid action.'
   - 'APR-03B: PR391 merged. Validate private 18083 preview using newly built image and rollback when Mac mini is reachable; perform current live revision/source-locked analysis and owner semantic acceptance without changing production.'
@@ -168,7 +170,7 @@ pending:
   - 'APR-06: original CZN 0348100024426000039 v4 SOAP XML/7 UID SHA binding and public status 23 Oct 10 MSK verified; PR404 bounded EIS cache retry, fixed timezone and exact-head CI SUCCESS. PR405 source-grounded AI-only doc review: official NMCK 685k/315k/245k, experience 70% and price 30%; if no qualifying completed 44/223 chatbot contracts, commercial win chance likely low; keep DEFER conditional, not legal denial. Need company reference confirmation, economic/security cost, owner KPI, actual human gold 20-30 independent cases, cryptographic signature if needed; PR254/PR255 do not merge.'
   - 'APR-07: exact-head PR+push CI green on draft stacked PR255; bounded reproducible offline snapshot tested but rolling production SLO and human procurement model comparison NOT_MEASURED, no promotion.'
   - 'B2B discovery: nine historically source-attested corporate IT/digital cards, NOT nine presently open: Workspace19004 terminal despite future printed deadline, official Workspace PRO needed for self-initiated bids. Bounded status-first library PR392 merged, discovery source connectivity and 15-20 qualified original-platform leads still open; no purchases or ETP submissions.'
-last_verified_commit: "PR464 code main d8d8ff0b63e2568aff91eec862566637340a92af; existing Mac mini 18082 source parity 1165, 4961 PASS/285 SKIP, CI green, six original source receipts 6/6; public legal status still UNKNOWN"
+last_verified_commit: "GitHub protected main 4f13b1239b7951333236d03f2c30f63c27252795 after protected PR702 (all source inventory PR699-702 CI19/19); production deployed source remains 9b650a2b and DB127 unchanged"
 
 test_results:
   - "PR432 Mac mini FULL source780ebd11 4106 pytest PASS,242 SKIP,0 failed,329 warnings,149.74s; ten focused tests PASS, Ruff PASS, original 96/96 EIS archive attachment provenance checked and 47 quote classification reproducible."
@@ -255,7 +257,7 @@ test_results:
   - 'APR06 56 focused PASS, full 4014 PASS/238 SKIP PG16/Docker, Ruff/make check PASS; GitHub tree 2384b2a3 exact local; head 4d0e96c8 push+PR CI 9/9 SUCCESS.'
   - 'APR07 17 focused PASS, full 4031 PASS/238 SKIP PG16/Docker, Ruff/make check PASS; byte-identical snapshot, tree 93045a20 exact local; head d7d2aa17 push+PR CI 9/9 SUCCESS.'
   - 'APR03B latest-main aa6709b3 temporary private QA 18086: health 200, unauth workspace/report/pdf 401, all five original volumes mounted RO. Authenticated archival report/source/export checks NOT executed due credential access restriction; old 18083 preview preserved HTTP200, temporary container removed, image kept local.'
-resume_instruction: "2026-10-17 original free-first-outbound platform discovery child TA-B2B-FREE-FIRST-OUTREACH-20261017.yaml COMPLETED PR476 c97e186c8c6f8289613c49769a1398119f5455a4 Mac full 5074 PASS/285 SKIP and exact-head CI. Source original 4 platform policies (FL, CONTRACTIS, CodeLance, ITsNEW) + 3 original real customer project pages SHA; Pchel official FAQ supported standard studio100/mo <=USD1000 but Mac direct transient omitted from SHA; Weblancer intro10days HTTP403; ITsNEW free reply unknown. Real source Contractis Python AI 170k/60d and 90-150k landing 34 applications, CodeLance feed import open Oct7 budget unknown, not verified company eligibility/verified buyer/contracts. Fl only free for-all/vacancies/contests, Contractis free monthly quota unspecified, CodeLance free unlimited advertised but seller self-promotion mixed. Moscow Portal suppliers https://tender.mos.ru/suppliers/ independent official free LLC supplier registration with UKЭП for regulated quotation NOT free interpersonal contact; no relevant currently eligible IT procedures checked. Source report docs/roadmap/B2B_FREE_FIRST_OUTREACH_CHANNELS_2026-10-17.md and machine receipt b2b_free_first_outreach_sources_2026-10-17.json; no actual account LLC bid, no subscription/signup/outbound message. Next parent qualify existing original leads with LLC acceptance then only owner-approved manual first responses and continue 15-20 verified active; other parent APR04 APR06/07 gates open, manual_override true and sole Operator Workspace18082 untouched."
+resume_instruction: "2026-11-22 ARC ONLY. Admitted 3/3 source-discovery items completed, execution queue 65 DONE / 1 REVIEW-BLOCKED forecast trigger. Do not repeat completed source inventories or SIBUR historical exact ID-set gap replay. Next independently admissible task requires explicit queue/Owner gate: issue #692 ingest/retention root cause only under read-only provenance, #679 current official original EIS source authorization, #685 seven-day date+WAL, #686 original format. No ETP bids, production mutation, account access or second watchdog."
 execution:
   branch: feature/apr03b-ai-e2e-acceptance-20261015
   manual_override: true
@@ -592,420 +594,825 @@ b2b_free_first_outreach_sources_2026_10_17:
   stage: completed_original_free_first_contact_discovery
   source_merge_sha: c97e186c8c6f8289613c49769a1398119f5455a4
 
-b2b_four_originals_2026_10_18:
-  child_checkpoint: .agent/checkpoints/TA-B2B-EIS-COMMERCIAL-20261018.yaml
-  code_verified_commit: f26ac392c3943cfa317f5a6600c69fde57055917
-  firstparty_eis_originals_refetched: 3
-  firstparty_new_unique_eis_vs_oct17: 2
-  firstparty_original_attachments: 17
-  firstparty_new_commercial_primary_attestations: 1
-  fully_qualified_bid_go_count: 0
-  target_15_to_20_met: false
-  next_step: Verify current source status and supplier capability before any external participation.
+roadmap_sync_2026_10_18:
+  checkpoint: .agent/checkpoints/TA-ROADMAP-SYNC-20261018.yaml
+  source_main_at_start: d2a927ecebc9222bb3b38b47aa14c7024ccec4f0
+  branch: docs/tender-roadmap-status-2026-10-18
+  scope: documentation_reconciliation_no_external_actions
+  stage: roadmap_snapshot_review_pending
+  note: 'Parent goal/resume_instruction and manual_override remain unchanged; do not interpret as commercial or legal GO.'
 
-b2b_prebid_costing_2026_10_18:
-  child_checkpoint: .agent/checkpoints/TA-B2B-PREBID-COSTING-20261018.yaml
-  code_verified_commit: f8ab4e4a0a59e1dc7caf4a5a6a5a134dfdc021dc
-  source_smolensk_number: 0163200000326005243
-  source_b2bcenter_number: 4643484
-  actual_confirmed_buyer_budget_b2bcenter: UNKNOWN
-  reviewed_smolensk_tz_group_count: 20
-  reviewed_contract_qualification_group_count: 6
-  imputed_economic_cost_hypotheses_not_offer: true
-  bid_go_count: 0
-  company_qualification_15_20_goal_met: false
-  stage: cost_assumptions_and_source_matrix_complete_stacked_pr_review_pending
-  next: Continue independent live-status and legal qualification checks before Owner review.
+roadmap_sync_2026_10_20:
+  checkpoint: .agent/checkpoints/TA-ROADMAP-SYNC-20261020.yaml
+  baseline_main: 'd2a927ecebc9222bb3b38b47aa14c7024ccec4f0'
+  review_branch: 'docs/tender-roadmap-status-2026-10-18'
+  review_pr: 480
+  pending_model_stack: 'PR 489-500 (unmerged as of 2026-10-20)'
+  gate: 'Documentation refresh only; owner parent task remains in_progress, no independent legal/commercial GO'
+  stage: completed_merged_2026_10_20
+  verified_merge_commit: '3819103c517b0686a7c412ced8bef3581b2f3d8b'
+  exact_pr_head_ci: 'd7ec0b62ceaf25adbd10ba1eb2df7ee2be9349ca 19/19 SUCCESS'
+  postmerge_original_gemma_probe: 'Mac mini read-only original Smolensk final4 same-version 3/4 guard accepted; evaluation_criteria unsupported percent; no gold or legal bid GO'
+  next_pending_gate: 'APR03B/07 model percent evidence repair; PR500 remains draft and unmerged'
 
-b2b_current_public_stage_2026_10_18:
-  child_checkpoint: .agent/checkpoints/TA-B2B-LIVE-STATUS-GATES-20261018.yaml
-  code_verified_commit: 98930db852b8e9f7b53f333ff11c90d32f68b6d8
-  source_receipt: docs/roadmap/b2b_oct18_current_public_display_check.json
-  source_report: docs/roadmap/B2B_OCT18_PUBLIC_STAGE_AND_DEDUPE_AUDIT.md
-  firstparty_eis_exact_page_http404_count: 6
-  latest_current_official_eis_status_verified_count: 0
-  firstparty_b2bcenter_public_stage_observed_count: 1
-  new_distinct_primary_eis_ids_vs_oct17: 2
-  already_verified_smolensk_oct17_duplicate: true
-  new_commercial_primary_attestations: 1
-  confirmed_owner_legal_and_commercial_bid_go: 0
-  company_goal_15_to_20_qualified_met: false
-  stage: verified_public_stage_snapshot_review_pending
-  next_step: Verify current legal status through a reliable accessible official source, owner eligibility and discover truly qualified new IT opportunities.
+gemma_eval_criteria_oct20:
+  checkpoint: .agent/checkpoints/TA-GEMMA-CITED-FALLBACK-FIX-20261019.yaml
+  review_pr: 500
+  state: blocked_pending_authorized_data_platform_client_auth
+  prior_final4_accepted: 3
+  prior_final4_total: 4
+  actual_evaltrace_unsupported_percent: 100
+  original_percents: [20, 30, 70, 80]
+  source_sha_unchanged: true
+  criterion_single_section_rerun: not_started_due_to_http401
+  main_code_changed: false
+  owner_legal_bid_go: false
 
-b2bcenter_six_originals_2026_10_18:
-  child_checkpoint: .agent/checkpoints/TA-B2B-CENTER-NEW-ORIGINALS-20261018.yaml
-  code_verified_commit: d4f6c831cc82b15e1cff578987b6784bb200df33
-  source_receipt: docs/roadmap/b2bcenter_six_primary_oct18.json
-  source_report: docs/roadmap/B2BCENTER_SIX_NEW_FIRSTPARTY_TRIAGE_2026-10-18.md
-  new_original_b2bcenter_cards_checked: 6
-  original_stage_deadline_parsed: 5
-  active_market_research_only: 1
-  active_license_renewal_nonfit: 1
-  past_original_deadlines: 3
-  ambiguous_source_case: 1
-  new_strictly_qualified_company_bid_go: 0
-  owner_goal_15_to_20_qualified_met: false
-  stage: bounded_source_check_completed_pr_review_pending
-  next_step: Continue new official firstparty source search and verify commercial/legal prerequisites before external participation.
+owner_expansion_2026_11_14:
+  child_checkpoint: .agent/checkpoints/TA-ROADMAP-TRACKS-20261114.yaml
+  scope: [TA-SIBUR-INTELLIGENCE, TA-GEH-INTELLIGENCE, TA-AI-TRADING]
+  roadmap: docs/roadmap/master-roadmap.yaml#owner_business_tracks_2026_11_14
+  preserve_parent_resume_and_existing_pq_work: true
+  next_bounded_tasks: [TA-SIBUR-SOURCE-DISCOVERY-001, TA-GEH-SOURCE-DISCOVERY-001, TA-AI-TRADING-SOURCE-DISCOVERY-001]
+  live_trade_authorized: false
 
-b2b_research_learning_bridge_2026_10_18:
-  child_checkpoint: .agent/checkpoints/TA-B2B-RESEARCH-LEARNING-BRIDGE-20261018.yaml
-  code_verified_commit: 5cff75a20fc47e3bed2b507a1e8e6ccc2777457c
-  source_report: docs/roadmap/B2B_RESEARCH_TO_PROCUREMENT_LLM_INTAKE_2026-10-18.md
-  canonical_existing_database: arvectum
-  canonical_existing_learning_table: procurement_learning_observations
-  observed_existing_learning_rows: 77
-  observed_existing_recent_external_ta_research_rows: 0
-  prepared_private_metadata_intake_candidates: 31
-  importer_dry_run: 31_of_31_pass
-  private_intake_mode: 0600
-  production_database_modified: false
-  automatic_all_sources_through_tender_agent_completed: false
-  training_promotions_or_gold_labels_created: 0
-  stage: source_to_existing_candidate_import_adapter_completed_pr_review_pending
-  next_step: Owner-authorized canonical import and full provider collector integration without any parallel DB.
+am4_renewal_sync_2026_11_14:
+  child_checkpoint: .agent/checkpoints/AM4-RENEWAL-20261114.yaml
+  company_decision_merged: true
+  company_merge_commit: 6af75d5a18ba21a34515eeaa323892685db26be1
+  parent_resume_preserved: true
+  cycle: "0/10"
 
-mandatory_learning_capture_dual_review_2026_10_18:
-  child_checkpoint: .agent/checkpoints/TA-LLM-31-IMPORT-DUAL-REVIEW-20261018.yaml
-  code_verified_commit: 7d8fd1dfce9fe1b1ffdc825a9c7597cc0d3bfcd3
-  canonical_db: arvectum
-  canonical_table: procurement_learning_observations
-  owner_authorized_import_completed: true
-  preimport_rows: 77
-  new_total_rows: 108
-  imported_research_source_observations: 31
-  duplicate_replay_inserted: 0
-  duplicate_replay_existing: 31
-  all_saved_tender_analysis_runs_captured: 45
-  saved_runs_missing_capture: 0
-  model_gold_promotions: 0
-  current_production_deploy_completed: false
-  post_acceptance_parallel_reviews_executed: false
-  review_code_capture_default_on: true
-  disposable_r8_postgres_migration_runner_explicitly_capture_off: true
-  source_report: docs/roadmap/PROCUREMENT_LEARNING_IMPORT_AND_DUAL_REVIEW_2026-10-18.md
-  stage: authorized_db_import_completed_code_review_pending
-  next_stage: After approved PR merge and deploy verify runtime capture; integrate all external search providers into existing one DB; after formal product acceptance compare actual two independent ChatGPT/Tender Agent reviews and human adjudicate.
+ci_mirror_recovery_2026_11_14:
+  child_checkpoint: .agent/checkpoints/TA-CI-MIRROR-20261114.yaml
+  parent_resume_preserved: true
+  scope: isolated_ci_recovery_and_mirror_verification
 
-public_web_source_learning_capture_2026_10_18:
-  child_checkpoint: .agent/checkpoints/TA-WEB-SOURCE-LEARNING-CAPTURE-20261018.yaml
-  code_verified_commit: 20bdea4f5b3fcc3c2ccaee5c397fa7e0142160e4
-  report: docs/roadmap/PROCUREMENT_LLM_AUTO_PUBLIC_WEB_CAPTURE_2026-10-18.md
-  current_live_existing_database: arvectum
-  current_live_learning_rows_before_new_code: 108
-  captured_in_this_task_into_live_db: 0
-  future_public_fetched_web_evidence_transactional: true
-  future_source_hash_is_decoded_html_not_raw_original: true
-  future_source_without_verified_legal_go: true
-  future_all_external_chatgpt_collectors_complete: false
-  code_production_deploy_complete: false
-  tests_passed: 712
-  tests_skipped: 2
-  stage: review_only_internal_web_source_capture_code_complete
-  next_step: Follow Company release governance for stacked PR and install unified external provider collector + captured comparison of independent ChatGPT/Tender Agent actual reviews after acceptance.
+source_discovery_2026_11_14:
+  child_checkpoint: .agent/checkpoints/TA-SOURCE-DISCOVERY-20261114.yaml
+  parent_resume_preserved: true
+  stage: sibur_public_snapshot_verified
+  remaining: [document_acquisition, historical_coverage, dp_integration, geh_and_zmo_sources]
+  no_live_trading_or_db_mutation: true
 
-external_chatgpt_learning_intake_2026_10_18:
-  child_checkpoint: .agent/checkpoints/TA-EXTERNAL-RESEARCH-LEARNING-INTAKE-20261018.yaml
-  verified_code_commit: e353ab98942eaadd299359bb02224dfa49fa7ed2
-  report: docs/roadmap/PROCUREMENT_LLM_EXTERNAL_CHATGPT_CAPTURE_2026-10-18.md
-  existing_canonical_db: arvectum
-  current_learning_rows_at_start: 108
-  new_real_procurement_analysis_imported: 0
-  provenance_gate_verified_original_or_url_only: true
-  owner_private_artifact_dir_exists: true
-  helper_dry_run_by_default: true
-  helper_explicit_apply_uses_existing_db: true
-  all_future_chats_automatically_ingested: false
-  source_code_deployed: false
-  tests_passed: 740
-  tests_skipped: 2
-  stage: guarded_external_chatgpt_research_intake_review_only_completed
-  next_step: Use new artifact+source-hash intake on the next real owner procurement research; expand EIS/Workspace/B2B automatic first-party collectors; after product acceptance run two genuine independent reviews.
-
-firstparty_workspace_b2b_collector_2026_10_18:
-  child_checkpoint: .agent/checkpoints/TA-ORIGINAL-PUBLIC-PLATFORM-COLLECTOR-20261018.yaml
-  verified_code_commit: 0bb7cc465faec889dd8ebe9b893ed948294570c6
-  report: docs/roadmap/PROCUREMENT_LLM_FIRSTPARTY_MARKET_COLLECTOR_2026-10-18.md
-  existing_canonical_db: arvectum
-  prior_learning_rows: 108
-  current_learning_rows: 110
-  original_workspace_source_newly_recorded: 1
-  original_b2bcenter_source_newly_recorded: 1
-  private_original_html_snapshots_saved: 2
-  replay_stable_same_html_new_rows: 0
-  original_event_first_observed_preserved: true
-  current_genuine_bids_eligible_from_new_pilot: 0
-  human_or_legal_training_gold_promoted: 0
-  new_source_provider_collector_code_deployed: false
-  remaining_official_eis_soap_collector: true
-  remaining_endtoend_all_external_chats: true
-  regression_tests_passed: 761
-  regression_tests_skipped: 2
-  stage: firstparty_marketplace_collector_complete_review_only
-  next_step: Build official EIS SOAP original ZIP/XML source capture with original version proof in same database, source-to-LLM training human review only after product acceptance, no automatic bid or unapproved merge.
-
-eis_official_archived_learning_capture_2026_10_18:
-  child_checkpoint: .agent/checkpoints/TA-EIS-SOAP-ARCHIVE-LEARNING-20261018.yaml
-  verified_code_commit: 7d4ed38341d16005c6d55ce3e434d88f73be2dea
-  source_report: docs/roadmap/PROCUREMENT_LLM_OFFICIAL_EIS_SOAP_ARCHIVE_CAPTURE_2026-10-18.md
-  canonical_db: arvectum
-  total_learning_rows_before: 110
-  total_learning_rows_after: 113
-  original_eis_official_archived_soap_captures: 3
-  owner_private_original_eis_zip_archive_count: 3
-  original_classification_is_not_current_legal_status: true
-  frozen_replay_inserted: 0
-  frozen_replay_existing: 3
-  model_gold_promotions: 0
-  actual_etp_bids: 0
-  automated_all_eis_original_discovery_implemented: false
-  source_code_live_backend_deployed: false
-  tests_passed: 812
-  tests_skipped: 4
-  stage: official_eis_soap_archive_capture_review_only_complete
-  next_step: Expand to protected continuous source discovery across EIS and marketplaces, true canonical analysis persistence and after product acceptance two genuine independently executed ChatGPT/Tender Agent evaluations with human correction.
-
-unified_source_discovery_learning_pipeline_2026_10_18:
-  child_checkpoint: .agent/checkpoints/TA-UNIFIED-SOURCE-PIPELINE-20261018.yaml
-  completed_code_commit: 87118b6d2d4d614fc41c2081cfee61c223fb3722
-  report: docs/roadmap/TENDER_AGENT_UNIFIED_SOURCE_PIPELINE_2026-10-18.md
-  stages: Workspace RSS, B2B Center exact indices, public sampled EIS 44-FZ search, official getDocsIP original verification, private originals, canonical PostgreSQL source candidate, pending-analysis queue
-  canonical_db: arvectum
-  learning_rows_prior: 113
-  learning_rows_after_real_first_cycle: 119
-  real_first_cycle_new_source_versions: 6
-  first_cycle_failure_count: 0
-  first_cycle_pending_actual_analyses: 10
-  backup_sha256: bed6cd2987b248b50f3e0ac80c3e494e49d677195fde956f5e7288d465932801
-  original_snapshot_sha_privacy_audit_pass: true
-  real_eis_44fz_sampled_search_verified: true
-  six_hour_scheduler_template_ready: true
-  production_scheduler_enabled: false
-  production_backend_code_deployed: false
-  actual_analytical_worker_wired: false
-  model_gold_promoted: false
-  final_regression_tests_passed: 848
-  final_regression_tests_skipped: 4
-  stage: review_only_single_daily_source_cycle_complete
-  next_stage: exact-head PR CI and AM-4 release authority; after release activate guarded six-hour Mac mini source intake, then build actual Tender Agent automatic worker and postacceptance source-equal dual evaluation.
-
-source_bound_real_analysis_worker_2026_10_18:
-  child_checkpoint: .agent/checkpoints/TA-SOURCE-ANALYSIS-WORKER-20261018.yaml
-  code_commit: add0acc13f807342fe4559b53cfbfb9cd1dd86b7
-  report: docs/roadmap/TENDER_AGENT_SOURCE_BOUND_ANALYSIS_WORKER_2026-10-18.md
-  canonical_db: arvectum
-  source_learning_rows: 119
-  prior_real_analysis_runs: 45
-  pending_source_versions: 10
-  real_model_ready: 0
-  blocked_marketplace_html_only: 7
-  blocked_eis_not_prepared: 3
-  local_ollama_model_qwen3_4b_available: true
-  actual_model_calls_executed_now: 0
-  actual_new_analysis_runs_saved_now: 0
-  training_gold_promoted: 0
-  code_and_source_queue_hook_completed: true
-  code_deployed_to_existing_backend: false
-  scheduled_analysis_enabled: false
-  regressions_passed: 873
-  regressions_skipped: 4
-  stage: source_sha_gated_analysis_worker_review_only_complete
-  next_step: Implement source-bound EIS original XML/filestore attachment SHA and Tender Research + Data Platform indexing before the first real qwen3:4b Tender Agent analysis, then verify exact source-version completion in canonical DB. AM-4 review gate remains.
-
-first_real_source_bound_gemma_4_12b_2026_10_18:
-  child_checkpoint: .agent/checkpoints/TA-EIS-SOURCE-BOUND-GEMMA-20261018.yaml
-  completed_code_commit: 0f473a4231287866053be9622c74fad43a42a3f7
-  report: docs/roadmap/TENDER_AGENT_EIS_ORIGINAL_GEMMA_FIRST_REAL_RUN_2026-10-18.md
-  actual_llm_backend: llama.cpp
-  actual_llm_model: arvectum-gemma4-12b-it-qat-q4_0
-  actual_llm_url: http://127.0.0.1:8081/v1
-  actual_model_loaded_and_http_200: true
-  ollama_not_used_for_generation: true
-  smolensk_notice_number: "0163200000326005243"
-  official_archived_notice_version: 2
-  original_filestore_documents_saved: 6
-  data_platform_original_docx_processed: 5
-  data_platform_chunks_and_embeddings: 72
-  actual_real_gemma_run_id: ee8b1140-1cc6-46ef-b1db-661931fac69a
-  actual_run_status: completed
-  actual_run_completed_sections: 10
-  actual_run_unique_sources: 19
-  actual_report_source_sha_and_private_0600_verified: true
-  canonical_learning_rows_before: 119
-  canonical_learning_rows_after: 121
-  canonical_analysis_runs_before: 45
-  canonical_analysis_runs_after: 46
-  pending_source_version_analysis_count: 9
-  human_gold_created: 0
-  current_legal_bid_go_issued: false
-  external_bids_payments_outreach: false
-  new_backend_runtime_deployed: false
-  source_scheduler_installed: false
-  regression_passed: 885
-  regression_skipped: 4
-  stage: real_source_bound_gemma_12b_first_eis_run_review_only_complete
-  next_step: Prepare official original attachments and indexing for NGTU and Moscow Region EIS, rerun genuine Gemma quality evaluations where ready, update legal/qualification evidence separately; AM-4 review and release required for automatic scheduler activation.
-
-gemma_xml_reasoning_benchmark_2026_10_19:
-  child_checkpoint: .agent/checkpoints/TA-GEMMA-XML-REASONING-BENCHMARK-20261019.yaml
+# Parallel owner-approved engineering track; preserve existing roadmap history.
+parallel_core_consolidation:
+  task_id: TA-CORE-CONSOLIDATION-001
   status: completed
-  tested_llm_backend: llama.cpp
-  tested_llm_model: arvectum-gemma4-12b-it-qat-q4_0
-  current_llama_reasoning_mode: on
-  current_llama_reasoning_token_budget: 1024
-  running_benchmark_pid: 62454
-  stored_private_progress: /Volumes/ArvectumSSD/Arvectum/private/tender-agent/quality-benchmarks/gemma-xml-reasoning-20261019/progress.json
-  verified_complete_sections: 4
-  expected_sections: 11
-  cumulative_llm_seconds_at_08_10_msk: 658.09
-  baseline_seconds: 249.97
-  canonical_db_benchmark_writes: 0
-  regression_passed: 904
-  regression_skipped: 4
-  current_stage: real_gemma_reasoning_comparison_running
-  resume_instruction: Check live PID 62454 and persisted 11-section private progress, do not redo completed sections, compare same original ZIP v2 and 249.97 sec baseline, finish PR/checkpoint. No main merge/autoscheduler.
+  checkpoint: .agent/checkpoints/TA-CORE-CONSOLIDATION-001.yaml
 
-gemma_xml_reasoning_final_evidence_2026_10_19:
-  old_ten_seconds: 249.97
-  new_ten_seconds: 1367.88
-  new_eleven_seconds: 1610.40
-  strict_accepted_sections: 7
-  unverified_sections: 4
-  pytest_passed: 906
-  pytest_skipped: 4
-  production_index_still_pending: true
+parallel_dtr_product:
+  task_id: TA-DTR-PRODUCT-20261115
+  status: in_progress
+  checkpoint: .agent/checkpoints/TA-DTR-PRODUCT-20261115.yaml
+  current_stage: apr07_rolling_observability
+  branch: feat/ta-apr07-rolling-observability-20261117
+  owner_priority: Product development only in this chat; research separate; Gemma paused
 
+price01_integration_20261117:
+  task_id: TA-PRICE01-INTEGRATION-20261117
+  status: completed
+  checkpoint: .agent/checkpoints/TA-PRICE01-INTEGRATION-20261117.yaml
+  last_verified_commit: b843f92ca129dcf9a57bd7935fb53ec31c1372dc
+  pr: 603
+  current_stage: merged_without_deployment
 
-gemma_criteria_xml_index_2026_10_19:
-  child_checkpoint: .agent/checkpoints/TA-GEMMA-XML-INDEX-PERCENT-20261019.yaml
+apr05_release_rehearsal_20261117:
+  task_id: TA-APR05-RELEASE-REHEARSAL-20261117
+  status: completed
+  checkpoint: .agent/checkpoints/TA-APR05-RELEASE-REHEARSAL-20261117.yaml
+  branch: feat/ta-apr05-release-rehearsal-20261117
+  current_stage: merged_verified_no_deployment
+  last_verified_commit: 380bbdb0bb50ec0557eb40ebf14100da5ed0ff1b
+  pr: 604
+
+apr06_review_readiness_20261117:
+  task_id: TA-APR06-REVIEW-READINESS-20261117
+  status: completed
+  checkpoint: .agent/checkpoints/TA-APR06-REVIEW-READINESS-20261117.yaml
+  branch: feat/ta-apr06-review-readiness-20261117
+  current_stage: merged_engineering_completed_commercial_blocked
+  last_verified_commit: 66e664c41453f609ed6fd393b332439fae6cf560
+  pr: 605
+
+apr07_rolling_observability_20261117:
+  task_id: TA-APR07-ROLLING-OBSERVABILITY-20261117
+  status: completed
+  checkpoint: .agent/checkpoints/TA-APR07-ROLLING-OBSERVABILITY-20261117.yaml
+  branch: feat/ta-apr07-rolling-observability-20261117
+  current_stage: merged_engineering_completed_slo_unmeasured
+  last_verified_commit: a7dba514f05ce13d1dd50daf2e5a22ddce1ac479
+  pr: 606
+
+apr04_disposable_replay_20261117:
+  task_id: TA-APR04-DISPOSABLE-REPLAY-20261117
+  status: completed
+  checkpoint: .agent/checkpoints/TA-APR04-DISPOSABLE-REPLAY-20261117.yaml
+  branch: feat/ta-apr04-disposable-replay-20261117
+  current_stage: merged_engineering_completed_owner_gate_open
+  last_verified_commit: 337b1c58cdd7e69c2250a65b7b49a3b825a12a77
+  pr: 607
+
+apr_integration_20261117:
+  task_id: TA-APR-INTEGRATION-20261117
+  status: completed
+  checkpoint: .agent/checkpoints/TA-APR-INTEGRATION-20261117.yaml
+  branch: checkpoint/ta-apr-integration-20261117
+  current_stage: merged_verified_no_deployment
+  last_verified_commit: a08a34a1d9d51ff6df15f2cf174e000d149209e3
+
+apr07_role_hardening_20261117:
+  task_id: TA-APR07-ROLE-HARDENING-20261117
+  status: completed
+  checkpoint: .agent/checkpoints/TA-APR07-ROLE-HARDENING-20261117.yaml
+  branch: feat/ta-apr07-operator-role-hardening-20261117
+  current_stage: merged_verified_no_deployment
+  last_verified_commit: 21c56ca72a6bff94ec5831bff5f1cfd7d31a9e93
+  pr: 608
+
+apr03b_multiple_source_claims_20261117:
+  task_id: TA-APR03B-MULTIPLE-SOURCE-CLAIMS-20261117
+  status: completed
+  checkpoint: .agent/checkpoints/TA-APR03B-MULTIPLE-SOURCE-CLAIMS-20261117.yaml
+  branch: feat/ta-apr03b-multiple-source-claims-20261117
+  current_stage: merged_verified_no_deployment
+  last_verified_commit: a1686d85baf139b7a01b0f29ae8283a266938482
+  pr: 609
+
+apr08_evidence_copilot_20261117:
+  task_id: TA-APR08-EVIDENCE-COPILOT-20261117
+  status: completed
+  checkpoint: .agent/checkpoints/TA-APR08-EVIDENCE-COPILOT-20261117.yaml
+  branch: feat/ta-apr08-evidence-copilot-20261117
+  current_stage: integrated_bounded_development_complete
+  last_verified_commit: 17e64db3a6133f6a8ab1d372be031c72c4c8bd2d
+
+apr08_document_retrieval_20261117:
+  task_id: TA-APR08-DOCUMENT-RETRIEVAL-20261117
+  status: completed
+  checkpoint: .agent/checkpoints/TA-APR08-DOCUMENT-RETRIEVAL-20261117.yaml
+  branch: feat/ta-apr08-document-retrieval-20261117
+  current_stage: verified_pending_merge
+  replay_branch: feat/ta-apr08-real-dp-replay-20261117
+  last_verified_commit: a0261f8c82a0195f7a9b08b879dd0b69d1384766
+
+apr08_grounded_questions_20261117:
+  task_id: TA-APR08-GROUNDED-QUESTIONS-20261117
+  status: completed
+  checkpoint: .agent/checkpoints/TA-APR08-GROUNDED-QUESTIONS-20261117.yaml
+  branch: feat/ta-apr08-grounded-questions-20261117
+  current_stage: verified_pending_merge
+  last_verified_commit: f0d1e152938c95c1f9d5b847fb70d1acb8549906
+
+apr08_typed_payment_20261117:
+  task_id: TA-APR08-TYPED-PAYMENT-20261117
+  status: completed
+  checkpoint: .agent/checkpoints/TA-APR08-TYPED-PAYMENT-20261117.yaml
+  branch: feat/ta-apr08-typed-payment-20261117
+  current_stage: verified_pending_merge
+  last_verified_commit: f2de139559bfa8f3fa2d10d01dddbfc52c1d21f5
+
+apr08_security_xml_20261117:
+  task_id: TA-APR08-SECURITY-XML-20261117
+  status: completed
+  checkpoint: .agent/checkpoints/TA-APR08-SECURITY-XML-20261117.yaml
+  branch: feat/ta-apr08-security-xml-20261117
+  current_stage: verified_pending_merge
+  last_verified_commit: 80d8533ba73ddfe8735cf5d1ff4629045a834b84
+
+apr08_delivery_20261117:
+  task_id: TA-APR08-DELIVERY-20261117
+  status: completed
+  checkpoint: .agent/checkpoints/TA-APR08-DELIVERY-20261117.yaml
+  branch: feat/ta-apr08-delivery-observation-20261117
+  current_stage: verified_pending_merge
+  last_verified_commit: b31b27872ae2907d64f80f7a07299864ff81d1b9
+
+apr08_legal_reference_20261117:
+  task_id: TA-APR08-LEGAL-REFERENCE-20261117
+  status: completed
+  checkpoint: .agent/checkpoints/TA-APR08-LEGAL-REFERENCE-20261117.yaml
+  branch: feat/ta-apr08-legal-reference-20261117
+  current_stage: verified_pending_merge
+  last_verified_commit: 379f7252f7cead8a02bc42dcbff13c61b03426a9
+
+apr08_commercial_scenario_20261117:
+  task_id: TA-APR08-COMMERCIAL-SCENARIO-20261117
+  status: completed
+  checkpoint: .agent/checkpoints/TA-APR08-COMMERCIAL-SCENARIO-20261117.yaml
+  branch: feat/ta-apr08-commercial-scenario-20261117
+  current_stage: verified_pending_merge
+  last_verified_commit: e19d79174cc2727dcbfbd6a869577458de853144
+
+apr08_browser_acceptance_20261117:
+  task_id: TA-APR08-BROWSER-ACCEPTANCE-20261117
+  status: completed
+  checkpoint: .agent/checkpoints/TA-APR08-BROWSER-ACCEPTANCE-20261117.yaml
+  branch: feat/ta-apr08-browser-acceptance-20261117
+  current_stage: verified_pending_merge
+  last_verified_commit: f1e1cdf6c2ae39a7d55bfa6932853994c179e793
+
+apr08_pinned_browser_20261117:
+  task_id: TA-APR08-PINNED-BROWSER-20261117
+  status: completed
+  checkpoint: .agent/checkpoints/TA-APR08-PINNED-BROWSER-20261117.yaml
+  branch: feat/ta-apr08-pinned-browser-20261117
+  current_stage: verified_pending_merge
+  last_verified_commit: efdaa8b3c9b451b2ae71a90456a27673fb4c4fdd
+
+apr08_statute_corpus_20261117:
+  task_id: TA-APR08-STATUTE-CORPUS-20261117
+  status: completed
+  checkpoint: .agent/checkpoints/TA-APR08-STATUTE-CORPUS-20261117.yaml
+  branch: feat/ta-apr08-statute-corpus-20261117
+  current_stage: verified_pending_merge
+  last_verified_commit: 38c6ee3e43f481aad5b0e4e1aa92b6c6984ba3ed
+
+apr08_effective_date_20261117:
+  task_id: TA-APR08-EFFECTIVE-DATE-20261117
+  status: completed
+  checkpoint: .agent/checkpoints/TA-APR08-EFFECTIVE-DATE-20261117.yaml
+  branch: feat/ta-apr08-effective-date-20261117
+  current_stage: verified_pending_merge
+  last_verified_commit: c7ad209d2c867281a5ea3043631b9fbf0fc43748
+
+apr08_multiedition_corpus_20261117:
+  task_id: TA-APR08-MULTIEDITION-CORPUS-20261117
+  status: completed
+  checkpoint: .agent/checkpoints/TA-APR08-MULTIEDITION-CORPUS-20261117.yaml
+  branch: feat/ta-apr08-multiedition-corpus-20261117
+  current_stage: verified_pending_merge
+  last_verified_commit: a763aaf8cf78b9c4b7f0ba16a23c77eba15caf7a
+
+apr08_composed_evidence_20261117:
+  task_id: TA-APR08-COMPOSED-EVIDENCE-20261117
+  status: completed
+  checkpoint: .agent/checkpoints/TA-APR08-COMPOSED-EVIDENCE-20261117.yaml
+  branch: feat/ta-apr08-composed-evidence-20261117
+  current_stage: verified_pending_merge
+  last_verified_commit: 5c606bcae85d0e5822d803e07a5f287b97509f02
+
+apr08_integrated_acceptance_20261117:
+  task_id: TA-APR08-INTEGRATED-ACCEPTANCE-20261117
+  status: completed
+  checkpoint: .agent/checkpoints/TA-APR08-INTEGRATED-ACCEPTANCE-20261117.yaml
+  branch: feat/ta-apr08-integrated-acceptance-20261117
+  current_stage: integrated_bounded_development_complete
+  last_verified_commit: 17e64db3a6133f6a8ab1d372be031c72c4c8bd2d
+
+apr08_integration_20261117:
+  task_id: TA-APR08-INTEGRATION-20261117
+  status: completed
+  checkpoint: .agent/checkpoints/TA-APR08-INTEGRATION-20261117.yaml
+  branch: feat/ta-apr08-integration-receipt-20261117
+  current_stage: code_integrated_and_main_ci_verified
+  last_verified_commit: cac4cd4a69f2494bff582b94aec80a5ee4d4af4c
+  merge_commit: cac4cd4a69f2494bff582b94aec80a5ee4d4af4c
+
+wsf07b_production_20261117:
+  task_id: TA-WSF07B-PRODUCTION-20261117
+  status: completed
+  checkpoint: .agent/checkpoints/TA-WSF07B-PRODUCTION-20261117.yaml
+  branch: ops/ta-wsf07b-production-20261117
+  current_stage: production_cutover_and_verification_completed
+  last_verified_commit: 28e874b65d8aeab5a13e3c2453632810c14140be
+
+wsf07b_exact_bearer_20261117:
+  task_id: TA-WSF07B-EXACT-BEARER-20261117
+  status: completed
+  checkpoint: .agent/checkpoints/TA-WSF07B-EXACT-BEARER-20261117.yaml
+  branch: fix/ta-wsf07b-exact-bearer-20261117
+  current_stage: deployed_verified_completed
+
+release_hygiene_2026_11_21:
+  task_id: TA-RELEASE-POSTMERGE-20261121
+  status: completed
+  baseline_main_verified: 45e8c6ff4c939747ee91cdb168b3922ddd9bb93f
+  deployed_source_sha: 9b650a2b818032389cfd6e13799acad33c72089b
+  deployed_db_revision: 127_private_review_link_corrections
+  allowed_source_deals: 12
+  excluded_source_deals: 9
+  release_checkpoint: .agent/checkpoints/TA-PROD-ROLLOUT-20261121.yaml
+  branch_governance_checkpoint: .agent/checkpoints/TA-MAIN-GOVERNANCE-20261121.yaml
+  pr681: merged
+  pr682: release_and_governance_evidence_recorded_here
+  pr680: superseded_by_pr682
+  next_priority_issue: 679
+  external_reviewer_required: false
+  automatic_source_replay_authorized: false
+
+dtr_safe_source_errors_2026_11_22:
+  task_id: TA-DTR-SAFE-SOURCE-ERRORS-20261122
+  status: completed
+  checkpoint: .agent/checkpoints/TA-DTR-SAFE-SOURCE-ERRORS-20261122.yaml
+  scope: safe_error_codes_and_regression_no_live_source_retries
+  linked_issue: 679
+  last_verified_code_commit: d4df9dfcc5944d86b3499a20350016d7c800d6ba
+  local_tests: 35_pass_make_check_pass
+  deployment: not_performed
+  review_pr: 693
+  merged_main_sha: e269d322f0277e231a944dee9e2cb460647d4e74
+  exact_pr_ci: 19_of_19_success
+
+dtr_legacy_api_redaction_2026_11_22:
+  task_id: TA-DTR-LEGACY-API-REDACTION-20261122
+  status: completed
+  checkpoint: .agent/checkpoints/TA-DTR-LEGACY-API-REDACTION-20261122.yaml
+  linked_issue: 679
+  scope: api_presentation_only_no_db_changes
+  verified_code_sha: 4a0d6efd5f0686fac0ed4b7d1a87adf9e1e61e88
+  local_tests: 37_pass_make_check_pass
+
+dtr_679_offline_evidence_2026_11_22:
+  task_id: TA-DTR679-OFFLINE-AUDIT-20261122
+  status: completed
+  checkpoint: .agent/checkpoints/TA-DTR679-OFFLINE-AUDIT-20261122.yaml
+  linked_issue: 679
+  scope: archived_primary_html_sha_and_revision_checks_no_network_no_database
+  source_safety: historical_only_current_revision_not_proven
+  last_verified_code_commit: 88d788581c23c0a96529e0df6196d16f7109d698
+  local_checks: 16_pass_ruff_make_check_archived_html_sha_pass
+
+pitr127_restore_readonly_audit_2026_11_22:
+  task_id: TA-PITR127-READONLY-VERIFICATION-20261122
+  status: completed
+  checkpoint: .agent/checkpoints/TA-PITR127-READONLY-VERIFICATION-20261122.yaml
+  linked_issue: 685
+  scope: receipt_and_version_matched_pg17_backup_integrity_only
+  production_writes: prohibited
+  seven_day_continuity_proven: false
+  verified_code_commit: c3aa2b4d0fc90d07e69fcf2796419c028e9fc87b
+  local_checks: 18_pass_ruff_make_check_pg17_postrelease_base_verified
+  merged_main_commit: 14369525ff98a8176347da5f1f776cde98604836
+  exact_pr_ci: 19_of_19_success
+
+pitr_exact_wal_2026_11_22:
+  task_id: TA-PITR-EXACT-WAL-20261122
+  status: completed
+  checkpoint: .agent/checkpoints/TA-PITR-EXACT-WAL-20261122.yaml
+  linked_issue: 685
+  scope: isolated_readonly_originals_network_none_clone_no_production_writes
+  seven_day_continuity_proven: false
+  verified_code_commit: ff488e0d114df5e0be57edb916f68454b781d942
+  local_checks: 32_pass_ruff_make_check_real_offline_preflight
+  merged_main_commit: 6b49cbba4ffcbb62630fe78e1c118c2bfe96f2a1
+  proof_sha256: 8f0692b3f37cf94b76c04d3ce81795a0215f3c8ecea7d67146beb6fb83ad9b08
+  exact_postbase_target: proven
+  isolated_restore_executed: true
+
+pitr_seven_day_2026_11_22:
+  task_id: TA-PITR-SEVEN-DAY-20261122
   status: blocked
-  code_commit: 67b83421933ac94dd77d70d517d45af28abf75a7
-  report: docs/roadmap/GEMMA_XML_CRITERIA_CANONICAL_RAG_GATE_2026-10-19.md
-  original_smolenks_eis_docs: 6
-  criteria_source_percentages_verified: [30, 70, 80, 20]
-  canonical_registered_documents: 8
-  canonical_data_platform_chunks: 72
-  canonical_xml_criteria_index_updated: false
-  gemma_llama_cpp_one_question_probe_seconds: 77.8
-  gemma_one_question_valid_source_and_percentages: true
-  model_new_canonical_run_created: false
-  canonical_learning_rows: 121
-  canonical_analysis_runs: 46
-  regression_passed: 922
-  regression_skipped: 4
-  access_blocker: existing_operator_database_credentials_not_available_to_this_protected_executor
-  next_step: Using an approved preconfigured operator runtime and full DB backup, complete guarded XML/criteria Data Platform indexing, then run one real separate quality Gemma review and compare with baseline. No source completion duplicate, owner gold or AM-4 merge.
-
-
-protected_runtime_bootstrap_2026_10_19:
-  checkpoint: .agent/checkpoints/TA-PROTECTED-RUNTIME-BOOTSTRAP-20261019.yaml
+  checkpoint: .agent/checkpoints/TA-PITR-SEVEN-DAY-20261122.yaml
+  linked_issue: 685
+  blocked_on: insufficient_historical_base_age_and_independent_continuity_restore
+  earliest_age_candidate_utc: 2026-11-27T08:47:31Z
+  seven_day_pitr_proven: false
+roadmap_reconciliation_2026_11_22:
+  task_id: TA-ROADMAP-RECONCILE-20261122
   status: completed
-  goal: correct existing owner-local PostgreSQL/Data Platform environment, no new EIS SOAP or DP keys
-  runtime_entrypoint: scripts/runtime/verified_procurement_runtime.py
-  quality_rerun: scripts/procurement_llm/source_quality_rerun.py
-  actual_doctor_index_quality_run: true
-  blocked_on: none
-  resume_instruction: Run already-created safe operator runtime doctor, then index, then quality sequentially only from authorized local environment; do not bypass safety gate, copy passwords or claim training gold.
+  checkpoint: .agent/checkpoints/TA-ROADMAP-RECONCILE-20261122.yaml
+  scope: issue_truth_679_685_and_child_checkpoint_sync
+  base_main: 951fcb87deec437857f53f5738b2862bcef473e5
+  production_writes: false
 
+dtr679_current_originals_2026_11_22:
+  task_id: TA-DTR679-CURRENT-ORIGINALS-20261122
+  status: blocked
+  checkpoint: .agent/checkpoints/TA-DTR679-CURRENT-ORIGINALS-20261122.yaml
+  linked_issue: 679
+  blocked_on: current_official_revision_and_original_binary_bytes_not_verified
+  no_blind_eis_retry: true
+  bounded_offline_audit_completed: true
 
-gemma_index_ready_2026_10_19:
-  source_44fz_number: "0163200000326005243"
-  source_original_count: 6
-  verified_source_derived_xml_and_criteria: true
-  data_platform_resources_and_embeddings: 86
-  actual_canonical_sql_chunks: 86
-  source_ready_for_llm: true
-  original_zip_sha256: 4cec297f6bd040723105fab5ac03a3d10e986b3c03b03032a7da3c3769389d5d
-  full_prewrite_backup_sha256: 163d3633fc5c8113a796e5f71b9256752bb979c0a2c41cc2b99f5f7e67dc8ad1
-  quality_source_history_task: completed_with_warnings_saved
-  quality_run_pid: 41097
-  next_action: Read private quality-ssh.log and canonical new analysis row once process completes, compare original and deep source-only runs. No training gold, no bid action.
-
-
-gemma_full_rag_quality_comparison_2026_10_19:
+sibur_source_discovery_2026_11_22:
+  task_id: TA-SIBUR-SOURCE-DISCOVERY-001
   status: completed
-  canonical_run_id: eeaed777-48ff-4e12-89fb-55eb01cb8e10
-  real_llm_duration_seconds: 1550.6728
-  model: arvectum-gemma4-12b-it-qat-q4_0
-  source_bound_data_platform_index: "86/86/86"
-  accepted_model_answers: 6
-  rejected_to_retrieval_fallback: 4
-  canonical_analysis_runs: 47
-  canonical_learning_observations: 122
-  report_sha256: 2c074f22a03c2e6e84517e88609876cf5d77b26ec0787fac393f0c62764883b7
-  comparison_doc: docs/roadmap/GEMMA_SMOLENSK_CANONICAL_RAG_ACTUAL_COMPARE_2026-10-19.md
-  owner_model_quality_accepted: false
-  training_gold: false
-  next_step: source-attested retrieval routing for official XML/criteria chunks, then targeted verify of four fallback sections
+  checkpoint: .agent/checkpoints/TA-SIBUR-SOURCE-DISCOVERY-001.yaml
+  queue_order: 1130
+  source_access: public_or_authorized_readonly_only
+  production_mutations: false
 
-gemma_real_quality_oct19:
-  actual_result_saved: true
-  run_id: eeaed777-48ff-4e12-89fb-55eb01cb8e10
-  status: completed_with_warnings
-  model_seconds: 1550.6728
-  source_cited_sections: 6
-  total_sections: 10
-  incomplete_sections: [subject, customer_requirements, evaluation_criteria, contract_terms]
-  canonical_index: 86
-  next: source first retrieval and citation fallback investigation, no gold, no new run until diagnosed
+sibur_gap_readonly_2026_11_22:
+  task_id: TA-SIBUR-HIST-GAP-READONLY-20261122
+  status: completed
+  checkpoint: .agent/checkpoints/TA-SIBUR-HIST-GAP-READONLY-20261122.yaml
+  linked_issue: 692
+  scope: read_only_archived_source_vs_working_snapshot_identity
+  production_writes: false
+geh_source_discovery_2026_11_22:
+  task_id: TA-GEH-SOURCE-DISCOVERY-001
+  status: completed
+  checkpoint: .agent/checkpoints/TA-GEH-SOURCE-DISCOVERY-001.yaml
+  queue_order: 1140
+  source_access: public_or_authorized_readonly_only
+  production_mutations: false
 
-gemma_cited_source_fallback_fix_2026_10_19:
-  child_checkpoint: .agent/checkpoints/TA-GEMMA-CITED-FALLBACK-FIX-20261019.yaml
+ai_trading_source_discovery_2026_11_22:
+  task_id: TA-AI-TRADING-SOURCE-DISCOVERY-001
+  status: completed
+  checkpoint: .agent/checkpoints/TA-AI-TRADING-SOURCE-DISCOVERY-001.yaml
+  queue_order: 1150
+  mode: paper_trading_only
+  real_etrading_authorized: false
+  production_mutations: false
+
+sibur_ppt_source_forensic_2026_11_22:
+  task_id: TA-SIBUR-PPT-SOURCE-FORENSIC-20261122
+  status: completed
+  checkpoint: .agent/checkpoints/TA-SIBUR-PPT-SOURCE-FORENSIC-20261122.yaml
+  linked_issue: 686
+  scope: one_saved_original_url_and_binary_only
+  external_source_requests: false
+  production_mutations: false
+
+sibur_import_window_2026_11_22:
+  task_id: TA-SIBUR-IMPORT-WINDOW-20261122
+  status: completed
+  checkpoint: .agent/checkpoints/TA-SIBUR-IMPORT-WINDOW-20261122.yaml
+  linked_issue: 692
+  scope: source_only_verified_historic_import_window
+  production_mutations: false
+
+apr06_qualification_risk_2026_11_22:
+  task_id: TA-APR06-QUAL-RISK-20261122
+  status: completed
+  checkpoint: .agent/checkpoints/TA-APR06-QUAL-RISK-20261122.yaml
+  linked_issue: 406
+  scope: read_only_competitive_risk_semantics
+  production_deployment: false
+  external_source_requests: false
+
+sibur_ppt_current_source_2026_11_22:
+  task_id: TA-SIBUR-PPT-CURRENT-SOURCE-20261122
+  status: blocked
+  checkpoint: .agent/checkpoints/TA-SIBUR-PPT-CURRENT-SOURCE-20261122.yaml
+  linked_issue: 686
+  blocked_on: current_original_first_party_bytes_and_revision_not_independently_verified
+  production_mutations: false
+
+apr06_qualification_release_2026_11_22:
+  task_id: TA-APR06-QUAL-RELEASE-20261122
+  status: blocked
+  checkpoint: .agent/checkpoints/TA-APR06-QUAL-RELEASE-20261122.yaml
+  linked_issue: 406
+  blocked_on: independent_upstream_source_attestation_and_owner_release_acceptance
+  production_deployed: false
+
+postmerge_truth_2026_11_22:
+  task_id: TA-POSTMERGE-TRUTH-20261122
+  status: completed
+  checkpoint: .agent/checkpoints/TA-POSTMERGE-TRUTH-20261122.yaml
+  production_mutations: false
+
+sibur_dp_source_provenance_2026_11_22:
+  task_id: TA-SIBUR-DP-SOURCE-PROVENANCE-20261121
+  status: completed
+  checkpoint: .agent/checkpoints/TA-SIBUR-DP-SOURCE-PROVENANCE-20261121.yaml
+  scope: seven_historical_first_party_sha_bound_DP_documents
+  live_dp_index_verified: false
+  production_mutations: false
+
+pitr_wal_content_integrity_2026_11_22:
+  task_id: TA-PITR-WAL-CONTENT-INTEGRITY-20261122
+  status: completed
+  checkpoint: .agent/checkpoints/TA-PITR-WAL-CONTENT-INTEGRITY-20261122.yaml
+  linked_issue: 685
+  scope: read_only_pg17_archived_wal_content_preflight
+  seven_day_pitr_proven: false
+  production_mutations: false
+
+core_runtime_release_2026_11_22:
+  task_id: TA-CORE-RUNTIME-RELEASE-20261122
+  status: blocked
+  checkpoint: .agent/checkpoints/TA-CORE-RUNTIME-RELEASE-20261122.yaml
+  depends_on: [TA-CORE-CONSOLIDATION-001, TA-CORE-RUNTIME-PACKAGING-20261115]
+  blocked_on: DP_ingest_p95_red_sustained_reliability_unproven_and_owner_release_blocked
+  production_deployed: false
+
+dp_live_sdk_readonly_2026_11_22:
+  task_id: TA-DP-LIVE-SDK-READONLY-20261122
+  status: completed
+  checkpoint: .agent/checkpoints/TA-DP-LIVE-SDK-READONLY-20261122.yaml
+  depends_on: [TA-CORE-RUNTIME-RELEASE-20261122]
+  scope: bounded_loopback_only_get_contract_and_collections
+  production_writes: false
+
+dp_ingest_slo_p0_2026_11_22:
+  task_id: TA-DP-INGEST-SLO-P0-20261122
+  status: blocked
+  checkpoint: .agent/checkpoints/TA-DP-INGEST-SLO-P0-20261122.yaml
+  upstream_repo: arvectum2/data-platform
+  upstream_issue: 133
+  upstream_draft_pr: 134
+  blocked_on: Mac_mini_governor_reduced_memory_pressure_swap_and_unproven_sustained_ingest_SLO
+  last_verified_external_head: fdea7e3246bc25365f4f1336b755afca9fbf5741
+  proof: transaction_lifecycle_SQL_pool_risk_72_tests_5of5_PG_CI_pass_live_readiness_red
+  no_second_Qwen_started: true
+  production_modified: false
+  next_step: verify_final_DP_draft_CI_then_measured_real_SLO_and_safe_model_admission_before_owner_release
+
+sibur_geh_commercial_watch_2026_11_22:
+  task_id: TA-SIBUR-GEH-COMMERCIAL-WATCH-20261122
+  status: completed
+  checkpoint: .agent/checkpoints/TA-SIBUR-GEH-COMMERCIAL-WATCH-20261122.yaml
+  scope: read_only_evidence_bound_business_shortlist_sibur_and_geh
+  production_mutations: false
+  current_stage: source_bound_business_digest_completed__protected_merge_gated
+  follow_up_issue: 719
+  automatic_daily_sibur_source_refresh_deployed: false
+
+mi_daily_commercial_watch_2026_11_23:
+  task_id: TA-MI-DAILY-WATCH-20261123
+  status: completed
+  checkpoint: .agent/checkpoints/TA-MI-DAILY-WATCH-20261123.yaml
+  issue: 719
+  current_stage: source_only_daily_runner_implemented_ci_merge_gated
+  production_installed: false
+  production_approval_required: true
+  live_source_credentials_used: false
+  verified_focused_tests: 46
+  follow_up: owner_gated_launchd_installation_and_next_live_cycle
+
+dtr_deadline_precision_2026_11_23:
+  task_id: TA-DTR-DEADLINE-PRECISION-20261123
+  status: completed
+  checkpoint: .agent/checkpoints/TA-DTR-DEADLINE-PRECISION-20261123.yaml
+  issue: 721
+  current_stage: source_guard_completed_protected_merge_gated
+  production_modified: false
+  legacy_rows_reconciled: false
+  official_clock_time_verified: false
+  verified_focused_tests: 36
+
+mi_0700_commercial_release_2026_11_23:
+  task_id: TA-MI-0700-RELEASE-20261123
+  status: blocked
+  checkpoint: .agent/checkpoints/TA-MI-0700-RELEASE-20261123.yaml
+  issue: 719
+  owner_authorized: true
+  target_delivery_time: '07:00 Europe/Moscow'
+  current_stage: installed_manual_canary_verified_waiting_24nov_first_scheduled
+  github_issue: 719
+  gehrun_msk: '05:15'
+  source_and_report_msk: '06:20'
+  chatgpt_delivery_msk: '07:00'
+  automation_id: 6b03d6bd374c8191a4ef19cd4a5fcd17
+  pinned_source_commit: 71b28f550559a45c47056e7b1b0adb1d5eb51bdc
+  host_schedule_installed: true
+  first_real_scheduled_day_verified: false
+
+dtr_one_row_deadline_correction_2026_11_23:
+  task_id: TA-DTR-ONE-ROW-CORRECTION-20261123
+  status: completed
+  checkpoint: .agent/checkpoints/TA-DTR-ONE-ROW-CORRECTION-20261123.yaml
+  issue: 721
+  exact_registry_number: '0845500000526000021'
+  corrected_deadline_utc: '2026-11-30T06:00:00Z'
+  production_rows_changed: 1
+  other_midnight_rows_not_reconciled: 298
+  source_pinned_runtime_deployed: false
+
+eis_298_deadline_audit_2026_11_23:
+  task_id: TA-EIS-298-DEADLINE-AUDIT-20261123
+  status: completed
+  checkpoint: .agent/checkpoints/TA-EIS-298-DEADLINE-AUDIT-20261123.yaml
+  related_issue: 721
+  scope: read_only_all_remaining_midnight_eis_deadline_rows
+  production_mutations: false
+  full_records_audited: 298
+  distinct_official_notices: 196
+  current_source_mismatches: 295
+  genuine_midnight_records: 3
+  unverified: 0
+  private_originals_verified: 196
+  github_audit_issue: 721
+
+eis_manager_deadline_reconcile_2026_11_23:
+  task_id: TA-EIS-MANAGER-DEADLINES-20261123
+  status: completed
+  checkpoint: .agent/checkpoints/TA-EIS-MANAGER-DEADLINES-20261123.yaml
+  related_issue: 721
+  current_stage: 35_conditional_source_verified_updates_complete
+  owner_authorized: true
+  official_notices_rechecked: 37
+  production_rows_changed: 35
+  genuine_midnight_rows_untouched: 2
+  other_original_audit_rows_unchanged: 263
+  database_total_verified: 299
+  production_modified: true
+  external_submissions: false
+  official_detail_enrichment_live_deployed: false
+
+ta_maintenance_parser_cutover_2026_11_23:
+  task_id: TA-MAINT-PARSER-CUTOVER-20261123
   status: in_progress
-  original_canonical_source_index_chunks: 86
-  source_evidence_routing_verified: true
-  guarded_single_retry_added: true
-  four_question_gemma_probe_pid: 5363
-  next_step: Read-only four-question Gemma completed 2/4. Second only subject and contract_terms PID39834 running. Review retry2-result.json, no full rerun or gold.
+  checkpoint: .agent/checkpoints/TA-MAINT-PARSER-CUTOVER-20261123.yaml
+  related_issue: 721
+  current_stage: exact_head_CI_and_owner_maintenance_window_gate
+  outage_authorized: false
+  postgres_restarted: false
+  llm_stopped: false
+  parser_live_deployed: false
+  pinned_hotfix_sha: 6ab4ae08f4309b6ad9fc10bf884c5f1744cb26dd
+  source_pr: 726
+  fresh_backup_done: true
+  independent_pg17_dual_db_restore_verified: true
+  seven_day_pitr_proven: false
 
-gemma_source_repair_verified_stage_2026_10_19:
-  child_checkpoint: .agent/checkpoints/TA-GEMMA-CITED-FALLBACK-FIX-20261019.yaml
+ta_sibur_geh_recent_2026_11_23:
+  task_id: TA-SIBUR-GEH-RECENT-20261123
+  status: completed
+  checkpoint: .agent/checkpoints/TA-SIBUR-GEH-RECENT-20261123.yaml
+  current_stage: recovery_and_recent_first_24_month_verified
+  sibur_worker_running: true
+  sibur_second_worker_started: false
+  sibur_indexed_members: 7146
+  sibur_current_eligible: 7827
+  sibur_remaining_dynamic: 681
+  geh_scope: 2024-11_through_2026-10
+  geh_source_months_covered: 24
+  geh_new_research_rows_inserted: 259
+  geh_normalization_review: 6
+  research_database_after: 29182
+  recent_month_priority: newest_first
+  report: docs/market-intelligence/SIBUR_GEH_RECENT_FIRST_2026-11-23.md
+  production_services_modified: false
+  maintenance_outage_started: false
+
+ta_sibur_geh_closure_2026_11_23:
+  task_id: TA-SIBUR-GEH-CLOSURE-20261123
   status: in_progress
-  frozen_archived_eis_originals: true
-  read_only_index: 86
-  latest_rag_relevant_pytest_passed: 920
-  latest_rag_relevant_pytest_skipped: 2
-  git_push_permission_blocker: arvectum2/tender-agent denies git_ssh_principal_arutyunoveth
-  four_question_local_gemma_pid: 5363
-  reason_for_remaining_stage: awaiting_actual_four_question_llm_probe_report
+  checkpoint: .agent/checkpoints/TA-SIBUR-GEH-CLOSURE-20261123.yaml
+  current_stage: geh_4_reconciled_2_quarantined__dp_pitr_restored__sibur_dynamic_pending
+  geh_review_items: 6
+  geh_review_resolved_and_imported: 4
+  geh_review_source_anomalies_quarantined: 2
+  geh_source_pr: 731
+  geh_source_pr_merged: true
+  geh_source_merge_commit: 6fd845998d672e0deb290da63b9a756459a2e010
+  geh_source_ci_9_of_9_pass: true
+  geh_local_research_parser_updated: true
+  geh_local_research_head: 13e27f64b8521acfab4f3c9a81dfe2b185ce3200
+  geh_research_pg16_rows_before: 29182
+  geh_research_pg16_rows_after: 29186
+  sibur_worker_running: true
+  sibur_second_worker_started: false
+  sibur_indexed_members_verified: 7183
+  sibur_eligible_queue: 7790
+  sibur_pending_dynamic: 607
+  dp_pitr_restore_verified: true
+  dp_pitr_source_local_commit: 14e56ca2bc5ef79a1a6e2bee822b152142cbdc52
+  dp_pitr_health_latest: pass
+  dp_pitr_restore_target: arvectum_pitr_check_20261123T133641212040Z
+  postgres_restarted: false
+  llm_stopped: false
+  maintenance_outage_started: false
 
-gemma_source_repair_second_probe_2026_10_19:
-  first_probe_accepted: 2
-  first_probe_total: 4
-  accepted_sections: [customer_requirements, evaluation_criteria]
-  failed_sections: [subject, contract_terms]
-  failure_kinds: [rub, percent]
-  focused_second_probe_pid: 39834
-  result_path: /Volumes/ArvectumSSD/Arvectum/private/tender-agent/quality-benchmarks/gemma-four-retry-20261019/retry2-result.json
-  canonical_db_writes: 0
-  gold_promoted: 0
-  resume_instruction: Check second process and private JSON before relaunching; compare strict source evidence and verified numbers.
+roadmap_sync_2026_11_23:
+  task_id: TA-PRODUCT-ROADMAP-SYNC-20261123
+  checkpoint: .agent/checkpoints/TA-PRODUCT-ROADMAP-SYNC-20261123.yaml
+  status: completed
+  reviewed_main: 023d3670adcbf6d9ae8a318f4433615fa94b680c
+  scope: additive_roadmap_documentation_only_parent_in_progress
 
-gemma_source_exact_unit_repair_third_probe_2026_10_19:
-  child_checkpoint: .agent/checkpoints/TA-GEMMA-CITED-FALLBACK-FIX-20261019.yaml
+dtr_exit20_observability_2026_11_23:
+  task_id: TA-DTR-EXIT20-OBSERVABILITY-20261123
+  status: completed
+  checkpoint: .agent/checkpoints/TA-DTR-EXIT20-OBSERVABILITY-20261123.yaml
+  current_stage: safe_diagnostic_development
+  baseline_main: 023d3670adcbf6d9ae8a318f4433615fa94b680c
+  parent_scope: TA-ROADMAP-EXEC-20261012_stays_in_progress
+
+apr0405_composed_synthetic_2026_11_24:
+  task_id: TA-APR0405-COMPOSED-SYNTHETIC-20261124
+  status: completed
+  checkpoint: .agent/checkpoints/TA-APR0405-COMPOSED-SYNTHETIC-20261124.yaml
+  current_stage: completed_merged
+  base_main: 61cf6c92f62673391ff5bba8050c725d90c750cd
+  parent_scope: TA-ROADMAP-EXEC-20261012_stays_in_progress
+
+dtr_readonly_status_2026_11_24:
+  task_id: TA-DTR-READONLY-STATUS-20261124
+  status: completed
+  checkpoint: .agent/checkpoints/TA-DTR-READONLY-STATUS-20261124.yaml
+  current_stage: completed_merged
+  base_main: 674814ab25758f33279ed5d6efc2994f7159d128
+  parent_scope: TA-ROADMAP-EXEC-20261012_stays_in_progress
+
+dp_search_phase_2026_11_24:
+  task_id: TA-DP-SEARCH-PHASE-20261124
+  status: completed
+  checkpoint: .agent/checkpoints/TA-DP-SEARCH-PHASE-20261124.yaml
+  current_stage: completed_upstream_source_only
+  upstream_repo: arvectum2/data-platform
+  upstream_issue: 137
+  parent_scope: TA-ROADMAP-EXEC-20261012_stays_in_progress
+
+dtr_resource_admission_2026_11_24:
+  task_id: TA-DTR-RESOURCE-ADMISSION-20261124
+  status: completed
+  checkpoint: .agent/checkpoints/TA-DTR-RESOURCE-ADMISSION-20261124.yaml
+  current_stage: completed_source_only
+  base_main: c1cb3eac82aeaba2e6a0bdff2738803a4c9757dc
+  parent_scope: TA-ROADMAP-EXEC-20261012_stays_in_progress
+
+dtr_eight_review_2026_11_24:
+  task_id: TA-DTR-EIGHT-REVIEW-20261124
+  status: completed
+  checkpoint: .agent/checkpoints/TA-DTR-EIGHT-REVIEW-20261124.yaml
+  current_stage: completed_source_only
+  base_main: 45174590adf91d50dc111d9cc32453bf05d15789
+  parent_scope: TA-ROADMAP-EXEC-20261012_stays_in_progress
+
+dtr_archived_eis_deadline_2026_11_24:
+  task_id: TA-DTR-ARCHIVED-EIS-DEADLINE-20261124
+  status: completed
+  checkpoint: .agent/checkpoints/TA-DTR-ARCHIVED-EIS-DEADLINE-20261124.yaml
+  current_stage: completed_source_only
+  base_main: 6e1c58a980a255e55481dec11f40110342cb1a14
+  parent_scope: TA-ROADMAP-EXEC-20261012_stays_in_progress
+
+dp_search_aggregate_2026_11_24:
+  task_id: TA-DP-SEARCH-AGGREGATE-20261124
+  status: completed
+  checkpoint: .agent/checkpoints/TA-DP-SEARCH-AGGREGATE-20261124.yaml
+  current_stage: completed_upstream_source_only
+  parent_scope: TA-ROADMAP-EXEC-20261012_stays_in_progress
+  upstream_repository: arvectum2/data-platform
+
+dp_embedding_retry_metrics_2026_11_24:
+  task_id: TA-DP-EMBEDDING-RETRY-20261124
+  status: completed
+  checkpoint: .agent/checkpoints/TA-DP-EMBEDDING-RETRY-20261124.yaml
+  current_stage: completed_upstream_source_only
+  parent_scope: TA-ROADMAP-EXEC-20261012_stays_in_progress
+  upstream_repository: arvectum2/data-platform
+
+dp_pinned_runtime_roll_2026_11_25:
+  task_id: TA-DP-PINNED-RUNTIME-ROLL-20261125
+  status: completed
+  checkpoint: .agent/checkpoints/TA-DP-PINNED-RUNTIME-ROLL-20261125.yaml
+  current_stage: activated_verified_slo_separate
+  parent_scope: TA-ROADMAP-EXEC-20261012_stays_in_progress
+  upstream_repository: arvectum2/data-platform
+
+dtr_archive_completeness_2026_11_25:
+  task_id: TA-DTR-ARCHIVE-COMPLETENESS-20261125
+  status: completed
+  checkpoint: .agent/checkpoints/TA-DTR-ARCHIVE-COMPLETENESS-20261125.yaml
+  current_stage: source_only_complete
+  parent_scope: TA-ROADMAP-EXEC-20261012_stays_in_progress
+
+dtr_signed_office_envelope_2026_11_25:
+  task_id: TA-DTR-SIGNED-OFFICE-ENVELOPE-20261125
+  status: completed
+  checkpoint: .agent/checkpoints/TA-DTR-SIGNED-OFFICE-ENVELOPE-20261125.yaml
+  current_stage: source_only_complete
+  parent_scope: TA-ROADMAP-EXEC-20261012_stays_in_progress
+
+dtr_targeted_office_recovery_2026_11_25:
+  task_id: TA-DTR-TARGETED-OFFICE-RECOVERY-20261125
+  status: completed
+  checkpoint: .agent/checkpoints/TA-DTR-TARGETED-OFFICE-RECOVERY-20261125.yaml
+  current_stage: source_only_complete
+  parent_scope: TA-ROADMAP-EXEC-20261012_stays_in_progress
+
+ta_dp_coordinated_release_2026_11_25:
+  task_id: TA-DP-COORDINATED-RELEASE-20261125
   status: in_progress
-  first_four_question_probe_accepted: 2
-  second_two_question_formal_accepted: 1
-  second_subject_wrong_nmc_absence_detected: true
-  actual_wrong_nmc_answer_now_rejected_on_source_replay: true
-  official_xml_labelled_nmck_rub_value_supported: true
-  original_contract_written_percent_supported: true
-  canonical_index: 86
-  latest_pytest_passed: 930
-  latest_pytest_skipped: 2
-  third_focused_llm_pid: 48543
-  next_step: Examine private retry3-result.json before more model calls; verify actual source evidence and numeric correctness, no gold or canonical DB writes.
+  checkpoint: .agent/checkpoints/TA-DP-COORDINATED-RELEASE-20261125.yaml
+  current_stage: target_recovery_fix_prewrite_pin_pending_protected_ci
+  parent_scope: TA-ROADMAP-EXEC-20261012_stays_in_progress
 
-
-gemma_same_version_final4_2026_10_20:
-  child_checkpoint: .agent/checkpoints/TA-GEMMA-CITED-FALLBACK-FIX-20261019.yaml
+dtr_immutable_prewrite_2026_11_25:
+  task_id: TA-DTR-IMMUTABLE-PREWRITE-20261125
   status: in_progress
-  real_llama_cpp_model: arvectum-gemma4-12b-it-qat-q4_0
-  source_index_complete: 86
-  prior_two_runs_combined_four_target_accepted: true
-  combined_runs_not_same_code_revision: true
-  current_single_revision_probe_pid: 85359
-  result_json: /Volumes/ArvectumSSD/Arvectum/private/tender-agent/quality-benchmarks/gemma-four-retry-20261019/final4-result.json
-  no_training_gold: true
-  next_step: Check persisted PID/output first; avoid rerun. Final regression and source accuracy review before declaring DoD.
+  checkpoint: .agent/checkpoints/TA-DTR-IMMUTABLE-PREWRITE-20261125.yaml
+  current_stage: focused_tests_pass_protected_ci_pending
+
+eis_coverage_2026_11_27:
+  task_id: TA-EIS-COVERAGE-20261127
+  status: in_progress
+  checkpoint: .agent/checkpoints/TA-EIS-COVERAGE-20261127.yaml
+  current_stage: active_release_verified_first_scheduled_run_pending
+  last_verified_commit: 0ef564b5577b170037683c4aefc2710febae3e9a
+
+geh_importer_repair_2026_11_27:
+  task_id: TA-GEH-IMPORTER-REPAIR-20261127
+  status: in_progress
+  checkpoint: .agent/checkpoints/TA-GEH-IMPORTER-REPAIR-20261127.yaml
+  current_stage: active_research_fix_verified_next_normal_job_pending
+  last_verified_commit: e7a7679c
+
+
+spec006_active_checkpoint: .agent/checkpoints/TA-SPEC-006-20261202.yaml
+spec006_owner_approved_proposal: 3b47dce7898c8e3ec7232b298de8259d0ac03f2910ccbcc042ca8c323bfc8b7d
+
+product_status_snapshot_2026_12_03: docs/roadmap/PRODUCT_PROGRESS_2026-12-03.md
+repository_reconciliation_2026_12_03: docs/roadmap/REPOSITORY_RECONCILIATION_2026-12-03.md
+spec006_owner_approved_proposal_status: historical_consumed_or_exhausted_no_replay
+spec007_documentary_acceptance: specs/007-sibur-coverage/acceptance.json
+
+repository_reconciliation_checkpoint: .agent/checkpoints/TA-REPOSITORY-RECONCILIATION-20261203.yaml
+dtr_platform_diagnostics_checkpoint: .agent/checkpoints/TA-DTR-FAILURE-DIAGNOSTICS-20261203.yaml

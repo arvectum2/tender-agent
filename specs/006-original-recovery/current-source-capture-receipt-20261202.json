@@ -1,0 +1,29 @@
+{
+  "attachment_downloads": 0,
+  "database_writes": 0,
+  "documents": 5,
+  "independent_review": "PENDING",
+  "inventory_sha256": "9a17c8b9a161c74176e0dad695775ab54d91440dcd6634b014865322972a9b6b",
+  "observed_at_utc": "2026-12-02T12:13:24.679737+00:00",
+  "offline_replay": "PASS",
+  "pages": [
+    {
+      "bytes": 185720,
+      "file": "common-info.html",
+      "http_status": 200,
+      "sha256": "3047a8a92a620116c0105898626f95f9785b0236026e117d73792e86ad7ac23b"
+    },
+    {
+      "bytes": 158141,
+      "file": "documents.html",
+      "http_status": 200,
+      "sha256": "da8b28f41b405e62fff6149580ff005e005b86fcf2d38553786ee77daded0046"
+    }
+  ],
+  "private_receipt_path": "/Volumes/ArvectumSSD/Arvectum/private/tender-agent/spec006-source-capture-20261202T121324679737Z/receipt.json",
+  "private_receipt_sha256": "0598b3d465003e2034c18d4279e092c4fd8d13852bc40d9d00c9bd8f2088ff21",
+  "registry": "0187200001726001774",
+  "revision": 1,
+  "schema": "spec006_source_capture_reference_v1",
+  "source_release": "0ef564b5577b170037683c4aefc2710febae3e9a"
+}

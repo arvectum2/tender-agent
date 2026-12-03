@@ -13,11 +13,13 @@ from sqlalchemy.orm import Session
 from src.shared.config.settings import get_settings
 from src.shared.db.base import Base
 from src.tender_research.config import load_config
+from src.tender_research.document_store import source_originals_not_ready
 from src.tender_research.rag.data_platform import (
     DataPlatformError,
     DataPlatformRagRetriever,
     build_data_platform_client,
     build_tender_collection_id,
+    complete_index_counts,
     retrieval_backend_name,
 )
 from src.tender_research.rag.history_service import record_analysis_run
@@ -25,7 +27,6 @@ from src.tender_research.rag.llm import (
     LocalChatLlmClient,
     build_source_citations,
 )
-from src.tender_research.rag.official_eis_priority import prioritize_original_eis_hits
 from src.tender_research.rag.ri223_document_dossier import (
     build_ri223_document_dossier,
     render_ri223_document_dossier,
@@ -91,14 +92,12 @@ _ANALYSIS_MODE_PRESETS: dict[str, AnalysisModeConfig] = {
     ),
     "detailed": AnalysisModeConfig(
         name="detailed",
-        # Procurement legal/document audits need broad evidence, unlike a
-        # fast answer from three snippets. Bounded below Gemma's 32k context.
-        retrieval_limit=18,
-        max_chunks_per_section=18,
-        max_context_chars_per_section=22_000,
+        retrieval_limit=8,
+        max_chunks_per_section=8,
+        max_context_chars_per_section=12_000,
         max_chunk_chars=2_500,
         max_preview_chars_per_source=1_200,
-        llm_timeout_seconds=420,
+        llm_timeout_seconds=300,
     ),
 }
 
@@ -390,7 +389,21 @@ def analyze_tender(
     record_history: bool = True,
     history_source: str | None = None,
     progress_callback=None,
+    recovery_search_timeout_seconds: int | None = None,
 ) -> TenderAnalysisResult:
+    # The operator's reviewed read-only generation is the only extended
+    # search budget. Interactive analysis, ingestion and ordinary runs keep
+    # their existing service timeout. No retry or quality downgrade.
+    if recovery_search_timeout_seconds is not None and (
+        type(recovery_search_timeout_seconds) is not int
+        or recovery_search_timeout_seconds != 120
+        or save_report
+        or record_history
+        or session is None
+    ):
+        raise ValueError(
+            "extended search budget requires read-only recovery and exact 120 seconds"
+        )
     own_session = False
     if session is None:
         session = _get_session()
@@ -401,6 +414,15 @@ def analyze_tender(
         warnings: list[str] = []
         errors: list[str] = []
         config = load_config()
+        if recovery_search_timeout_seconds is not None:
+            if config.rag_data_platform_base_url.rstrip("/") != "http://127.0.0.1:8094":
+                raise ValueError(
+                    "extended recovery search budget requires local Data Platform"
+                )
+            config = replace(
+                config,
+                rag_data_platform_timeout_seconds=recovery_search_timeout_seconds,
+            )
         mode_config = _resolve_analysis_mode_config(
             analysis_mode=analysis_mode,
             limit=limit,
@@ -470,6 +492,31 @@ def analyze_tender(
                 )
             return result
 
+        # A caller can request analysis directly, bypassing preparation.
+        # The presence of historical embeddings must never override missing,
+        # altered or not-yet-downloaded original EIS documents.
+        original_issue = source_originals_not_ready(
+            tender, config.document_download_max_size_mb * 1024 * 1024,
+            repo=repo, data_dir=config.data_dir,
+        )
+        if original_issue is not None:
+            result = TenderAnalysisResult(
+                status="failed",
+                registry_number=registry_number,
+                sections=[],
+                sections_count=0,
+                sources_count=0,
+                analysis_mode=analysis_mode,
+                errors=[original_issue],
+                retrieval_provider="data_platform",
+                retrieval_model="hybrid",
+            )
+            if record_history:
+                _record_history(
+                    result, session, duration_seconds=0.0, source=history_source
+                )
+            return result
+
         # Only source-verified 223fz tenders change document questions.
         # No new legal facts/assumptions are inferred by this selection.
         sections_schema = analysis_sections_for_regime(tender.law_type)
@@ -490,11 +537,7 @@ def analyze_tender(
             try:
                 stats = platform_client.collection_stats(collection_id)
                 expected_resources = repo.count_chunks_by_tender(tender.id)
-                platform_index_ready = (
-                    expected_resources > 0
-                    and int(stats.get("resources", 0)) == expected_resources
-                    and int(stats.get("embeddings", 0)) >= expected_resources
-                )
+                platform_index_ready = complete_index_counts(stats, expected_resources)
             except DataPlatformError as exc:
                 # HTTP 404 is a genuinely absent index. All other provider
                 # failures (especially 401/403 auth and 5xx outages) must not
@@ -545,7 +588,48 @@ def analyze_tender(
                     source=history_source,
                 )
             return result
-        retriever = DataPlatformRagRetriever(repo, platform_client)
+        if config.rag_async_ingest_enabled:
+            from src.tender_research.rag.durable_async import (
+                AsyncTenderIndexPending,
+                require_existing_background_ready,
+            )
+
+            try:
+                require_existing_background_ready(
+                    repo,
+                    tender.id,
+                    enabled=True,
+                    minimum_async_chunks=config.rag_async_ingest_min_chunks,
+                    collection_stats=stats,
+                )
+            except AsyncTenderIndexPending:
+                result = TenderAnalysisResult(
+                    status="no_context",
+                    registry_number=registry_number,
+                    sections=[],
+                    sections_count=0,
+                    sources_count=0,
+                    analysis_mode=analysis_mode,
+                    errors=[
+                        "Data Platform background indexing is still pending; analysis blocked."
+                    ],
+                    retrieval_provider="data_platform",
+                    retrieval_model="hybrid",
+                )
+                if record_history:
+                    _record_history(
+                        result, session, duration_seconds=0.0, source=history_source
+                    )
+                return result
+        if config.rag_async_ingest_enabled:
+            retriever = DataPlatformRagRetriever(
+                repo,
+                platform_client,
+                async_gate_enabled=True,
+                async_minimum_chunks=config.rag_async_ingest_min_chunks,
+            )
+        else:
+            retriever = DataPlatformRagRetriever(repo, platform_client)
 
         llm_client: LocalChatLlmClient | None = None
         if use_llm:
@@ -613,11 +697,6 @@ def analyze_tender(
                 registry_number=registry_number,
                 limit=mode_config.retrieval_limit,
             )
-            if analysis_mode == "detailed" and registry_number == "0163200000326005243":
-                hits = prioritize_original_eis_hits(
-                    repo, hits, registry_number=registry_number,
-                    section_id=sec_def["id"], max_chunks=mode_config.retrieval_limit,
-                )
             retrieval_seconds = time.perf_counter() - retrieval_started_at
             retrieval_seconds_total += retrieval_seconds
             sources = build_source_citations(hits)
@@ -719,7 +798,7 @@ def analyze_tender(
                     analysis_mode=analysis_mode,
                 )
                 llm_seconds = time.perf_counter() - llm_started_at
-                llm_calls_count += getattr(answer, "attempt_count", 1)
+                llm_calls_count += 1
                 llm_durations.append(llm_seconds)
                 if answer.error:
                     answer_text = _retrieval_only_answer(hits)
