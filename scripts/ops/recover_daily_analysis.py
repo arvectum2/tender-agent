@@ -31,6 +31,47 @@ JOURNAL_ROOT = Path(
 )
 
 
+def verified_original_manifest(tender, *, repo, config):
+    """Bind exact retained 44-FZ originals to the recovery plan.
+
+    Historical plan digests lacking this inventory are intentionally not
+    compatible. They require separate reconciliation, never silent replay.
+    """
+    from src.tender_research.document_store import source_originals_not_ready
+
+    if tender.source != "eis" or tender.law_type != "44fz" or not tender.documents:
+        raise RuntimeError("source originals unavailable")
+    if any(doc.download_status != "downloaded" for doc in tender.documents):
+        raise RuntimeError("source originals incomplete")
+    if (
+        source_originals_not_ready(
+            tender,
+            config.document_download_max_size_mb * 1024 * 1024,
+            repo=repo,
+            data_dir=config.data_dir,
+        )
+        is not None
+    ):
+        raise RuntimeError("source original integrity not verified")
+    rows = []
+    for doc in tender.documents:
+        rows.append(
+            {
+                "id": str(doc.id),
+                "tender_id": str(doc.tender_id),
+                "source_document_id": doc.source_document_id,
+                "identity_hash": doc.document_identity_hash,
+                "file_name": doc.file_name,
+                "file_url": doc.file_url,
+                "local_path": doc.local_path,
+                "size_bytes": doc.size_bytes,
+                "sha256": doc.sha256,
+                "download_status": doc.download_status,
+            }
+        )
+    return sorted(rows, key=lambda row: row["id"])
+
+
 def persist_report(root: Path, registry: str, markdown: str):
     if len(registry) != 19 or not registry.isascii() or not registry.isdigit():
         raise ValueError("invalid report notice identity")
@@ -135,6 +176,11 @@ def execute(args, release):
                     or not plan["collection_id"]
                 ):
                     raise RuntimeError("not an exact indexed recovery candidate")
+                tender = repo.get_tender_by_registry_number(target.registry_number)
+                if tender is None or str(tender.id) != plan["tender_id"]:
+                    raise RuntimeError("source tender identity changed")
+                config = load_config()
+                originals = verified_original_manifest(tender, repo=repo, config=config)
                 chunks = repo.list_chunks_by_tender(plan["tender_id"])
                 snapshot = reader(plan["collection_id"])
                 if not reconcile(chunks, list(snapshot.rows), snapshot.contract)[
@@ -164,6 +210,7 @@ def execute(args, release):
                     "contract": asdict(snapshot.contract),
                     "profile": profile.model_dump(mode="json"),
                     "notice": attributes,
+                    "source_manifest": originals,
                     "chunks": sorted(
                         (str(c.id), hashlib.sha256(c.text.encode()).hexdigest())
                         for c in chunks

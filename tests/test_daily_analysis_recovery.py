@@ -14,7 +14,11 @@ from src.modules.daily_tender_run.models import DailyTenderRun, DailyTenderRunIt
 from src.modules.daily_tender_run.recovery_plan import RecoveryTarget
 from src.modules.daily_tender_run.schemas import DailyTenderProfile
 from src.modules.deal_registry.models import Deal
-from src.tender_research.models import ProcurementTender, TenderAnalysisRun
+from src.tender_research.models import (
+    ProcurementTender,
+    ProcurementTenderDocument,
+    TenderAnalysisRun,
+)
 from src.tender_research.rag.schemas import TenderAnalysisResult, TenderAnalysisSection
 
 N = "0123456789012345678"
@@ -67,6 +71,21 @@ def setup_case(session, tmp_path):
             deal_id="DL-test",
             stage="INDEX_DATA_PLATFORM",
             error="previous timeout",
+        )
+    )
+    original = tmp_path / "original.txt"
+    original.write_bytes(b"source fixture")
+    tender = session.scalars(select(ProcurementTender)).one()
+    session.add(
+        ProcurementTenderDocument(
+            tender_id=tender.id,
+            file_name="original.txt",
+            file_url="https://example.invalid/original.txt",
+            local_path=str(original),
+            size_bytes=original.stat().st_size,
+            sha256=hashlib.sha256(original.read_bytes()).hexdigest(),
+            download_status="downloaded",
+            text_extraction_status="extracted",
         )
     )
     session.commit()
@@ -186,6 +205,9 @@ def test_report_preservation(tmp_path):
         "missing_owner",
         "review_lost_at_write_gate",
         "review_lost_during_final_scope",
+        "original_changed_at_write_gate",
+        "original_missing_at_write_gate",
+        "original_inventory_changed_at_write_gate",
     ],
 )
 @pytest.mark.parametrize("chained", [False, True])
@@ -222,7 +244,9 @@ def test_reviewed_retry_operator_execution(
     reports.mkdir(parents=True)
     monkeypatch.setattr(op, "JOURNAL_ROOT", root)
     monkeypatch.setattr(
-        config, "load_config", lambda: NS(data_dir=str(tmp_path.resolve()))
+        config,
+        "load_config",
+        lambda: NS(data_dir=str(tmp_path.resolve()), document_download_max_size_mb=10),
     )
     monkeypatch.setattr(db, "SessionLocal", lambda: session)
     monkeypatch.setattr(db, "engine", session.get_bind())
@@ -297,6 +321,15 @@ def test_reviewed_retry_operator_execution(
             raise InterruptedError("write gate")
         if failure == "review_lost_at_write_gate":
             lose_review_proof()
+        original = tmp_path / "original.txt"
+        if failure == "original_changed_at_write_gate":
+            original.write_bytes(b"other bytes")
+        elif failure == "original_missing_at_write_gate":
+            original.unlink()
+        elif failure == "original_inventory_changed_at_write_gate":
+            doc = session.scalars(select(ProcurementTenderDocument)).one()
+            doc.file_name = "different.txt"
+            session.commit()
         yield 10, {"fixture": True}
 
     monkeypatch.setattr(service, "_run_execution_guard", guard)
@@ -447,7 +480,7 @@ def test_reviewed_retry_operator_execution(
     args.owner_approved_retry_sha = None if failure == "missing_owner" else h
     if failure == "none":
         assert op.execute(args, new_release) == 0
-    elif failure.startswith("review_lost_"):
+    elif failure.startswith(("review_lost_", "original_")):
         with pytest.raises((RuntimeError, FileNotFoundError)):
             op.execute(args, new_release)
     else:
@@ -489,6 +522,10 @@ def test_reviewed_retry_operator_execution(
         assert rows[-1]["event"] == "generation_completed"
         assert "write_admitted" not in [r["event"] for r in rows]
         assert "complete" not in calls
+    elif failure.startswith("original_"):
+        assert "write_admitted" not in [r["event"] for r in rows]
+        assert "complete" not in calls
+        assert rows[-1]["event"] == "requires_review"
     else:
         assert rows[-1]["event"] == (
             "verified_batch" if failure == "none" else "requires_review"
