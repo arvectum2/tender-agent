@@ -385,7 +385,7 @@ def test_attachment_downloader_preserves_revision_provenance_in_manifest(tmp_pat
 def test_ri223_rar_download_preserves_opaque_source_bound_evidence(tmp_path: Path):
     import hashlib
 
-    attachment = _attachment("Документы.rar", "https://zakupki.gov.ru/docs/notice.rar")
+    attachment = _attachment("Документы.rar", "https://zakupki.gov.ru/223/purchase/public/download/download.html?id=123")
     attachment.provenance = {
         "source_regime": "223fz",
         "archive_sha256": "a" * 64,
@@ -410,7 +410,7 @@ def test_ri223_rar_download_preserves_opaque_source_bound_evidence(tmp_path: Pat
 
 @pytest.mark.parametrize("provenance", [None, {"source_regime": "223fz"}, {"source_regime": "44fz", "archive_sha256": "a", "xml_sha256": "b"}])
 def test_rar_without_verified_ri223_source_is_still_rejected(tmp_path: Path, provenance):
-    attachment = _attachment("unknown.rar", "https://zakupki.gov.ru/docs/unknown.rar")
+    attachment = _attachment("unknown.rar", "https://zakupki.gov.ru/223/purchase/public/download/download.html?id=123")
     attachment.provenance = provenance
     result = download_procurement_attachments(
         [attachment], target_dir=tmp_path, max_attachments=1,
@@ -422,7 +422,7 @@ def test_rar_without_verified_ri223_source_is_still_rejected(tmp_path: Path, pro
 
 
 def test_ri223_rar_wrong_signature_is_rejected(tmp_path: Path):
-    attachment = _attachment("unknown.rar", "https://zakupki.gov.ru/docs/unknown.rar")
+    attachment = _attachment("unknown.rar", "https://zakupki.gov.ru/223/purchase/public/download/download.html?id=123")
     attachment.provenance = {
         "source_regime": "223fz", "archive_sha256": "a" * 64,
         "xml_sha256": "b" * 64,
@@ -435,3 +435,92 @@ def test_ri223_rar_wrong_signature_is_rejected(tmp_path: Path):
     assert not result.saved
     assert result.skipped[0].error == "invalid_rar_signature"
     assert not list(tmp_path.iterdir())
+
+
+@pytest.mark.parametrize('target', ['http://zakupki.gov.ru/223/purchase/public/download/download.html?id=123', 'https://int44.zakupki.gov.ru/223/purchase/public/download/download.html?id=123', 'https://zakupki.gov.ru/223/purchase/public/download/download.html?id=456'])
+def test_public_223_attachment_refuses_any_redirect(tmp_path, monkeypatch, target):
+    from src.modules.tender_operator_agent_demo import attachment_downloader as mod
+
+    url = 'https://zakupki.gov.ru/223/purchase/public/download/download.html?id=123'
+    calls = []
+    class Opener:
+        def open(self, request, **kwargs):
+            calls.append(request.full_url)
+            raise HTTPError(request.full_url, 302, 'redirect', {'Location': target}, None)
+    monkeypatch.setattr(mod, 'create_urllib_opener', lambda *a, **kw: Opener())
+    attachment = _attachment('original.pdf', url)
+    attachment.provenance = {'source_regime': '223fz'}
+    result = download_procurement_attachments([attachment], target_dir=tmp_path, max_attachments=1, max_file_size_bytes=1024, max_total_size_bytes=1024)
+    assert calls == [url]
+    assert not result.saved and result.skipped[0].error == 'public_223_redirect_rejected'
+
+
+@pytest.mark.parametrize('url', ['http://zakupki.gov.ru/223/purchase/public/download/download.html?id=123', 'https://int44.zakupki.gov.ru/223/purchase/public/download/download.html?id=123', 'https://zakupki.gov.ru/44fz/filestore/public/1.0/download/priz/file.html?uid='+'a'*32])
+def test_public_223_rejects_noncanonical_target_before_transport(tmp_path, url):
+    attachment = _attachment('original.pdf', url)
+    attachment.provenance = {'source_regime': '223fz'}
+    result = download_procurement_attachments([attachment], target_dir=tmp_path, max_attachments=1, max_file_size_bytes=1024, max_total_size_bytes=1024, transport=lambda *_: (b'pdf', 'application/pdf'))
+    assert not result.saved and result.skipped[0].error == 'url_rejected'
+
+
+@pytest.mark.parametrize('status,changed,accepted', [(200,False,True),(206,False,False),(200,True,False),(302,False,False)])
+def test_public_223_requires_exact_complete_response(tmp_path, monkeypatch, status, changed, accepted):
+    from src.modules.tender_operator_agent_demo import attachment_downloader as mod
+
+    url = 'https://zakupki.gov.ru/223/purchase/public/download/download.html?id=123'
+    class Response:
+        headers: ClassVar = {'Content-Type':'application/pdf', 'Location':url}
+        def __enter__(self): return self
+        def __exit__(self,*args): return False
+        def geturl(self): return url+'4' if changed else url
+        def read(self, limit):
+            assert accepted
+            return b'%PDF-1.7\nsynthetic'
+    response = Response()
+    response.status = status
+    class Opener:
+        def open(self, *a, **kw): return response
+    monkeypatch.setattr(mod,'create_urllib_opener',lambda *a, **kw: Opener())
+    attachment = _attachment('original.pdf',url)
+    attachment.provenance = {'source_regime':'223fz'}
+    result = download_procurement_attachments([attachment],target_dir=tmp_path,max_attachments=1,max_file_size_bytes=1024,max_total_size_bytes=1024)
+    assert bool(result.saved) is accepted
+    if accepted:
+        assert result.saved[0].requires_manual_review is True
+    else:
+        assert result.skipped[0].error in {'public_223_response_identity_rejected','public_223_redirect_rejected'}
+
+
+@pytest.mark.parametrize("provenance", [None, {}, {"source_regime": "44fz"}])
+def test_223_specific_url_cannot_enter_untagged_legacy_transport(tmp_path, provenance):
+    attachment = _attachment("file.pdf", "https://zakupki.gov.ru/223/purchase/public/download/download.html?id=123")
+    attachment.provenance = provenance
+    result = download_procurement_attachments([attachment], target_dir=tmp_path, max_attachments=1,
+        max_file_size_bytes=1024, max_total_size_bytes=1024,
+        transport=lambda *a: pytest.fail("untagged 223 must not fetch"))
+    assert not result.saved and result.skipped[0].error == "url_rejected"
+
+
+@pytest.mark.parametrize('via_error', [True, False])
+def test_legacy_redirect_cannot_enter_protected_223_route(monkeypatch, via_error):
+    from src.modules.tender_operator_agent_demo import attachment_downloader as mod
+
+    source = 'https://zakupki.gov.ru/docs/file.pdf'
+    target = 'https://zakupki.gov.ru/223/purchase/public/download/download.html?id=123'
+    calls = []
+    class Response:
+        status = 302
+        headers: ClassVar = {'Location':target}
+        def __enter__(self): return self
+        def __exit__(self,*args): return False
+    class Opener:
+        def open(self, request, **kwargs):
+            calls.append(request.full_url)
+            assert request.full_url == source, 'protected target must not be fetched'
+            if via_error:
+                raise HTTPError(source,302,'redirect',{'Location':target},None)
+            return Response()
+    monkeypatch.setattr(mod,'create_urllib_opener',lambda *a,**kw: Opener())
+    with pytest.raises(AttachmentTransportError, match='redirect_url_rejected'):
+        mod._default_transport(source,1024)
+    assert calls == [source]

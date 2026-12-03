@@ -47,7 +47,11 @@ def _public_detail(**kwargs):
     return PublicTenderDetail(
         registry_number="32313008364", law_type="223fz",
         network_status=PublicSearchStatus.SUCCESS,
-        common_info_html="<html>Официальная страница</html>",
+        common_info_html=(
+            '<section><div class="data-block__title">Номер закупки</div><div class="data-block__value">32313008364</div>'
+            '<div class="data-block__title">GUID извещения</div><div class="data-block__value">9a0e2f63-460d-42a5-aa06-c808427aeedc</div>'
+            f'<a href="{OFFICIAL}">Техническое задание.pdf</a></section>'
+        ),
         raw={"review_reasons": []},
         document_links=[
             PublicDocumentLink(title="ТЗ", file_name="Техническое задание.pdf", url=OFFICIAL),
@@ -84,6 +88,8 @@ def test_original_source_guid_to_public_file_through_shared_downloader(tmp_path:
     assert result["records"][0]["document_sha256"] == hashlib.sha256(
         b"%PDF-1.7\nvalid synthetic content"
     ).hexdigest()
+    assert result["revision_requires_review"] is True
+    assert result["records"][0]["revision_requires_review"] is True
     assert result["winner_verified"] is False
     assert result["signed_contract_price_verified"] is False
     assert result["records"][0]["data_platform_indexed"] is False
@@ -293,3 +299,17 @@ def test_44fz_missing_primary_source_notice_rejects(tmp_path: Path):
             source_date="2026-10-25", target_dir=tmp_path / "download",
             fetch_detail=lambda **kwargs: pytest.fail("must not fetch public page"),
         )
+
+
+def test_native_xml_binding_not_enough_without_observed_attachment_scope(tmp_path):
+    path, digest = _original_notice(tmp_path)
+    def fake(**kw):
+        detail = _public_detail(**kw)
+        detail.common_info_html = detail.common_info_html.replace(
+            f'<a href="{OFFICIAL}">Техническое задание.pdf</a>', '')
+        detail.common_info_html += f'<template><a href="{OFFICIAL}">Техническое задание.pdf</a></template>'
+        return detail
+    result = acquire_223fz_eis_attachments(registry_number="32313008364", archive_path=path,
+        archive_sha256=digest, region="77", source_date="2026-10-25", target_dir=tmp_path/"out",
+        fetch_detail=fake, transport=lambda *a: pytest.fail("must not fetch hidden link"))
+    assert result["downloaded_count"] == 0

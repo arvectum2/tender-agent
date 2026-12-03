@@ -1,0 +1,39 @@
+{
+  "active_release": "0ef564b5577b170037683c4aefc2710febae3e9a",
+  "arc_job_id": "c3e69641-f3d0-4dbc-8b70-e29b027c2d87",
+  "collection_journal_sha256": "779709edae9b4be1625ee5c75954312f781fa431dcb9f6f9728eb26c83a53f0f",
+  "collection_sha256": "5f0f087ea97e884dcf0e9c8e27013eac0e1272f2b14aa17d64b1fb49cd0c470d",
+  "dtr_unchanged": true,
+  "exit_code": 0,
+  "finished_at": "2026-12-02T09:02:24.038Z",
+  "fresh_readonly_index": {
+    "complete": true,
+    "requires_review": false,
+    "stdout_sha256": "a05edde6bc4b93a96bd786df030cb114f4db4ecc527e07342d151e51ec07b606",
+    "verified_resource": 235
+  },
+  "frozen_chunks_digest": "b96c5ecda34b9c473adf67f9acf6a9cd8e0191629df71ae9fd4ec5394b695b11",
+  "independent_acceptance": "PENDING",
+  "index_authority_consumed": true,
+  "index_plan_sha256": "d552120a40e7875f603cb9fd8aab7b18d95297a2bd38c35b0693411a220e0b2e",
+  "journal_chain_sha256": "50ab3318c9a9120d83fe94a00ee8187438865740dd135c4078580cc2cfab7d8f",
+  "last_journal_sha256": "5828fd9814c757f859e4d5f03723446f65ebed5cf477a5105a24282d18c2d7a8",
+  "next_analysis": {
+    "analysis_use_llm": true,
+    "apply_authorized": false,
+    "mode": "balanced",
+    "plan_sha256": "d01ec6e456a047b9218cd1a57f5f832777e5ea92c7df9d4fe25e70ba1c546b47",
+    "stdout_sha256": "34d0f3a3d85719616df74fad7551b474f86913469187d5e174d0ae8fffb5b6a2",
+    "synthesis_use_llm": true,
+    "verified_chunks": 235
+  },
+  "original_hashes_unchanged": 5,
+  "pending_journals": 0,
+  "readonly_idempotency": true,
+  "registry": "0187200001726001774",
+  "schema": "spec006_permanent_index_receipt_v1",
+  "started_at": "2026-12-02T08:46:42.536Z",
+  "uri_set_sha256": "d0045ce4b09ecfbc00f781b68a4e5c2c733b7c4745344ff364d3b5f2f01720ed",
+  "verified_batches": 76,
+  "verified_chunks": 235
+}

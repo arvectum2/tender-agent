@@ -307,11 +307,13 @@ def download_xml_referenced_attachments(archive: Path, target_dir: Path) -> dict
         if entry.name == source.name and source.size_bytes is not None and entry.size_bytes != source.size_bytes
     ]
     opaque = [entry for entry in result.saved if getattr(entry, "content_inspection_status", None) == "UNINSPECTED_OPAQUE"]
+    # Historical XML binds the attachment, not a verified current revision.
+    ri223_review = any((item.provenance or {}).get("source_regime") == "223fz" for item in attachments)
     return {"expected": len(attachments), "downloaded": len(result.saved),
             "complete": len(result.saved) == len(attachments) and not size_mismatches,
-            "requires_manual_review": bool(opaque),
+            "requires_manual_review": bool(opaque) or ri223_review,
             "opaque_unparsed_count": len(opaque),
-            "content_analysis_complete": False if opaque else None,
+            "content_analysis_complete": False if opaque or ri223_review else None,
             "size_mismatches": size_mismatches,
             "errors": [{"file": x.name, "reason": x.error} for x in result.skipped]}
 
