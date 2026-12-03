@@ -12,7 +12,7 @@ import logging
 import time
 import urllib.error
 import urllib.request
-from http.client import HTTPException, IncompleteRead, RemoteDisconnected
+from http.client import HTTPException, IncompleteRead
 
 ENDPOINT = "http://127.0.0.1:8081/v1/chat/completions"
 MODEL = "arvectum-gemma4-12b-it-qat-q4_0"
@@ -107,16 +107,19 @@ def _wake_failure(exc: BaseException) -> bool:
     if isinstance(exc, urllib.error.HTTPError):
         return _loading_response(exc)
     reason = exc.reason if isinstance(exc, urllib.error.URLError) else exc
-    return isinstance(reason, RemoteDisconnected) or (
-        isinstance(reason, OSError) and reason.errno == errno.ECONNREFUSED
+    # Missing response headers do not prove the server did not accept POST.
+    # Only connection refusal or an exact pre-routing loading response qualify.
+    return (
+        isinstance(reason, ConnectionRefusedError)
+        and reason.errno == errno.ECONNREFUSED
     )
 
 
 def open_completion(request, *, model: str, timeout: int):
-    """Retry pre-response disconnect/refusal, only for pinned loopback Gemma.
+    """Retry connection refusal, only for pinned loopback Gemma.
 
     Keep original inference socket timeout, add up to 90s to the
-    attempt-start deadline. Reading a response body is not replayed.
+    attempt-start deadline. Ambiguous disconnects and response-body failures are not replayed.
     Only the exact pre-routing Loading model 503 is retryable. Other
     HTTP errors, timeouts and other models/origins retain existing behavior.
     """
