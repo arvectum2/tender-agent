@@ -70,3 +70,15 @@ def test_rejects_unsupported_ruble_sum():
         )
         == "rub"
     )
+
+
+def test_large_distinct_money_values_never_compare_equal():
+    assert unsupported_explicit_numeric_claim(
+        "Цена 1234567890123,02 руб.", [hit("Цена 1234567890123,01 руб.")]
+    ) == "rub"
+
+
+def test_unknown_derived_total_written_as_word_is_rejected():
+    assert unsupported_explicit_numeric_claim(
+        "Общий вес 100 процентов.", [hit("Критерии 20% и 80%")]
+    ) == "percent"
