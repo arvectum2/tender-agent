@@ -537,3 +537,21 @@ def test_reviewed_retry_operator_execution(
     with pytest.raises((RuntimeError, FileNotFoundError)):
         op.execute(args, new_release)
     assert calls.count("generate") == before.count("generate")
+
+
+@pytest.mark.parametrize("defect", ["competing_report", "replacement_directory"])
+def test_pinned_report_write_refuses_changed_scope(tmp_path, defect):
+    from scripts.ops.recover_daily_analysis import persist_report
+    from scripts.ops.reviewed_analysis_retry import _directory
+
+    reports = tmp_path.resolve() / "reports"
+    reports.mkdir()
+    with _directory(reports, private=False) as directory:
+        if defect == "competing_report":
+            (reports / f"analyze_tender_{N}_recovery_other.md").write_text("other")
+        else:
+            reports.rename(reports.with_name("displaced"))
+            reports.mkdir()
+        with pytest.raises((RuntimeError, OSError)):
+            persist_report(reports, N, "fixture", report_directory_fd=directory)
+    assert len(list(reports.iterdir())) == int(defect == "competing_report")

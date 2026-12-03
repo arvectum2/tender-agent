@@ -8,7 +8,7 @@ import json
 import os
 import runpy
 import sys
-from contextlib import ExitStack
+from contextlib import ExitStack, nullcontext
 from pathlib import Path
 from uuid import uuid4
 
@@ -21,7 +21,10 @@ from scripts.ops.recover_daily_index import (
     private_directory,
 )
 from scripts.ops.reviewed_analysis_retry import (
+    _directory,
+    _same_directory,
     load_review,
+    require_empty_report_scope,
     require_owner_confirmation,
     reviewed_retry_journal,
 )
@@ -72,26 +75,38 @@ def verified_original_manifest(tender, *, repo, config):
     return sorted(rows, key=lambda row: row["id"])
 
 
-def persist_report(root: Path, registry: str, markdown: str):
+def persist_report(
+    root: Path, registry: str, markdown: str, *, report_directory_fd=None
+):
     if len(registry) != 19 or not registry.isascii() or not registry.isdigit():
         raise ValueError("invalid report notice identity")
     if not markdown.strip():
         raise ValueError("empty analysis report")
-    root.mkdir(parents=True, exist_ok=True)
+    if report_directory_fd is None:
+        root.mkdir(parents=True, exist_ok=True)
     if root.resolve() != root or root.is_symlink():
         raise ValueError("unsafe report directory")
     path = root / f"analyze_tender_{registry}_recovery_{uuid4().hex}.md"
     content = markdown.encode("utf-8")
-    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
-    with os.fdopen(fd, "wb") as f:
-        f.write(content)
-        f.flush()
-        os.fsync(f.fileno())
-    fd = os.open(root, os.O_RDONLY | os.O_DIRECTORY)
-    try:
-        os.fsync(fd)
-    finally:
-        os.close(fd)
+    with (
+        _directory(root, private=False)
+        if report_directory_fd is None
+        else nullcontext(report_directory_fd)
+    ) as directory:
+        if report_directory_fd is not None:
+            require_empty_report_scope(root, directory, registry)
+        fd = os.open(
+            path.name,
+            os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW,
+            0o600,
+            dir_fd=directory,
+        )
+        with os.fdopen(fd, "wb") as f:
+            f.write(content)
+            f.flush()
+            os.fsync(f.fileno())
+        os.fsync(directory)
+        _same_directory(root, directory, private=False)
     return path, hashlib.sha256(content).hexdigest()
 
 
@@ -249,6 +264,13 @@ def execute(args, release):
                 session.execute(text("SET TRANSACTION READ ONLY"))
                 if scope()[1] != digest:
                     raise RuntimeError("analysis evidence changed after admission")
+                reports = Path(load_config().data_dir).resolve() / "rag" / "reports"
+                report_directory_fd = attempt.enter_context(
+                    _directory(reports, private=False)
+                )
+                require_empty_report_scope(
+                    reports, report_directory_fd, target.registry_number
+                )
                 if args.reviewed_retry_sha:
                     review = load_review(
                         JOURNAL_ROOT,
@@ -274,9 +296,8 @@ def execute(args, release):
                             review=review,
                             previous_plan_sha=previous_digest,
                             initial_plan_sha=initial_digest,
-                            reports=Path(load_config().data_dir).resolve()
-                            / "rag"
-                            / "reports",
+                            reports=reports,
+                            report_directory_fd=report_directory_fd,
                         )
                     )
                 else:
@@ -325,11 +346,15 @@ def execute(args, release):
                     if scope()[1] != digest:
                         raise RuntimeError("analysis evidence changed before commit")
                     session.rollback()
+                    require_empty_report_scope(
+                        reports, report_directory_fd, target.registry_number
+                    )
                     record("write_admitted", {"prewrite": receipt})
                     report, report_hash = persist_report(
-                        Path(load_config().data_dir).resolve() / "rag" / "reports",
+                        reports,
                         target.registry_number,
                         result.report_markdown,
+                        report_directory_fd=report_directory_fd,
                     )
                     record(
                         "report_persisted", {"path": str(report), "sha256": report_hash}

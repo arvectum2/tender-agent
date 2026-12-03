@@ -378,6 +378,7 @@ def reviewed_retry_journal(
     previous_plan_sha,
     reports,
     initial_plan_sha=None,
+    report_directory_fd=None,
 ):
     # Durable consumption marker is keyed to the previous failed journal,
     # not the review SHA: deleting only the successor cannot re-enable it.
@@ -385,7 +386,11 @@ def reviewed_retry_journal(
     with (
         _directory(root) as directory,
         _directory(root / "reviewed-retries") as pinned_reviews,
-        _directory(reports, private=False) as pinned_reports,
+        (
+            _directory(reports, private=False)
+            if report_directory_fd is None
+            else nullcontext(report_directory_fd)
+        ) as pinned_reports,
     ):
         _hash(review_sha)
         if not re.fullmatch(r"[0-9]{19}", registry):
