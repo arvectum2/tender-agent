@@ -66,6 +66,39 @@ def test_queue_requires_verified_index_identity_input(tmp_path):
         batch.load_extraction_receipts(tmp_path,queue_candidates={"a"*64})
 
 
+def add_reconciled_fixture(directory):
+    """A distinct verified historical source; never treat absence as zero coverage."""
+    from hashlib import sha256
+    from scripts.research.reconciled_sibur_index import COLLECTION, MANIFEST
+
+    raw = b"synthetic historical source"
+    h = sha256(raw).hexdigest()
+    original = directory / (h + ".pdf")
+    original.write_bytes(raw)
+    evidence = directory / "dp-readonly-reconciliation-20261203-0000.json"
+    evidence.write_text(json.dumps({
+        "collection_id": COLLECTION, "provider": "llama_cpp",
+        "model": "Qwen3-Embedding-4B", "dimension": 2560,
+        "documents": [{
+            "canonical_uri": "content-sha256://" + h, "resource_id": "r",
+            "document_id": "d", "extraction_status": "extracted",
+            "chunks": 1, "embeddings": 1, "matched_embeddings": 1,
+            "matched_chunk_ids": 1, "chunk_ids": ["c"],
+        }],
+    }))
+    (directory / MANIFEST).write_text(json.dumps({
+        "schema": "sibur_dp_readonly_reconciliation_v1", "collection_id": COLLECTION,
+        "evidence_file": evidence.name, "evidence_sha256": sha256(evidence.read_bytes()).hexdigest(),
+        "reconciled_sources": [{"sha256": h, "original_file": original.name}],
+    }))
+    return h
+
+
+def test_queue_refuses_missing_historical_manifest(tmp_path):
+    with pytest.raises(ValueError, match="missing, linked or oversized"):
+        batch.known_indexed_sources(tmp_path)
+
+
 def test_reuse_index_does_not_change_selection(tmp_path):
     a,b,c="a"*64,"b"*64,"c"*64
     for h in (a,b,c):
@@ -73,7 +106,9 @@ def test_reuse_index_does_not_change_selection(tmp_path):
     (tmp_path/"persistent-pilot-a.json").write_text(json.dumps({"source_sha256":a}))
     rows={h:{"sha256":h,"bytes":1,"references":[]} for h in (a,b,c)}
     full=batch.load_extraction_receipts(tmp_path)
+    recovered=add_reconciled_fixture(tmp_path)
     indexed=batch.known_indexed_sources(tmp_path)
+    assert indexed=={a,recovered}
     filtered=batch.load_extraction_receipts(tmp_path,queue_indexed=indexed,queue_candidates=rows)
     assert batch.select_batch(tmp_path,rows,set(),"index",5,100,extraction_receipts=full)==batch.select_batch(tmp_path,rows,set(),"index",5,100,extraction_receipts=filtered,indexed_sources=indexed)
 

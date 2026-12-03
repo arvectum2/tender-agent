@@ -57,3 +57,17 @@ def test_archive_preserves_existing_rows():
     assert new==[rows[2]]
     assert exact==["b"]
     assert changed==[{"external_id":"a","prior_hash":"old","incoming_hash":"new"}]
+
+
+@pytest.mark.parametrize("change", [
+    {"source_sha256": "g" * 64},
+    {"source_sha256": True},
+    {"source_url": "https://other.invalid/ru/procurement/buy/archive/?PAGEN_1=1&count=12&catMTR=1&catNMK=107"},
+    {"source_url": "https://www.sibur.ru/ru/procurement/buy/archive/?PAGEN_1=1&count=12&catMTR=1&catNMK=107&catNMK=107"},
+])
+def test_archive_projection_keeps_strict_sha_and_source_shape(change):
+    row = observation()
+    row["source_url"] = "https://www.sibur.ru/ru/procurement/buy/archive/?PAGEN_1=1&count=12&catMTR=1&catNMK=107"
+    row.update(change)
+    with pytest.raises(ValueError):
+        build_rows([{"external_id": row["external_id"], "observations": [row]}], archive=True)

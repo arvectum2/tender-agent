@@ -69,7 +69,7 @@ def test_priority_changes_order_without_excluding_others():
 
 def test_capture_only_signatures_not_execution():
     assert type_matches(bytes.fromhex("d0cf11e0a1b11ae1"), ".doc")
-    assert type_matches(b"Rar!\x1a\x07\x01", ".rar")
+    assert type_matches(b"Rar!\x1a\x07\x01\x00", ".rar")
     assert type_matches(b"7z\xbc\xaf\x27\x1c", ".7z")
     assert type_matches(b"PK\x03\x04", ".xlsm")
     assert not type_matches(b"<html>", ".xls")

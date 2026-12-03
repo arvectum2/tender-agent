@@ -8,18 +8,38 @@ import re
 import uuid
 from datetime import UTC, datetime
 from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
 
 from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert
 
 from scripts.research.verify_sibur_public_snapshot import replay_verified_originals
+from src.modules.tender_connectors.sibur.archive_parser import archive_url
 from src.tender_research.models import ProcurementTender
 
 SOURCE = "sibur_public"
 PLATFORM = "SIBUR public procurement registry"
 
 
-def build_rows(groups):
+def source_scope(url, archive):
+    if not isinstance(url, str):
+        return False
+    if not archive:
+        return url.startswith("https://www.sibur.ru/ru/procurement/buy/?")
+    try:
+        query = parse_qs(urlsplit(url).query, strict_parsing=True)
+        category, = query["catNMK"]
+        page, = query["PAGEN_1"]
+        if not re.fullmatch(r"[1-9][0-9]{0,4}", page):
+            return False
+        return url == archive_url(category, int(page))
+    except (KeyError, ValueError):
+        return False
+
+
+def build_rows(groups, *, archive=False):
+    if type(archive) is not bool:
+        raise ValueError("invalid archive scope")
     rows = []
     seen = set()
     allowed = {
@@ -37,7 +57,7 @@ def build_rows(groups):
         for row in observations:
             if (row["external_id"] != identity or row["source"] != SOURCE
                     or row["verification"] != "PUBLIC_SNAPSHOT_ONLY"
-                    or not row["source_url"].startswith("https://www.sibur.ru/ru/procurement/buy/?")
+                    or not source_scope(row["source_url"], archive)
                     or not isinstance(row["source_sha256"], str)
                     or re.fullmatch(r"[0-9a-f]{64}", row["source_sha256"]) is None
                     or set(row) != allowed):
@@ -53,6 +73,8 @@ def build_rows(groups):
             "deadline_timezone_verified": False,
             "platform_scope": "public registry; authenticated SAP SRM not verified",
         }
+        if archive:
+            payload["platform_scope"] = "public archive observation; award and signed contract not verified"
         digest = hashlib.sha256(json.dumps(payload, ensure_ascii=False, sort_keys=True,
                                            separators=(",", ":")).encode()).hexdigest()
         now = datetime.now(UTC)
