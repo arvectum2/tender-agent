@@ -1,48 +1,236 @@
 task_id: TA-GEH-IMPORTER-REPAIR-20261127
 status: in_progress
-goal: Repair scoped GEH research backup validation and technical file extraction without altering production or old blocked receipts.
+goal: Repair scoped GEH research backup validation and technical file extraction without
+  altering production or old blocked receipts.
 definition_of_done:
-  - Exact source identity and same PG16 archive verification pass.
-  - Bounded RAR/7z/legacy Office/PDF extraction tested on actual originals.
-  - Activate exact verified research files only at safe executor boundary.
-  - Verify next normal GEH admission and technical worker receipts; no historical replay without reconciliation.
+- Exact source identity and same PG16 archive verification pass.
+- Bounded RAR/7z/legacy Office/PDF extraction tested on actual originals.
+- Activate exact verified research files only at safe executor boundary.
+- Verify next normal GEH admission and technical worker receipts; no historical replay
+  without reconciliation.
 completed:
-  - Root cause missing Homebrew pg_restore; original partial dump listing verified in PG16.15 container. Active backup commit 3ecf87e8.
-  - Candidate 9d700a9f and previous commits on fix/geh-backup-verifier-20261127; 34 focused tests PASS.
-  - Active research worktree e7a7679c, exact candidate file parity, locks held during activation, system Python actual archives 40 and 5 members PASS.
-  - Recovered third archive, 20 text-bearing members; one PDF no text; four source downloads remain disconnected. No DB mutation or protected backend update.
-  - Next normal GEH admission observed 28 Nov: 388 rows, 306 accepted, 82 review, 225 inserted; 29186 to 29411, old rows unchanged.
-  - 28 Nov technical worker still has last 25 Nov receipt (750 attempted, 104 captured, 2475 eligible, 2 extracted / 102 partial review). LaunchAgent RunAtLoad only, no recurring interval/calendar, KeepAlive false. No new normal worker receipt and no schedule mutation.
-  - Source-only recurrence contract in docs/ops/TA_GEH_TECHNICAL_RECURRENCE_CANDIDATE_20261128.md; proposed 10 new references/day, admission and no historical replay. No installed schedule.
-  - Actual technical worker verified at e7a7679cf55c6779912c7565c8db3735b706e9e1; installed plist SHA256 dfbe5c3e9ef4db89778a4d6399bb8567fe978cbc152007b1f79e055aa8d8f867, limit 150, RunAtLoad only. Receipts 750 unique references, 104 captured and 646 review, finished; unchanged. Existing logical root is an owner-controlled alias to exact external SSD target, not internal APFS storage; pin both alias and target, no migration.
-  - Source candidate 703fc4eec2673553d637ebc592755aa5bc3b692e implements normal/10 admission, 8 existing nonblocking cooperative leases with inheritance, pinned research worker and append-only receipt reconciliation, daily budget, 900s process-group timeout, durable inflight and success receipts. Default preflight read-only. Worker owns its existing GPB executor lock. Separate release must exclude concurrent direct legacy invocation. No live execution.
-  - 60 targeted tests passed, two inherited warnings, Ruff and structural criterion PASS. Actual read-only preflight denied (governor reduced/3; strict normal admission). Exact candidate plist plutil PASS, SHA256 9fb31266d61cd64bb0587cc70bb472a0716adfac9fa1325b8fc8ef26444a047a for current checkout and code SHA; regenerate against immutable approved checkout when deploying. Existing plist and receipt counts unchanged, no recurrence markers created.
-  - Exact predecessor 7a4529a6 CI 10/10 PASS. Historical technical evidence audit: all 301 formerly unsupported/oversized ZIP entries are under 25 MiB; 130 DOC, 108 PDF, 37 XLS already supported by current extractor; 13 ZIP, 7 RAR, 4 7z nested, 2 JPG still require review. Three direct PDFs no text; 3 XLSX limits. 591 RemoteDisconnected and 55 ValueError captures remain separate. No new capture.
-  - Source-only offline reprojection tool in dedicated worktree /Users/master/ArvectumSafe/worktrees/ta-geh-technical-extraction-20261128, branch fix/geh-technical-extraction-20261128, commit 6cc3338b6de67dae4f82b3c170e808f8184e7503 (pushed). Exact source/capture/prior evidence pins, exclusive external output, no live overwrite; 24 targeted tests and Ruff PASS. Not a production runner or batch admission.
-  - >-
-    Two small retained ZIP originals reprojected serially with actual system Python, each <=393 KiB expanded, timeout 9s; capture receipt SHA c550152183a668daa67b51acae7a2b105bd4c036580eeedc250f441ae99077d2 unchanged; no network, OCR, DB or live evidence write. d684aaf3fe566f43d6beac31c83da516ccd7bcd7c3604634f71c271efe64bf09 prior 482bf8ff59787b8eba31b86f92a44716d76f43bff5b8ebda0ff38ed3b4555ab7: 1 part/2260 chars/1 review to 2 parts/5396 chars/0 review. 7a5113665d563caeed893574a08067d381c60d42065ad3615eb3d36b919f5a9a prior a331df066828050ecc85c3a4ca33facb779fa9abecc7458af5e00978869df200: 0 parts/0 chars/2 reviews to 2 parts/3239 chars/0 review. Both extracted, zero lexical hits; temporary results removed. No suitable XLS sample within selected 5-file/1MiB expanded bound; not retested here. Governor reduced/3, no full reprojection or new capture.
-  - Research candidate 7873b1fbf2a3aa586364f6a1720e0f81eff26c4c pushed; metadata-only inventory planner and explicit nested ZIP review extractor. Nested path chain SHA, NFC/casefold duplicate and special member rejection, depth 2, 128 ZIP entries, 32 MiB cumulative ZIP expansion, 8 MiB per member; Office internal XML limits remain separate. RAR/7z nested and scans remain review. 35 focused tests PASS, Ruff PASS. No live report writes or real nested probes.
-  - Actual metadata-only plan for 104 originals, capture inventory SHA c550152183a668daa67b51acae7a2b105bd4c036580eeedc250f441ae99077d2, plan SHA 81d7dfb35bd44f00ebe5da7ad041e0856ed300d0b59338b3bc33df15031de521. 29 small, 49 larger ZIP, 10 nested ZIP, 9 nested external, 3 PDF text review, 2 already extracted and 2 prior verified excluded. No original hash revalidation or extraction in planning.
-  - Source-only host stage candidate cdc91d7171823ecce9e13d3b2c80ec84b90c9bf8 (includes 1de34dd8) requires exact plan and source commit, normal admission, cooperating leases plus GPB executor, 3 explicit small packages max, each 5 entries and 1 MiB declared expansion, 30s child timeout. Dedicated separately provisioned private output root, immutable stage identity, inflight refusal across stages and previous receipt exclusion, no live overwrite. 73 focused tests PASS including synthetic orchestration and failed-stage refusal; Ruff PASS. Actual read-only host preflight exit 75 on 28 Nov 18:14 UTC; no stage execution. Prior PR765 HEAD 190dd584 had 9 successful CI checks, quality still in progress.
-  - Exact PR765 d0470036 CI 10/10 PASS, CLEAN draft. Connection failure audit all 646 on etp.gpb.ru; 591 RemoteDisconnected (568 ZIP, 17 PDF, 4 DOCX, 2 XLSX), 55 ValueError without reason or HTTP status. No inference of provider cause. Local OCR tools present, language support not yet verified.
-  - Research branch f8114719271eb5bd9ce881d0bff20c7a7d95c39a pushed; c925c630 adds strict nested RAR/7z listing-name binding, cumulative ZIP/RAR/7z budgets, exact member-size streaming, shared external archive deadline and chain hashes. Actual disposable synthetic ZIP->7z->DOCX PASS; RAR mocked only. No real retained nested archives reprojected. Capture failure codes added, HTML MIME rejection, no automatic retry or historical replay. 47 focused tests PASS, Ruff PASS for new/targeted files. Prior 591 disconnects and 55 validation failures remain unclassified at root-cause level.
-  - Host candidate 530e29dd1a663f970cdf38b5d73d724e4f480edb refreshes exact research source pin and adds docs/ops/TA_GEH_OCR_REVIEW_CANDIDATE_20261128.md. 73 host tests PASS; initial ARC command timeout after tests, commit recovered and structural criterion rerun PASS. OCR tools and eng/rus language inventory verified after initial timeout, no OCR run. Read-only full preflight PASS at 28 Nov 18:55 UTC with governor normal/10 and exact research source pin; no cooperating leases acquired and private output root absent. First actual stage remains not admitted or executed. No production changes.
-  - Owner approved first bounded offline stage in continuation. Exact source pin f8114719 and exact plan 81d7dfb35bd44f00ebe5da7ad041e0856ed300d0b59338b3bc33df15031de521 verified, private output root /Users/master/ArvectumSafe/reprojection-candidates created mode 0700. Normal/10 preflight passed, but actual nonblocking lease acquisition refused before stage directory or child creation; SIBUR technical executor lock held. Subsequent bounded lease probe confirmed SIBUR still busy, zero stage directories. No forced unlock or replay; no retained originals processed in this stage. Requested first three exact hashes recorded in previous plan evidence.
-  - Separate OCR candidate branch fix/geh-ocr-review-20261128, worktree /Users/master/ArvectumSafe/worktrees/ta-geh-ocr-review-20261128, commit 716c99067ff7d5021897c251b401c6f49b6ec058 pushed. Single direct retained PDF page, source/capture/prior exact pins, no-text gate, 150 dpi/4M pixels/20 pages, bounded tools and TSV confidence/geometry, language digests, immutable input recheck, needs_review and complete_extraction false. 58 focused tests PASS including mocked OCR tools and negative cases, Ruff PASS. Actual installed Tesseract 5.5.4, Poppler 26.11.0 verified; no actual OCR or CER measured. Host admission/output publication and actual bilingual synthetic acceptance remain open. Existing reviewed stage source f8114719 unchanged.
-  - Approved stage GEH-SMALL-20261128-01 executed once under normal/10 and all nine leases. Exact source f8114719 and plan 81d7dfb35bd44f00ebe5da7ad041e0856ed300d0b59338b3bc33df15031de521. Three retained ZIPs moved from partial_review to extracted in private review artifacts only, 3 to 6 parts, 6222 to 14711 chars, 3 to 0 review flags, zero lexical hits. Stage receipt SHA b31034350505884c6399d5c2cbd481d7a738e4454ccf3b5a95cc5eed77af29da, candidate artifact hashes 8c2c61d44c925eee3c97f7dfcda8b29808f7e7cc6fd054854a8b12e323d072fa, a5d26de41632da207eced44fc78016a6ea3cac12dc7e37e1d2140697e226e4bf, 139ed75badcc991574e76d955fa0df9484661f1647d697e04e734eddd3b192d2. Independently re-read exact plan, candidate identities, original SHA and old evidence SHA; capture inventory unchanged c550152183a668daa67b51acae7a2b105bd4c036580eeedc250f441ae99077d2. No inflight marker; no production change. Do not repeat this stage.
-  - Actual clean bilingual image-only PDF fixture accepted under normal/10 and all nine leases in prior turn, no retained source. OCR acceptance fixture 5f9503b95c7b311e2795139e2ca8f6720d0b4637 pushed; exact source SHA 2fa615f59264b685c9a280b23946ae49f90a2cd018d0cc9e95bc463009d783ab, raster b0dc726a1d00d2d913b6e466feb98a6f2ca3e567fe6fb394ee936c4074b2c2ec. Tesseract 5.5.4, rus e16e5e036cce1d9ec2b00063cf8b54472625b9e14d893a169e2b0dedeb4df225, eng 7d4322bd2a7749724879683fc3912cb542f19906c83bcc1a52132556427170b2. 53 reference/recognized chars, edit distance 0, CER 0, 8/8 critical tokens, 10 words, 0 low-confidence words. Prior ARC retry failure resolved, 59 tests PASS.
-  - OCR exact branch 2a751e66eef793015ae35cfbfe98b653fe270180 pushed, explicit retained-page CLI and exclusive 0600 output outside live source, 60 targeted tests PASS/Ruff PASS. Host candidate 5067d93f505c698587fc823ec090a1ac7777d3b3 adds source pin, fresh normal admission, nine cooperative leases, separate private OCR root, 30s child limit, inflight/replay refusal, digest/text/count reconciliation and review-only receipt. 80 focused host tests PASS/Ruff PASS (two existing warnings). Synthetic host orchestration only; no retained OCR run, private OCR root not provisioned.
-  - Stage01 receipt exists and inflight absent. Remaining small queue 26, no small XLS candidate. Next proposed stage02 exact hashes cb51681a8adae73c02f4f3f9a21f91be814aa1c4af4bb7bf8c0107e863d4a2a2, 3f199d8d9923e0804323ef406e0090ffe37275a759cb629f44fb2d516d7d4bc0, 5e5144e0f8904971d6f990e93247d34af2e16978c8c9a1177e19e6b7f72844b1 (2 entries each, 378535/379973/380232 declared expanded bytes). Read-only metadata selection, not execution. Candidate first retained PDF page 1 SHA 715f8e6dcc84fe26d106125726d1d4717808fc917f77263ac73c1fe97ef9d88d, prior evidence SHA 1bd6d04adbec0fa24bfe463e9f2d93afa1a60bb865b25da58824083679ad4c0f, capture SHA unchanged per stage01. Fresh resource admission and explicit scope approval required. Governor observed reduced/3, no heavy stage attempted. Prior PR765 281498d5 had 9/10 checks success, quality still running.
-  - Owner approved next three small retained ZIPs and first retained direct PDF page in continuation. Both initial and subsequent actual preflight denied due to reduced/3; no stage02, OCR root or retained OCR execution. Preserve exact previously listed hashes and plan; do not replay stage01.
-  - OCR branch 6170745a3373823d0a8e83508c960288b86cbbb6 pushed, four deterministic degraded synthetic fixtures (low resolution, low contrast, 2-degree skew, JPEG compression) with CER<=5% and all 11 critical exact tokens; fixture generation and metric tests only, 65 targeted research tests PASS/Ruff PASS. No degraded fixture OCR run yet. OCR host pin refreshed in 83529e29; additional receipt engine/language/word confidence and geometry reconciliation at 1fbc9fafadf58fff6dc6c64109bd32b2b08afba7, 84 focused host tests PASS/Ruff PASS. Two inherited warnings. Prior PR765 fd8c58a1 9/10 checks successful, quality still in progress.
-  - Read-only reconciliation module a9adb97eb23d3adf2759b600c5acbf21eceab1b7 verifies private stage inventory, plan/capture pins, original/prior SHA, candidate identities and recomputed metrics, excludes historical probes and refuses duplicate or incomplete stages. Actual stage01 reconciliation PASS, 3 verified candidates, next approved 3 hashes unchanged, remaining 26 small/49 larger/10 nested ZIP/9 nested external/3 PDF. 92 focused host tests PASS and Ruff PASS; ARC timeout after test output recovered by separate commit. No heavy execution. Governor reduced/3 at 19:21 UTC, stage02 and first retained OCR still approved but denied. Prior PR765 b9081c46 checks 8 success, 2 running at observation.
-  - Governor recovered automatically at 2026-11-28 19:33:50 UTC after three clean samples; earlier reduced reason memory_pressure (pressure 2), recovery_hysteresis; observed normal/10, CPU 17.85%, memory free metric 53%, swap 11258 MiB, internal disk 149 GiB. Docker VM 4.74 GiB RSS, WebKit PID21807 approximately 100% of one core; historical culprit not established. No process terminated or settings changed.
-  - Approved stage02 actually completed under exact plan/source pin, independently reconciled both stage receipts, six candidate archives in total, stage02 3 to 6 parts, 5885 to 13955 chars, 3 to 0 review flags, lexical hits 9 to 17 (not confirmed procurement scope). Stage02 receipt SHA 415cccb440f3246360601e2de833a0bab9ba8c961e16278d99ac367d8cf1edd7; candidate hashes 5eaad4df8e6ca62487bb4643beaf138733b42ccfff2dc6f73ae70102af1b1d48, f48314c98faa8aea7e0412678ba04409b8c32781a0bbf19b70d2a60c58cf5d74, 29fa3012c5d156881053896aefdd8770a4b076da16ae3b2164bba5df60098b3c. Capture and original/prior pins unchanged. Remaining 23 small, 49 larger, 19 nested, 3 PDFs. Next unapproved small hashes 6e5c5c16bd543e2aaec4adbf2bfaed08c0f394192ddd6a80c5f88e9e572136ee, bffba0427f3cf717167d3b9c7fb06faf6724ba5b23209294439c52cf67f00a4a, 9d2b94088d7aa71ee0698e1df688fab4be160681d2ddaef82bb775d489eb978a.
-  - Approved first retained OCR attempted under normal admission. Private root provisioned 0700; GEH-OCR-20261128-01 has only inflight.json, child returned nonzero with suppressed stderr, no candidate or receipt. Actual read-only pdfinfo confirms single unencrypted A4 595x841pt rotation zero; exact original, prior and capture SHA unchanged. Root cause not established. Preserve inflight, do not repeat or remove until reconciled. No production changes.
-  - On 29 Nov 18:01 UTC normal/10, memory metric 69%, CPU 18.6%, previous llama-server no longer among active CPU processes. Under fresh admission and nine leases, exact retained PDF source/EOF/capture/prior pins verified, exact minimal interpreter rendered page 1240x1753 P6 (6521177 bytes) and validated raster. Separate read-only diagnostic engine invocation returned ValueError archive read failed; bounded stderr category probe confirmed Tesseract exit 1, TSV header only 83 bytes, stderr 406 bytes classified image. No text exposed or persisted, no retained stage replay or publication. Exact stderr detail probe denied by busy lease; preserve inflight unchanged. Root cause narrowed to image ingestion, not yet proven specific decoder defect.
-  - Research candidate 8129cf9f27d98f219dc3e4e1dc7465daedc15353 pushed. Adds optional lossless bounded RGB PNG input with engine input SHA and stage-specific error code, default PPM unchanged. Lossless roundtrip and typed engine error tests PASS, 67 focused research tests PASS/Ruff PASS. PNG real-engine acceptance and bounded error diagnostic pending. Host still intentionally pins 6170745a; candidate branch advanced, so actual retained OCR cannot run until exact reviewed pin reconciled. No automatic fallback or production changes.
-current_stage: ocr_image_ingestion_failure_localized_png_candidate_pending_acceptance
-remaining: [separately_admit_technical_worker_execution_or_schedule, verify_technical_receipt, reconcile_historical_blocked_jobs_separately]
-last_verified_commit: 8129cf9f27d98f219dc3e4e1dc7465daedc15353
+- Root cause missing Homebrew pg_restore; original partial dump listing verified in
+  PG16.15 container. Active backup commit 3ecf87e8.
+- Candidate 9d700a9f and previous commits on fix/geh-backup-verifier-20261127; 34
+  focused tests PASS.
+- Active research worktree e7a7679c, exact candidate file parity, locks held during
+  activation, system Python actual archives 40 and 5 members PASS.
+- Recovered third archive, 20 text-bearing members; one PDF no text; four source downloads
+  remain disconnected. No DB mutation or protected backend update.
+- Next normal GEH admission observed 28 Nov: 388 rows, 306 accepted, 82 review, 225
+    inserted; 29186 to 29411, old rows unchanged.
+- 28 Nov technical worker still has last 25 Nov receipt (750 attempted, 104 captured,
+  2475 eligible, 2 extracted / 102 partial review). LaunchAgent RunAtLoad only, no
+  recurring interval/calendar, KeepAlive false. No new normal worker receipt and no
+  schedule mutation.
+- Source-only recurrence contract in docs/ops/TA_GEH_TECHNICAL_RECURRENCE_CANDIDATE_20261128.md;
+  proposed 10 new references/day, admission and no historical replay. No installed
+  schedule.
+- Actual technical worker verified at e7a7679cf55c6779912c7565c8db3735b706e9e1; installed
+  plist SHA256 dfbe5c3e9ef4db89778a4d6399bb8567fe978cbc152007b1f79e055aa8d8f867, limit
+  150, RunAtLoad only. Receipts 750 unique references, 104 captured and 646 review,
+  finished; unchanged. Existing logical root is an owner-controlled alias to exact
+  external SSD target, not internal APFS storage; pin both alias and target, no migration.
+- Source candidate 703fc4eec2673553d637ebc592755aa5bc3b692e implements normal/10 admission,
+  8 existing nonblocking cooperative leases with inheritance, pinned research worker
+  and append-only receipt reconciliation, daily budget, 900s process-group timeout,
+  durable inflight and success receipts. Default preflight read-only. Worker owns
+  its existing GPB executor lock. Separate release must exclude concurrent direct
+  legacy invocation. No live execution.
+- 60 targeted tests passed, two inherited warnings, Ruff and structural criterion
+  PASS. Actual read-only preflight denied (governor reduced/3; strict normal admission).
+  Exact candidate plist plutil PASS, SHA256 9fb31266d61cd64bb0587cc70bb472a0716adfac9fa1325b8fc8ef26444a047a
+  for current checkout and code SHA; regenerate against immutable approved checkout
+  when deploying. Existing plist and receipt counts unchanged, no recurrence markers
+  created.
+- Exact predecessor 7a4529a6 CI 10/10 PASS. Historical technical evidence audit: all
+    301 formerly unsupported/oversized ZIP entries are under 25 MiB; 130 DOC, 108
+    PDF, 37 XLS already supported by current extractor; 13 ZIP, 7 RAR, 4 7z nested,
+    2 JPG still require review. Three direct PDFs no text; 3 XLSX limits. 591 RemoteDisconnected
+    and 55 ValueError captures remain separate. No new capture.
+- Source-only offline reprojection tool in dedicated worktree /Users/master/ArvectumSafe/worktrees/ta-geh-technical-extraction-20261128,
+  branch fix/geh-technical-extraction-20261128, commit 6cc3338b6de67dae4f82b3c170e808f8184e7503
+  (pushed). Exact source/capture/prior evidence pins, exclusive external output, no
+  live overwrite; 24 targeted tests and Ruff PASS. Not a production runner or batch
+  admission.
+- 'Two small retained ZIP originals reprojected serially with actual system Python,
+  each <=393 KiB expanded, timeout 9s; capture receipt SHA c550152183a668daa67b51acae7a2b105bd4c036580eeedc250f441ae99077d2
+  unchanged; no network, OCR, DB or live evidence write. d684aaf3fe566f43d6beac31c83da516ccd7bcd7c3604634f71c271efe64bf09
+  prior 482bf8ff59787b8eba31b86f92a44716d76f43bff5b8ebda0ff38ed3b4555ab7: 1 part/2260
+  chars/1 review to 2 parts/5396 chars/0 review. 7a5113665d563caeed893574a08067d381c60d42065ad3615eb3d36b919f5a9a
+  prior a331df066828050ecc85c3a4ca33facb779fa9abecc7458af5e00978869df200: 0 parts/0
+  chars/2 reviews to 2 parts/3239 chars/0 review. Both extracted, zero lexical hits;
+  temporary results removed. No suitable XLS sample within selected 5-file/1MiB expanded
+  bound; not retested here. Governor reduced/3, no full reprojection or new capture.'
+- Research candidate 7873b1fbf2a3aa586364f6a1720e0f81eff26c4c pushed; metadata-only
+  inventory planner and explicit nested ZIP review extractor. Nested path chain SHA,
+  NFC/casefold duplicate and special member rejection, depth 2, 128 ZIP entries, 32
+  MiB cumulative ZIP expansion, 8 MiB per member; Office internal XML limits remain
+  separate. RAR/7z nested and scans remain review. 35 focused tests PASS, Ruff PASS.
+  No live report writes or real nested probes.
+- Actual metadata-only plan for 104 originals, capture inventory SHA c550152183a668daa67b51acae7a2b105bd4c036580eeedc250f441ae99077d2,
+  plan SHA 81d7dfb35bd44f00ebe5da7ad041e0856ed300d0b59338b3bc33df15031de521. 29 small,
+  49 larger ZIP, 10 nested ZIP, 9 nested external, 3 PDF text review, 2 already extracted
+  and 2 prior verified excluded. No original hash revalidation or extraction in planning.
+- Source-only host stage candidate cdc91d7171823ecce9e13d3b2c80ec84b90c9bf8 (includes
+  1de34dd8) requires exact plan and source commit, normal admission, cooperating leases
+  plus GPB executor, 3 explicit small packages max, each 5 entries and 1 MiB declared
+  expansion, 30s child timeout. Dedicated separately provisioned private output root,
+  immutable stage identity, inflight refusal across stages and previous receipt exclusion,
+  no live overwrite. 73 focused tests PASS including synthetic orchestration and failed-stage
+  refusal; Ruff PASS. Actual read-only host preflight exit 75 on 28 Nov 18:14 UTC;
+  no stage execution. Prior PR765 HEAD 190dd584 had 9 successful CI checks, quality
+  still in progress.
+- Exact PR765 d0470036 CI 10/10 PASS, CLEAN draft. Connection failure audit all 646
+  on etp.gpb.ru; 591 RemoteDisconnected (568 ZIP, 17 PDF, 4 DOCX, 2 XLSX), 55 ValueError
+  without reason or HTTP status. No inference of provider cause. Local OCR tools present,
+  language support not yet verified.
+- Research branch f8114719271eb5bd9ce881d0bff20c7a7d95c39a pushed; c925c630 adds strict
+  nested RAR/7z listing-name binding, cumulative ZIP/RAR/7z budgets, exact member-size
+  streaming, shared external archive deadline and chain hashes. Actual disposable
+  synthetic ZIP->7z->DOCX PASS; RAR mocked only. No real retained nested archives
+  reprojected. Capture failure codes added, HTML MIME rejection, no automatic retry
+  or historical replay. 47 focused tests PASS, Ruff PASS for new/targeted files. Prior
+  591 disconnects and 55 validation failures remain unclassified at root-cause level.
+- Host candidate 530e29dd1a663f970cdf38b5d73d724e4f480edb refreshes exact research
+  source pin and adds docs/ops/TA_GEH_OCR_REVIEW_CANDIDATE_20261128.md. 73 host tests
+  PASS; initial ARC command timeout after tests, commit recovered and structural criterion
+  rerun PASS. OCR tools and eng/rus language inventory verified after initial timeout,
+  no OCR run. Read-only full preflight PASS at 28 Nov 18:55 UTC with governor normal/10
+  and exact research source pin; no cooperating leases acquired and private output
+  root absent. First actual stage remains not admitted or executed. No production
+  changes.
+- Owner approved first bounded offline stage in continuation. Exact source pin f8114719
+  and exact plan 81d7dfb35bd44f00ebe5da7ad041e0856ed300d0b59338b3bc33df15031de521
+  verified, private output root /Users/master/ArvectumSafe/reprojection-candidates
+  created mode 0700. Normal/10 preflight passed, but actual nonblocking lease acquisition
+  refused before stage directory or child creation; SIBUR technical executor lock
+  held. Subsequent bounded lease probe confirmed SIBUR still busy, zero stage directories.
+  No forced unlock or replay; no retained originals processed in this stage. Requested
+  first three exact hashes recorded in previous plan evidence.
+- Separate OCR candidate branch fix/geh-ocr-review-20261128, worktree /Users/master/ArvectumSafe/worktrees/ta-geh-ocr-review-20261128,
+  commit 716c99067ff7d5021897c251b401c6f49b6ec058 pushed. Single direct retained PDF
+  page, source/capture/prior exact pins, no-text gate, 150 dpi/4M pixels/20 pages,
+  bounded tools and TSV confidence/geometry, language digests, immutable input recheck,
+  needs_review and complete_extraction false. 58 focused tests PASS including mocked
+  OCR tools and negative cases, Ruff PASS. Actual installed Tesseract 5.5.4, Poppler
+  26.11.0 verified; no actual OCR or CER measured. Host admission/output publication
+  and actual bilingual synthetic acceptance remain open. Existing reviewed stage source
+  f8114719 unchanged.
+- Approved stage GEH-SMALL-20261128-01 executed once under normal/10 and all nine
+  leases. Exact source f8114719 and plan 81d7dfb35bd44f00ebe5da7ad041e0856ed300d0b59338b3bc33df15031de521.
+  Three retained ZIPs moved from partial_review to extracted in private review artifacts
+  only, 3 to 6 parts, 6222 to 14711 chars, 3 to 0 review flags, zero lexical hits.
+  Stage receipt SHA b31034350505884c6399d5c2cbd481d7a738e4454ccf3b5a95cc5eed77af29da,
+  candidate artifact hashes 8c2c61d44c925eee3c97f7dfcda8b29808f7e7cc6fd054854a8b12e323d072fa,
+  a5d26de41632da207eced44fc78016a6ea3cac12dc7e37e1d2140697e226e4bf, 139ed75badcc991574e76d955fa0df9484661f1647d697e04e734eddd3b192d2.
+  Independently re-read exact plan, candidate identities, original SHA and old evidence
+  SHA; capture inventory unchanged c550152183a668daa67b51acae7a2b105bd4c036580eeedc250f441ae99077d2.
+  No inflight marker; no production change. Do not repeat this stage.
+- Actual clean bilingual image-only PDF fixture accepted under normal/10 and all nine
+  leases in prior turn, no retained source. OCR acceptance fixture 5f9503b95c7b311e2795139e2ca8f6720d0b4637
+  pushed; exact source SHA 2fa615f59264b685c9a280b23946ae49f90a2cd018d0cc9e95bc463009d783ab,
+  raster b0dc726a1d00d2d913b6e466feb98a6f2ca3e567fe6fb394ee936c4074b2c2ec. Tesseract
+  5.5.4, rus e16e5e036cce1d9ec2b00063cf8b54472625b9e14d893a169e2b0dedeb4df225, eng
+  7d4322bd2a7749724879683fc3912cb542f19906c83bcc1a52132556427170b2. 53 reference/recognized
+  chars, edit distance 0, CER 0, 8/8 critical tokens, 10 words, 0 low-confidence words.
+  Prior ARC retry failure resolved, 59 tests PASS.
+- OCR exact branch 2a751e66eef793015ae35cfbfe98b653fe270180 pushed, explicit retained-page
+  CLI and exclusive 0600 output outside live source, 60 targeted tests PASS/Ruff PASS.
+  Host candidate 5067d93f505c698587fc823ec090a1ac7777d3b3 adds source pin, fresh normal
+  admission, nine cooperative leases, separate private OCR root, 30s child limit,
+  inflight/replay refusal, digest/text/count reconciliation and review-only receipt.
+  80 focused host tests PASS/Ruff PASS (two existing warnings). Synthetic host orchestration
+  only; no retained OCR run, private OCR root not provisioned.
+- Stage01 receipt exists and inflight absent. Remaining small queue 26, no small XLS
+  candidate. Next proposed stage02 exact hashes cb51681a8adae73c02f4f3f9a21f91be814aa1c4af4bb7bf8c0107e863d4a2a2,
+  3f199d8d9923e0804323ef406e0090ffe37275a759cb629f44fb2d516d7d4bc0, 5e5144e0f8904971d6f990e93247d34af2e16978c8c9a1177e19e6b7f72844b1
+  (2 entries each, 378535/379973/380232 declared expanded bytes). Read-only metadata
+  selection, not execution. Candidate first retained PDF page 1 SHA 715f8e6dcc84fe26d106125726d1d4717808fc917f77263ac73c1fe97ef9d88d,
+  prior evidence SHA 1bd6d04adbec0fa24bfe463e9f2d93afa1a60bb865b25da58824083679ad4c0f,
+  capture SHA unchanged per stage01. Fresh resource admission and explicit scope approval
+  required. Governor observed reduced/3, no heavy stage attempted. Prior PR765 281498d5
+  had 9/10 checks success, quality still running.
+- Owner approved next three small retained ZIPs and first retained direct PDF page
+  in continuation. Both initial and subsequent actual preflight denied due to reduced/3;
+  no stage02, OCR root or retained OCR execution. Preserve exact previously listed
+  hashes and plan; do not replay stage01.
+- OCR branch 6170745a3373823d0a8e83508c960288b86cbbb6 pushed, four deterministic degraded
+  synthetic fixtures (low resolution, low contrast, 2-degree skew, JPEG compression)
+  with CER<=5% and all 11 critical exact tokens; fixture generation and metric tests
+  only, 65 targeted research tests PASS/Ruff PASS. No degraded fixture OCR run yet.
+  OCR host pin refreshed in 83529e29; additional receipt engine/language/word confidence
+  and geometry reconciliation at 1fbc9fafadf58fff6dc6c64109bd32b2b08afba7, 84 focused
+  host tests PASS/Ruff PASS. Two inherited warnings. Prior PR765 fd8c58a1 9/10 checks
+  successful, quality still in progress.
+- Read-only reconciliation module a9adb97eb23d3adf2759b600c5acbf21eceab1b7 verifies
+  private stage inventory, plan/capture pins, original/prior SHA, candidate identities
+  and recomputed metrics, excludes historical probes and refuses duplicate or incomplete
+  stages. Actual stage01 reconciliation PASS, 3 verified candidates, next approved
+  3 hashes unchanged, remaining 26 small/49 larger/10 nested ZIP/9 nested external/3
+  PDF. 92 focused host tests PASS and Ruff PASS; ARC timeout after test output recovered
+  by separate commit. No heavy execution. Governor reduced/3 at 19:21 UTC, stage02
+  and first retained OCR still approved but denied. Prior PR765 b9081c46 checks 8
+  success, 2 running at observation.
+- Governor recovered automatically at 2026-11-28 19:33:50 UTC after three clean samples;
+  earlier reduced reason memory_pressure (pressure 2), recovery_hysteresis; observed
+  normal/10, CPU 17.85%, memory free metric 53%, swap 11258 MiB, internal disk 149
+  GiB. Docker VM 4.74 GiB RSS, WebKit PID21807 approximately 100% of one core; historical
+  culprit not established. No process terminated or settings changed.
+- Approved stage02 actually completed under exact plan/source pin, independently reconciled
+  both stage receipts, six candidate archives in total, stage02 3 to 6 parts, 5885
+  to 13955 chars, 3 to 0 review flags, lexical hits 9 to 17 (not confirmed procurement
+  scope). Stage02 receipt SHA 415cccb440f3246360601e2de833a0bab9ba8c961e16278d99ac367d8cf1edd7;
+  candidate hashes 5eaad4df8e6ca62487bb4643beaf138733b42ccfff2dc6f73ae70102af1b1d48,
+  f48314c98faa8aea7e0412678ba04409b8c32781a0bbf19b70d2a60c58cf5d74, 29fa3012c5d156881053896aefdd8770a4b076da16ae3b2164bba5df60098b3c.
+  Capture and original/prior pins unchanged. Remaining 23 small, 49 larger, 19 nested,
+  3 PDFs. Next unapproved small hashes 6e5c5c16bd543e2aaec4adbf2bfaed08c0f394192ddd6a80c5f88e9e572136ee,
+  bffba0427f3cf717167d3b9c7fb06faf6724ba5b23209294439c52cf67f00a4a, 9d2b94088d7aa71ee0698e1df688fab4be160681d2ddaef82bb775d489eb978a.
+- Approved first retained OCR attempted under normal admission. Private root provisioned
+  0700; GEH-OCR-20261128-01 has only inflight.json, child returned nonzero with suppressed
+  stderr, no candidate or receipt. Actual read-only pdfinfo confirms single unencrypted
+  A4 595x841pt rotation zero; exact original, prior and capture SHA unchanged. Root
+  cause not established. Preserve inflight, do not repeat or remove until reconciled.
+  No production changes.
+- On 29 Nov 18:01 UTC normal/10, memory metric 69%, CPU 18.6%, previous llama-server
+  no longer among active CPU processes. Under fresh admission and nine leases, exact
+  retained PDF source/EOF/capture/prior pins verified, exact minimal interpreter rendered
+  page 1240x1753 P6 (6521177 bytes) and validated raster. Separate read-only diagnostic
+  engine invocation returned ValueError archive read failed; bounded stderr category
+  probe confirmed Tesseract exit 1, TSV header only 83 bytes, stderr 406 bytes classified
+  image. No text exposed or persisted, no retained stage replay or publication. Exact
+  stderr detail probe denied by busy lease; preserve inflight unchanged. Root cause
+  narrowed to image ingestion, not yet proven specific decoder defect.
+- Research candidate 8129cf9f27d98f219dc3e4e1dc7465daedc15353 pushed. Adds optional
+  lossless bounded RGB PNG input with engine input SHA and stage-specific error code,
+  default PPM unchanged. Lossless roundtrip and typed engine error tests PASS, 67
+  focused research tests PASS/Ruff PASS. PNG real-engine acceptance and bounded error
+  diagnostic pending. Host still intentionally pins 6170745a; candidate branch advanced,
+  so actual retained OCR cannot run until exact reviewed pin reconciled. No automatic
+  fallback or production changes.
+- '03-Dec: existing PR765 retained scope aligned to main c81ab53b; cherry-picked exact
+  three OCR host successor commits c578e038/c95cf5a1/eec71aa3. Four affected path
+  blobs equal eec71aa3; 92 scoped synthetic tests PASS, two inherited warnings, Ruff/diff
+  PASS. No live OCR, retirement, index or worker activation. Historical deskew holdout
+  6/7 rejected; retained inflight unchanged. Source host branch preserved, no new
+  parallel owner.'
+current_stage: consolidated_GEH_review_candidate_pending_exact_CI_and_independent_acceptance
+remaining:
+- separately_admit_technical_worker_execution_or_schedule
+- verify_technical_receipt
+- reconcile_historical_blocked_jobs_separately
+last_verified_commit: c74c8a353043b22ef4a744afa8a307af56c379a6
 results: two_archive_stages_reconciled_ocr_image_ingestion_failure_localized_67_research_tests_pass_png_candidate_not_live_verified
-resume_instruction: Preserve original OCR inflight and never replay stage01/02 archives. Under fresh normal/10 and all nine leases, run synthetic PNG real-engine acceptance with exact research successor 8129cf9f, then bounded diagnostic of retained raster with explicit PNG only if admitted and source pins unchanged. Capture only allowlisted engine error category/exit and metrics, no private text. If successful, implement explicit host format binding and durable failed-attempt reconciliation before retry, verify exact pins and tests; never silently delete inflight. Next stage03 exact hashes require scope approval. No production deployment, schedule change, historical acquisition replay or live evidence overwrite.
+resume_instruction: Use existing PR765 combined candidate, not separate OCR host branch
+  or obsolete PNG candidate. Verify exact new CI and independent review of recurrence,
+  leases, review-only reprojection/OCR, retirement and separately bound retry. Preserve
+  original inflight; no live retirement/retry, index, deskew adoption or production
+  rollout. Retain historical and research branch pins. SPEC008 not closed.
+consolidated_candidate:
+  base: c81ab53bfcb67276a04e92d6f809e06db76c9c8b
+  prior_pr765: d734fc0f5410bcc96f110fe978b4709de3395015
+  host_successor: eec71aa398bc86503805bf6381e49993f0017179
+  code_commit: c74c8a353043b22ef4a744afa8a307af56c379a6
+  focused_tests: 92
+  independent_acceptance: false
+  production_authorized: false
