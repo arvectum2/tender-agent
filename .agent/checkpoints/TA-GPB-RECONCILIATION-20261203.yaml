@@ -1,22 +1,55 @@
 task_id: TA-GPB-RECONCILIATION-20261203
 status: in_progress
-goal: Consolidate existing GPB and technical ZIP research histories in one non-runtime PR without repeating completed worker repairs.
+goal: Consolidate existing GPB and technical ZIP research histories in one non-runtime
+  PR without repeating completed worker repairs.
 definition_of_done:
-  - Preserve both published branch histories and current local research implementation, historical ZIP repair receipt, and current main governance.
-  - Verify focused tests and fresh CI; independent scope review before protected merge.
-  - Retire redundant PR only after exact replacement publication, preserve branch refs and live checkout.
+- Preserve both published branch histories and current local research implementation,
+  historical ZIP repair receipt, and current main governance.
+- Verify focused tests and fresh CI; independent scope review before protected merge.
+- Retire redundant PR only after exact replacement publication, preserve branch refs
+  and live checkout.
 completed:
-  - Ten launchd configurations reference ta-gpb-discovery-20261114, so its exact local HEAD e7a7679c is not edited or switched. No scheduled references to candidate ta-technical-zip-review-20261118 found.
-  - Existing PR639 worktree merged latest local GPB e7a7679c, retained published PR528 ancestry 6fd84599 and PR639 ancestry 9f3af301. Conflict resolution selected newer research code and exact main root checkpoint.
-  - Exact 77 changed local research paths retained plus original completed ZIP repair checkpoint. Published GPB parser and unsupported ZIP regression tests match. The prior worker repair is historically complete; do not reinstall it.
-  - Candidate 36d68b30 aligned to main c81ab53b; 78 paths retained. Four inherited targeted Ruff findings corrected in candidate only at 2ae08d8c; 53 focused tests PASS, 2 inherited warnings, scoped Ruff/diff PASS.
-  - Main source outside retained new GPB/paper-trading/MOS modules, canonical criteria, root task, Skills and executor policy/queue unchanged.
-current_stage: candidate_verified_publish_and_exact_review_pending
+- Ten launchd configurations reference ta-gpb-discovery-20261114, so its exact local
+  HEAD e7a7679c is not edited or switched. No scheduled references to candidate ta-technical-zip-review-20261118
+  found.
+- Existing PR639 worktree merged latest local GPB e7a7679c, retained published PR528
+  ancestry 6fd84599 and PR639 ancestry 9f3af301. Conflict resolution selected newer
+  research code and exact main root checkpoint.
+- Exact 77 changed local research paths retained plus original completed ZIP repair
+  checkpoint. Published GPB parser and unsupported ZIP regression tests match. The
+  prior worker repair is historically complete; do not reinstall it.
+- Candidate 36d68b30 aligned to main c81ab53b; 78 paths retained. Four inherited targeted
+  Ruff findings corrected in candidate only at 2ae08d8c; 53 focused tests PASS, 2
+  inherited warnings, scoped Ruff/diff PASS.
+- Main source outside retained new GPB/paper-trading/MOS modules, canonical criteria,
+  root task, Skills and executor policy/queue unchanged.
+- Independent first review HOLD on 5e2da4fd tree35cc418b, F01-F06 recorded in consolidated
+  checkpoint. First repair 4eaf6ccc reproduced nine failures, ZIP path/type/collision
+  validation, encoding-independent DTD rejection, preservation of historical receipts
+  and exact detail number; 42 tests passed.
+- Second repair reproduced six additional failures, private read-only verified snapshots
+  for RAR/7z and PDF, bounded pinned regular-file reads with size and identity checks,
+  exact verbose listing identity/type, shared 90s cooperative extraction deadline,
+  bounded subprocess stdout, incremental XLSX expansion budget and aggregate text/parts
+  limit. Snapshot mutation, original growth and aggregate exhaustion regressions added.
+  54 scoped tests PASS, scoped Ruff/diff PASS. Real archive backend, hard RSS/time
+  isolation and full source semantics not independently established.
+current_stage: F01_F06_author_repairs_verified_pending_fresh_CI_and_independent_review
 remaining:
-  - Publish existing PR639 successor, retarget to main, verify exact refs/ancestry then retire duplicate PR528 with its remote branch preserved.
-  - Review all retained scope against current main including overlaps with SIBUR527, GEH765, PQ521, legacy archive/worker authorization, source identity, resource limits and paper-only boundaries. Do not equate prior worker operation or focused synthetic tests with current whole-PR acceptance.
-  - Fresh hosted CI and independent review before merge; no live worker changes, new network acquisition, DB writes, schedule activation, or deployment.
-last_verified_commit: 2ae08d8c6ee9e55cc56fc539742e56e06c73c40d
-test_results: {focused: 53_pass, warnings: 2, scoped_ruff: pass, diff: pass, full_CI: pending, independent_review: pending}
-resume_instruction: Use PR639 as sole consolidated candidate; preserve exact runtime GPB checkout e7a7679c and remote PR528 branch. Finish exact hosted CI, narrow overlapping research scope and independent review. Historical ZIP repair completed; no reinstall or production changes.
+- Publish successor to existing draft PR639; fresh CI and independent Chat-only review
+  of all findings and remaining original semantic scope.
+- Validate conservative archive listing assumptions with isolated review; resource
+  bounds are cooperative, not proof of hard RSS/process isolation. No real source
+  acquisition or production mutation. Preserve live GPB checkout.
+last_verified_commit: b6da2210d9a2c544ed52e30f216a9472b8d0c034
+test_results:
+  focused: 54
+  pre_fix_failures_reproduced: 15
+  warnings: 2
+  scoped_ruff: pass
+  diff: pass
+  full_CI: pending
+  independent_review: first_hold_successor_pending
+resume_instruction: Review exact successor and remaining scope; no merge until independent
+  code GO and CI. No production deployment.
 production_modified: false
