@@ -157,6 +157,19 @@ def audit(*, coverage: dict, projects: dict, market: dict,
                 and etp_native.get("native_rad_223_unique_notice_originals_without_eis_duplicates", 0) <= states.get("original_native_rad_223_etp_sha_verified", 0)
                 and etp_native["original_commercial_etp_unique_cards"] <= states.get("original_commercial_card_html_sha_verified", 0)
                 and etp_native["original_b2b_center_unique_cards"] <= states.get("original_commercial_b2b_html_sha_verified", 0)
+                and states.get("original_eis_documents_verified", 0) +
+                states.get("original_native_rad_223_etp_sha_verified", 0) <= coverage["numbered_223_candidate_lot_rows"]
+                and states.get("original_commercial_card_html_sha_verified", 0) +
+                states.get("original_commercial_b2b_html_sha_verified", 0) <= other_rows
+                and all(
+                    (etp_native.get(unique, 0) == 0) == (states.get(verified, 0) == 0)
+                    for unique, verified in (
+                        ("official_223_unique_notices_with_files", "original_eis_documents_verified"),
+                        ("native_rad_223_unique_notice_originals_without_eis_duplicates", "original_native_rad_223_etp_sha_verified"),
+                        ("original_commercial_etp_unique_cards", "original_commercial_card_html_sha_verified"),
+                        ("original_b2b_center_unique_cards", "original_commercial_b2b_html_sha_verified"),
+                    )
+                )
                 and unique_primary == sum(etp_native.values())
                 and etp_native["official_223_unique_notices_with_files"] +
                 etp_native.get("native_rad_223_unique_notice_originals_without_eis_duplicates", 0)

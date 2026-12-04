@@ -270,3 +270,41 @@ def test_valid_cyclic_reissue_counts_remain_possible():
     p.update(candidate_need_groups_after_only_proven_reissue_merges=3,
              same_lot_reissue_links=3, source_verified_relation_edges=4)
     assert audit(coverage=c, projects=p, market=m)["source_arithmetic_consistency_passed"]
+
+@pytest.mark.parametrize("variant", ["commercial_rows", "223_rows", "eis_zero_unique", "etp_zero_unique", "b2b_zero_unique", "rad_zero_unique"])
+def test_verified_primary_partition_bounds(variant):
+    c, p, m = _sources()
+    if variant == "commercial_rows":
+        c["source_state_counts"].update(original_eis_documents_verified=1, original_commercial_card_html_sha_verified=2)
+    elif variant == "223_rows":
+        c["source_state_counts"].update(original_eis_documents_verified=4,
+            original_commercial_card_html_sha_verified=0, original_commercial_b2b_html_sha_verified=0)
+        c["primary_original_source_types"].update(original_commercial_etp_unique_cards=0, original_b2b_center_unique_cards=0)
+        c["unique_notice_or_etp_numbers_with_primary_original"] = 1
+        m.update(primary_etp_cases_verified=0, primary_b2b_center_cases_verified=0)
+    elif variant == "rad_zero_unique":
+        c["source_state_counts"].update(original_eis_documents_verified=1, original_native_rad_223_etp_sha_verified=1)
+    else:
+        unique, market_key = {
+            "eis_zero_unique": ("official_223_unique_notices_with_files", "primary_eis_cases_with_files"),
+            "etp_zero_unique": ("original_commercial_etp_unique_cards", "primary_etp_cases_verified"),
+            "b2b_zero_unique": ("original_b2b_center_unique_cards", "primary_b2b_center_cases_verified"),
+        }[variant]
+        c["primary_original_source_types"][unique] = 0
+        c["unique_notice_or_etp_numbers_with_primary_original"] -= 1
+        m[market_key] = 0
+    with pytest.raises(ValueError, match="distinct_primary_source_procedures"):
+        audit(coverage=c, projects=p, market=m)
+
+
+def test_verified_primary_partition_valid_rad_and_duplicate_eis_lots():
+    c, p, m = _sources()
+    c["source_state_counts"]["official_notice_receipt_without_files"] = 0
+    c["source_state_counts"]["original_native_rad_223_etp_sha_verified"] = 1
+    c["primary_original_source_types"]["native_rad_223_unique_notice_originals_without_eis_duplicates"] = 1
+    c["unique_notice_or_etp_numbers_with_primary_original"] = 4
+    c["candidate_rows_with_primary_original"] = 5
+    c["candidate_rows_without_verified_primary_original"] = 0
+    m.update(primary_rad_223_cases_without_eis_originals=1, primary_223_cases_with_originals_from_any_source=2)
+    m["primary_eis_no_document_cases"] = []
+    assert audit(coverage=c, projects=p, market=m)["source_arithmetic_consistency_passed"]
