@@ -31,6 +31,11 @@ class _HeadIdentity(HTMLParser):
         self.phase = "before_head"
         self.seen_html = False
 
+    def _finish_head(self):
+        self.in_head = False
+        self.phase = "after_head"
+        self.children.clear()
+
     def handle_starttag(self, tag, attrs):
         if tag == "head":
             if self.phase != "before_head" or self.seen_head:
@@ -45,18 +50,24 @@ class _HeadIdentity(HTMLParser):
                 # Any content token consumes the sole admission opportunity.
                 self.phase = "after_head"
             return
-        if tag == "body":
-            self.in_head = False
-            self.phase = "after_head"
         if not self.in_head:
             return
-        # Only direct head metadata is authoritative. Inert/nested markup
-        # (template, noscript, title, etc.) cannot establish card identity.
-        if tag not in {"area", "base", "br", "col", "embed", "hr", "img", "input",
-                       "link", "meta", "param", "source", "track", "wbr"}:
+        if tag in {"html", "body"}:
+            self._finish_head()
+            return
+        # Metadata and inert containers are the only admitted direct head
+        # children. Nested tokens in an inert container cannot establish identity.
+        void = {"area", "base", "br", "col", "embed", "hr", "img", "input",
+                "link", "meta", "param", "source", "track", "wbr"}
+        if self.children:
+            if tag not in void:
+                self.children.append(tag)
+            return
+        if tag in {"title", "script", "style", "template", "noscript"}:
             self.children.append(tag)
             return
-        if self.children:
+        if tag not in {"base", "link", "meta"}:
+            self._finish_head()
             return
         fields = dict(attrs)
         if tag in {"link", "meta"} and len(fields) != len(attrs):
@@ -68,15 +79,21 @@ class _HeadIdentity(HTMLParser):
     def handle_endtag(self, tag):
         if self.phase == "before_head":
             self.phase = "after_head"
-        elif tag == "head":
-            self.in_head = False
-            self.phase = "after_head"
-        elif self.in_head and self.children and self.children[-1] == tag:
-            self.children.pop()
+        elif self.in_head:
+            if tag in {"head", "html", "body"}:
+                self._finish_head()
+            elif self.children and self.children[-1] == tag:
+                self.children.pop()
+            elif not self.children:
+                self._finish_head()
 
     def handle_data(self, data):
-        if self.phase == "before_head" and data.strip(" \t\n\r\f"):
+        if not data.strip(" \t\n\r\f"):
+            return
+        if self.phase == "before_head":
             self.phase = "after_head"
+        elif self.in_head and not self.children:
+            self._finish_head()
 
 
 def verify_workspace_identity(source: str, expected_url: str) -> None:

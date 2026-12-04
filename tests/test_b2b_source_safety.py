@@ -163,3 +163,27 @@ def test_head_admission_valid_prefix(prefix):
     from scripts.acceptance.b2b_source_safety import verify_workspace_identity
     url="https://workspace.ru/tenders/example-99999/"
     verify_workspace_identity(prefix+f'<head><link rel="canonical" href="{url}"></head>',url)
+
+@pytest.mark.parametrize("prefix", [
+    "</html>", "not metadata", "<div></div>",
+    "<img>", "</body>", "</div>", "<html>", "<p>text</p>",
+])
+def test_head_identity_cannot_resume_after_content(prefix):
+    from scripts.acceptance.b2b_source_safety import verify_workspace_identity
+    url="https://workspace.ru/tenders/example-99999/"
+    link=f'<link rel="canonical" href="{url}">'
+    with pytest.raises(ValueError,match="identity|head"):
+        verify_workspace_identity(f"<html><head>{prefix}{link}</head>",url)
+
+
+@pytest.mark.parametrize("prefix", [
+    " \n", "<!--comment-->", "<title>Card</title>",
+    "<script>let x = 1;</script>", "<style>p {color:red}</style>",
+    "<template><div>Text</div></template>",
+    "<noscript><div>Text</div></noscript>",
+    '<meta charset="utf-8">', '<link rel="stylesheet" href="/style.css">',
+])
+def test_supported_head_metadata_preserved(prefix):
+    from scripts.acceptance.b2b_source_safety import verify_workspace_identity
+    url="https://workspace.ru/tenders/example-99999/"
+    verify_workspace_identity(f'<html><head>{prefix}<link rel="canonical" href="{url}"></head></html>',url)
