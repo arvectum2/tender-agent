@@ -308,3 +308,35 @@ def test_v3_separate_gross_net_both_orders(initial_net_first,bid_net_first):
     assert row["initial_price_rub"]=="2440.00" and row["best_bid_rub"]=="1830.00"
     identity={k:v for k,v in valid_decision().items() if k in {"external_id","protocol_sha256","document_url"}}
     validate_decision(identity|row)
+
+@pytest.mark.parametrize("extra",[
+    "2000 рублей.", "1 рубль.", "2 рубля.", "2000,00 РУБЛЕЙ.",
+    "включая все налоги и платежи.", "ВКЛЮЧАЯ ВСЕ\u00a0НАЛОГИ И ПЛАТЕЖИ.",
+])
+def test_v3_unbound_full_money_and_tax_lexicon(extra):
+    from scripts.research.persist_gpb_protocol_decisions import validate_decision
+    from scripts.research.read_gpb_protocol_decisions import parse_decision_lines
+
+    heading="Комиссия приняла решение о выборе наиболее выгодных условий поставки товара в заявке Участника №2 с ценовым предложением:"
+    lines=["Начальная (максимальная) цена договора:","2440,00 руб. с НДС.",heading,"1830,00 руб. с НДС."]
+    row=parse_decision_lines(lines,None,"a"*64)
+    identity={k:v for k,v in valid_decision().items() if k in {"external_id","protocol_sha256","document_url"}}
+    for altered in ([extra,*lines], [*lines[:2],heading+" "+extra,lines[3]], [*lines,extra]):
+        with pytest.raises(ValueError,match="paragraph"):
+            parse_decision_lines(altered,None,"a"*64)
+    with pytest.raises(ValueError,match="paragraph"):
+        validate_decision(identity|row|{"best_bid_evidence":heading+" "+extra})
+    validate_decision(identity|row)
+
+
+@pytest.mark.parametrize("text",[
+    "Документ 2000, редакция 2.",
+    "Участник 2, рубрика протокола.",
+    "2000 рубежей.",
+    "Сведения о налоговом учете.",
+])
+def test_unbound_money_lexicon_does_not_match_unrelated_words(text):
+    from scripts.research.read_gpb_protocol_decisions import (
+        reject_unbound_monetary_paragraphs,
+    )
+    reject_unbound_monetary_paragraphs([text],set())

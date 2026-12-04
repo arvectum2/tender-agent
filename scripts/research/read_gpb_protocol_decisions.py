@@ -60,14 +60,14 @@ def tax_basis(text):
 # admitted paragraphs is not silently discarded. This is not full legal
 # interpretation of arbitrary multi-paragraph protocols.
 _EXTRA_MONEY = re.compile(
-    r"[0-9][0-9 \u00a0\u202f.,]*\s*(?:руб(?:\.|\b)|₽|RUB\b)|"
+    r"[0-9][0-9 \u00a0\u202f.,]*\s*(?:руб(?:\.|\b)|рубл(?:ь|я|ей|ю|[её]м|е|и|ям|ями|ях)\b|₽|RUB\b)|"
     r"\b(?:на\s+(?:общую\s+)?сумму|НДС)\b",
     re.IGNORECASE,
 )
 
 
 def reject_unbound_monetary_paragraphs(lines, bound):
-    if any(index not in bound and _EXTRA_MONEY.search(line)
+    if any(index not in bound and (_EXTRA_MONEY.search(line) or _TAX_BASIS.search(line))
            for index,line in enumerate(lines)):
         raise ValueError("unbound monetary paragraph; review required")
 
