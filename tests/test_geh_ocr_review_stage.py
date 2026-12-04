@@ -117,3 +117,47 @@ def test_retry_failure_consumes_attempt(retired,monkeypatch):
 def test_ocr_counts_require_exact_integers(change):
     with pytest.raises(ValueError):
         m.verify_result({**candidate(),**change},SHA,1,CAPTURE,PRIOR)
+
+
+@pytest.mark.parametrize('damage',['none','marker','claim','retirement','candidate','receipt','inflight','receipt_type','claim_mode'])
+def test_completed_retry_history_does_not_block_unrelated_page(retired,monkeypatch,damage):
+    out,old,marker,decision,kw=retired
+    calls=[]
+    def child(args,*,fds,cwd):
+        calls.append(1)
+        result=candidate()
+        result['source_sha256']=args[args.index('--sha256')+1]
+        m.host._write_new(Path(args[-1]),result)
+    monkeypatch.setattr(m.offline,'run_child',child)
+    m.run_stage(**kw,retry_decision=decision)
+    before=marker.read_bytes()
+    if damage=='marker':
+        marker.write_bytes(before+b' ')
+    elif damage in ('claim','retirement','receipt','candidate'):
+        path={'claim':old/'retry-claim.json','retirement':old/'retirement.json',
+              'receipt':out/'new/receipt.json','candidate':out/'new/candidate.json'}[damage]
+        r=json.loads(path.read_text())
+        if damage=='candidate':
+            r['engine_input_sha256']='2'*64
+        elif damage=='receipt':
+            r['retry_claim_sha256']='0'*64
+        else:
+            r['production_authorized']=True
+        path.write_text(json.dumps(r))
+    elif damage=='inflight':
+        (out/'new/inflight.json').touch()
+    elif damage=='receipt_type':
+        path=out/'new/receipt.json';r=json.loads(path.read_text());r['page']=True;path.write_text(json.dumps(r))
+    elif damage=='claim_mode':
+        (old/'retry-claim.json').chmod(0o644)
+    other={**kw,'sha':'2'*64,'stage_id':'unrelated'}
+    if damage=='none':
+        r=m.run_stage(**other)
+        assert r['source_sha256']=='2'*64 and calls==[1,1]
+        assert marker.read_bytes()==before
+        with pytest.raises(ValueError):
+            m.run_stage(**{**kw,'stage_id':'duplicate'})
+    else:
+        with pytest.raises(ValueError):
+            m.run_stage(**other)
+        assert calls==[1] and not (out/'unrelated').exists()

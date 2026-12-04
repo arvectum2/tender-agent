@@ -64,6 +64,32 @@ def verify_result(result, sha, page, capture_sha, prior_sha):
     return {k:result[k] for k in ('source_sha256','page','chars','word_count','low_confidence_words','raster_sha256','engine_input_sha256','raster_format','engine_transport','text_sha256')}
 
 
+def _receipt(summary, candidate_sha, capture_sha, prior_sha, retry_claim=None):
+    receipt={**summary,'status':'review_only','production_authorized':False,'research_sha':OCR_SHA,
+             'capture_receipt_sha256':capture_sha,'prior_evidence_sha256':prior_sha,'candidate_sha256':candidate_sha,
+             'quality_status':'no_text' if summary['word_count']==0 else ('low_confidence_present' if summary['low_confidence_words'] else 'human_review_required'),
+             'index_authorized':False}
+    if retry_claim is not None:
+        receipt['retry_claim_sha256']=reconciliation.canonical_sha(retry_claim)
+    return receipt
+
+
+def _completed_retry(root, old):
+    claim=reconciliation.read_consumed_claim(root,old,research_sha=OCR_SHA)
+    d=claim['decision']
+    new=root/d['new_stage_id']
+    if (not new.is_dir() or new.is_symlink() or new.resolve()!=new
+            or new.stat().st_uid!=os.getuid() or new.stat().st_mode&0o077
+            or {p.name for p in new.iterdir()}!={'receipt.json','candidate.json'}):
+        raise ValueError('unreconciled retry successor')
+    result,digest=host._json_digest(new/'candidate.json')
+    summary=verify_result(result,d['source_sha256'],d['page'],d['capture_receipt_sha256'],d['prior_evidence_sha256'])
+    receipt=_receipt(summary,digest,d['capture_receipt_sha256'],d['prior_evidence_sha256'],claim)
+    if reconciliation.canonical_sha(host._json(new/'receipt.json',65536))!=reconciliation.canonical_sha(receipt):
+        raise ValueError('completed retry evidence mismatch')
+    return receipt
+
+
 def run_stage(*, sha, page, capture_sha, prior_sha, stage_id, retry_decision=None):
     """Explicit owner approval required; retry decision hashes bind, not authenticate."""
     if (not all(re.fullmatch(r'[a-f0-9]{64}',x) for x in (sha,capture_sha,prior_sha))
@@ -92,9 +118,15 @@ def run_stage(*, sha, page, capture_sha, prior_sha, stage_id, retry_decision=Non
         for old in previous:
             if retry_claim is not None and old.name==retry_decision['old_stage_id']:
                 continue
-            if not old.is_dir() or old.is_symlink() or old.resolve()!=old or host._present(old/'inflight.json'):
+            if (not old.is_dir() or old.is_symlink() or old.resolve()!=old
+                    or old.stat().st_uid!=os.getuid() or old.stat().st_mode&0o077):
                 raise ValueError('unreconciled or unsafe OCR stage')
-            r=host._json(old/'receipt.json',65536)
+            if host._present(old/'inflight.json'):
+                if not host._present(old/'retry-claim.json'):
+                    raise ValueError('unreconciled OCR stage')
+                r=_completed_retry(OUTPUT_ROOT,old)
+            else:
+                r=host._json(old/'receipt.json',65536)
             if r.get('status')!='review_only' or r.get('production_authorized') is not False:
                 raise ValueError('invalid prior OCR receipt')
             if r.get('source_sha256')==sha and r.get('page')==page:
@@ -121,12 +153,7 @@ def run_stage(*, sha, page, capture_sha, prior_sha, stage_id, retry_decision=Non
         result,candidate_sha=host._json_digest(target,durable=True)
         summary=verify_result(result,sha,page,capture_sha,prior_sha)
         host.checked_head(OCR_REPO,OCR_SHA)
-        receipt={**summary,'status':'review_only','production_authorized':False,'research_sha':OCR_SHA,
-                 'capture_receipt_sha256':capture_sha,'prior_evidence_sha256':prior_sha,'candidate_sha256':candidate_sha,
-                 'quality_status':'no_text' if summary['word_count']==0 else ('low_confidence_present' if summary['low_confidence_words'] else 'human_review_required'),
-                 'index_authorized':False}
-        if retry_claim is not None:
-            receipt['retry_claim_sha256']=reconciliation.canonical_sha(retry_claim)
+        receipt=_receipt(summary,candidate_sha,capture_sha,prior_sha,retry_claim)
         host._write_new(stage/'receipt.json',receipt)
         (stage/'inflight.json').unlink()
         host._sync_directory(stage)

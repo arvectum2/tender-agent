@@ -13,7 +13,7 @@ from scripts.ops import geh_technical_recurrence as host
 
 def prepare_unpublished(root: Path, *, stage_id: str, marker_sha: str, source_sha: str,
                         page: int, capture_sha: str, prior_sha: str, research_sha: str,
-                        _retired: bool = False) -> dict:
+                        _retired: bool = False, _claimed: bool = False) -> dict:
     """Validate exact old identity and absent publication, not historical engine exit."""
     if (not re.fullmatch(r'[a-zA-Z0-9_-]{1,64}',stage_id)
             or any(not re.fullmatch(r'[a-f0-9]{64}',x) for x in (marker_sha,source_sha,capture_sha,prior_sha))
@@ -25,7 +25,12 @@ def prepare_unpublished(root: Path, *, stage_id: str, marker_sha: str, source_sh
         if (not stat.S_ISDIR(st.st_mode) or directory.resolve()!=directory
                 or st.st_uid!=os.getuid() or st.st_mode&0o077):
             raise ValueError('unsafe private stage directory')
-    if {p.name for p in stage.iterdir()}!=({'inflight.json','retirement.json'} if _retired else {'inflight.json'}):
+    inventory={'inflight.json'}
+    if _retired:
+        inventory.add('retirement.json')
+    if _claimed and _retired:
+        inventory.add('retry-claim.json')
+    if {p.name for p in stage.iterdir()}!=inventory:
         raise ValueError('unpublished attempt requires exact marker-only inventory')
     path=stage/'inflight.json';host._trusted_file(path,limit=65536)
     fd=os.open(path,os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK)
@@ -99,14 +104,18 @@ def retire_unpublished(root: Path, *, proposal_sha: str, decision: dict, **ident
         directory=os.open(stage,os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW)
         try:os.fsync(directory)
         finally:os.close(directory)
-        if host._json(target,65536)!=receipt or hashlib.sha256((stage/'inflight.json').read_bytes()).hexdigest()!=proposal['marker_sha256']:
+        if host._json(target,65536)!=receipt or hashlib.sha256(host._read_pinned(stage/'inflight.json',65536)).hexdigest()!=proposal['marker_sha256']:
             raise ValueError('retirement readback mismatch; stop for reconciliation')
         return receipt
 
 
-def verify_retry_decision(root: Path, *, decision: dict, sha: str, page: int,
-                          capture_sha: str, prior_sha: str, research_sha: str, stage_id: str) -> dict:
+def _validate_retry_claim(root: Path, *, decision: dict, sha: str, page: int,
+                          capture_sha: str, prior_sha: str, research_sha: str, stage_id: str, consumed: bool) -> dict:
     """Called under all cooperative leases; exact external approval still required."""
+    if (not isinstance(stage_id,str) or not re.fullmatch(r'[a-zA-Z0-9_-]{1,64}',stage_id)
+            or type(page) is not int or not 1<=page<=20
+            or any(not isinstance(x,str) or not re.fullmatch(r'[a-f0-9]{64}',x) for x in (sha,capture_sha,prior_sha))):
+        raise ValueError('invalid retry identity')
     fields={'schema','decision','old_stage_id','retirement_sha256','new_stage_id',
             'source_sha256','page','capture_receipt_sha256','prior_evidence_sha256',
             'research_sha','approval_ref_sha256'}
@@ -124,13 +133,13 @@ def verify_retry_decision(root: Path, *, decision: dict, sha: str, page: int,
     host._trusted_file(target,limit=65536)
     if target.stat().st_mode&0o077:
         raise ValueError('unsafe retirement receipt')
-    receipt=host._json(target,65536)
-    if hashlib.sha256(target.read_bytes()).hexdigest()!=decision['retirement_sha256']:
+    receipt,digest=host._json_digest(target,65536)
+    if digest!=decision['retirement_sha256']:
         raise ValueError('retirement digest mismatch')
     proposal=receipt.get('proposal',{});prior_decision=receipt.get('decision',{})
     expected=prepare_unpublished(root,stage_id=old.name,marker_sha=proposal.get('marker_sha256',''),
           source_sha=sha,page=page,capture_sha=capture_sha,prior_sha=prior_sha,
-          research_sha=proposal.get('research_sha',''),_retired=True)
+          research_sha=proposal.get('research_sha',''),_retired=True,_claimed=consumed)
     expected_decision={'schema':'geh_ocr_retirement_decision_v1','proposal_sha256':canonical_sha(expected),
                        'decision':'retire_unpublished_preserve_marker','approval_ref_sha256':prior_decision.get('approval_ref_sha256')}
     if (prior_decision!=expected_decision or not isinstance(prior_decision.get('approval_ref_sha256'),str)
@@ -141,7 +150,31 @@ def verify_retry_decision(root: Path, *, decision: dict, sha: str, page: int,
                       'decision':expected_decision,'decision_sha256':canonical_sha(expected_decision),
                       'status':'retired_unpublished','historical_exit_verified':False,'marker_preserved':True,
                       'retry_authorized':False,'index_authorized':False,'production_authorized':False}
-    if receipt!=expected_receipt:
+    if canonical_sha(receipt)!=canonical_sha(expected_receipt):
         raise ValueError('retirement receipt identity mismatch')
     return {'schema':'geh_ocr_retry_claim_v1','decision':decision,'decision_sha256':canonical_sha(decision),
             'status':'attempt_reserved','production_authorized':False,'index_authorized':False}
+
+def verify_retry_decision(root: Path, *, decision: dict, sha: str, page: int,
+                          capture_sha: str, prior_sha: str, research_sha: str, stage_id: str) -> dict:
+    """Only an unconsumed retirement may authorize a separately approved retry."""
+    return _validate_retry_claim(root,decision=decision,sha=sha,page=page,capture_sha=capture_sha,
+                                 prior_sha=prior_sha,research_sha=research_sha,stage_id=stage_id,consumed=False)
+
+
+def read_consumed_claim(root: Path, stage: Path, *, research_sha: str) -> dict:
+    """Read-only history validation; never grants another attempt."""
+    target=stage/'retry-claim.json'
+    host._trusted_file(target,limit=65536)
+    if target.stat().st_mode&0o077:
+        raise ValueError('unsafe retry claim')
+    claim=host._json(target,65536)
+    d=claim.get('decision',{})
+    if d.get('old_stage_id')!=stage.name:
+        raise ValueError('retry history stage mismatch')
+    expected=_validate_retry_claim(root,decision=d,sha=d.get('source_sha256'),page=d.get('page'),
+        capture_sha=d.get('capture_receipt_sha256'),prior_sha=d.get('prior_evidence_sha256'),
+        research_sha=research_sha,stage_id=d.get('new_stage_id'),consumed=True)
+    if canonical_sha(claim)!=canonical_sha(expected):
+        raise ValueError('consumed retry claim mismatch')
+    return claim
