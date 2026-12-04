@@ -181,3 +181,70 @@ def test_postpredicate_negation_requires_review(tail):
         parse_decision_lines([affirmative+tail],None,"a"*64)
     with pytest.raises(ValueError):
         validate_decision(identity|row|{"decision_evidence":affirmative+tail})
+
+@pytest.mark.parametrize("price", [
+    "1830,00 руб. с НДС; 2000 руб. с НДС.",
+    "1830,00 руб. с НДС; 2000 руб.",
+    "1830,00 руб. с НДС; 2000 руб. с НДС; 1500,00 руб. без НДС.",
+    "1830,00 руб. с НДС; 2 000 руб.",
+    "1830,00 руб. с НДС; 2000 ₽.",
+    "1830,00 руб. с НДС; 2000,0 руб.",
+    "1830,00 руб. с НДС; 2000.00 руб.",
+])
+def test_r5_unsupported_additional_amount_is_not_ignored(price):
+    from scripts.research.persist_gpb_protocol_decisions import validate_decision
+    from scripts.research.read_gpb_protocol_decisions import parse_decision_lines
+    lines=["Начальная (максимальная) цена договора:", "2440,00 руб. с НДС.",
+           "Комиссия приняла решение о выборе наиболее выгодных условий поставки товара в заявке Участника №2 с ценовым предложением:",
+           "1830,00 руб. с НДС; 1500,00 руб. без НДС."]
+    row=parse_decision_lines(lines,None,"a"*64)
+    identity={k:v for k,v in valid_decision().items() if k in {"external_id","protocol_sha256","document_url"}}
+    with pytest.raises(ValueError):
+        parse_decision_lines(lines[:-1]+[price],None,"a"*64)
+    with pytest.raises(ValueError):
+        validate_decision(identity|row|{"best_bid_price_evidence":price})
+
+
+@pytest.mark.parametrize("tail", [" запрещено.", " невозможно.", " отклонено.", " отменено.", " нельзя."])
+def test_r5_requires_complete_affirmative_predicate(tail):
+    from scripts.research.persist_gpb_protocol_decisions import validate_decision
+    from scripts.research.read_gpb_protocol_decisions import parse_decision_lines
+    clause="Признать открытый конкурентный отбор несостоявшимся"
+    row=parse_decision_lines([clause+"."],None,"a"*64)
+    identity={k:v for k,v in valid_decision().items() if k in {"external_id","protocol_sha256","document_url"}}
+    with pytest.raises(ValueError):
+        parse_decision_lines([clause+tail],None,"a"*64)
+    with pytest.raises(ValueError):
+        validate_decision(identity|row|{"decision_evidence":clause+tail})
+
+
+@pytest.mark.parametrize("clause",[
+    "Признать открытый конкурентный отбор несостоявшимся. Договор не заключать.",
+    "1. Признать открытый конкурентный отбор несостоявшимся.",
+    "Решили: Признать открытый конкурентный отбор несостоявшимся.",
+    "Признать открытый конкурентный отбор несостоявшимся",
+])
+def test_r5_preserves_affirmative_decision(clause):
+    from scripts.research.persist_gpb_protocol_decisions import validate_decision
+    from scripts.research.read_gpb_protocol_decisions import parse_decision_lines
+    row=parse_decision_lines([clause],None,"a"*64)
+    assert row["decision"]=="PROCEDURE_DECLARED_UNSUCCESSFUL"
+    identity={k:v for k,v in valid_decision().items() if k in {"external_id","protocol_sha256","document_url"}}
+    validate_decision(identity|row)
+
+
+@pytest.mark.parametrize("price",[
+    "1830,00 руб. с НДС; 1500,00 руб. без НДС.",
+    "1830,00 руб. с НДС. С учетом НДС.",
+    "1830,00 руб. с НДС, 1500,00 руб. без учёта НДС.",
+    "1\u00a0830,00 руб. с НДС;",
+])
+def test_r5_preserves_supported_price_grammar(price):
+    from scripts.research.persist_gpb_protocol_decisions import validate_decision
+    from scripts.research.read_gpb_protocol_decisions import parse_decision_lines
+    row=parse_decision_lines(["Начальная (максимальная) цена договора:", "2440,00 руб. с НДС.",
+           "Комиссия приняла решение о выборе наиболее выгодных условий поставки товара в заявке Участника №2 с ценовым предложением:",
+           price],None,"a"*64)
+    assert row["best_bid_rub"]=="1830.00"
+    identity={k:v for k,v in valid_decision().items() if k in {"external_id","protocol_sha256","document_url"}}
+    validate_decision(identity|row)

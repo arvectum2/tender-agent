@@ -126,10 +126,17 @@ def alternate_decision(lines, member, member_sha256):
     base = {"member": member, "member_sha256": member_sha256,
             "participant_platform_id": None, "participant_legal_identity": None,
             "contract_amount": None, "parser_schema": "gpb_outcome_v3"}
+    # Admit only a complete affirmative decision; unsupported trailing
+    # qualifiers require review. A separate, explicit no-contract directive
+    # does not negate the decision.
+    unsuccessful = re.compile(
+        r"признать\s+(?:(?:открытый|закрытый)\s+)?"
+        r"(?:конкурентный\s+отбор|конкурс|аукцион)\s+несостоявшимся"
+        r"\s*(?:\.\s*(?:договор\s+не\s+заключать\s*\.?)?)?\s*$",
+        re.IGNORECASE,
+    )
     failed = [(i,line) for i,line in enumerate(lines)
-              if (match:=re.search(r"признать.{0,180}несостоявш(?:имся|имися)",line,re.IGNORECASE))
-              and explicit_clause(line,match)
-              and not re.search(r"\bне\b", line[match.start():], re.IGNORECASE)]
+              if (match:=unsuccessful.search(line)) and explicit_clause(line,match)]
     if len(failed) == 1:
         i, evidence = failed[0]
         return {**base, "decision": "PROCEDURE_DECLARED_UNSUCCESSFUL",
@@ -150,13 +157,15 @@ def alternate_decision(lines, member, member_sha256):
         if len(matches) != 1:
             raise ValueError("ambiguous gross price")
         k, v = matches[0]
-        # A second explicit net amount is a separate scope only when it
-        # follows a separator and is fully bound to its own monetary value.
-        line = lines[k]
-        net = re.compile(r"[;,]\s*" + MONEY + r"\s*(?:руб\.\s*)?без\s+(?:уч[её]та\s+)?НДС\s*[.;]?\s*$", re.IGNORECASE)
-        other = net.search(line, v.end() - 1)
-        gross_scope = line[:other.start()] if other else line
-        if tax_basis(gross_scope) != "includes_vat" or len(re.findall(MONEY, gross_scope)) != 1:
+        # Accept only a complete monetary line. No unparsed suffix may
+        # hide extra integer, decimal or differently formatted amounts.
+        included = r"с\s+(?:уч[её]том\s+)?НДС"
+        excluded = r"без\s+(?:уч[её]та\s+)?НДС"
+        rub = r"\s*(?:руб\.\s*)?"
+        repeated = rf"(?:\s*[,.;]\s*{included})*"
+        net = rf"(?:\s*[;,]\s*{MONEY}{rub}{excluded})?"
+        supported = rf"\s*-?\s*{MONEY}{rub}{included}{repeated}{net}\s*[.;]?\s*"
+        if re.fullmatch(supported, lines[k], re.IGNORECASE) is None:
             raise ValueError("ambiguous gross price tax basis")
         return k, str(Decimal(v[1].replace(" ", "").replace("\u00a0", "").replace(",", ".")))
     if j >= i:
