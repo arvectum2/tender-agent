@@ -146,3 +146,39 @@ def test_duplicate_fields_in_original_receipt_rejected(tmp_path):
     receipt.write_text(receipt.read_text().replace('{"category":', '{"category":"wrong","category":'))
     with pytest.raises(ValueError, match="duplicate SIBUR source JSON member"):
         replay_archived_page(tmp_path, "107", 1)
+
+
+@pytest.mark.parametrize("change", [
+    {"category": "108"},
+    {"page": 99},
+    {"page": True},
+    {"last_page": 1075.0},
+    {"rows": True},
+    {"file": "../outside.raw.json"},
+])
+def test_operational_prepare_rejects_invalid_saved_receipt(tmp_path, change):
+    from scripts.research.run_sibur_archive_import import prepare
+
+    folder = tmp_path / "107"
+    folder.mkdir()
+    original, receipt = archive_source_fixture(folder)
+    (tmp_path / "outside.raw.json").write_bytes(original.read_bytes())
+    receipt.update(change)
+    (folder / "p00001.json").write_text(json.dumps(receipt))
+    with pytest.raises(ValueError):
+        prepare(tmp_path, "107", [1])
+
+
+def test_operational_prepare_replays_without_capture(tmp_path, monkeypatch):
+    from scripts.research import capture_sibur_archive
+    from scripts.research.run_sibur_archive_import import prepare
+
+    folder = tmp_path / "107"
+    folder.mkdir()
+    _, receipt = archive_source_fixture(folder)
+    monkeypatch.setattr(capture_sibur_archive, "build_opener",
+                        lambda *a, **kw: pytest.fail("network not allowed"))
+    parsed = replay_archived_page(folder, "107", 1)
+    payload = prepare(tmp_path, "107", [1])
+    assert payload["pages"] == [receipt]
+    assert payload["groups"][0]["observations"] == list(parsed.records)

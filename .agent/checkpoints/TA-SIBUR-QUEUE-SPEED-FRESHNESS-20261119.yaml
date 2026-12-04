@@ -1,0 +1,49 @@
+{
+  "task_id": "TA-SIBUR-QUEUE-SPEED-FRESHNESS-20261119",
+  "status": "in_progress",
+  "goal": "Reduce verified queue preparation overhead; assess actual research corpus freshness and prepare safe source expansion.",
+  "definition_of_done": [
+    "Measure and reduce queue selection I/O without dropping provenance or safety gates",
+    "Regression tests, benchmark equivalence and safe deployment",
+    "Check live source records versus both databases; distinguish capture from committed ingestion",
+    "Track model throughput tuning and outstanding collector failures"
+  ],
+  "completed": [
+    "Adaptive rollout produced a verified 65-chunk document",
+    "Fresh SIBUR snapshot: 29/29 pages, 341 exact IDs, 181 absent from research DB; 123 with document links",
+    "Research DB 59120 procedures and 19134 distinct document hashes; no new tenders in preceding 24 hours",
+    "Daily production preflight passes; last actual daily workflow October 6",
+    "Pending preflight scan 19.5 s for 6529 sources; 37 eligible pending before latest cycle",
+    "Queue-only receipt filtering implemented; all full audit routines preserved",
+    "48 targeted tests passed; live-data benchmark and exact selection equivalence passed"
+  ],
+  "current_stage": "verified_candidate_safe_rollout",
+  "remaining": [
+    "Deploy at reconciled executor boundary and verify production cycle",
+    "Prepare SHA-replayed incremental SIBUR import; current fresh snapshot has 181 missing records",
+    "GPB protocol conflict and production daily workflow remain separate",
+    "Benchmark improved shared embedding service concurrency with owner authorization"
+  ],
+  "last_verified_commit": "3b343284581dcbe06a07b121e69d579604d549d5",
+  "test_results": {
+    "focused_tests": 48,
+    "failed": 0,
+    "benchmark": {
+      "checked_at": "2026-11-19T00:22:28.129778+03:00",
+      "full_sources": 6529,
+      "unindexed_sources": 234,
+      "plan_sources": 10,
+      "full_read_seconds": 18.966,
+      "queue_read_seconds": 4.968,
+      "plan_read_seconds": 0.334,
+      "queue_speedup": 3.8,
+      "plan_speedup": 56.8,
+      "identical_classification": true,
+      "identical_selection": true,
+      "stable_receipt_manifest": true,
+      "database_modified": false
+    }
+  },
+  "resume_instruction": "Ensure the running executor releases both locks at a graceful STOP boundary, reconcile actual live receipts and linkage, install this verified candidate commit. Do not directly mutate the DB or interrupt active ingest. Fresh SIBUR snapshot and delta remain private and verified; import must preserve existing observations.",
+  "updated_at": "2026-11-19T00:22:43.095682+03:00"
+}
