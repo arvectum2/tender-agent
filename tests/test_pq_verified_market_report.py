@@ -128,3 +128,28 @@ def test_warning_counts_follow_verified_source_population():
     assert larger["pq_equipment_market_value_rub"] is None
     assert larger["verified_signed_contract_suppliers"] == 0
     assert larger["completeness"] == "partial_do_not_extrapolate"
+
+
+def test_duplicate_notice_lots_are_not_commercial_candidates():
+    report = summarize(
+        leads=[
+            {"procedure_id": "32616339168", "lot": 1},
+            {"procedure_id": "32616339168", "lot": 2},
+            {"procedure_id": "ETP-1"},
+        ],
+        eis=[],
+        commissions={"facts_accepted": 0, "records": []},
+        etp={"original_etp_cases_verified": 0, "records": []},
+        contracts={"distinct_contract_lots_matched": 0,
+                   "contract_lots_with_rub_price": 0, "records": []},
+    )
+    # Keep the original Spec001 equation for old consumers, but never
+    # label the legacy residual as actual commercial candidate rows.
+    assert report["v29_candidate_leads"] == 3
+    assert report["source_number_223_leads"] == 1
+    assert report["non_223_or_nonstandard_leads"] == 2
+    assert report["source_223_lot_candidate_rows"] == 2
+    assert report["source_223_extra_lot_rows_sharing_notice"] == 1
+    assert report["non_223_or_nonstandard_candidate_rows"] == 1
+    assert report["warnings"][1].startswith("1 non-223/nonstandard lead is ")
+    assert "1 уникальных извещений (2 лотовых записей)" in markdown(report)
