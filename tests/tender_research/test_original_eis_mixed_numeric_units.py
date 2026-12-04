@@ -180,3 +180,40 @@ def test_repeat_review_valid_punctuation_boundaries(source,answer):
 ])
 def test_repeat_review_absence_uses_same_token_boundaries(answer,source,expected):
     assert contradicted_absence(answer, [_hit(source)]) == expected
+
+@pytest.mark.parametrize("invalid,valid,kind", [
+    ("НМЦК РУБ: 42 руб.\u2009/ кг", "42 руб.", "rub"),
+    ("НМЦК РУБ: 42 руб.⁄кг", "42 руб.", "rub"),
+    ("-\u200942 руб.", "42 руб.", "rub"),
+    ("1\u2009/\u20092%", "2%", "percent"),
+    ("1⁄2%", "2%", "percent"),
+    ("1÷2%", "2%", "percent"),
+    ("1∕2%", "2%", "percent"),
+    ("1.. 2%", "2%", "percent"),
+    ("1..\u20092%", "2%", "percent"),
+])
+def test_r3_maximal_unicode_token(invalid,valid,kind):
+    assert unsupported_explicit_numeric_claim(valid, [_hit(invalid)]) == kind
+    assert unsupported_explicit_numeric_claim(invalid, [_hit(valid)]) == kind
+
+
+@pytest.mark.parametrize("answer,source", [
+    ("НМЦК не указана.", "НМЦК РУБ: 42 руб.\u2009/ кг"),
+    ("Процент не указан.", "1⁄2%"),
+    ("Процент не указан.", "1.. 2%"),
+    ("Количество не указано.", "1⁄2 м3"),
+])
+def test_r3_absence_uses_maximal_unicode_token(answer,source):
+    assert contradicted_absence(answer, [_hit(source)]) is None
+
+
+@pytest.mark.parametrize("source,answer", [
+    ("1\u2009234,50 руб.", "1234.5 руб."),
+    ("Цена 42\u2009руб.", "42 руб."),
+    ("Пункт 1.\u20092%", "2%"),
+    ("10%,20%", "10% и 20%"),
+    ("40%\u2009/\u200960%", "40% и 60%"),
+])
+def test_r3_preserves_valid_unicode_boundaries(source,answer):
+    assert unsupported_explicit_numeric_claim(answer, [_hit(source)]) is None
+    assert unsupported_explicit_numeric_claim(source, [_hit(answer)]) is None

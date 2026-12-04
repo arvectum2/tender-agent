@@ -12,17 +12,22 @@ from src.tender_research.rag.search_types import RagSearchHit
 
 # Consume a maximal numeric-looking token before validating it. Matching a
 # valid suffix of a broken number would turn malformed data into evidence.
-_HORIZONTAL = " \t\u00a0\u202f"
-# A period immediately after a digit followed by horizontal whitespace and a
-# new number is sentence/list punctuation, not a decimal separator. All other
-# numeric punctuation, slash and signs stay inside the candidate token.
-_NUMERIC_TAIL = r"(?:[0-9,+\-−/ \t\u00a0\u202f]|\.(?![ \t\u00a0\u202f]+[0-9]))"
-_RAW_NUMBER = rf"(?:[+\-−][ \t\u00a0\u202f]*)*[.,]*[0-9]{_NUMERIC_TAIL}*(?:[eE]{_NUMERIC_TAIL}*)?"
+# Horizontal Unicode separators are lexical boundaries, not permission to
+# normalize arbitrary malformed numbers. Only recognized grouping spaces
+# are accepted by _VALID_NUMBER below.
+_HORIZONTAL = " \t\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u202f\u205f\u3000"
+_H = "[" + re.escape(_HORIZONTAL) + "]"
+_DIVISION = "/⁄∕÷"
+# A single period after a digit and before a separated new number can
+# terminate a sentence/list. Repeated punctuation is part of a malformed
+# maximal candidate even when its last period precedes whitespace.
+_NUMERIC_TAIL = rf"(?:[0-9,+\-−{re.escape(_DIVISION)}{re.escape(_HORIZONTAL)}]|\.(?!{_H}+[0-9])|(?<![0-9])\.)"
+_RAW_NUMBER = rf"(?:[+\-−]{_H}*)*[.,]*[0-9]{_NUMERIC_TAIL}*(?:[eE]{_NUMERIC_TAIL}*)?"
 _UNIT = (
     r"тонн(?:а|ы)?\b|т\b|килограмм[а-я]*\b|кг\b|литр[а-я]*\b|л\b|"
     r"штук[а-я]*\b|шт\b|руб(?:лей|ля|ль)?\b\.?|₽|%|процент(?:ов|а)?\b"
 )
-_NUMBER_TOKEN = re.compile(rf"(?<![\w.,+\-−/])({_RAW_NUMBER})")
+_NUMBER_TOKEN = re.compile(rf"(?<![\w.,+\-−{re.escape(_DIVISION)}])({_RAW_NUMBER})")
 # Only the exact known field label (including the historical derived XML form).
 _NMCK_LABEL = re.compile(
     r"\bНМЦК[ \u00a0]+РУБ(?:[ \u00a0]+—[ \u00a0]+сумма контракта, НЕ лимит квалификационного опыта)?"
@@ -33,7 +38,7 @@ _RAW_AT = re.compile(_RAW_NUMBER)
 _UNIT_AT = re.compile(rf"\s*({_UNIT})", re.IGNORECASE)
 _OTHER_UNIT_AT = re.compile(rf"\s*({_UNIT}|м3\b|единиц[а-я]*\b)", re.IGNORECASE)
 _VALID_NUMBER = re.compile(
-    r"(?P<sign>[+\-−]?)(?P<whole>[0-9]+|[0-9]{1,3}(?:[ \u00a0\u202f][0-9]{3})+)"
+    r"(?P<sign>[+\-−]?)(?P<whole>[0-9]+|[0-9]{1,3}(?:[ \u00a0\u2009\u202f][0-9]{3})+)"
     r"(?:[.,](?P<fraction>[0-9]+))?"
 )
 _UNIT_KIND = {
@@ -70,14 +75,14 @@ def _canonical_number(raw: str) -> str | None:
     match = _VALID_NUMBER.fullmatch(raw.rstrip(_HORIZONTAL))
     if match is None:
         return None
-    whole = re.sub(r"[ \u00a0\u202f]", "", match["whole"]).lstrip("0") or "0"
+    whole = re.sub(r"[ \u00a0\u2009\u202f]", "", match["whole"]).lstrip("0") or "0"
     fraction = (match["fraction"] or "").rstrip("0")
     value = whole + ("." + fraction if fraction else "")
     return "-" + value if match["sign"] in ("-", "−") and value != "0" else value
 
 
-_SPACED_SLASH = re.compile(r"[ \t\u00a0\u202f]+/[ \t\u00a0\u202f]+[+\-−]?[0-9]")
-_SLASH_GAP = re.compile(r"[ \t\u00a0\u202f]*/[ \t\u00a0\u202f]*")
+_SPACED_SLASH = re.compile(rf"{_H}+/{_H}+[+\-−]?[0-9]")
+_SLASH_GAP = re.compile(rf"{_H}*[{re.escape(_DIVISION)}]{_H}*")
 
 
 def _conflicting_suffix(text: str, end: int, *, labeled: bool = False) -> bool:
@@ -89,7 +94,7 @@ def _conflicting_suffix(text: str, end: int, *, labeled: bool = False) -> bool:
         return False
     if _OTHER_UNIT_AT.match(text, pos):
         return True
-    if text[pos] == "/":
+    if text[pos] in _DIVISION:
         # A spaced slash between complete values is an enumeration; an
         # unspaced slash or a denominator unit is not a scalar value.
         return labeled or _SPACED_SLASH.match(text, end) is None
