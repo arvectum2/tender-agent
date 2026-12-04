@@ -144,3 +144,22 @@ def test_standalone_audit_bootstrap_without_pythonpath(tmp_path,name):
                           capture_output=True,text=True,timeout=20,check=False)
     assert result.returncode==0,result.stderr
     assert result.stdout.strip()=="BOOTSTRAP_OK"
+
+@pytest.mark.parametrize("prefix", [
+    "<div></div>", "not metadata", '<img src="synthetic">',
+    "<html></html>", "<template></template>", "<html><div></div>",
+    "<html/>", "</head>", "<html>text", "<html><html></html>",
+])
+def test_head_admission_phase_never_reopens(prefix):
+    from scripts.acceptance.b2b_source_safety import verify_workspace_identity
+    url="https://workspace.ru/tenders/example-99999/"
+    head=f'<head><link rel="canonical" href="{url}"></head>'
+    with pytest.raises(ValueError, match="identity|head"):
+        verify_workspace_identity(prefix+head,url)
+
+
+@pytest.mark.parametrize("prefix", ["", "  ", "<html>", "<!doctype html><!--note--><html>"])
+def test_head_admission_valid_prefix(prefix):
+    from scripts.acceptance.b2b_source_safety import verify_workspace_identity
+    url="https://workspace.ru/tenders/example-99999/"
+    verify_workspace_identity(prefix+f'<head><link rel="canonical" href="{url}"></head>',url)

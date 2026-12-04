@@ -28,22 +28,27 @@ class _HeadIdentity(HTMLParser):
         self.seen_head = False
         self.values = []
         self.children = []
-        self.document_stack = []
-        self.seen_body = False
+        self.phase = "before_head"
+        self.seen_html = False
 
     def handle_starttag(self, tag, attrs):
         if tag == "head":
-            if self.seen_head or self.seen_body or self.document_stack not in ([], ["html"]):
+            if self.phase != "before_head" or self.seen_head:
                 raise ValueError("ambiguous source head identity")
+            self.phase = "in_head"
             self.in_head = self.seen_head = True
             return
-        elif tag == "body":
-            self.seen_body = True
+        if self.phase == "before_head":
+            if tag == "html" and not self.seen_html:
+                self.seen_html = True
+            else:
+                # Any content token consumes the sole admission opportunity.
+                self.phase = "after_head"
+            return
+        if tag == "body":
             self.in_head = False
+            self.phase = "after_head"
         if not self.in_head:
-            if tag not in {"area", "base", "br", "col", "embed", "hr", "img", "input",
-                           "link", "meta", "param", "source", "track", "wbr"}:
-                self.document_stack.append(tag)
             return
         # Only direct head metadata is authoritative. Inert/nested markup
         # (template, noscript, title, etc.) cannot establish card identity.
@@ -61,12 +66,17 @@ class _HeadIdentity(HTMLParser):
             self.values.append(fields.get("href" if tag == "link" else "content"))
 
     def handle_endtag(self, tag):
-        if tag == "head":
+        if self.phase == "before_head":
+            self.phase = "after_head"
+        elif tag == "head":
             self.in_head = False
+            self.phase = "after_head"
         elif self.in_head and self.children and self.children[-1] == tag:
             self.children.pop()
-        elif not self.in_head and self.document_stack and self.document_stack[-1] == tag:
-            self.document_stack.pop()
+
+    def handle_data(self, data):
+        if self.phase == "before_head" and data.strip(" \t\n\r\f"):
+            self.phase = "after_head"
 
 
 def verify_workspace_identity(source: str, expected_url: str) -> None:
