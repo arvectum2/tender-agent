@@ -51,21 +51,38 @@ def _trusted_file(path: Path, *, limit: int | None = None) -> None:
         raise ValueError('untrusted existing file')
 
 
-def _json(path: Path, limit=MAX_RECEIPTS_BYTES):
+def _read_pinned(path: Path, limit=MAX_RECEIPTS_BYTES, *, durable=False):
+    def identity(st):
+        return (st.st_dev, st.st_ino, st.st_mode, st.st_uid, st.st_nlink,
+                st.st_size, st.st_mtime_ns, st.st_ctime_ns)
     _trusted_file(path, limit=limit)
+    before = path.lstat()
     fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
     try:
         st = os.fstat(fd)
-        if (not stat.S_ISREG(st.st_mode) or st.st_uid != os.getuid()
-                or st.st_nlink != 1 or st.st_mode & 0o022 or not 0 < st.st_size <= limit):
+        if (identity(st)!=identity(before) or not stat.S_ISREG(st.st_mode)
+                or st.st_uid!=os.getuid() or st.st_nlink!=1
+                or st.st_mode&0o022 or not 0<st.st_size<=limit):
             raise ValueError('untrusted receipt')
-        with os.fdopen(fd, 'rb', closefd=False) as stream:
-            raw = stream.read(limit + 1)
-        if len(raw) > limit:
-            raise ValueError('receipt exceeds bound')
-        return json.loads(raw)
+        with os.fdopen(fd,'rb',closefd=False) as stream:
+            raw = stream.read(st.st_size+1)
+        if (len(raw)!=st.st_size or identity(os.fstat(fd))!=identity(st)
+                or identity(path.lstat())!=identity(st)):
+            raise ValueError('receipt changed during read')
+        if durable:
+            os.fsync(fd)
+        return raw
     finally:
         os.close(fd)
+
+
+def _json(path: Path, limit=MAX_RECEIPTS_BYTES):
+    return json.loads(_read_pinned(path,limit))
+
+
+def _json_digest(path: Path, limit=MAX_RECEIPTS_BYTES, *, durable=False):
+    raw = _read_pinned(path,limit,durable=durable)
+    return json.loads(raw),hashlib.sha256(raw).hexdigest()
 
 
 def worker_dir(root: Path) -> Path:
@@ -175,12 +192,21 @@ def verify_delta(before: list[dict], after: list[dict], state: dict, out: Path) 
             'extracted': extracted, 'extraction_review': captured-extracted}
 
 
+def _sync_directory(path: Path) -> None:
+    fd = os.open(path,os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW)
+    try:
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+
+
 def _write_new(path: Path, payload: dict) -> None:
     fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
     with os.fdopen(fd, 'w') as stream:
         json.dump(payload, stream, sort_keys=True)
         stream.flush()
         os.fsync(stream.fileno())
+    _sync_directory(path.parent)
 
 
 def _publish_last(out: Path, payload: dict) -> None:
@@ -198,6 +224,7 @@ def _publish_last(out: Path, payload: dict) -> None:
             raise
     try:
         stage.replace(path)
+        _sync_directory(out)
     finally:
         stage.unlink(missing_ok=True)
 
@@ -259,6 +286,7 @@ def run_batch(*, root: Path = ROOT, resource: Path = RESOURCE, daily_root: Path 
                        'elapsed_seconds': round(time.monotonic()-tick, 3)}
             _publish_last(out, receipt)
             marker.unlink()
+            _sync_directory(out)
             return receipt
 
 

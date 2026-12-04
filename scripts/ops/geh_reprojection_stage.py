@@ -102,17 +102,25 @@ def run_stage(plan: dict, requested: tuple[str,...], *, expected_plan_sha256: st
             receipt=host._json(old/'receipt.json',65536)
             if receipt.get('status')!='review_only' or receipt.get('production_authorized') is not False:
                 raise ValueError('unverified prior stage receipt')
+            for row in receipt['results']:
+                sha=row['sha256']
+                if not re.fullmatch(r'[a-f0-9]{64}',sha):
+                    raise ValueError('invalid prior candidate identity')
+                _,actual=host._json_digest(old/(sha+'.json'))
+                if row.get('candidate_sha256')!=actual:
+                    raise ValueError('prior candidate digest requires reconciliation')
             if set(requested)&{x['sha256'] for x in receipt['results']}:
                 raise ValueError('already reviewed in prior stage')
         stage=OUTPUT_ROOT/stage_id
         stage.mkdir(mode=0o700,exist_ok=False)
+        host._sync_directory(OUTPUT_ROOT)
         host._write_new(stage/'inflight.json',{'plan_sha256':expected_plan_sha256,'requested':list(requested),
                                                'research_sha':REVIEW_SHA,'production_authorized':False})
         plan_path=stage/'observed-plan.json'
         with plan_path.open('xb') as stream:
             run_child(['-m','scripts.research.plan_technical_reprojection','--source',str(out),
                        *[arg for sha in sorted(VERIFIED) for arg in ('--exclude',sha)]],fds=fds,cwd=REVIEW_REPO,stdout=stream)
-        observed=host._json(plan_path)
+        observed,_=host._json_digest(plan_path,durable=True)
         if plan_digest(observed)!=expected_plan_sha256:
             raise ValueError('actual plan differs; reconcile')
         results=[]
@@ -122,9 +130,11 @@ def run_stage(plan: dict, requested: tuple[str,...], *, expected_plan_sha256: st
             path=stage/(task['sha256']+'.json')
             run_child(['-m','scripts.research.review_technical_reprojection','--source',str(out),
                        '--sha256',task['sha256'],'--output',str(path)],fds=fds,cwd=REVIEW_REPO)
-            results.append(verify_candidate(host._json(path),task,plan['capture_receipt_sha256']))
+            result,sha=host._json_digest(path,durable=True)
+            results.append({**verify_candidate(result,task,plan['capture_receipt_sha256']),'candidate_sha256':sha})
         receipt={'status':'review_only','plan_sha256':expected_plan_sha256,'research_sha':REVIEW_SHA,
                  'results':results,'production_authorized':False}
         host._write_new(stage/'receipt.json',receipt)
         (stage/'inflight.json').unlink()
+        host._sync_directory(stage)
         return receipt

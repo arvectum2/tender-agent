@@ -111,16 +111,16 @@ def run_stage(*, sha, page, capture_sha, prior_sha, stage_id, retry_decision=Non
             if host._json(old/'retry-claim.json',65536)!=retry_claim:
                 raise ValueError('retry claim readback mismatch')
         stage.mkdir(mode=0o700,exist_ok=False)
+        host._sync_directory(OUTPUT_ROOT)
         host._write_new(stage/'inflight.json',{'source_sha256':sha,'page':page,'capture_receipt_sha256':capture_sha,
             'prior_evidence_sha256':prior_sha,'research_sha':OCR_SHA,'production_authorized':False})
         target=stage/'candidate.json'
         offline.run_child(['-m','scripts.research.ocr_page_review','--source',str(out),'--sha256',sha,
                            '--capture-sha',capture_sha,'--prior-sha',prior_sha,'--page',str(page),
                            '--raster-format','png','--engine-transport','stdin','--output',str(target)],fds=fds,cwd=OCR_REPO)
-        summary=verify_result(host._json(target),sha,page,capture_sha,prior_sha)
+        result,candidate_sha=host._json_digest(target,durable=True)
+        summary=verify_result(result,sha,page,capture_sha,prior_sha)
         host.checked_head(OCR_REPO,OCR_SHA)
-        with target.open('rb') as f:
-            candidate_sha=hashlib.file_digest(f,'sha256').hexdigest()
         receipt={**summary,'status':'review_only','production_authorized':False,'research_sha':OCR_SHA,
                  'capture_receipt_sha256':capture_sha,'prior_evidence_sha256':prior_sha,'candidate_sha256':candidate_sha,
                  'quality_status':'no_text' if summary['word_count']==0 else ('low_confidence_present' if summary['low_confidence_words'] else 'human_review_required'),
@@ -129,4 +129,5 @@ def run_stage(*, sha, page, capture_sha, prior_sha, stage_id, retry_decision=Non
             receipt['retry_claim_sha256']=reconciliation.canonical_sha(retry_claim)
         host._write_new(stage/'receipt.json',receipt)
         (stage/'inflight.json').unlink()
+        host._sync_directory(stage)
         return receipt

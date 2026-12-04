@@ -28,8 +28,8 @@ def saved(tmp_path):
     out=root/'stage';out.mkdir(mode=0o700);put(out/'observed-plan.json',plan)
     current={**evidence,'status':'extracted','parts':[{'chars':4,'matches':{}}],'review':[]}
     candidate={'schema':'technical_reprojection_review_v1','source_sha256':sha,'prior_evidence_sha256':prior,'capture_receipt_sha256':capture,'production_authorized':False,'lexical_hits_confirmed_scope':False,'candidate_evidence':current,'before':m.metrics(evidence),'after':m.metrics(current)}
-    put(out/(sha+'.json'),candidate)
-    put(out/'receipt.json',{'status':'review_only','production_authorized':False,'research_sha':stage.REVIEW_SHA,'plan_sha256':plan_sha,'results':[{'sha256':sha,'before':candidate['before'],'after':candidate['after']}]})
+    candidate_sha=put(out/(sha+'.json'),candidate)
+    put(out/'receipt.json',{'status':'review_only','production_authorized':False,'research_sha':stage.REVIEW_SHA,'plan_sha256':plan_sha,'results':[{'sha256':sha,'before':candidate['before'],'after':candidate['after'],'candidate_sha256':candidate_sha}]})
     return root,src,out,sha,{'expected_plan_sha':plan_sha,'expected_capture_sha':capture}
 
 
@@ -53,3 +53,24 @@ def test_reconcile_fails_closed(saved,change):
     else:
         p=out/(sha+'.json');r=json.loads(p.read_text());r['candidate_evidence']['parts'][0]['chars']=5;put(p,r)
     with pytest.raises(ValueError):m.reconcile(root,src,**kw)
+
+
+def test_equal_metrics_changed_candidate_is_rejected(saved):
+    root,src,out,sha,kw=saved
+    candidate_path=out/(sha+'.json')
+    candidate=json.loads(candidate_path.read_text())
+    receipt_path=out/'receipt.json'
+    receipt=json.loads(receipt_path.read_text())
+    receipt['results'][0]['candidate_sha256']=digest(candidate_path.read_bytes())
+    put(receipt_path,receipt)
+    candidate['candidate_evidence']['parts'][0]['text_sha256']='e'*64
+    put(candidate_path,candidate)
+    with pytest.raises(ValueError):
+        m.reconcile(root,src,**kw)
+
+def test_historical_receipt_without_candidate_sha_requires_reconciliation(saved):
+    root,src,out,_sha,kw=saved
+    path=out/'receipt.json'
+    receipt=json.loads(path.read_text());receipt['results'][0].pop('candidate_sha256');put(path,receipt)
+    with pytest.raises(ValueError):
+        m.reconcile(root,src,**kw)

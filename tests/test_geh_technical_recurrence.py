@@ -164,3 +164,16 @@ def test_http_status_wrong_type_or_range_refused(tmp_path,status):
     rows=[{**row(1),'http_status':status}]
     with pytest.raises(ValueError):
         m.verify_delta([],rows,{'status':'finished','attempted':1,'captured':0},tmp_path)
+
+
+def test_write_new_fsyncs_directory_after_file(tmp_path,monkeypatch):
+    import os
+    import stat
+    calls=[]
+    real=os.fsync
+    def observe(fd):
+        calls.append(stat.S_ISDIR(os.fstat(fd).st_mode))
+        real(fd)
+    monkeypatch.setattr(os,'fsync',observe)
+    m._write_new(tmp_path/'marker.json',{'status':'pending'})
+    assert calls==[False,True]

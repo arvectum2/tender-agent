@@ -12,13 +12,7 @@ from scripts.ops import geh_technical_recurrence as host
 
 
 def file_sha(path, limit=host.MAX_RECEIPTS_BYTES):
-    host._trusted_file(path,limit=limit)
-    fd=os.open(path,os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK)
-    with os.fdopen(fd,'rb') as f:
-        raw=f.read(limit+1)
-    if len(raw)>limit:
-        raise ValueError('file exceeds digest bound')
-    return hashlib.sha256(raw).hexdigest()
+    return hashlib.sha256(host._read_pinned(path,limit)).hexdigest()
 
 
 def metrics(evidence):
@@ -58,16 +52,16 @@ def reconcile(root: Path, source: Path, *, expected_plan_sha: str, expected_capt
         if {p.name for p in stage.iterdir()}!=expected_files:
             raise ValueError('unexpected stage file inventory')
         for task,row in zip(selected,receipt['results'],strict=True):
-            sha=task['sha256'];path=stage/(sha+'.json');r=host._json(path)
+            sha=task['sha256'];path=stage/(sha+'.json');r,candidate_sha=host._json_digest(path)
             old_path=source/(sha+'.evidence.json');original=source/'originals'/(sha+task['extension'])
             if (file_sha(old_path)!=task['prior_evidence_sha256'] or file_sha(original,25*1024**2)!=sha
                     or original.stat().st_size!=task['bytes']):
                 raise ValueError('retained source pin changed')
-            if (offline.verify_candidate(r,task,expected_capture_sha)!=row
+            if ({**offline.verify_candidate(r,task,expected_capture_sha),'candidate_sha256':candidate_sha}!=row
                     or metrics(host._json(old_path))!=r['before'] or metrics(r['candidate_evidence'])!=r['after']):
                 raise ValueError('candidate metric mismatch')
             verified.append({'sha256':sha,'stage':stage.name,'status':r['after']['status'],
-                             'candidate_sha256':file_sha(path),'before':r['before'],'after':r['after']})
+                             'candidate_sha256':candidate_sha,'before':r['before'],'after':r['after']})
         seen.update(requested)
     if file_sha(capture)!=expected_capture_sha:
         raise ValueError('capture inventory changed during reconciliation')
