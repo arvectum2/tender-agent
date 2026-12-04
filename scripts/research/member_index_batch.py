@@ -1,12 +1,25 @@
 """Bounded member preflight/ingest adapter, invoked only by guarded executor."""
-import argparse,hashlib,json,os,shutil,subprocess
+import argparse
+import json
+import os
+import shutil
+import subprocess
 from pathlib import Path
-from scripts.research.link_sibur_member_index import materialize,local_index,LEVELS
-from scripts.research.process_sibur_document_batch import require_prewrite,select_batch,verified_bytes,bounded_adaptive_index_batch,load_extraction_receipts,known_indexed_sources
+
 from scripts.research.archive_index_batch import execute_selected
-from scripts.research.run_sibur_archive_members import eligible
+from scripts.research.link_sibur_member_index import LEVELS, local_index, materialize
+from scripts.research.process_sibur_document_batch import (
+    bounded_adaptive_index_batch,
+    known_indexed_sources,
+    load_extraction_receipts,
+    require_prewrite,
+    select_batch,
+    verified_bytes,
+)
 from scripts.research.report_sibur_coverage import QUERY
+from scripts.research.run_sibur_archive_members import eligible
 from scripts.research.sibur_archive_expansion import sha
+
 
 def read(p):return json.loads(p.read_text())
 
@@ -28,8 +41,8 @@ def main():
     if not 1<=a.limit<=10 or sha(a.plan)!=a.digest:raise ValueError('plan or batch bound')
     require_prewrite(read(a.gate));root=a.root;base=root/'sibur-archive-expansion-v86';docs=root/'documents';plan=read(a.plan);idx=local_index(docs)
     # Only explicitly verified plan rows; original receipt information stays out of synthetic URLs.
-    db=json.loads(subprocess.check_output(['docker','exec','arvectum-local-e2e-api-1','python','-c',QUERY],timeout=60));roots=eligible(root/'sibur-archive-discovery/categories/documents',db)
-    links=materialize(plan,base,roots,idx,include_unindexed=True);rows={};priority=set()
+    db=json.loads(subprocess.check_output(['docker','exec','arvectum-local-e2e-api-1','python','-c',QUERY],timeout=60));source=root/'sibur-archive-discovery/categories/documents';roots=eligible(source,db)
+    links=materialize(plan,base,roots,idx,include_unindexed=True,source=source);rows={};priority=set()
     for r in plan['ready']:
         h=r['sha256'];refs=[x['reference'] for x in links[h]['links']];rows[h]={**r,'references':refs};priority.update(x['external_id'] for x in refs)
     os.environ['TA_BATCH_REQUEST_TIMEOUT']='180'

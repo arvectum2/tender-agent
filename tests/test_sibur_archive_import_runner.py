@@ -1,4 +1,7 @@
 import json
+import os
+
+import pytest
 
 from scripts.research.run_sibur_archive_import import next_batch
 
@@ -42,6 +45,29 @@ def test_maximal_contiguous_prefix_under_both_budgets(tmp_path, monkeypatch):
         m.prepare_bounded_batch(tmp_path,"107",[1,2])
 
 
+@pytest.fixture
+def synthetic_authority(tmp_path, monkeypatch):
+    """Model administrator provisioning in a temporary test directory only."""
+    from scripts.research import run_sibur_archive_import as m
+    authority = tmp_path / "synthetic-authority"
+    authority.mkdir(mode=0o700)
+    ledger = authority / "consumed.log"
+    ledger.touch(mode=0o600)
+    monkeypatch.setattr(m, "_open_authority_dir", lambda: os.open(authority, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW))
+    monkeypatch.setattr(m, "_TRUSTED_UID", os.geteuid())
+    # Ordinary temporary files exercise actual flock/write/fsync behavior.
+    # The kernel attribute policy is tested separately without setting flags.
+    monkeypatch.setattr(m, "_ledger_file_trusted", lambda st: st.st_ino == ledger.stat().st_ino)
+    return authority
+
+
+def _approve(authority, path, digest):
+    approved = authority / (digest + ".json")
+    approved.write_bytes(path.read_bytes())
+    approved.chmod(0o400)
+    return approved
+
+
 def _grant(root, category, pages, originals, wire, /, **changes):
     import base64
     import hashlib
@@ -59,7 +85,7 @@ def _grant(root, category, pages, originals, wire, /, **changes):
     return path,hashlib.sha256(raw).hexdigest()
 
 
-def test_original_transfer_grant_strict_scope(tmp_path):
+def test_original_transfer_grant_strict_scope(tmp_path, synthetic_authority):
     import pytest
 
     from scripts.research import run_sibur_archive_import as m
@@ -79,16 +105,21 @@ def test_original_transfer_grant_strict_scope(tmp_path):
         {"unexpected":True},
     ):
         path,pin=_grant(root,"107",pages,originals,wire,**change)
+        _approve(synthetic_authority,path,pin)
         with pytest.raises(ValueError,match="grant"):
             m.require_original_transfer(path,pin,**args)
     path,pin=_grant(root,"107",pages,originals,wire)
+    with pytest.raises(ValueError,match="trusted original transfer grant"):
+        m.require_original_transfer(path,pin,**args)
+    _approve(synthetic_authority,path,pin)
     assert m.require_original_transfer(path,pin,**args)==pin
     path.write_bytes(path.read_bytes()+b" ")
     with pytest.raises(ValueError,match="digest"):
         m.require_original_transfer(path,pin,**args)
 
 
-def test_dispatch_denied_without_grant_and_rechecked_before_replay(tmp_path, monkeypatch):
+@pytest.mark.parametrize("revoked", ["caller_grant", "trusted_approval"])
+def test_dispatch_denied_without_grant_and_rechecked_before_replay(tmp_path, monkeypatch, synthetic_authority, revoked):
     from types import SimpleNamespace
 
     import pytest
@@ -107,7 +138,7 @@ def test_dispatch_denied_without_grant_and_rechecked_before_replay(tmp_path, mon
         if "verify_internal_runtime" in str(args):
             return b'{"status":"pass","backup":{"sha256":"synthetic"}}'
         if args[:2]==["docker","exec"]:
-            path.unlink()
+            (path if revoked=="caller_grant" else approved).unlink()
             return b'{"inserted":1,"after":1,"existing_changed":0}'
         return b"{}"
     monkeypatch.setattr(m,"command",command)
@@ -117,12 +148,16 @@ def test_dispatch_denied_without_grant_and_rechecked_before_replay(tmp_path, mon
     assert not calls and not state.get("inflight")
     pages,_,originals,wire=m.prepare_bounded_batch(root,"107",[1])
     path,pin=_grant(root,"107",pages,originals,wire)
+    approved=_approve(synthetic_authority,path,pin)
     with pytest.raises(ValueError,match="grant"):
         m.run(root,runtime,root,root,out,state,grant_path=path,grant_sha256=pin)
     assert sum(a[:2]==["docker","exec"] for a in calls)==1
     assert state["inflight"] is True and not state["cursors"]
+    assert (synthetic_authority/"consumed.log").read_text()==pin+"\n"
+    with pytest.raises(ValueError,match="already consumed"):
+        m._transfer_ledger(pin,consume=True)
 
-def test_approved_batch_advances_cursor_after_two_transmissions(tmp_path, monkeypatch):
+def test_approved_batch_advances_cursor_after_two_transmissions(tmp_path, monkeypatch, synthetic_authority):
     from types import SimpleNamespace
 
     from scripts.research import run_sibur_archive_import as m
@@ -132,6 +167,7 @@ def test_approved_batch_advances_cursor_after_two_transmissions(tmp_path, monkey
     out=root/"import";out.mkdir();runtime=root/"runtime";runtime.mkdir()
     pages,_,originals,wire=m.prepare_bounded_batch(root,"107",[1])
     path,pin=_grant(root,"107",pages,originals,wire)
+    _approve(synthetic_authority,path,pin)
     monkeypatch.setattr(m,"db_code",lambda _: "synthetic")
     monkeypatch.setattr(m,"running",lambda _:False)
     monkeypatch.setattr(m.shutil,"disk_usage",lambda _:SimpleNamespace(free=30*1024**3))
@@ -155,3 +191,84 @@ def test_approved_batch_advances_cursor_after_two_transmissions(tmp_path, monkey
     assert state["original_transfer_grant_sha256"]==pin
     for receipt in out.glob("*.json"):
         assert "PRIVATE" not in receipt.read_text()
+
+
+    # Reuse from a different output/runtime directory and fresh cursor must
+    # fail before any backup or dispatch, not just after a cursor advances.
+    out2=root/"second-import";out2.mkdir();runtime2=root/"second-runtime";runtime2.mkdir()
+    with pytest.raises(ValueError,match="already consumed"):
+        m.run(root,runtime2,root,root,out2,{"status":"new","cursors":{}},grant_path=path,grant_sha256=pin)
+    assert sent==[wire,wire]
+
+
+def test_independent_authority_refuses_caller_controlled_directory(tmp_path, monkeypatch):
+    from scripts.research import run_sibur_archive_import as m
+    monkeypatch.setattr(m,"_AUTHORITY_ROOT",tmp_path)
+    with pytest.raises((ValueError,OSError)):
+        fd=m._open_authority_dir()
+        os.close(fd)
+
+
+def test_authority_refuses_writable_approval(tmp_path, synthetic_authority):
+    import hashlib
+
+    from scripts.research import run_sibur_archive_import as m
+    raw=b'{"synthetic":true}'
+    path=tmp_path/"grant.json";path.write_bytes(raw);pin=hashlib.sha256(raw).hexdigest()
+    approved=_approve(synthetic_authority,path,pin)
+    m._trusted_approval(pin,raw)
+    approved.chmod(0o666)
+    with pytest.raises(ValueError,match="issuer"):
+        m._trusted_approval(pin,raw)
+
+
+def test_consumption_is_durable_exclusive_and_fail_closed(synthetic_authority):
+    from concurrent.futures import ThreadPoolExecutor
+
+    from scripts.research import run_sibur_archive_import as m
+    pin="a"*64
+    def attempt():
+        try:
+            m._transfer_ledger(pin,consume=True)
+            return True
+        except ValueError as e:
+            assert "already consumed" in str(e)
+            return False
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        assert sorted(pool.map(lambda _:attempt(),range(4)))==[False,False,False,True]
+    ledger=synthetic_authority/"consumed.log"
+    assert ledger.read_bytes()==(pin+"\n").encode()
+    with pytest.raises(ValueError,match="already consumed"):
+        m._transfer_ledger(pin,consume=False)
+    ledger.write_bytes(b"partial")
+    with pytest.raises(ValueError,match="corrupt"):
+        m._transfer_ledger("b"*64,consume=True)
+    ledger.unlink()
+    with pytest.raises(ValueError,match="unavailable"):
+        m._transfer_ledger("b"*64,consume=True)
+    assert not ledger.exists()
+
+
+def test_consumption_fsync_failure_never_reports_success(synthetic_authority,monkeypatch):
+    from scripts.research import run_sibur_archive_import as m
+    def fail(_):
+        raise OSError("synthetic fsync failure")
+    monkeypatch.setattr(m.os,"fsync",fail)
+    with pytest.raises(ValueError,match="ledger unavailable"):
+        m._transfer_ledger("c"*64,consume=True)
+    assert (synthetic_authority/"consumed.log").read_text()=="c"*64+"\n"
+
+def test_ledger_requires_administrator_and_system_append_only(monkeypatch):
+    import stat
+    from types import SimpleNamespace
+
+    from scripts.research import run_sibur_archive_import as m
+    monkeypatch.setattr(m, "_TRUSTED_UID", 0)
+    monkeypatch.setattr(m.os, "getegid", lambda: 123)
+    monkeypatch.setattr(m.os, "getgroups", lambda: [123])
+    fields={"st_mode":stat.S_IFREG|0o660,"st_uid":0,"st_gid":123,"st_nlink":1,
+            "st_flags":stat.SF_APPEND}
+    assert m._ledger_file_trusted(SimpleNamespace(**fields))
+    for change in ({"st_uid":501},{"st_mode":stat.S_IFREG|0o666},{"st_gid":124},
+                   {"st_nlink":2},{"st_flags":0},{"st_mode":stat.S_IFDIR|0o660}):
+        assert not m._ledger_file_trusted(SimpleNamespace(**(fields|change)))

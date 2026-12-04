@@ -10,6 +10,7 @@ import json
 import os
 import re
 import shutil
+import stat
 import subprocess
 import time
 from datetime import UTC, datetime
@@ -143,11 +144,133 @@ def prepare_bounded_batch(root, category, pages):
     raise ValueError("first archive page exceeds batch bounds; review required")
 
 
-def require_original_transfer(grant_path, grant_sha256, *, category, pages, originals, wire):
-    """Separate operator-pinned, exact-batch grant; never issue a grant here.
+# This trust root is provisioned outside the importer by the authorized
+# administrator. No CLI, environment, run-root or grant-file override.
+# The importer must run as an unprivileged service account. All directory
+# ancestors and approved grant copies must be administrator-owned and not
+# group/world writable. consumed.log must be pre-provisioned by the
+# administrator, root-owned, mode 0660 with the dedicated service group,
+# and protected by the OS system append-only flag (macOS SF_APPEND).
+# Never reset or recreate it on retry; unsupported platforms fail closed.
+# No authority files or actual grants are created by this code.
+_AUTHORITY_ROOT = Path("/private/etc/arvectum/sibur-original-transfer")
+_TRUSTED_UID = 0
+_MAX_LEDGER_BYTES = 8 * 1024 * 1024
+_LEDGER_NAME = "consumed.log"
 
-    The digest is provided independently of the grant file by the operator.
-    The approved two transmissions are the append and its idempotency replay.
+
+def _open_authority_dir():
+    """Return a descriptor anchored in an administrator-controlled directory."""
+    if os.geteuid() == 0:
+        raise ValueError("unprivileged original transfer service required")
+    flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+    fd = os.open("/", flags)
+    try:
+        for component in _AUTHORITY_ROOT.parts[1:]:
+            nxt = os.open(component, flags, dir_fd=fd)
+            os.close(fd)
+            fd = nxt
+            st = os.fstat(fd)
+            if st.st_uid != _TRUSTED_UID or st.st_mode & 0o022:
+                raise ValueError("untrusted original transfer authority directory")
+        return fd
+    except BaseException:
+        os.close(fd)
+        raise
+
+
+def _trusted_approval(digest, raw):
+    """Require an independent administrator-owned copy of the exact grant."""
+    try:
+        authority = _open_authority_dir()
+        try:
+            name = digest + ".json"
+            fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=authority)
+            with os.fdopen(fd, "rb") as stream:
+                before = os.fstat(stream.fileno())
+                if (not stat.S_ISREG(before.st_mode) or before.st_uid != _TRUSTED_UID
+                        or before.st_mode & 0o022 or before.st_nlink != 1
+                        or before.st_size != len(raw) or not 0 < before.st_size <= 8192):
+                    raise ValueError("untrusted original transfer grant issuer")
+                approved = stream.read(8193)
+                after = os.fstat(stream.fileno())
+                if (approved != raw or (before.st_dev, before.st_ino, before.st_size, before.st_mtime_ns, before.st_ctime_ns) != (after.st_dev, after.st_ino, after.st_size, after.st_mtime_ns, after.st_ctime_ns)
+                        or after != os.stat(name, dir_fd=authority, follow_symlinks=False)):
+                    raise ValueError("trusted original transfer grant mismatch")
+        finally:
+            os.close(authority)
+    except OSError as exc:
+        raise ValueError("trusted original transfer grant approval missing") from exc
+
+
+def _ledger_file_trusted(st):
+    """Require administrator ownership and kernel-enforced append-only writes."""
+    return (
+        stat.S_ISREG(st.st_mode)
+        and st.st_uid == _TRUSTED_UID
+        and stat.S_IMODE(st.st_mode) == 0o660
+        and st.st_gid in {os.getegid(), *os.getgroups()}
+        and st.st_nlink == 1
+        and bool(getattr(st, "st_flags", 0) & stat.SF_APPEND)
+    )
+
+
+def _transfer_ledger(digest, *, consume):
+    """Atomically reserve the entire pair; never refund an uncertain dispatch.
+
+    The fixed pre-provisioned ledger is shared across all run roots and processes.
+    Its administrator-controlled parent and system append-only flag prevent
+    replacement and truncation by the unprivileged importer.
+    A partial record, unavailable ledger or fsync failure blocks dispatch.
+    """
+    if not isinstance(digest, str) or not re.fullmatch(r"[0-9a-f]{64}", digest):
+        raise ValueError("invalid grant ledger identity")
+    try:
+        authority = _open_authority_dir()
+        try:
+            fd = os.open(_LEDGER_NAME, os.O_RDWR | os.O_APPEND | os.O_NOFOLLOW | os.O_NONBLOCK,
+                         dir_fd=authority)
+            with os.fdopen(fd, "r+b", buffering=0) as stream:
+                fcntl.flock(stream, fcntl.LOCK_EX)
+                st = os.fstat(stream.fileno())
+                if (not _ledger_file_trusted(st)
+                        or st.st_size > _MAX_LEDGER_BYTES
+                        or st != os.stat(_LEDGER_NAME, dir_fd=authority, follow_symlinks=False)):
+                    raise ValueError("unsafe original transfer consumption ledger")
+                data = stream.read(_MAX_LEDGER_BYTES + 1)
+                records = data[:-1].split(b"\n") if data else []
+                if (len(data) != st.st_size or len(data) > _MAX_LEDGER_BYTES
+                        or (data and not data.endswith(b"\n"))
+                        or any(not re.fullmatch(rb"[0-9a-f]{64}", row) for row in records)
+                        or len(set(records)) != len(records)):
+                    raise ValueError("corrupt original transfer consumption ledger")
+                key = digest.encode("ascii")
+                if key in records:
+                    raise ValueError("original transfer grant already consumed")
+                if consume:
+                    record = key + b"\n"
+                    if len(data) + len(record) > _MAX_LEDGER_BYTES:
+                        raise ValueError("original transfer consumption ledger full")
+                    if stream.write(record) != len(record):
+                        raise ValueError("incomplete original transfer reservation")
+                    os.fsync(stream.fileno())
+                    os.fsync(authority)
+                    after = os.fstat(stream.fileno())
+                    if (after.st_size != len(data) + len(record)
+                            or after != os.stat(_LEDGER_NAME, dir_fd=authority, follow_symlinks=False)):
+                        raise ValueError("original transfer reservation changed")
+        finally:
+            os.close(authority)
+    except OSError as exc:
+        raise ValueError("original transfer consumption ledger unavailable") from exc
+
+
+def require_original_transfer(grant_path, grant_sha256, *, category, pages, originals, wire):
+    """Validate an exact-batch grant independently approved by the administrator.
+
+    The caller's digest proves integrity, not authority. The protected approval
+    store must contain the same grant bytes. Its entire append/replay allowance
+    is reserved in the fixed consumption ledger before either dispatch.
     """
     if grant_path is None or not isinstance(grant_sha256, str) or not re.fullmatch(r"[0-9a-f]{64}", grant_sha256):
         raise ValueError("original transfer approval required")
@@ -179,6 +302,7 @@ def require_original_transfer(grant_path, grant_sha256, *, category, pages, orig
             raise ValueError("expired grant")
     except (TypeError, ValueError) as exc:
         raise ValueError("original transfer grant expiry invalid") from exc
+    _trusted_approval(grant_sha256, raw)
     return grant_sha256
 
 
@@ -223,7 +347,7 @@ def run(root,runtime,mi,repo,out,state,*,grant_path=None,grant_sha256=None):
         def admitted(category=category, pages=pages, originals=originals, wire=wire):
             return require_original_transfer(grant_path, grant_sha256, category=category,
                                              pages=pages, originals=originals, wire=wire)
-        admitted()
+        _transfer_ledger(admitted(), consume=False)
         raw=json.dumps(payload,ensure_ascii=False,sort_keys=True).encode()
         sha=hashlib.sha256(raw).hexdigest()
         input_path=out/(sha+".input.json")
@@ -251,6 +375,7 @@ def run(root,runtime,mi,repo,out,state,*,grant_path=None,grant_sha256=None):
             approval_sha=admitted()
             update(step="archive append",inflight=True,backup=backup,mi_backup_sha256=gate["backup"]["sha256"],
                    original_transfer_grant_sha256=approval_sha)
+            _transfer_ledger(admitted(), consume=True)
             admitted()
             result=json.loads(command(["docker","exec","-i",API,"python","-c",code],repo,600,wire))
             admitted()

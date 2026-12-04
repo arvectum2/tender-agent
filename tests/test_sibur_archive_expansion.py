@@ -200,8 +200,8 @@ def test_member_lineage_dedup_preserves_order_and_full_path():
     append_unique_chains(actual, seen, rows[3:])
     assert actual == expected and len(seen) == 4
 
-@pytest.mark.parametrize("variant", ["valid","wrong_name","wrong_bytes","forged_nested"])
-def test_real_archive_membership_in_plan_and_materialize(tmp_path,variant):
+@pytest.mark.parametrize("variant", ["valid","valid_extract","valid_index","wrong_name","wrong_bytes","forged_nested"])
+def test_real_archive_membership_in_plan_and_materialize(tmp_path,variant,monkeypatch):
     import io
     import json
 
@@ -221,7 +221,7 @@ def test_real_archive_membership_in_plan_and_materialize(tmp_path,variant):
         return {"sha256":h,"file":path.name,"bytes":path.stat().st_size,"name":name,"status":"captured_member"}
     def inspection(folder,h,member):
         (folder/(h+".inspection.json")).write_text(json.dumps({"archive_sha256":h,"status":"inspected","members":[member]}))
-    source=tmp_path/"source";source.mkdir();base=tmp_path/"base"
+    source=tmp_path/"sibur-archive-discovery/categories/documents";source.mkdir(parents=True);base=tmp_path/"sibur-archive-expansion-v86"
     first=base/"committed-members";first.mkdir(parents=True);second=base/"nested-members";second.mkdir()
     original=archive("word/document.xml",b"<document/>")
     ch,cp=save(second,original,".docx")
@@ -240,10 +240,39 @@ def test_real_archive_membership_in_plan_and_materialize(tmp_path,variant):
            {"archive_sha256":ih,"member_name":r2["name"],"member_sha256":ch}]
     forged={"schema":"sibur_member_index_plan_v1","ready":[{"sha256":ch,"file":cp.name,"folder":second.name,"bytes":len(original),
             "chains":[{"root_sha256":rh,"members":steps}]}]}
-    if variant=="valid":
+    if variant.startswith("valid"):
         plan=build(base,source,db,{},10)
         assert plan["counts"]["verified_batch"]==1
         assert ch in materialize(plan,base,roots,{},include_unindexed=True,source=source)
+        if variant != "valid":
+            import sys
+
+            from scripts.research import member_index_batch as batch
+
+            plan_path=tmp_path/"plan.json";plan_path.write_text(json.dumps(plan))
+            gate=tmp_path/"gate.json";gate.write_text("{}")
+            docs=tmp_path/"documents";docs.mkdir()
+            mode=variant.removeprefix("valid_")
+            monkeypatch.setattr(sys,"argv",["member_index_batch","--root",str(tmp_path),"--plan",str(plan_path),
+                "--digest",hashlib.sha256(plan_path.read_bytes()).hexdigest(),"--gate",str(gate),"--mode",mode])
+            monkeypatch.setattr(batch.os,"umask",lambda _:None)
+            monkeypatch.setattr(batch,"require_prewrite",lambda _:None)
+            monkeypatch.setattr(batch.subprocess,"check_output",lambda *a,**kw:json.dumps(db).encode())
+            monkeypatch.setattr(batch,"local_index",lambda _: {})
+            monkeypatch.setattr(batch,"known_indexed_sources",lambda *a: set())
+            monkeypatch.setattr(batch,"load_extraction_receipts",lambda *a,**kw: {})
+            seen=[]
+            def select(d,rows,priority,actual_mode,*a,**kw):
+                assert d==docs and actual_mode==mode and priority=={"synthetic"}
+                assert rows[ch]["references"]==[ref]
+                seen.append("lineage_verified")
+                return []
+            monkeypatch.setattr(batch,"select_batch",select)
+            monkeypatch.setattr(batch,"bounded_adaptive_index_batch",lambda d,s,r:s)
+            monkeypatch.setattr(batch,"execute_selected",lambda *a:seen.append("mock_executor"))
+            batch.main()
+            assert seen==["lineage_verified","mock_executor"]
+
     else:
         with pytest.raises(ValueError,match="membership"):
             build(base,source,db,{},10)
