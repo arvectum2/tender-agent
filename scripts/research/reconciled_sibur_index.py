@@ -181,7 +181,16 @@ def load(directory):
         uri="content-sha256://"+sha
         if uri not in by:
             raise ValueError("original source missing from DP evidence")
-        d=by[uri];verify_dp(sha,{**d,"collection_id":COLLECTION});n=d["chunks"]
+        d=by[uri];n=d.get("chunks")
+        if (d.get("extraction_status")!="extracted" or type(n) is not int or n<=0
+                or not isinstance(d.get("chunk_ids"),list)
+                or type(d.get("embeddings")) is not int
+                or type(d.get("matched_embeddings")) is not int
+                or type(d.get("matched_chunk_ids")) is not int
+                or n!=d["embeddings"] or n!=d["matched_embeddings"] or n!=d["matched_chunk_ids"]
+                or n!=len(d["chunk_ids"]) or n!=len(set(d["chunk_ids"]))):
+            raise ValueError("recovered embedding coverage mismatch")
+        verify_dp(sha,{**d,"collection_id":COLLECTION})
         # Preserve the original attestation identity when a later full collection
         # snapshot confirms the same resource and every chunk/embedding identity.
         proof_hash=m["evidence_sha256"]
@@ -198,14 +207,6 @@ def load(directory):
             if prior is None or normalize(prior)!=normalize(d):
                 raise ValueError("prior resource attestation differs from current evidence")
             proof_hash=key[1]
-        if (d["extraction_status"]!="extracted" or type(n) is not int or n<=0
-                or not isinstance(d.get("chunk_ids"),list)
-                or type(d.get("embeddings")) is not int
-                or type(d.get("matched_embeddings")) is not int
-                or type(d.get("matched_chunk_ids")) is not int
-                or n!=d["embeddings"] or n!=d["matched_embeddings"] or n!=d["matched_chunk_ids"]
-                or n!=len(d["chunk_ids"]) or n!=len(set(d["chunk_ids"]))):
-            raise ValueError("recovered embedding coverage mismatch")
         result[sha]={"collection_id":COLLECTION,"canonical_uri":uri,
                      "resource_id":d["resource_id"],"document_id":d["document_id"],
                      "chunks":n,"embeddings":n,"extraction_status":"extracted","verification":VERIFICATION,
