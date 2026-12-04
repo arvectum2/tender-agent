@@ -30,8 +30,8 @@ _UNIT = (
 _NUMBER_TOKEN = re.compile(rf"(?<![\w.,+\-−{re.escape(_DIVISION)}])({_RAW_NUMBER})")
 # Only the exact known field label (including the historical derived XML form).
 _NMCK_LABEL = re.compile(
-    r"\bНМЦК[ \u00a0]+РУБ(?:[ \u00a0]+—[ \u00a0]+сумма контракта, НЕ лимит квалификационного опыта)?"
-    r"[ \u00a0]*:[ \u00a0]*",
+    rf"\bНМЦК{_H}+РУБ(?:{_H}+—{_H}+сумма контракта, НЕ лимит квалификационного опыта)?"
+    rf"{_H}*:{_H}*",
     re.IGNORECASE,
 )
 _RAW_AT = re.compile(_RAW_NUMBER)
@@ -92,6 +92,9 @@ def _conflicting_suffix(text: str, end: int, *, labeled: bool = False) -> bool:
         pos += 1
     if pos == len(text) or text[pos] in "\r\n":
         return False
+    denominator = re.match(rf"за{_H}+", text[pos:], re.IGNORECASE)
+    if denominator and _OTHER_UNIT_AT.match(text, pos + denominator.end()):
+        return True
     if _OTHER_UNIT_AT.match(text, pos):
         return True
     if text[pos] in _DIVISION:
@@ -135,6 +138,7 @@ def _numeric_tokens(text: str, *, include_other_quantity: bool = False) -> Itera
         yield "rub", value
     label_index = 0
     previous_unit_end = -1
+    previous_unbound = None
     unit_pattern = _OTHER_UNIT_AT if include_other_quantity else _UNIT_AT
     # Scan maximal tokens once. Only a comma immediately following an
     # already recognized unit is an unambiguous enumeration boundary.
@@ -143,6 +147,7 @@ def _numeric_tokens(text: str, *, include_other_quantity: bool = False) -> Itera
             label_index += 1
         if label_index < len(labels) and labels[label_index][0] <= match.start() < labels[label_index][1]:
             previous_unit_end = labels[label_index][1]
+            previous_unbound = None
             continue
         unit = unit_pattern.match(text, match.end())
         if unit is not None:
@@ -150,6 +155,13 @@ def _numeric_tokens(text: str, *, include_other_quantity: bool = False) -> Itera
             if match.start() == previous_unit_end and raw.startswith(","):
                 raw = raw[1:]
             value = _canonical_number(raw)
+            if previous_unbound is not None:
+                prior = previous_unbound[1].rstrip(_HORIZONTAL)
+                gap = text[previous_unbound.end():match.start()]
+                # A decimal followed by a period and another number is not
+                # an ordinary single-integer list marker.
+                if re.search(r"[0-9][.,][0-9]", prior) and re.fullmatch(rf"\.{_H}+", gap):
+                    value = None
             invalid_slash = (
                 previous_unit_end >= 0
                 and _SLASH_GAP.fullmatch(text, previous_unit_end, match.start()) is not None
@@ -161,6 +173,9 @@ def _numeric_tokens(text: str, *, include_other_quantity: bool = False) -> Itera
                 value = None
             yield _kind(unit[1]), value
             previous_unit_end = unit.end()
+            previous_unbound = None
+        else:
+            previous_unbound = match
 
 
 def _observed_values(text: str, *, include_other_quantity: bool = False) -> set[tuple[str, str]]:

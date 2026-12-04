@@ -217,3 +217,39 @@ def test_r3_absence_uses_maximal_unicode_token(answer,source):
 def test_r3_preserves_valid_unicode_boundaries(source,answer):
     assert unsupported_explicit_numeric_claim(answer, [_hit(source)]) is None
     assert unsupported_explicit_numeric_claim(source, [_hit(answer)]) is None
+
+@pytest.mark.parametrize("invalid,valid,kind", [
+    ("НМЦК РУБ:\t42%", "42%", "percent"),
+    ("НМЦК РУБ:\t-42 руб.", "-42 руб.", "rub"),
+    ("НМЦК\u2009РУБ: 42%", "42%", "percent"),
+    ("НМЦК РУБ: 42 руб. за кг", "42 руб.", "rub"),
+    ("42 руб.\u2009за кг", "42 руб.", "rub"),
+    ("1.2. 3%", "3%", "percent"),
+    ("1.2.\u20093%", "3%", "percent"),
+])
+def test_r4_remaining_exact_numeric_witnesses(invalid,valid,kind):
+    assert unsupported_explicit_numeric_claim(valid, [_hit(invalid)]) == kind
+    assert unsupported_explicit_numeric_claim(invalid, [_hit(valid)]) is not None
+
+
+@pytest.mark.parametrize("answer,source,expected", [
+    ("НМЦК не указана.", "НМЦК РУБ:\t42 руб.", "price"),
+    ("Процент не указан.", "НМЦК РУБ:\t42%", None),
+    ("Процент не указан.", "1.2. 3%", None),
+    ("НМЦК не указана.", "НМЦК\u2009РУБ: 42 руб.", "price"),
+    ("НМЦК не указана.", "НМЦК РУБ: 42 руб. за кг", None),
+])
+def test_r4_remaining_absence_witnesses(answer,source,expected):
+    assert contradicted_absence(answer, [_hit(source)]) == expected
+
+
+@pytest.mark.parametrize("source,answer", [
+    ("НМЦК РУБ:\t42 руб.", "42 руб."),
+    ("НМЦК\u2009РУБ: 42", "42 руб."),
+    ("Пункт 1. 3%", "3%"),
+    ("1.2%", "1,2%"),
+    ("42 руб. за выполненную работу", "42 руб."),
+])
+def test_r4_valid_nearby(source,answer):
+    assert unsupported_explicit_numeric_claim(answer, [_hit(source)]) is None
+    assert unsupported_explicit_numeric_claim(source, [_hit(answer)]) is None
