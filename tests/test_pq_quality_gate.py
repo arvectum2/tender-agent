@@ -112,9 +112,11 @@ def test_source_consistency_does_not_hide_blocked_data_platform_extraction():
     assert any("Data Platform SDK" in item for item in result["pending_gates"])
     complete = audit(coverage=c, projects=p, market=m,
                      data_platform={"status": "complete", "pending": 0,
+                                    "source_count": 262, "processed_count": 262,
                                     "original_shas_preserved": True})
     assert complete["data_platform_extraction_complete"] is True
     assert complete["full_market_acceptance_passed"] is False
+    assert complete["data_platform_independently_verified"] is False
 
 
 @pytest.mark.parametrize("dp", [
@@ -157,3 +159,75 @@ def test_explicit_lot_partition_retains_legacy_residual_without_miscounting():
     m["source_223_extra_lot_rows_sharing_notice"] = 2
     with pytest.raises(ValueError, match="legacy residual"):
         audit(coverage=c, projects=p, market=m)
+
+@pytest.mark.parametrize("variant,reason", [
+    ("excess_states","candidate_partitions"),
+    ("missing_states","candidate_partitions"),
+    ("empty_months","month inventory"),
+    ("duplicate_month","month inventory"),
+    ("gap_month","month inventory"),
+    ("invalid_month","month identity"),
+    ("false_exhaustive","Unverified month"),
+    ("truncated_study","declared study"),
+    ("zero_groups","project_linkage"),
+    ("too_few_groups","project_linkage"),
+    ("no_merge_but_reduced","project_linkage"),
+    ("unbound_primary","distinct_primary_source"),
+])
+def test_reject_inconsistent_offline_artifacts(variant,reason):
+    c,p,m=_sources()
+    if variant=="excess_states":
+        c["source_state_counts"]["unknown"]=99
+    elif variant=="missing_states":
+        c["source_state_counts"].pop("official_notice_receipt_without_files")
+    elif variant=="empty_months":
+        c["period_search_coverage"]=[]
+    elif variant=="duplicate_month":
+        c["period_search_coverage"]*=2
+    elif variant=="gap_month":
+        c["period_search_coverage"].append(c["period_search_coverage"][0]|{"month":"2026-12"})
+    elif variant=="invalid_month":
+        c["period_search_coverage"][0]["month"]="2026-13"
+    elif variant=="false_exhaustive":
+        c["period_search_coverage"][0]["coverage_state"]="verified_exhaustive_period_search"
+    elif variant=="truncated_study":
+        c.update(study_start="2026-09-01",study_end="2026-10-31")
+    elif variant=="zero_groups":
+        p["candidate_need_groups_after_only_proven_reissue_merges"]=0
+    elif variant=="too_few_groups":
+        p["candidate_need_groups_after_only_proven_reissue_merges"]=2
+    elif variant=="no_merge_but_reduced":
+        p.update(same_lot_reissue_links=0,source_verified_relation_edges=1)
+    elif variant=="unbound_primary":
+        c.update(unique_notice_or_etp_numbers_with_primary_original=103)
+        c["primary_original_source_types"]["official_223_unique_notices_with_files"]=101
+        m["primary_eis_cases_with_files"]=101
+    with pytest.raises(ValueError,match=reason):
+        audit(coverage=c,projects=p,market=m)
+
+
+@pytest.mark.parametrize("counts", [
+    {}, {"source_count":5,"processed_count":0},
+    {"source_count":True,"processed_count":True},
+    {"source_count":5,"processed_count":5.0},
+    {"source_count":0,"processed_count":0},
+    {"source_count":5,"processed_count":6},
+])
+def test_complete_dp_requires_consistent_positive_counts(counts):
+    c,p,m=_sources()
+    dp={"status":"complete","pending":0,"original_shas_preserved":True}|counts
+    result=audit(coverage=c,projects=p,market=m,data_platform=dp)
+    assert not result["data_platform_extraction_complete"]
+    assert not result["data_platform_independently_verified"]
+    assert not result["full_market_acceptance_passed"]
+
+
+def test_declared_study_inventory_and_partial_dp_preserved():
+    c,p,m=_sources()
+    c.update(study_start="2026-10-01",study_end="2026-11-30")
+    c["period_search_coverage"].append({"month":"2026-11","coverage_state":"query_scoped_first_page_only",
+        "source_queries_with_verified_month_bounds":2,"zero_procurements_claimed":False})
+    r=audit(coverage=c,projects=p,market=m,data_platform={"status":"partial","pending":1,
+        "source_count":3,"processed_count":2,"original_shas_preserved":True})
+    assert r["study_period_bounds_declared"] and r["months_without_exhaustive_source_discovery_proof"]==2
+    assert r["data_platform_receipt_counts_consistent"] and not r["data_platform_extraction_complete"]

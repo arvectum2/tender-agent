@@ -7,7 +7,45 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
+from datetime import date
 from pathlib import Path
+
+
+def _month_inventory(coverage: dict) -> list[dict]:
+    rows = coverage["period_search_coverage"]
+    if not isinstance(rows, list) or not 1 <= len(rows) <= 60:
+        raise ValueError("Invalid month inventory")
+    months = []
+    for row in rows:
+        if not isinstance(row, dict):
+            raise TypeError("Invalid month row")
+        month = row.get("month")
+        if not isinstance(month, str) or re.fullmatch(r"[0-9]{4}-(0[1-9]|1[0-2])", month) is None:
+            raise ValueError("Invalid month identity")
+        parsed = date.fromisoformat(month + "-01")
+        months.append(parsed.year * 12 + parsed.month)
+        if row.get("coverage_state") not in (
+            "query_scoped_first_page_only", "not_demonstrated",
+        ):
+            raise ValueError("Unverified month coverage state")
+        if "source_queries_with_verified_month_bounds" in row:
+            n = row["source_queries_with_verified_month_bounds"]
+            if type(n) is not int or n < 0 or (
+                (n > 0) != (row["coverage_state"] == "query_scoped_first_page_only")
+            ):
+                raise ValueError("Invalid month query evidence count")
+    if months != list(range(months[0], months[-1] + 1)):
+        raise ValueError("Invalid month inventory order, gap or duplicate")
+    if "study_start" in coverage or "study_end" in coverage:
+        try:
+            start = date.fromisoformat(coverage["study_start"])
+            end = date.fromisoformat(coverage["study_end"])
+        except (KeyError, TypeError, ValueError) as exc:
+            raise ValueError("Invalid study dates") from exc
+        if start > end or months[0] != start.year * 12 + start.month or months[-1] != end.year * 12 + end.month:
+            raise ValueError("Month inventory does not cover declared study")
+    return rows
 
 
 def audit(*, coverage: dict, projects: dict, market: dict,
@@ -73,10 +111,15 @@ def audit(*, coverage: dict, projects: dict, market: dict,
             raise ValueError("Inconsistent legacy residual and explicit lot counts")
     else:
         other_rows = market["non_223_or_nonstandard_leads"]
+    period_rows = _month_inventory(coverage)
+    unique_primary = coverage["unique_notice_or_etp_numbers_with_primary_original"]
+    verified_rows = coverage["candidate_rows_with_primary_original"]
+    groups = projects["candidate_need_groups_after_only_proven_reissue_merges"]
+    merges = projects["same_lot_reissue_links"]
     checks = [
         {
             "id": "candidate_partitions",
-            "passed": observed == sum(kinds.values()) == market["v29_candidate_leads"],
+            "passed": observed == sum(kinds.values()) == sum(states.values()) == market["v29_candidate_leads"],
             "expected": observed,
         },
         {
@@ -102,7 +145,12 @@ def audit(*, coverage: dict, projects: dict, market: dict,
         {
             "id": "distinct_primary_source_procedures",
             "passed": (
-                coverage["unique_notice_or_etp_numbers_with_primary_original"] ==
+                unique_primary <= verified_rows <= observed
+                and unique_primary == sum(etp_native.values())
+                and etp_native["official_223_unique_notices_with_files"] +
+                etp_native.get("native_rad_223_unique_notice_originals_without_eis_duplicates", 0)
+                <= coverage["distinct_223_notice_numbers"]
+                and unique_primary ==
                 etp_native["official_223_unique_notices_with_files"] +
                 etp_native.get("native_rad_223_unique_notice_originals_without_eis_duplicates", 0) +
                 etp_native["original_commercial_etp_unique_cards"] +
@@ -137,7 +185,10 @@ def audit(*, coverage: dict, projects: dict, market: dict,
             "id": "project_linkage_is_reviewed_and_only_explicit_reissues_merge",
             "passed": (
                 projects["candidate_rows"] == observed
-                and projects["candidate_need_groups_after_only_proven_reissue_merges"] <= observed
+                and (1 if observed else 0) <= groups <= observed
+                and observed - groups <= merges
+                and (groups == observed if merges == 0 else groups < observed)
+                and projects["source_verified_relation_edges"] <= observed * (observed - 1)
                 and projects["national_unique_project_count"] is None
                 and projects["verified_equipment_market_value_rub"] is None
                 and projects["same_lot_reissue_links"] +
@@ -165,18 +216,18 @@ def audit(*, coverage: dict, projects: dict, market: dict,
                  else len(market["primary_eis_no_document_cases"]) ==
                  states.get("official_notice_receipt_without_files", 0))
                 and all(row["zero_procurements_claimed"] is False for row in
-                        coverage["period_search_coverage"])
+                        period_rows)
             ),
         },
     ]
     wrong = [row["id"] for row in checks if not row["passed"]]
     if wrong:
         raise ValueError("Source integrity/consistency gate failed: " + ", ".join(wrong))
-    months_unknown = sum(
-        row.get("coverage_state") != "verified_exhaustive_period_search"
-        for row in coverage["period_search_coverage"])
+    months_unknown = len(period_rows)
     missing_source = coverage["candidate_rows_without_verified_primary_original"]
     no_documents = market["primary_eis_no_document_cases"]
+    if data_platform is not None and not isinstance(data_platform, dict):
+        raise ValueError("Invalid Data Platform receipt")
     dp = data_platform or {}
     dp_status = dp.get("status") if data_platform is not None else "not_reported"
     pending = dp.get("pending")
@@ -185,12 +236,25 @@ def audit(*, coverage: dict, projects: dict, market: dict,
     dp_preserved = preserved if type(preserved) is bool else None
     # This is an assessment of a supplied artifact, not independent proof
     # of extraction, original bytes, or runtime admission.
-    dp_complete = dp_status == "complete" and dp_pending == 0 and dp_preserved is True
+    source_count = dp.get("source_count")
+    processed_count = dp.get("processed_count")
+    dp_counts_consistent = (
+        type(source_count) is int and source_count >= 0
+        and type(processed_count) is int and 0 <= processed_count <= source_count
+        and dp_pending is not None and processed_count + dp_pending == source_count
+    )
+    dp_complete = (
+        dp_status == "complete" and dp_counts_consistent
+        and source_count > 0 and dp_pending == 0 and dp_preserved is True
+    )
     return {
         "schema_version": "pq-s10-quality-gate/1",
         "status": "partial_source_consistent_market_incomplete",
         "data_platform_extraction_status": dp_status,
         "data_platform_extraction_complete": dp_complete,
+        "data_platform_receipt_counts_consistent": dp_counts_consistent,
+        "data_platform_independently_verified": False,
+        "study_period_bounds_declared": "study_start" in coverage and "study_end" in coverage,
         "data_platform_pending_source_files": dp_pending,
         "data_platform_source_bytes_preserved": dp_preserved,
         "source_arithmetic_consistency_passed": True,
