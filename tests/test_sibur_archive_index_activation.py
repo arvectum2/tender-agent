@@ -4,7 +4,7 @@ from scripts.research.link_sibur_archive_index import COLLECTION, attach
 
 
 def test_attach_preserves_capture_and_refuses_replacement():
-    sha='a'*64;c={'url':'https://www.sibur.ru/1'};actual={'capture_receipts':[c,{'url':'more'}],'dp_index':None,'other':1};dp={'collection_id':COLLECTION,'canonical_uri':'content-sha256://'+sha,'extraction_status':'extracted','chunks':2,'embeddings':2}
+    sha='a'*64;c={'url':'https://www.sibur.ru/1'};actual={'capture_receipts':[c,{'url':'more'}],'dp_index':None,'other':1};dp={'collection_id':COLLECTION,'canonical_uri':'content-sha256://'+sha,'extraction_status':'extracted','chunks':2,'embeddings':2,'resource_id':'r','document_id':'d'}
     out=attach(actual,[c],dp,sha);assert out=={**actual,'dp_index':dp};assert attach(out,[c],dp,sha)==out
     with pytest.raises(ValueError,match='capture mismatch'):attach(actual,[{'url':'wrong'}],dp,sha)
     with pytest.raises(ValueError,match='invalid DP'):attach(actual,[c],{**dp,'embeddings':1},sha)
@@ -113,24 +113,27 @@ def test_heavy_fallback_singleton_only_after_normal_drains(tmp_path):
     import json
 
     from scripts.research.process_sibur_document_batch import select_batch
+    from tests.test_sibur_dp_receipt_contract import receipt
     rows={}
     for i,(count,p0,chars,status) in enumerate([
         (9,False,20,"extracted"),(119,True,200,"extracted"),
         (105,False,200,"extracted"),(121,True,200,"extracted"),
         (110,True,200000,"extracted"),(108,True,200,"unsupported")
     ]):
-        sha=f"{i:064x}"
+        sha=f"{i:012x}"+"0"*52
         rows[sha]={"sha256":sha,"bytes":1,"references":[{"external_id":"P" if p0 else "N"}]}
         (tmp_path/(sha+".dp-result.json")).write_text(json.dumps({"source_sha256":sha,"result":{"text":"x"*chars,"extraction_status":status,"chunks":[{}]*count}}))
     def choose():
         return select_batch(tmp_path,rows,{"P"},"index",10,100,total_chunk_budget=200,heavy_fallback_max=120)
-    assert choose()==[rows[f"{0:064x}"]]
+    assert choose()==[rows["0"*64]]
     for i,n in [(0,119),(1,105)]:
-        (tmp_path/f"persistent-pilot-{i}.json").write_text(json.dumps({"source_sha256":f"{i:064x}"}))
+        h=f"{i:012x}"+"0"*52
+        (tmp_path/("persistent-pilot-"+h[:12]+".json")).write_text(json.dumps({"source_sha256":h,"result":receipt(h)}))
         chosen=choose()
         assert len(chosen)==1 and chosen[0]["heavy_singleton_chunks"]==n
-        assert chosen[0]["sha256"]==f"{i+1:064x}"
-    (tmp_path/"persistent-pilot-2.json").write_text(json.dumps({"source_sha256":f"{2:064x}"}))
+        assert chosen[0]["sha256"]==f"{i+1:012x}"+"0"*52
+    h=f"{2:012x}"+"0"*52
+    (tmp_path/("persistent-pilot-"+h[:12]+".json")).write_text(json.dumps({"source_sha256":h,"result":receipt(h)}))
     assert choose()==[]
     with pytest.raises(ValueError,match="fallback"):
         select_batch(tmp_path,rows,{"P"},"index",10,100,total_chunk_budget=200,heavy_fallback_max=201)

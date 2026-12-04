@@ -23,6 +23,7 @@ def test_requested_priority_must_match_committed_source_pair():
 
 def test_larger_archive_batch_remains_bounded_and_sequential(tmp_path, monkeypatch):
     import pytest
+
     from scripts.research import run_sibur_archive_documents as m
     assert m.ARCHIVE_BATCH_SIZE == m.ARCHIVE_BATCH_MAX == 100
     calls = []
@@ -43,6 +44,7 @@ def test_larger_archive_batch_remains_bounded_and_sequential(tmp_path, monkeypat
 
 def test_linkage_lock_defers_and_stops_without_writing(tmp_path):
     import fcntl
+
     from scripts.research.run_sibur_archive_documents import linkage_lock
     with (tmp_path/"mutation.lock").open("a") as busy:
         fcntl.flock(busy,fcntl.LOCK_EX|fcntl.LOCK_NB)
@@ -57,13 +59,15 @@ def test_linkage_lock_defers_and_stops_without_writing(tmp_path):
 
 
 def test_capture_continues_only_until_pending_bound(tmp_path, monkeypatch):
-    import json, fcntl
+    import fcntl
+    import json
+
     from scripts.research import run_sibur_archive_documents as m
     state={}
     root=tmp_path/"root";root.mkdir()
     out=tmp_path/"out";out.mkdir()
     repo=tmp_path/"repo";(repo/"scripts/research").mkdir(parents=True)
-    (repo/"scripts/research/link_sibur_document_receipts.py").write_text("")
+    monkeypatch.setattr(m,"document_link_code",lambda _: "")
     calls=[]
     monkeypatch.setattr(m,"source_refs",lambda *a: ({},set(),0))
     monkeypatch.setattr(m,"command",lambda *a: "{}")
@@ -85,12 +89,13 @@ def test_capture_continues_only_until_pending_bound(tmp_path, monkeypatch):
 
 def test_full_spool_sync_does_not_mark_source_drained(tmp_path, monkeypatch):
     import json
+
     from scripts.research import run_sibur_archive_documents as m
     root=tmp_path/"root";(root/"import").mkdir(parents=True)
     (root/"import/state.json").write_text(json.dumps({"status":"finished"}))
     out=tmp_path/"out";out.mkdir()
     repo=tmp_path/"repo";(repo/"scripts/research").mkdir(parents=True)
-    (repo/"scripts/research/link_sibur_document_receipts.py").write_text("")
+    monkeypatch.setattr(m,"document_link_code",lambda _: "")
     state={"pending_batches":3}
     calls=[]
     def cmd(args,*a):
@@ -117,7 +122,10 @@ def test_full_spool_sync_does_not_mark_source_drained(tmp_path, monkeypatch):
 
 
 def test_v86_gap_and_pilot_reuse(tmp_path,monkeypatch):
-    import hashlib,json,zipfile
+    import hashlib
+    import json
+    import zipfile
+
     from scripts.research import run_sibur_archive_documents as m
     folder=tmp_path/'sibur-sales-map-20261115';folder.mkdir()
     u='https://www.sibur.ru/upload/tmp/example/a/a.zip'; bad='https://www.sibur.ru/upload/tmp/example/b/b.7z'

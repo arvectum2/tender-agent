@@ -12,6 +12,7 @@ from sqlalchemy import create_engine, select, text, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
+from scripts.research.reconciled_sibur_index import valid_dp, verify_dp
 from src.tender_research.models import ProcurementTender, ProcurementTenderDocument
 
 SOURCE = "sibur_public"
@@ -43,8 +44,7 @@ def preserve_index_for_capture_replay(actual, proposed, sha, indexed, enabled=Fa
     if not enabled or sha in indexed or not actual or actual.get("dp_index") is None:
         return proposed
     dp=actual["dp_index"]
-    if (dp.get("collection_id") != COLLECTION or dp.get("canonical_uri") != "content-sha256://"+sha
-            or dp.get("extraction_status") != "extracted" or not dp.get("embeddings")):
+    if not valid_dp(sha, dp):
         raise ValueError("invalid existing persistent DP receipt")
     if proposed.get("dp_index") is not None:
         raise ValueError("unexpected incoming index")
@@ -52,6 +52,8 @@ def preserve_index_for_capture_replay(actual, proposed, sha, indexed, enabled=Fa
 
 
 def link(session, captures, indexed, preserve_existing_index=False):
+    for sha, dp in indexed.items():
+        verify_dp(sha, dp)
     tender = ProcurementTender.__table__
     doc = ProcurementTenderDocument.__table__
     groups = {}
@@ -83,11 +85,6 @@ def link(session, captures, indexed, preserve_existing_index=False):
         first = items[0]
         meta = {"source": SOURCE, "capture_status": "verified_private_original",
                 "capture_receipts": items, "dp_index": indexed.get(sha)}
-        if meta["dp_index"]:
-            dp = meta["dp_index"]
-            if (dp["collection_id"] != COLLECTION or dp["canonical_uri"] != "content-sha256://" + sha
-                    or dp["extraction_status"] != "extracted" or not dp["embeddings"]):
-                raise ValueError("invalid persistent DP receipt")
         now = datetime.now(UTC)
         # Keep TA download/extraction pending until its own file-serving path is implemented.
         # External captures and DP processing state are represented explicitly in raw_meta.
@@ -104,6 +101,8 @@ def link(session, captures, indexed, preserve_existing_index=False):
         added += int(result.scalar_one_or_none() is not None)
         actual = session.execute(select(doc.c.raw_meta).where(
             doc.c.tender_id == t.id, doc.c.sha256 == sha).with_for_update()).scalar_one()
+        if actual.get("dp_index") is not None:
+            verify_dp(sha, actual["dp_index"])
         meta = preserve_index_for_capture_replay(actual, meta, sha, indexed, preserve_existing_index)
         if reconcile_meta(actual, meta):
             session.execute(update(doc).where(

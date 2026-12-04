@@ -253,6 +253,25 @@ def linkage_lock(runtime, out, wait):
         yield False
 
 
+def document_link_code(repo):
+    folder = repo / "scripts/research"
+    source = (folder / "reconciled_sibur_index.py").read_text()
+    # Use the shared validator definition from this candidate, not from the
+    # deployed container. Only these pure definitions cross the boundary.
+    import ast
+    tree = ast.parse(source)
+    functions = {n.name: ast.get_source_segment(source, n) for n in tree.body
+                 if isinstance(n, ast.FunctionDef)}
+    marker = "from scripts.research.reconciled_sibur_index import valid_dp, verify_dp"
+    code = (folder / "link_sibur_document_receipts.py").read_text()
+    if code.count(marker) != 1:
+        raise ValueError("document-link validator packaging mismatch")
+    # COLLECTION is defined by the receiving script before any call.
+    code = code.replace(marker, "import re\n\n" + functions["valid_dp"] + "\n\n" + functions["verify_dp"])
+    compile(code, "<document linker>", "exec")
+    return code
+
+
 def run(root,runtime,mi,repo,out,state):
     path=out/"state.json"
     def update(**kwargs):
@@ -261,7 +280,7 @@ def run(root,runtime,mi,repo,out,state):
     if state.get("inflight") or state.get("status")=="blocked":
         update(status="blocked",error="unconfirmed or blocked prior run; reconcile before retry")
         return
-    code=(repo/"scripts/research/link_sibur_document_receipts.py").read_text()
+    code=document_link_code(repo)
     query='''import os,json
 from sqlalchemy import create_engine,text
 e=create_engine(os.environ["AI_CORP_DATABASE_URL"])

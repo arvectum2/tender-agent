@@ -64,3 +64,41 @@ def test_valid_receipt_still_reused(tmp_path):
         json.dumps({"source_sha256": H, "result": receipt()}))
     assert local_index(tmp_path)[H] == receipt()
     assert known_indexed_sources(tmp_path) == {H, recovered}
+
+
+@pytest.mark.parametrize("changes", [{"embeddings": True}, {"resource_id": 42}, {"document_id": True}])
+def test_archive_attachment_rejects_invalid_dp(changes):
+    from scripts.research.link_sibur_archive_index import attach
+
+    capture = {"url": "https://www.sibur.ru/1"}
+    with pytest.raises(ValueError):
+        attach({"capture_receipts": [capture], "dp_index": None}, [capture], receipt(**changes), H)
+
+
+@pytest.mark.parametrize("changes", [{"embeddings": True}, {"resource_id": 42}, {"document_id": True}])
+def test_capture_replay_cannot_retain_invalid_dp(changes):
+    from scripts.research.link_sibur_document_receipts import (
+        preserve_index_for_capture_replay,
+    )
+
+    with pytest.raises(ValueError):
+        preserve_index_for_capture_replay({"dp_index": receipt(**changes)}, {"dp_index": None}, H, {}, True)
+
+
+def test_link_rejects_invalid_index_before_db_access():
+    from scripts.research.link_sibur_document_receipts import link
+
+    with pytest.raises(ValueError):
+        link(None, [], {H: receipt(embeddings=True)})
+
+
+def test_delivered_linker_contains_exact_validator():
+    from pathlib import Path
+
+    from scripts.research.run_sibur_archive_documents import document_link_code
+
+    ns = {"__name__": "synthetic_review"}
+    exec(compile(document_link_code(Path.cwd()), "<candidate>", "exec"), ns)  # noqa: S102 - exact local candidate, no main execution
+    ns["verify_dp"](H, receipt())
+    with pytest.raises(ValueError):
+        ns["link"](None, [], {H: receipt(embeddings=True)})

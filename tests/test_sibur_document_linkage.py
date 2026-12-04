@@ -26,10 +26,13 @@ def test_refuse_overwrite():
 
 
 def test_capture_only_replay_preserves_exact_verified_index():
-    from scripts.research.link_sibur_document_receipts import preserve_index_for_capture_replay, COLLECTION
+    from scripts.research.link_sibur_document_receipts import (
+        COLLECTION,
+        preserve_index_for_capture_replay,
+    )
     sha='a'*64
     dp={'collection_id':COLLECTION,'canonical_uri':'content-sha256://'+sha,
-        'extraction_status':'extracted','embeddings':4,'document_id':'d'}
+        'extraction_status':'extracted','chunks':4,'embeddings':4,'document_id':'d','resource_id':'r'}
     old=meta(['a'],dp); proposed=meta(['a','b'])
     assert preserve_index_for_capture_replay(old,proposed,sha,{},True)==meta(['a','b'],dp)
     assert preserve_index_for_capture_replay(old,proposed,sha,{},False)==proposed

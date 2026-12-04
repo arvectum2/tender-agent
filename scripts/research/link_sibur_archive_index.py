@@ -1,16 +1,24 @@
 """Attach verified DP receipts to existing committed archive document rows only."""
 from __future__ import annotations
-import json,os,sys
-from datetime import UTC,datetime
-from sqlalchemy import create_engine,select,text,update
+
+import json
+import os
+import sys
+from datetime import UTC, datetime
+
+from sqlalchemy import create_engine, select, text, update
 from sqlalchemy.orm import Session
-from src.tender_research.models import ProcurementTender,ProcurementTenderDocument
+
+from scripts.research.reconciled_sibur_index import valid_dp
+from src.tender_research.models import ProcurementTender, ProcurementTenderDocument
+
 COLLECTION='tender-agent:sibur-public-research'
 
 
 def attach(actual,captures,dp,sha):
     if not actual or not captures or any(c not in actual.get('capture_receipts',[]) for c in captures):raise ValueError('committed capture mismatch')
-    if (dp.get('collection_id')!=COLLECTION or dp.get('canonical_uri')!='content-sha256://'+sha or dp.get('extraction_status')!='extracted' or type(dp.get('chunks')) is not int or dp['chunks']<=0 or dp['chunks']!=dp.get('embeddings')):raise ValueError('invalid DP receipt')
+    if not valid_dp(sha, dp):raise ValueError('invalid DP receipt')
+    if actual.get('dp_index') is not None and not valid_dp(sha, actual['dp_index']):raise ValueError('invalid existing DP receipt')
     if actual.get('dp_index') not in (None,dp):raise ValueError('existing DP identity differs')
     return {**actual,'dp_index':dp}
 
