@@ -1,11 +1,22 @@
 """Read-only normalized member index plan. No staging, DP write or synthetic URL."""
-import argparse,collections,hashlib,json,os,re,stat,subprocess
+import argparse
+import collections
+import json
+import os
+import re
+import stat
+import subprocess
 from pathlib import Path
 from time import perf_counter
-from scripts.research.run_sibur_archive_members import eligible
-from scripts.research.process_sibur_document_batch import verified_bytes,UnsupportedOriginalStructure,COLLECTION
-from scripts.research.reconciled_sibur_index import load as load_reconciled
+
+from scripts.research.process_sibur_document_batch import COLLECTION as COLLECTION  # noqa: PLC0414
+from scripts.research.process_sibur_document_batch import (
+    UnsupportedOriginalStructure,
+    verified_bytes,
+)
+from scripts.research.reconciled_sibur_index import load_local_index, verify_dp
 from scripts.research.report_sibur_coverage import QUERY
+from scripts.research.run_sibur_archive_members import eligible
 from scripts.research.sibur_archive_expansion import sha
 
 LEVELS=('committed-members','nested-members','deep-members')
@@ -41,6 +52,7 @@ def priority_rank(row):
 
 def build(base,source,db,index,limit,exclude=frozenset(),pending=frozenset(),registry=None,priorities=None,*,trace=None,coverage_observer=None):
     if not 1<=limit<=500:raise ValueError('bounded verification batch')
+    for h,dp in index.items():verify_dp(h,dp)
     def begin(name):
         if trace is not None:trace({'event':'phase_start','phase':name})
         return perf_counter()
@@ -112,7 +124,7 @@ def build(base,source,db,index,limit,exclude=frozenset(),pending=frozenset(),reg
                 if q.parent!=source or q.is_symlink() or q.stat().st_size!=roots[root]['bytes'] or sha(q)!=root:raise ValueError('root archive integrity mismatch')
                 used.add(root)
         dp=index.get(h)
-        if dp is not None and (dp.get('canonical_uri')!='content-sha256://'+h or dp.get('collection_id')!=COLLECTION or dp.get('extraction_status')!='extracted' or not isinstance(dp.get('chunks'),int) or not dp['chunks'] or dp['chunks']!=dp.get('embeddings')):raise ValueError('existing index receipt mismatch')
+        if dp is not None:verify_dp(h,dp)
         ready.append({**g,'action':'reuse_verified_receipt' if dp else 'extract_preflight','dp_receipt':dp})
     end('build.verify',t)
     if coverage_observer is not None:
@@ -121,13 +133,7 @@ def build(base,source,db,index,limit,exclude=frozenset(),pending=frozenset(),reg
 
 def main():
     p=argparse.ArgumentParser();p.add_argument('--root',type=Path,required=True);p.add_argument('--output',type=Path,required=True);p.add_argument('--limit',type=int,default=200);a=p.parse_args();os.umask(0o077);root=a.root;docs=root/'documents';idx={}
-    for f in docs.glob('persistent-pilot-*.json'):
-        r=json.loads(f.read_text());h=r['source_sha256']
-        if h in idx:raise ValueError('duplicate index receipt')
-        idx[h]=r['result']
-    recovered=load_reconciled(docs)
-    if set(idx)&set(recovered):raise ValueError('duplicate reconciled identity')
-    idx.update(recovered);db=json.loads(subprocess.check_output(['docker','exec','arvectum-local-e2e-api-1','python','-c',QUERY],timeout=60));out=build(root/'sibur-archive-expansion-v86',root/'sibur-archive-discovery/categories/documents',db,idx,a.limit)
+    idx=load_local_index(docs);db=json.loads(subprocess.check_output(['docker','exec','arvectum-local-e2e-api-1','python','-c',QUERY],timeout=60));out=build(root/'sibur-archive-expansion-v86',root/'sibur-archive-discovery/categories/documents',db,idx,a.limit)
     with a.output.open('x') as f:json.dump(out,f,ensure_ascii=False,indent=2)
     print(out['counts'],sha(a.output),flush=True)
 if __name__=='__main__':main()

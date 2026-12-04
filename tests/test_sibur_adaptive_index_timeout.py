@@ -55,7 +55,7 @@ def test_operate_uses_adaptive_timeout_and_preserves_original_identity(tmp_path,
     row={"sha256":h,"file":h+".pdf","expected_chunks":65,"adaptive_timeout_seconds":610}
     monkeypatch.setenv("TA_BATCH_REQUEST_TIMEOUT","180")
     monkeypatch.setattr(m,"verified_bytes",lambda f,sha:b"original bytes")
-    result={"source_sha256":h,"result":{"collection_id":m.COLLECTION,"extraction_status":"extracted","chunks":65,"embeddings":65}}
+    result={"source_sha256":h,"result":{"collection_id":m.COLLECTION,"extraction_status":"extracted","canonical_uri":"content-sha256://"+h,"resource_id":"resource","document_id":"document","chunks":65,"embeddings":65}}
     proc=Mock(return_value=Mock(stdout=json.dumps(result).encode()))
     monkeypatch.setattr(m.subprocess,"run",proc)
     assert m.operate(tmp_path,row,"index")== (h[:12],"extracted",65)

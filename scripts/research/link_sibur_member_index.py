@@ -2,12 +2,19 @@
 The live collector caches its strict metadata importer at startup. Keep the
 member registry separate until a coordinated schema/reader upgrade is accepted.
 """
-import argparse,collections,fcntl,hashlib,json,os,re,subprocess
+import argparse
+import fcntl
+import json
+import os
+import re
+import subprocess
 from pathlib import Path
+
 from scripts.research.capture_sibur_archive import atomic
+from scripts.research.process_sibur_document_batch import COLLECTION as COLLECTION  # noqa: PLC0414
+from scripts.research.process_sibur_document_batch import verified_bytes
+from scripts.research.reconciled_sibur_index import load_local_index, verify_dp
 from scripts.research.report_sibur_coverage import QUERY
-from scripts.research.reconciled_sibur_index import load as load_reconciled
-from scripts.research.process_sibur_document_batch import COLLECTION,verified_bytes
 from scripts.research.run_sibur_archive_members import eligible
 from scripts.research.sibur_archive_expansion import sha
 
@@ -17,17 +24,8 @@ LEVELS=('committed-members','nested-members','deep-members')
 def canonical(x):return json.dumps(x,ensure_ascii=False,sort_keys=True,separators=(',',':'))
 
 def local_index(docs):
-    index={}
-    for f in docs.glob('persistent-pilot-*.json'):
-        r=json.loads(f.read_text());h=r['source_sha256']
-        if h in index:raise ValueError('duplicate index receipt')
-        index[h]=r['result']
-    recovered=load_reconciled(docs)
-    if set(index)&set(recovered):raise ValueError('duplicate reconciled identity')
-    return {**index,**recovered}
+    return load_local_index(docs)
 
-def verify_dp(h,dp):
-    if (not SHA.fullmatch(h) or dp.get('canonical_uri')!='content-sha256://'+h or dp.get('collection_id')!=COLLECTION or dp.get('extraction_status')!='extracted' or type(dp.get('chunks')) is not int or dp['chunks']<=0 or dp['chunks']!=dp.get('embeddings') or not dp.get('resource_id') or not dp.get('document_id')):raise ValueError('invalid index receipt')
 
 def materialize(plan,base,roots,index,include_unindexed=False):
     if plan.get('schema')!='sibur_member_index_plan_v1':raise ValueError('plan schema')

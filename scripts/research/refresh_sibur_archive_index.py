@@ -12,10 +12,10 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from scripts.research.prepare_sibur_archive_index import FORMATS, QUERY, SHA, prepare
-from scripts.research.reconciled_sibur_index import load
+from scripts.research.reconciled_sibur_index import load_local_index
 
 LIMIT = 160
-QUEUE = re.compile(r"^    (commercial-outcome-queue-v(\d+)\.json): ([a-f0-9]{64})$", re.M)
+QUEUE = re.compile(r"^    (commercial-outcome-queue-v(\d+)\.json): ([a-f0-9]{64})$", re.MULTILINE)
 
 
 def digest(path):
@@ -122,7 +122,7 @@ def main():
     priority_path, priority_sha = approved_queue(checkpoint, directory)
     priorities = {x["external_id"]: x for x in json.loads(priority_path.read_text())["rows"]}
     docs = root / "documents"
-    idx = {json.loads(x.read_text())["source_sha256"] for x in docs.glob("persistent-pilot-*.json")} | set(load(docs))
+    idx = set(load_local_index(docs))
     db = json.loads(subprocess.check_output(["docker", "exec", "arvectum-local-e2e-api-1", "python", "-c", QUERY], timeout=60))
     selected = candidates(source, priorities, db, idx | {x["sha256"] for x in old["ready"]} | {x["sha256"] for x in old["review"] if x["reason"]=="structure_review"}, args.limit)
     new = prepare(selected, source, db, idx)

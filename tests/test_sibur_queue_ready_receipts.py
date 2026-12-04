@@ -106,7 +106,8 @@ def test_reuse_index_does_not_change_selection(tmp_path):
     a,b,c="a"*64,"b"*64,"c"*64
     for h in (a,b,c):
         write_receipt(tmp_path/(h+".pdf.dp-result.json"),h)
-    (tmp_path/"persistent-pilot-a.json").write_text(json.dumps({"source_sha256":a}))
+    from tests.test_sibur_dp_receipt_contract import receipt
+    (tmp_path/("persistent-pilot-"+a[:12]+".json")).write_text(json.dumps({"source_sha256":a,"result":receipt(a)}))
     rows={h:{"sha256":h,"bytes":1,"references":[]} for h in (a,b,c)}
     full=batch.load_extraction_receipts(tmp_path)
     recovered=add_reconciled_fixture(tmp_path)

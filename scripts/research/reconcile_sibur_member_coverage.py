@@ -8,7 +8,10 @@ import hashlib
 import json
 import re
 from pathlib import Path
-from scripts.research.prepare_sibur_member_index import FORMATS,COLLECTION
+
+from scripts.research.prepare_sibur_member_index import FORMATS
+from scripts.research.reconciled_sibur_index import COLLECTION as COLLECTION  # noqa: PLC0414
+from scripts.research.reconciled_sibur_index import valid_dp
 
 SHA=re.compile('[a-f0-9]{64}')
 DP_FIELDS=('resource_id','document_id','canonical_uri','collection_id','extraction_status','chunks','embeddings')
@@ -19,13 +22,6 @@ SELECTED_REASONS=STRUCTURAL_REASONS-{'auto_deferred_file_processing_failure'}
 
 def sha(value):
     return hashlib.sha256(json.dumps(value,sort_keys=True,ensure_ascii=False,separators=(',',':')).encode()).hexdigest()
-
-
-def valid_dp(h,d):
-    return (isinstance(d,dict) and d.get('canonical_uri')=='content-sha256://'+h
-            and d.get('collection_id')==COLLECTION and d.get('extraction_status')=='extracted'
-            and type(d.get('chunks')) is int and d['chunks']>0 and type(d.get('embeddings')) is int
-            and d['chunks']==d['embeddings'] and all(isinstance(d.get(k),str) and d[k] for k in ('resource_id','document_id')))
 
 
 def valid_review(h,x,source):
@@ -115,10 +111,14 @@ SELECT COALESCE(json_agg(x),'[]') FROM (
 
 
 def main():
-    import argparse,os,stat,subprocess
-    from datetime import UTC,datetime
+    import argparse
+    import os
+    import stat
+    import subprocess
+    from datetime import UTC, datetime
+
     from scripts.research import prepare_sibur_member_queue as q
-    from scripts.research.compare_sibur_queue_plans import phase,Snapshot
+    from scripts.research.compare_sibur_queue_plans import Snapshot, phase
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('--root',required=True,type=Path);p.add_argument('--private-output',required=True,type=Path);a=p.parse_args()
     root=a.root.resolve();out=a.private_output;repo=Path(__file__).resolve().parents[2]
     private=Path('/Volumes/ArvectumSSD/Arvectum/private/tender-agent/sibur-coverage-evidence')

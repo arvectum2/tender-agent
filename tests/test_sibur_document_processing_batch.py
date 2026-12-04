@@ -29,16 +29,18 @@ def test_batch_keeps_priority_and_resumes(tmp_path):
     from tests.test_sibur_queue_ready_receipts import add_reconciled_fixture
 
     add_reconciled_fixture(tmp_path)
+    from tests.test_sibur_dp_receipt_contract import receipt
+    a,b = "a"*64,"b"*64
     rows = {
-        "a": {"sha256": "a", "bytes": 1, "references": [{"external_id": "other"}]},
-        "b": {"sha256": "b", "bytes": 10, "references": [{"external_id": "priority"}]},
+        a: {"sha256": a, "bytes": 1, "references": [{"external_id": "other"}]},
+        b: {"sha256": b, "bytes": 10, "references": [{"external_id": "priority"}]},
     }
-    assert [r["sha256"] for r in select_batch(tmp_path, rows, {"priority"}, "extract", 2, 5)] == ["b", "a"]
+    assert [r["sha256"] for r in select_batch(tmp_path, rows, {"priority"}, "extract", 2, 5)] == [b, a]
     (tmp_path / "b.dp-result.json").write_text(json.dumps({
-        "source_sha256": "b", "result": {"extraction_status": "extracted", "chunks": [1]}}))
-    assert [r["sha256"] for r in select_batch(tmp_path, rows, {"priority"}, "extract", 2, 5)] == ["a"]
-    assert [r["sha256"] for r in select_batch(tmp_path, rows, {"priority"}, "index", 2, 5)] == ["b"]
-    (tmp_path / "persistent-pilot-b.json").write_text(json.dumps({"source_sha256": "b"}))
+        "source_sha256": b, "result": {"extraction_status": "extracted", "chunks": [1]}}))
+    assert [r["sha256"] for r in select_batch(tmp_path, rows, {"priority"}, "extract", 2, 5)] == [a]
+    assert [r["sha256"] for r in select_batch(tmp_path, rows, {"priority"}, "index", 2, 5)] == [b]
+    (tmp_path / ("persistent-pilot-"+b[:12]+".json")).write_text(json.dumps({"source_sha256": b,"result":receipt(b)}))
     assert not select_batch(tmp_path, rows, {"priority"}, "index", 2, 5)
 
 
@@ -134,7 +136,8 @@ def test_indexed_capped_preview_not_reextracted(tmp_path):
     from scripts.research import process_sibur_document_batch as m
     sha="a"*64
     (tmp_path/"a.dp-result.json").write_text(json.dumps({"source_sha256":sha,"result":{"text":"x"*m.LEGACY_PREVIEW_CAP,"extraction_status":"extracted","chunks":[{}]}}))
-    (tmp_path/"persistent-pilot-a.json").write_text(json.dumps({"source_sha256":sha}))
+    from tests.test_sibur_dp_receipt_contract import receipt
+    (tmp_path/("persistent-pilot-"+sha[:12]+".json")).write_text(json.dumps({"source_sha256":sha,"result":receipt(sha)}))
     assert not m.select_batch(tmp_path,{sha:{"sha256":sha,"bytes":1,"references":[]}},set(),"extract",10,100)
 
 

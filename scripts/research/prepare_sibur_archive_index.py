@@ -3,18 +3,22 @@
 Only prepares hash-verified candidates. Does not stage files, ingest, or change DB.
 """
 from __future__ import annotations
+
 import argparse
 import hashlib
 import json
 import os
 import re
 import subprocess
-from collections import defaultdict, Counter
+from collections import Counter, defaultdict
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from scripts.research.process_sibur_document_batch import verified_bytes, UnsupportedOriginalStructure
-from scripts.research.reconciled_sibur_index import load as load_reconciled
+from scripts.research.process_sibur_document_batch import (
+    UnsupportedOriginalStructure,
+    verified_bytes,
+)
+from scripts.research.reconciled_sibur_index import load_local_index
 
 SHA = re.compile(r'[0-9a-f]{64}')
 FORMATS = {'.docx', '.xlsx', '.pptx'}
@@ -115,7 +119,7 @@ def prepare(queue, source, db_rows, indexed, *, formats=FORMATS):
 def main():
     a=argparse.ArgumentParser();a.add_argument('--root',type=Path,required=True);a.add_argument('--output',type=Path,required=True);args=a.parse_args();os.umask(0o077)
     root=args.root; q=root/'sibur-sales-map-20261115/archive-index-readiness-v1.json';source=root/'sibur-archive-discovery/categories/documents';old=root/'documents'
-    idx={json.loads(p.read_text())['source_sha256'] for p in old.glob('persistent-pilot-*.json')}|set(load_reconciled(old))
+    idx=set(load_local_index(old))
     rows=json.loads(subprocess.check_output(['docker','exec','arvectum-local-e2e-api-1','python','-c',QUERY],timeout=60))
     result=prepare(json.loads(q.read_text()),source,rows,idx);result.update(queue_sha256=digest(q),legacy_receipt_count=len(idx))
     with args.output.open('x') as f:json.dump(result,f,ensure_ascii=False,indent=2)

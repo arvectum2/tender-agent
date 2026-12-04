@@ -15,7 +15,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from scripts.research.acquire_sibur_documents import source_refs
-from scripts.research.reconciled_sibur_index import load as load_reconciled
+from scripts.research.reconciled_sibur_index import load_local_index, verify_dp
 
 COLLECTION = "tender-agent:sibur-public-research"
 LEGACY_PREVIEW_CAP = 200000
@@ -193,9 +193,10 @@ def capped_preview(receipt):
 def known_indexed_sources(directory, verified_index=None):
     # Full runner/index audit remains independent; callers with a validated
     # local index can reuse those exact identities rather than reread receipts.
-    indexed = (set(verified_index) if verified_index is not None else
-               {json.loads(f.read_text())["source_sha256"]
-                for f in directory.glob("persistent-pilot-*.json")})
+    index = load_local_index(directory) if verified_index is None else verified_index
+    for h, receipt in index.items():
+        verify_dp(h, receipt)
+    indexed = set(index)
     # A timed-out ingest may have committed server-side. A separate verified
     # read-only export receipt suppresses blind retries without claiming that
     # per-document embedding completion has been proven.
@@ -210,8 +211,6 @@ def known_indexed_sources(directory, verified_index=None):
         if hashlib.sha256(original_export.read_bytes()).hexdigest() != receipt["export_sha256"]:
             raise ValueError("recovered export receipt mismatch")
         indexed.add(receipt["source_sha256"])
-    if verified_index is None:
-        indexed.update(load_reconciled(directory))
     return indexed
 
 
@@ -339,8 +338,8 @@ def operate(directory, row, mode):
             raise ValueError("wrong DP receipt")
         if mode == "extract" and data.get("extraction_max_chars") != INGEST_TEXT_CAP:
             raise ValueError("wrong extraction cap")
-        if mode == "index" and (r["extraction_status"] != "extracted" or not r["embeddings"]):
-            raise ValueError("incomplete index receipt")
+        if mode == "index":
+            verify_dp(sha, r)
         if "expected_chunks" in row and (r.get("chunks") != row["expected_chunks"] or
                                          r.get("embeddings") != row["expected_chunks"]):
             raise ValueError("adaptive preflight/index chunk count mismatch")
