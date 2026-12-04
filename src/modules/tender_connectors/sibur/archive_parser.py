@@ -3,7 +3,9 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import re
+import stat
 from datetime import datetime
 from pathlib import Path
 from urllib.parse import urlencode, urljoin, urlsplit
@@ -96,38 +98,67 @@ def archive_page(raw, category, page):
     return RegistryPage(page, last, digest, tuple(rows))
 
 
-def replay_archived_page(source_dir: Path, category: str, page: int) -> RegistryPage:
-    """Replay already saved original archive bytes from a strict first-party receipt.
+def _read_original(path: Path, limit: int, error: str) -> bytes:
+    def identity(st):
+        return (st.st_dev, st.st_ino, st.st_mode, st.st_size, st.st_mtime_ns, st.st_ctime_ns)
 
-    This deliberately cannot initiate HTTP, authorize records or mutate a database.
-    """
-    archive_url(category, page)  # Validate source identity *before* touching input.
+    try:
+        before = path.lstat()
+        if not stat.S_ISREG(before.st_mode) or not 0 < before.st_size <= limit:
+            raise ValueError(error)
+        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+        with os.fdopen(fd, "rb", buffering=0) as stream:
+            if identity(os.fstat(stream.fileno())) != identity(before):
+                raise ValueError(error)
+            raw = bytearray()
+            while len(raw) <= before.st_size:
+                part = stream.read(min(65536, before.st_size + 1 - len(raw)))
+                if not part:
+                    break
+                raw.extend(part)
+            if (len(raw) != before.st_size
+                    or identity(os.fstat(stream.fileno())) != identity(before)
+                    or identity(path.lstat()) != identity(before)):
+                raise ValueError(error)
+        return bytes(raw)
+    except OSError as exc:
+        raise ValueError(error) from exc
+
+
+def read_archived_page(source_dir: Path, category: str, page: int) -> tuple[dict, RegistryPage]:
+    """Strictly replay a retained receipt and its byte-pinned original; no capture."""
+    archive_url(category, page)
     if (not source_dir.is_dir() or source_dir.is_symlink()
             or source_dir.resolve() != source_dir):
         raise ValueError("unsafe original archive directory")
     receipt_path = source_dir / f"p{page:05d}.json"
-    if (receipt_path.is_symlink() or not receipt_path.is_file()
-            or not 0 < receipt_path.stat().st_size <= 8192):
-        raise ValueError("unverified archived page receipt")
-    evidence = json.loads(receipt_path.read_bytes(), object_pairs_hook=_unique_json_members)
+    evidence = json.loads(
+        _read_original(receipt_path, 8192, "unverified archived page receipt"),
+        object_pairs_hook=_unique_json_members,
+    )
     if not isinstance(evidence, dict):
         raise TypeError("invalid archived source receipt")
     digest = evidence.get("sha256")
-    if (not isinstance(digest, str) or re.fullmatch(r"[0-9a-f]{64}", digest) is None
-            or evidence.get("category") != category or evidence.get("page") != page
-            or evidence.get("url") != archive_url(category, page)
-            or evidence.get("file") != f"p{page:05d}-{digest}.raw.json"):
+    if (set(evidence) != {"category", "page", "url", "file", "sha256", "observed_at", "rows", "last_page", "ids"}
+            or not isinstance(digest, str) or re.fullmatch(r"[0-9a-f]{64}", digest) is None
+            or evidence.get("category") != category or type(evidence.get("page")) is not int
+            or evidence["page"] != page or evidence.get("url") != archive_url(category, page)
+            or evidence.get("file") != f"p{page:05d}-{digest}.raw.json"
+            or not isinstance(evidence.get("observed_at"), str) or not evidence["observed_at"]):
         raise ValueError("original archived page identity mismatch")
-    rawfile = source_dir / evidence["file"]
-    if rawfile.is_symlink() or not rawfile.is_file() or not 0 < rawfile.stat().st_size <= MAX_RESPONSE:
-        raise ValueError("original archive bytes missing or unsafe")
-    raw = rawfile.read_bytes()
+    raw = _read_original(source_dir / evidence["file"], MAX_RESPONSE,
+                         "original archive bytes missing or unsafe")
     if hashlib.sha256(raw).hexdigest() != digest:
         raise ValueError("original archive bytes hash mismatch")
     parsed = archive_page(raw, category, page)
-    if (parsed.sha256 != digest or evidence.get("last_page") != parsed.last_page
-            or type(evidence.get("rows")) is not int
-            or evidence["rows"] != len(parsed.records)
+    if (parsed.sha256 != digest or type(evidence.get("last_page")) is not int
+            or evidence["last_page"] != parsed.last_page
+            or type(evidence.get("rows")) is not int or evidence["rows"] != len(parsed.records)
             or evidence.get("ids") != [r["external_id"] for r in parsed.records]):
         raise ValueError("original archive receipt and parsed members disagree")
-    return parsed
+    return evidence, parsed
+
+
+def replay_archived_page(source_dir: Path, category: str, page: int) -> RegistryPage:
+    """Read-only original page replay, never capture or authorize writes."""
+    return read_archived_page(source_dir, category, page)[1]

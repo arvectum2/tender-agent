@@ -13,8 +13,11 @@ from collections import defaultdict
 from datetime import UTC, datetime
 from pathlib import Path
 
-from scripts.research.capture_sibur_archive import atomic, capture
-from src.modules.tender_connectors.sibur.archive_parser import CATEGORIES
+from scripts.research.capture_sibur_archive import atomic
+from src.modules.tender_connectors.sibur.archive_parser import (
+    CATEGORIES,
+    read_archived_page,
+)
 
 MI_PY = "/Users/master/ArvectumSafe/.venvs/tender-agent-mi/bin/python"
 API = "arvectum-local-e2e-api-1"
@@ -73,14 +76,10 @@ def prepare(root, category, pages):
     evidence=[]
     older=0
     for page in pages:
-        path=root/category/f"p{page:05d}.json"
-        if not path.is_file() or path.is_symlink():
-            raise ValueError("capture receipt not available")
-        # Existing receipt ensures capture() takes read-only replay branch.
-        receipt, parsed=capture(root,category,page)
+        receipt, parsed = read_archived_page(root/category, category, page)
         evidence.append(receipt)
         for row in parsed.records:
-            day=datetime.strptime(row["published_raw"],"%d.%m.%Y").date()  # noqa: DTZ007
+            day=datetime.strptime(row["published_raw"],"%d.%m.%Y").date()
             if day.isoformat()<"2024-01-01":
                 older+=1
                 continue

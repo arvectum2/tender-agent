@@ -19,6 +19,7 @@ from src.modules.tender_connectors.sibur.archive_parser import (
     CATEGORIES,
     archive_page,
     archive_url,
+    read_archived_page,
 )
 
 
@@ -36,9 +37,8 @@ def capture(root, category, page):
     folder.mkdir(mode=0o700, exist_ok=True)
     receipt_path = folder/f"p{page:05d}.json"
     url = archive_url(category, page)
-    if receipt_path.exists():
-        receipt = json.loads(receipt_path.read_text())
-        raw = (folder/receipt["file"]).read_bytes()
+    if receipt_path.exists() or receipt_path.is_symlink():
+        return read_archived_page(folder, category, page)
     else:
         seed = root.parent/f"category-{category}.receipt.json"
         if page == 1 and seed.exists():
