@@ -16,6 +16,7 @@ from urllib.parse import urljoin, urlsplit
 from urllib.request import ProxyHandler, Request, build_opener
 
 from scripts.acceptance.audit_schlam_offer_original_oct17 import _Markup
+from scripts.acceptance.b2b_source_safety import NoRedirect
 
 INDEX = "https://www.fl.ru/projects/category/ai-iskusstvenniy-intellekt/"
 CROSSPOST_WS = (
@@ -98,7 +99,7 @@ def _allowed(url: str) -> bool:
 def get_original(url: str, cap: int) -> bytes:
     if not _allowed(url):
         raise ValueError("unapproved first-party exact original source")
-    opener = build_opener(ProxyHandler({}))
+    opener = build_opener(ProxyHandler({}), NoRedirect())
     with opener.open(
         Request(url, headers={"User-Agent": "ArvectumTenderAgent-ReadOnlyOriginalResearch/1.0"}),
         timeout=12,

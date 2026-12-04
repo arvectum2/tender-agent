@@ -10,6 +10,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from urllib.parse import urlsplit
+from zoneinfo import ZoneInfo
 
 
 @dataclass(frozen=True)
@@ -31,9 +32,9 @@ _LEGAL_ENTITY = frozenset({"юридическое лицо", "legal entity", "c
 # A platform's landing page, search result or category page is not a
 # procurement notice. This is only a URL-shape check, NOT source attestation.
 _ORIGINAL_CARD_PATHS = {
-    "workspace.ru": r"/tenders/[a-z0-9][a-z0-9-]*-\d{5}/?",
-    "www.b2b-center.ru": r"/market/[a-z0-9][a-z0-9-]*/tender-\d+/?",
-    "b2b-center.ru": r"/market/[a-z0-9][a-z0-9-]*/tender-\d+/?",
+    "workspace.ru": r"/tenders/[a-z0-9][a-z0-9-]*-[0-9]{5}/?",
+    "www.b2b-center.ru": r"/market/[a-z0-9][a-z0-9-]*/tender-[0-9]+/?",
+    "b2b-center.ru": r"/market/[a-z0-9][a-z0-9-]*/tender-[0-9]+/?",
 }
 
 
@@ -93,6 +94,8 @@ def triage_corporate_card(
         or parts.username is not None or parts.password is not None or port is not None
         or parts.query or parts.fragment or "?" in url or "#" in url
         or parts.hostname not in _ORIGINAL_CARD_PATHS
+        or parts.netloc != parts.hostname
+        or url != f"https://{parts.netloc}{parts.path}"
         or re.fullmatch(_ORIGINAL_CARD_PATHS[parts.hostname], parts.path) is None
     ):
         return CorporateLeadDecision("REVIEW_REQUIRED", "unsupported_original_platform_url")
@@ -120,9 +123,9 @@ def triage_corporate_card(
         if deadline <= checked_at:
             return CorporateLeadDecision("CLOSED", "deadline_elapsed")
     elif isinstance(deadline, date):
-        # Compare in the operator-specified time zone: a date alone does not
-        # establish whether a same-day cutoff is still in the future.
-        local_day = checked_at.astimezone(observed.tzinfo).date()
+        # Date-only values on the supported Russian platforms use Moscow
+        # calendar dates, irrespective of the observation timestamp offset.
+        local_day = checked_at.astimezone(ZoneInfo("Europe/Moscow")).date()
         if deadline < local_day:
             return CorporateLeadDecision("CLOSED", "deadline_date_elapsed")
         if deadline == local_day:

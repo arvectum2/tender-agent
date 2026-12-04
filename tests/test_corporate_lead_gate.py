@@ -129,3 +129,30 @@ def test_terminal_status_does_not_require_live_clock_but_stays_closed():
     )
     assert result.state == "CLOSED"
     assert result.bid_ready is False
+
+@pytest.mark.parametrize("offset", ["+00:00", "+03:00", "-05:00"])
+@pytest.mark.parametrize("deadline,expected", [
+    ("2026-12-04","CLOSED"), ("2026-12-05","REVIEW_REQUIRED"),
+    ("2026-12-06","PUBLIC_CANDIDATE_ONLY"),
+])
+def test_moscow_calendar_independent_of_observation_zone(offset,deadline,expected):
+    now=datetime.fromisoformat("2026-12-04T22:00:00+00:00")
+    zone=datetime.fromisoformat("2026-12-04T00:00:00"+offset).tzinfo
+    value=card(source_observed_at=(now-timedelta(minutes=1)).astimezone(zone).isoformat(),
+               submission_deadline=deadline)
+    result=triage_corporate_card(value,checked_at=now)
+    assert result.state==expected and not result.bid_ready
+
+
+@pytest.mark.parametrize("url", [
+    "https://workspace.ru:/tenders/example-99999/",
+    " https://workspace.ru/tenders/example-99999/",
+    "https://work\nspace.ru/tenders/example-99999/",
+    "https://workspace.ru/tenders/example-99999/\t",
+    "https://WORKSPACE.ru/tenders/example-99999/",
+    "https://b2b-center.ru:/market/example/tender-123/",
+    "https://workspace.ru/tenders/example-９９９９９/",
+])
+def test_raw_url_must_match_exact_original(url):
+    result=triage_corporate_card(card(source_url=url),checked_at=NOW)
+    assert result.state=="REVIEW_REQUIRED" and not result.bid_ready

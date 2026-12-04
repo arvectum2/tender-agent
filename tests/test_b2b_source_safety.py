@@ -56,3 +56,64 @@ def test_bounded_browser_stream_success_and_oversize():
 def test_bounded_browser_stream_deadline():
     with pytest.raises(ValueError,match="deadline"):
         bounded_browser_stdout([sys.executable,"-c","import time; time.sleep(10)"],timeout=0.2,limit=32)
+
+@pytest.mark.parametrize("wrapper", ["template", "noscript", "title"])
+def test_identity_must_be_direct_head_metadata(wrapper):
+    from scripts.acceptance.b2b_source_safety import verify_workspace_identity
+    url="https://workspace.ru/tenders/test-19043/"
+    link=f'<link rel="canonical" href="{url}">'
+    with pytest.raises(ValueError, match="identity"):
+        verify_workspace_identity(f"<html><head><{wrapper}>{link}</{wrapper}></head><body></body></html>",url)
+    verify_workspace_identity(f"<html><head><title>Card</title>{link}</head><body></body></html>",url)
+
+@pytest.mark.parametrize("name",[
+    "audit_b2b_llc_platform_rules_20261018",
+    "audit_b2b_urgent_zero_spend_20261018",
+    "audit_fl_original_ai_crosspost_20261018",
+    "audit_free_first_real_customer_20261018",
+    "audit_moscow_supplier_entry_20261018",
+    "audit_workspace_19030_attachment_gate",
+    "audit_workspace_19032_wordpress",
+    "audit_workspace_19042_19043_qualification",
+])
+def test_retained_original_collectors_refuse_redirect_before_request(monkeypatch,name):
+    import importlib
+    m=importlib.import_module("scripts.acceptance."+name)
+    original=m.build_opener
+    class StopProbe(Exception):
+        pass
+    def probe(*args,**kwargs):
+        opener=original(*args,**kwargs)
+        handlers=[h for h in opener.handlers if isinstance(h,HTTPRedirectHandler)]
+        assert len(handlers)==1 and type(handlers[0]) is NoRedirect
+        for code in (301,302,303,307,308):
+            with pytest.raises(ValueError,match="redirect"):
+                handlers[0].redirect_request(None,None,code,"redirect",{},"https://example.invalid/")
+        raise StopProbe
+    monkeypatch.setattr(m,"build_opener",probe)
+    with pytest.raises(StopProbe):
+        if name=="audit_b2b_llc_platform_rules_20261018":
+            m._source_get(next(iter(m.ORIGINALS.values())))
+        elif name=="audit_b2b_urgent_zero_spend_20261018":
+            m._source_get(m.PRICING_URL)
+        elif name=="audit_fl_original_ai_crosspost_20261018":
+            m.get_original(m.INDEX,1024)
+        elif name=="audit_free_first_real_customer_20261018":
+            provider,url=next(iter(m.INDEXES.items()))
+            m._first_party_get(url,provider)
+        elif name=="audit_moscow_supplier_entry_20261018":
+            source,url=next(iter(m.OFFICIAL_PAGES.items()))
+            m._read_exact(source,url)
+        else:
+            m.collect()
+
+@pytest.mark.parametrize("ambiguous", [
+    '<link rel="canonical" rel="stylesheet" href="https://example.invalid/">',
+    '<meta property="og:url" property="og:title" content="https://example.invalid/">',
+    '<link rel="canonical" href="https://example.invalid/" href="https://workspace.ru/tenders/test-19043/">',
+])
+def test_identity_duplicate_attributes_cannot_hide_conflict(ambiguous):
+    from scripts.acceptance.b2b_source_safety import verify_workspace_identity
+    url="https://workspace.ru/tenders/test-19043/"
+    with pytest.raises(ValueError,match="identity"):
+        verify_workspace_identity(f'<head>{ambiguous}<link rel="canonical" href="{url}"></head>',url)

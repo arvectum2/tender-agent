@@ -10,6 +10,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 from urllib.request import ProxyHandler, Request, build_opener
 
+from scripts.acceptance.b2b_source_safety import NoRedirect
+
 if __package__ in (None, "") and __file__ != "<stdin>":
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
@@ -102,7 +104,7 @@ def evaluate_original(data: bytes, *, observed_at: datetime) -> dict:
 
 
 def collect() -> dict:
-    opener = build_opener(ProxyHandler({}))
+    opener = build_opener(ProxyHandler({}), NoRedirect())
     with opener.open(
         Request(ORIGINAL_URL, headers={"User-Agent": "ArvectumTenderAgent-SourceResearch/1.0"}),
         timeout=12,

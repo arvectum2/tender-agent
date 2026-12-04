@@ -22,6 +22,7 @@ from urllib.parse import urlsplit
 from urllib.request import ProxyHandler, Request, build_opener
 
 from scripts.acceptance.audit_schlam_offer_original_oct17 import _Markup
+from scripts.acceptance.b2b_source_safety import NoRedirect
 
 ORIGINALS = {
     "workspace_terms": "https://workspace.ru/upload/terms_of_use.pdf",
@@ -225,7 +226,7 @@ def _source_get(url: str) -> bytes:
         or parsed.query or parsed.fragment
     ):
         raise ValueError("unapproved first-party legal host")
-    with build_opener(ProxyHandler({})).open(
+    with build_opener(ProxyHandler({}), NoRedirect()).open(
         Request(url, headers={"User-Agent": "ArvectumTenderAgent-ReadOnlyLegalPolicy/1.0"}),
         timeout=15,
     ) as resp:

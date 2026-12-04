@@ -19,6 +19,7 @@ from scripts.acceptance.audit_workspace_design_pro_19012_20261018 import (
     verify_design_tariffs,
     verify_original_design_card,
 )
+from scripts.acceptance.b2b_source_safety import NoRedirect
 from scripts.acceptance.discover_workspace_original_it_20261018 import (
     evaluate_original_card,
 )
@@ -96,7 +97,7 @@ def _source_get(url: str) -> bytes:
         "workspace.ru", "contractis.ru", "www.codelance.ru"
     } or parsed.username or parsed.password or parsed.port is not None:
         raise ValueError("unapproved original host")
-    opener = build_opener(ProxyHandler({}))
+    opener = build_opener(ProxyHandler({}), NoRedirect())
     with opener.open(
         Request(url, headers={"User-Agent": "ArvectumTenderAgent-ReadOnlyFirstPartyOriginal/1.0"}),
         timeout=14,

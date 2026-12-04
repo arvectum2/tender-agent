@@ -10,6 +10,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 from urllib.request import ProxyHandler, Request, build_opener
 
+from scripts.acceptance.b2b_source_safety import NoRedirect
+
 if __package__ in (None, "") and __file__ != "<stdin>":
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
@@ -187,7 +189,7 @@ def evaluate_original(case_id: str, source: bytes, *, observed_at: datetime) -> 
 
 
 def collect() -> dict:
-    opener = build_opener(ProxyHandler({}))
+    opener = build_opener(ProxyHandler({}), NoRedirect())
     cases = []
     for case_id in ("19042", "19043"):
         url = source_url(case_id)

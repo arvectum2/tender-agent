@@ -18,6 +18,7 @@ from urllib.parse import urlsplit
 from urllib.request import ProxyHandler, Request, build_opener
 
 from scripts.acceptance.audit_schlam_offer_original_oct17 import _Markup
+from scripts.acceptance.b2b_source_safety import NoRedirect
 
 INDEXES = {
     "contractis": "https://contractis.ru/order/c/programmirovanie",
@@ -107,7 +108,7 @@ def _exact_original(url: str, provider: str) -> str | None:
 def _first_party_get(url: str, provider: str) -> bytes:
     if _exact_original(url, provider) is None and url != INDEXES.get(provider):
         raise ValueError("unapproved source URL")
-    opener = build_opener(ProxyHandler({}))
+    opener = build_opener(ProxyHandler({}), NoRedirect())
     with opener.open(
         Request(url, headers={"User-Agent": "ArvectumTenderAgent-OriginalCustomerResearch/1.0"}),
         timeout=12,

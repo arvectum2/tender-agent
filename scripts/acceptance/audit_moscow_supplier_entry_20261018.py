@@ -15,6 +15,7 @@ from urllib.parse import urlsplit
 from urllib.request import ProxyHandler, Request, build_opener
 
 from scripts.acceptance.audit_schlam_offer_original_oct17 import _Markup
+from scripts.acceptance.b2b_source_safety import NoRedirect
 
 OFFICIAL_PAGES = {
     "registration": (
@@ -67,7 +68,7 @@ def _read_exact(source: str, url: str) -> bytes:
         or p.query or p.fragment
     ):
         raise ValueError("unapproved source hostname or parameters")
-    opener = build_opener(ProxyHandler({}))
+    opener = build_opener(ProxyHandler({}), NoRedirect())
     with opener.open(
         Request(url, headers={"User-Agent": "ArvectumTenderAgent-ReadOnlyPolicyAudit/1.0"}),
         timeout=14,

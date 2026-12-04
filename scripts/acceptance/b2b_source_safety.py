@@ -27,26 +27,38 @@ class _HeadIdentity(HTMLParser):
         self.in_head = False
         self.seen_head = False
         self.values = []
+        self.children = []
 
     def handle_starttag(self, tag, attrs):
         if tag == "head":
             if self.seen_head:
                 raise ValueError("ambiguous source head")
             self.in_head = self.seen_head = True
+            return
         elif tag == "body":
             self.in_head = False
         if not self.in_head:
             return
+        # Only direct head metadata is authoritative. Inert/nested markup
+        # (template, noscript, title, etc.) cannot establish card identity.
+        if tag not in {"area", "base", "br", "col", "embed", "hr", "img", "input",
+                       "link", "meta", "param", "source", "track", "wbr"}:
+            self.children.append(tag)
+            return
+        if self.children:
+            return
         fields = dict(attrs)
+        if tag in {"link", "meta"} and len(fields) != len(attrs):
+            raise ValueError("duplicate identity attributes")
         if (tag == "link" and "canonical" in (fields.get("rel") or "").casefold().split()
                 or tag == "meta" and (fields.get("property") or "").casefold() == "og:url"):
-            if len(fields) != len(attrs):
-                raise ValueError("duplicate identity attributes")
             self.values.append(fields.get("href" if tag == "link" else "content"))
 
     def handle_endtag(self, tag):
         if tag == "head":
             self.in_head = False
+        elif self.in_head and self.children and self.children[-1] == tag:
+            self.children.pop()
 
 
 def verify_workspace_identity(source: str, expected_url: str) -> None:
