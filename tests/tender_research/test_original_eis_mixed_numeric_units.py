@@ -253,3 +253,30 @@ def test_r4_remaining_absence_witnesses(answer,source,expected):
 def test_r4_valid_nearby(source,answer):
     assert unsupported_explicit_numeric_claim(answer, [_hit(source)]) is None
     assert unsupported_explicit_numeric_claim(source, [_hit(answer)]) is None
+
+@pytest.mark.parametrize("separator", [" ", "\t", "\u2009", "\u00a0", "\u202f"])
+@pytest.mark.parametrize("quantity", ["1 кг", "1 шт.", "2,5 кг", "1\u2009234 кг"])
+def test_r5_numbered_denominator_is_not_contract_amount(separator,quantity):
+    source="НМЦК РУБ: 42 руб. за"+separator+quantity
+    assert unsupported_explicit_numeric_claim("42 руб.",[_hit(source)])=="rub"
+    assert unsupported_explicit_numeric_claim(source,[_hit("42 руб.")]) is not None
+    assert contradicted_absence("НМЦК не указана.",[_hit(source)]) is None
+
+
+@pytest.mark.parametrize("separator", ["\t","\u2009","\u00a0","\u202f"])
+@pytest.mark.parametrize("position",range(6))
+def test_r5_extended_label_uses_same_separator_everywhere(separator,position):
+    words=["сумма", "контракта,", "НЕ", "лимит", "квалификационного", "опыта"]
+    gaps=[" "]*5
+    if position==5:
+        gaps=[separator]*5
+    else:
+        gaps[position]=separator
+    phrase="".join(word+(gaps[i] if i<len(gaps) else "") for i,word in enumerate(words))
+    label="НМЦК РУБ — "+phrase+": "
+    invalid=label+"42%"
+    assert unsupported_explicit_numeric_claim("42%",[_hit(invalid)])=="percent"
+    assert unsupported_explicit_numeric_claim(invalid,[_hit("42%")]) is not None
+    assert contradicted_absence("Процент не указан.",[_hit(invalid)]) is None
+    assert unsupported_explicit_numeric_claim("42 руб.",[_hit(label+"42")]) is None
+    assert contradicted_absence("НМЦК не указана.",[_hit(label+"42 руб.")])=="price"

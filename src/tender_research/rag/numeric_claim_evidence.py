@@ -30,7 +30,7 @@ _UNIT = (
 _NUMBER_TOKEN = re.compile(rf"(?<![\w.,+\-−{re.escape(_DIVISION)}])({_RAW_NUMBER})")
 # Only the exact known field label (including the historical derived XML form).
 _NMCK_LABEL = re.compile(
-    rf"\bНМЦК{_H}+РУБ(?:{_H}+—{_H}+сумма контракта, НЕ лимит квалификационного опыта)?"
+    rf"\bНМЦК{_H}+РУБ(?:{_H}+—{_H}+сумма{_H}+контракта,{_H}+НЕ{_H}+лимит{_H}+квалификационного{_H}+опыта)?"
     rf"{_H}*:{_H}*",
     re.IGNORECASE,
 )
@@ -93,8 +93,13 @@ def _conflicting_suffix(text: str, end: int, *, labeled: bool = False) -> bool:
     if pos == len(text) or text[pos] in "\r\n":
         return False
     denominator = re.match(rf"за{_H}+", text[pos:], re.IGNORECASE)
-    if denominator and _OTHER_UNIT_AT.match(text, pos + denominator.end()):
-        return True
+    if denominator:
+        start = pos + denominator.end()
+        if _OTHER_UNIT_AT.match(text, start):
+            return True
+        quantity = _RAW_AT.match(text, start)
+        if quantity and _OTHER_UNIT_AT.match(text, quantity.end()):
+            return True
     if _OTHER_UNIT_AT.match(text, pos):
         return True
     if text[pos] in _DIVISION:
