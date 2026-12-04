@@ -74,7 +74,7 @@ def named_lines(lines,member,member_sha256,detail_title):
 
 
 def parse_named_protocol(raw,detail_title):
-    with safe_zip(raw) as z:
+    with safe_zip(raw, office_ext=".docx") as z:
         infos=z.infolist()
         if "word/document.xml" in z.namelist():
             content,member=raw,None

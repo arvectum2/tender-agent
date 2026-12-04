@@ -350,3 +350,32 @@ def test_archive_detail_uses_independent_pinned_list(tmp_path, variant):
     else:
         with pytest.raises(ValueError):
             verified_detail(root,rc)
+
+@pytest.mark.parametrize("nested",[False,True])
+def test_standard_ooxml_manifest_in_protocol(nested):
+    from scripts.research.read_gpb_protocol_decisions import parse_protocol
+    from tests.test_gpb_protocol_decisions import para
+    xml='<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>'+para("Начальная (максимальная) цена договора: 1000,00 руб.")+para("Определить лучшей заявку участника с идентификационным номером 123, на сумму 900,00 руб.")+'</w:body></w:document>'
+    doc=zip_bytes([("[Content_Types].xml",b"<Types/>"),("word/document.xml",xml.encode())])
+    row=parse_protocol(zip_bytes([("protocol.docx",doc)]) if nested else doc)
+    assert row["best_bid_rub"]=="900.00" and row["contract_amount"] is None
+
+
+@pytest.mark.parametrize("ext,part,xml",[
+    (".docx","word/document.xml",b"<document><p><t>synthetic</t></p></document>"),
+    (".xlsx","xl/worksheets/sheet1.xml",b"<worksheet><row><c><v>123</v></c></row></worksheet>"),
+    (".pptx","ppt/slides/slide1.xml",b"<slide><p><t>synthetic</t></p></slide>"),
+])
+def test_standard_ooxml_manifest_in_technical_extraction(ext,part,xml):
+    assert next(office_parts(zip_bytes([("[Content_Types].xml",b"<Types/>"),(part,xml)]),ext))[0]==part
+
+
+@pytest.mark.parametrize("name",["[content_types].xml","dir/[Content_Types].xml","[Content_Types].xml/","a[1].xml"])
+def test_ooxml_manifest_exception_not_general_bracket_permission(name):
+    with pytest.raises(ValueError):
+        list(office_parts(zip_bytes([(name,b"<Types/>"),("word/document.xml",b"<document/>")]),".docx"))
+
+
+def test_ooxml_manifest_does_not_relax_plain_zip():
+    with pytest.raises(ValueError), safe_zip(zip_bytes([("[Content_Types].xml",b"<Types/>")])):
+        pass

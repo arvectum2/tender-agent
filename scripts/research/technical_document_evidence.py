@@ -74,7 +74,7 @@ def remaining(deadline, cap=25):
     return budget
 
 
-def safe_zip(raw):
+def safe_zip(raw, *, office_ext=None):
     if not 0 < len(raw) <= MAX_ORIGINAL:
         raise ValueError("compressed archive bounds")
     z=zipfile.ZipFile(io.BytesIO(raw))
@@ -86,12 +86,24 @@ def safe_zip(raw):
         z.close()
         raise ValueError("archive bounds or encryption")
     try:
+        # OOXML has one mandatory literal bracketed root name. Admit it
+        # only in an explicitly selected Office package with its payload
+        # part present. Generic ZIPs and external archive names stay strict.
+        office_part = {
+            ".docx": r"word/document\.xml",
+            ".xlsx": r"xl/worksheets/sheet[0-9]+\.xml",
+            ".pptx": r"ppt/slides/slide[0-9]+\.xml",
+        }.get(office_ext)
+        manifest_allowed = office_part is not None and any(
+            not i.is_dir() and re.fullmatch(office_part, i.orig_filename) for i in infos
+        )
         seen = set()
         for info in infos:
             name = info.orig_filename
             key = unicodedata.normalize("NFC", name.rstrip("/")).casefold()
             kind = stat.S_IFMT(info.external_attr >> 16) if info.create_system == 3 else 0
-            if (not safe_archive_name(name) or key in seen
+            canonical_manifest = manifest_allowed and name == "[Content_Types].xml" and not info.is_dir()
+            if ((not safe_archive_name(name) and not canonical_manifest) or key in seen
                     or kind not in (0, stat.S_IFDIR if info.is_dir() else stat.S_IFREG)
                     or (info.external_attr & 0x400)):
                 raise ValueError("unsafe or duplicate archive member")
@@ -137,7 +149,7 @@ def bounded(text):
 
 
 def office_parts(raw,ext):
-    with safe_zip(raw) as z:
+    with safe_zip(raw, office_ext=ext) as z:
         names=set(z.namelist())
         if ext==".docx":
             root=xml_part(z,"word/document.xml")

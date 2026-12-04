@@ -73,7 +73,7 @@ def reject_unbound_monetary_paragraphs(lines, bound):
 
 
 def read_docx_member(raw):
-    with safe_zip(raw) as z:
+    with safe_zip(raw, office_ext=".docx") as z:
         infos = z.infolist()
         if len(infos) > 2000 or sum(i.file_size for i in infos) > 10_000_000:
             raise ValueError("OOXML bounds")
@@ -87,7 +87,7 @@ def read_docx_member(raw):
 def parse_protocol(raw):
     if raw.startswith(b"%PDF-"):
         raise ValueError("PDF protocol requires separate text-layer or OCR review")
-    with safe_zip(raw) as z:
+    with safe_zip(raw, office_ext=".docx") as z:
         infos = z.infolist()
         if "word/document.xml" in z.namelist():
             return parse_decision_lines(read_docx_member(raw), None, hashlib.sha256(raw).hexdigest())
