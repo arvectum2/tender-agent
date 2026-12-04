@@ -313,8 +313,19 @@ def test_authority_chain_refuses_extended_acl(tmp_path, monkeypatch, target):
     denied={"root":inodes[0],"ancestor":inodes[-2],"authority":inodes[-1]}[target]
     real_fstat=os.fstat
     monkeypatch.setattr(m,"_AUTHORITY_ROOT",authority)
-    monkeypatch.setattr(m.os,"geteuid",lambda:501)
-    monkeypatch.setattr(m.os,"fstat",lambda fd:SimpleNamespace(st_uid=0,st_mode=0o40755))
+    # Do not patch the shared os module: pytest and pathlib also use fstat.
+    # Only this module receives the modeled administrator metadata.
+    class AuthorityOS:
+        def __getattr__(self, name):
+            return getattr(os, name)
+
+        def geteuid(self):
+            return 501
+
+        def fstat(self, fd):
+            return SimpleNamespace(st_uid=0,st_mode=0o40755)
+
+    monkeypatch.setattr(m,"os",AuthorityOS())
     seen=[]
     def check(fd):
         inode=real_fstat(fd).st_ino
