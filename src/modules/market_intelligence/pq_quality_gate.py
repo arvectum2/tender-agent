@@ -29,8 +29,9 @@ def _month_inventory(coverage: dict) -> list[dict]:
             "query_scoped_first_page_only", "not_demonstrated",
         ):
             raise ValueError("Unverified month coverage state")
-        if "source_queries_with_verified_month_bounds" in row:
-            n = row["source_queries_with_verified_month_bounds"]
+        if ("source_queries_with_verified_month_bounds" in row
+                or row["coverage_state"] == "query_scoped_first_page_only"):
+            n = row.get("source_queries_with_verified_month_bounds")
             if type(n) is not int or n < 0 or (
                 (n > 0) != (row["coverage_state"] == "query_scoped_first_page_only")
             ):
@@ -119,7 +120,12 @@ def audit(*, coverage: dict, projects: dict, market: dict,
     checks = [
         {
             "id": "candidate_partitions",
-            "passed": observed == sum(kinds.values()) == sum(states.values()) == market["v29_candidate_leads"],
+            "passed": (
+                observed == sum(kinds.values()) == sum(states.values()) == market["v29_candidate_leads"]
+                and kinds.get("223fz", 0) == coverage["numbered_223_candidate_lot_rows"]
+                and kinds.get("commercial_or_unresolved", 0) + kinds.get("44fz_candidate_unverified", 0)
+                == coverage["commercial_or_nonstandard_candidate_rows"]
+            ),
             "expected": observed,
         },
         {
@@ -146,6 +152,11 @@ def audit(*, coverage: dict, projects: dict, market: dict,
             "id": "distinct_primary_source_procedures",
             "passed": (
                 unique_primary <= verified_rows <= observed
+                and etp_native["original_commercial_etp_unique_cards"] + etp_native["original_b2b_center_unique_cards"] <= other_rows
+                and etp_native["official_223_unique_notices_with_files"] <= states.get("original_eis_documents_verified", 0)
+                and etp_native.get("native_rad_223_unique_notice_originals_without_eis_duplicates", 0) <= states.get("original_native_rad_223_etp_sha_verified", 0)
+                and etp_native["original_commercial_etp_unique_cards"] <= states.get("original_commercial_card_html_sha_verified", 0)
+                and etp_native["original_b2b_center_unique_cards"] <= states.get("original_commercial_b2b_html_sha_verified", 0)
                 and unique_primary == sum(etp_native.values())
                 and etp_native["official_223_unique_notices_with_files"] +
                 etp_native.get("native_rad_223_unique_notice_originals_without_eis_duplicates", 0)
@@ -186,7 +197,10 @@ def audit(*, coverage: dict, projects: dict, market: dict,
             "passed": (
                 projects["candidate_rows"] == observed
                 and (1 if observed else 0) <= groups <= observed
-                and observed - groups <= merges
+                # For a partition with n-g merges of distinct vertices, a single
+                # largest connected component maximizes possible distinct edges.
+                and observed - groups <= merges <= (observed - groups) * (observed - groups + 1) // 2
+                and projects["shared_parent_program_edges_no_contract_merge"] <= observed * (observed - 1) // 2
                 and (groups == observed if merges == 0 else groups < observed)
                 and projects["source_verified_relation_edges"] <= observed * (observed - 1)
                 and projects["national_unique_project_count"] is None

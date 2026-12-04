@@ -231,3 +231,42 @@ def test_declared_study_inventory_and_partial_dp_preserved():
         "source_count":3,"processed_count":2,"original_shas_preserved":True})
     assert r["study_period_bounds_declared"] and r["months_without_exhaustive_source_discovery_proof"]==2
     assert r["data_platform_receipt_counts_consistent"] and not r["data_platform_extraction_complete"]
+
+@pytest.mark.parametrize("case,reason", [
+    ("category_partition", "candidate_partitions"),
+    ("commercial_unique_bound", "distinct_primary_source"),
+    ("per_source_verified_bound", "distinct_primary_source"),
+    ("missing_scoped_query_count", "Invalid month query evidence count"),
+    ("impossible_reissue_edges", "project_linkage"),
+])
+def test_cross_artifact_boundaries(case, reason):
+    c, p, m = _sources()
+    if case == "category_partition":
+        c["source_category_counts"] = {"223fz": 1, "commercial_or_unresolved": 4}
+    elif case == "commercial_unique_bound":
+        c["primary_original_source_types"].update(
+            official_223_unique_notices_with_files=0,
+            original_commercial_etp_unique_cards=3,
+            original_b2b_center_unique_cards=1,
+        )
+        c["unique_notice_or_etp_numbers_with_primary_original"] = 4
+        m.update(primary_eis_cases_with_files=0, primary_etp_cases_verified=3)
+    elif case == "per_source_verified_bound":
+        c["source_state_counts"].update(
+            original_eis_documents_verified=0,
+            original_commercial_card_html_sha_verified=3,
+        )
+    elif case == "missing_scoped_query_count":
+        c["period_search_coverage"][0]["coverage_state"] = "query_scoped_first_page_only"
+    else:
+        p.update(same_lot_reissue_links=10, shared_parent_program_edges_no_contract_merge=0,
+                 source_verified_relation_edges=10)
+    with pytest.raises(ValueError, match=reason):
+        audit(coverage=c, projects=p, market=m)
+
+
+def test_valid_cyclic_reissue_counts_remain_possible():
+    c, p, m = _sources()
+    p.update(candidate_need_groups_after_only_proven_reissue_merges=3,
+             same_lot_reissue_links=3, source_verified_relation_edges=4)
+    assert audit(coverage=c, projects=p, market=m)["source_arithmetic_consistency_passed"]
