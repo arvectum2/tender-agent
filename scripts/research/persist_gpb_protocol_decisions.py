@@ -7,7 +7,6 @@ import re
 import sys
 import zipfile
 from datetime import UTC, datetime
-from decimal import Decimal
 from pathlib import Path
 from xml.etree import ElementTree
 
@@ -43,6 +42,48 @@ def prepare(root, *, verified_receipts=None):
     return rows
 
 
+def replay_decision_evidence(row):
+    """Re-derive semantic fields from the quoted evidence with the source parsers."""
+    from scripts.research.read_gpb_named_decisions import named_lines
+    from scripts.research.read_gpb_protocol_decisions import parse_decision_lines
+
+    schema=row["parser_schema"]
+    member=row["member"];sha=row["member_sha256"]
+    if member is None and sha!=row["protocol_sha256"]:
+        raise ValueError("direct DOCX member identity mismatch")
+    if row["decision"]=="PROCEDURE_DECLARED_UNSUCCESSFUL":
+        derived=parse_decision_lines([row["decision_evidence"]],member,sha)
+    elif schema=="gpb_outcome_v3":
+        if not row["initial_price_paragraph"]<row["best_bid_paragraph"]:
+            raise ValueError("ordinal evidence order mismatch")
+        # v3 stores the gross amount, not its heading. Only replay the
+        # operative clause and gross-amount semantics, not an absent heading.
+        derived=parse_decision_lines(["Начальная (максимальная) цена договора:",
+                                     row["initial_price_evidence"], "", "", "", row["best_bid_evidence"],
+                                     row["best_bid_price_evidence"]],member,sha)
+    else:
+        prefixes=["initial_price","best_bid"]
+        if schema=="gpb_named_outcome_v4":
+            prefixes.append("protocol_reference")
+        evidence={}
+        for prefix in prefixes:
+            index=row[prefix+"_paragraph"];text=row[prefix+"_evidence"]
+            if index in evidence and evidence[index]!=text:
+                raise ValueError("conflicting paragraph evidence")
+            evidence[index]=text
+        lines=[evidence[k] for k in sorted(evidence)]
+        if schema=="gpb_named_outcome_v4":
+            derived=named_lines(lines,member,sha,row["detail_title_evidence"])
+        else:
+            derived=parse_decision_lines(lines,member,sha)
+    expected={k:v for k,v in row.items() if k not in {"external_id","protocol_sha256","document_url"} and not k.endswith("_paragraph")}
+    observed={k:v for k,v in derived.items() if not k.endswith("_paragraph")}
+    if schema=="gpb_best_bid_v2":
+        observed.setdefault("parser_schema","gpb_best_bid_v2")
+    if expected!=observed:
+        raise ValueError("decision semantic evidence mismatch")
+
+
 def validate_decision(row):
     """Require the complete evidence structure of the corresponding parser."""
     def nonempty(k):
@@ -67,6 +108,7 @@ def validate_decision(row):
                 or row["participant_platform_id"] is not None or not paragraph("decision")
                 or not re.search(r"признать.{0,180}несостоявш(?:имся|имися)",row["decision_evidence"],re.IGNORECASE)):
             raise ValueError("invalid unsuccessful decision evidence")
+        replay_decision_evidence(row)
         return
     common=base|{"participant_role","initial_price_rub","best_bid_rub","initial_price_tax_basis","best_bid_tax_basis",
                  "best_bid_paragraph","best_bid_evidence","initial_price_paragraph","initial_price_evidence"}
@@ -95,28 +137,20 @@ def validate_decision(row):
         valid=False
     if not valid:
         raise ValueError("invalid decision evidence structure")
-    def amount_in(evidence,amount):
-        values=re.findall(r"(?<![0-9])([0-9]+(?:[ \u00a0][0-9]{3})*,[0-9]{2})(?![0-9])",evidence)
-        return any(Decimal(v.replace(" ","").replace("\u00a0","").replace(",","."))==Decimal(amount) for v in values)
-    bid_text=row["best_bid_price_evidence"] if schema=="gpb_outcome_v3" else row["best_bid_evidence"]
-    if (not amount_in(row["initial_price_evidence"],row["initial_price_rub"])
-            or not amount_in(bid_text,row["best_bid_rub"])):
-        raise ValueError("price evidence mismatch")
-    if schema=="gpb_best_bid_v2":
-        label=r"идентификационным номером\s+" if role=="participant" else r"ID\s+Лидера\s*[-–]\s*"
-        if not re.search(label+re.escape(row["participant_platform_id"])+r"(?![0-9])",row["best_bid_evidence"],re.IGNORECASE):
-            raise ValueError("participant evidence mismatch")
-    elif schema=="gpb_outcome_v3":
-        if not re.search(r"Участника №\s*"+re.escape(row["participant_local_ordinal"])+r"(?![0-9])",row["best_bid_evidence"],re.IGNORECASE):
-            raise ValueError("participant evidence mismatch")
-    elif not all(row[k] in row["best_bid_evidence"] for k in ("participant_name_as_published","participant_address_as_published")):
-        raise ValueError("named participant evidence mismatch")
+    replay_decision_evidence(row)
 
 
 def attach_decision(meta, row):
     if not meta or meta.get("source") != "etp_gpb":
         raise ValueError("unexpected source metadata")
-    refs = meta.get("capture_receipts") or [meta.get("capture_receipt")]
+    refs = meta.get("capture_receipts", [])
+    if not isinstance(refs, list):
+        raise TypeError("invalid capture receipts")
+    refs = [*refs]
+    if "capture_receipt" in meta:
+        refs.append(meta["capture_receipt"])
+    if any(not isinstance(r, dict) for r in refs):
+        raise ValueError("invalid capture receipts")
     if not any(r and r.get("sha256") == row["protocol_sha256"]
                and r.get("document_url") == row["document_url"]
                and r.get("external_id") == row["external_id"]

@@ -223,6 +223,8 @@ class Runner:
 
     def gpb_sync(self, stage):
         lane = "gpb"
+        if self.state["lanes"].get(lane, {}).get("inflight"):
+            raise Blocked("unconfirmed GPB package; reconcile before retry")
         folder = self.gpb_root / stage
         links = self.module(lane, self.gpb, "link_gpb_document_receipts", "--prepare", folder, timeout=120)
         decisions = self.module(lane, self.gpb, "persist_gpb_protocol_decisions", "--prepare", folder, timeout=120)
@@ -233,15 +235,21 @@ class Runner:
         with self.mutation_guard():
             self.gate(lane)
             self.backup_ta(lane)
+            if self.state["lanes"].get(lane, {}).get("inflight"):
+                raise Blocked("unconfirmed GPB package; reconcile before retry")
+            self.update(lane, inflight=True, pending_sha=fingerprint, pending_stage=stage)
             linked = self.importer(lane, self.gpb, "link_gpb_document_receipts", links)
             outcomes = self.importer(lane, self.gpb, "persist_gpb_protocol_decisions", decisions)
             repeat = self.importer(lane, self.gpb, "persist_gpb_protocol_decisions", decisions)
             if repeat["updated"]:
                 raise Blocked("decision replay not idempotent")
-        self.update(lane, **{key: fingerprint, stage + "_links": linked, stage + "_outcomes": outcomes})
+            self.update(lane, inflight=False, pending_sha=None, pending_stage=None,
+                        **{key: fingerprint, stage + "_links": linked, stage + "_outcomes": outcomes})
 
     def gpb_lane(self):
         lane = "gpb"
+        if self.state["lanes"].get(lane, {}).get("inflight"):
+            raise Blocked("unconfirmed GPB package; reconcile before retry")
         active = self.gpb_root / "active-priority-details"
         hist = self.gpb_root / "historical-priority-details"
         while not self.stop_requested():

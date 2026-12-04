@@ -51,12 +51,18 @@ def valid_bytes(raw, ext):
 
 
 def references(root):
+    from scripts.research.capture_gpb_priority_details import (
+        list_observations,
+        verified_detail,
+    )
+
     rows = []
-    for receipt in json.loads((root / "receipts.json").read_text()):
+    receipts = json.loads((root / "receipts.json").read_text())
+    observations = list_observations(root) if receipts else {}
+    for receipt in receipts:
         if receipt.get("status") != 200 or not receipt.get("number_present"):
             continue
-        from scripts.research.capture_gpb_priority_details import verified_detail
-        _, links = verified_detail(root, receipt)
+        _, links = verified_detail(root, receipt, observations=observations)
         rows.extend(links)
     return rows
 

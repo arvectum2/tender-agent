@@ -81,7 +81,50 @@ def inspect(raw, row, final):
     return fields, links, unavailable
 
 
-def verified_detail(root, receipt):
+def list_observations(root):
+    """Read independent list evidence, never derive expected identity from detail."""
+    from scripts.research.technical_document_evidence import read_verified_bytes
+
+    if root.name in {"active-priority-details", "historical-priority-details"}:
+        path = root.parent / "geh-verified-db-input-history400.json"
+        if not path.is_file() or path.is_symlink():
+            raise ValueError("independent list number evidence missing; review required")
+        entries = json.loads(path.read_text())["accepted"]
+    elif root.name == "details" and root.parent.name == "detail-lane":
+        # Historical archive queues were independently built against committed
+        # import inputs and DB hashes. Keep all pinned queue generations so old
+        # detail receipts can still be reconciled to their original list.
+        directory = root.parent / "autonomous-runner"
+        entries = []
+        for path in sorted(directory.glob("queue-*.json")):
+            if not re.fullmatch(r"queue-[0-9a-f]{64}", path.stem):
+                raise ValueError("invalid archive list evidence identity")
+            queue = json.loads(read_verified_bytes(path, path.stem[6:]))
+            if queue.get("schema") != "geh_archive_priority_v1":
+                raise ValueError("invalid archive list evidence schema")
+            entries.extend(r["entry"] for r in queue["candidates"])
+    else:
+        raise ValueError("independent list number evidence unavailable; review required")
+    result = {}
+    for entry in entries:
+        row = entry["observation"]
+        ident = (row["external_id"], row["source_sha256"], row["detail_url"])
+        number = row["number_raw"]
+        if ident in result and result[ident] != number:
+            raise ValueError("conflicting independent list number evidence")
+        result[ident] = number
+    return result
+
+
+def require_list_number(receipt, observations):
+    key = (receipt["external_id"], receipt["source_sha256"], receipt["source_url"])
+    number = observations.get(key)
+    if not isinstance(number, str) or not number.removeprefix("№").strip() or number.strip()=="-":
+        raise ValueError("independent list number requires review")
+    return number
+
+
+def verified_detail(root, receipt, *, observations=None):
     """Replay stored detail evidence; historical boolean alone is not proof."""
     from scripts.research.technical_document_evidence import read_verified_bytes
 
@@ -98,8 +141,9 @@ def verified_detail(root, receipt):
         raise ValueError("historical detail number requires review")
     if len({n.removeprefix("№").strip() for n in numbers})!=1:
         raise ValueError("historical detail number conflict")
+    expected=require_list_number(receipt,list_observations(root) if observations is None else observations)
     raw=read_verified_bytes(root/(ident.replace(":","-")+".html"),receipt["sha256"])
-    observed,links,_=inspect(raw,{"external_id":ident,"number_raw":numbers[0]},receipt["final_url"])
+    observed,links,_=inspect(raw,{"external_id":ident,"number_raw":expected},receipt["final_url"])
     if any(observed.get(k)!=fields.get(k) for k in ("Номер извещения","Номер процедуры")):
         raise ValueError("historical detail number evidence mismatch")
     return raw,links

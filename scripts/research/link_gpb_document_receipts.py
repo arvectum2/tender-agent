@@ -12,7 +12,11 @@ from pathlib import Path
 
 
 def prepare(root):
-    from scripts.research.capture_gpb_priority_details import verified_detail
+    from scripts.research.capture_gpb_priority_details import (
+        list_observations,
+        require_list_number,
+        verified_detail,
+    )
     from scripts.research.technical_document_evidence import read_verified_bytes
 
     captures = json.loads((root / "document-pilot-receipts.json").read_text())
@@ -21,11 +25,12 @@ def prepare(root):
     if len(details) != len(detail_rows):
         raise ValueError("duplicate detail receipt identity")
     result = []
+    observations = list_observations(root) if any(row["capture_status"]=="captured" for row in captures) else {}
     for row in captures:
         if row["capture_status"] != "captured":
             continue
         detail = details[row["external_id"]]
-        _, links = verified_detail(root, detail)
+        _, links = verified_detail(root, detail, observations=observations)
         if not any(all(row[k] == v for k, v in link.items()) for link in links):
             raise ValueError("document not published on exact detail")
         f = root / "originals" / row["file"]
@@ -35,7 +40,7 @@ def prepare(root):
         if type(row.get("bytes")) is not int or len(raw) != row["bytes"]:
             raise ValueError("original size mismatch")
         result.append({**row, "list_source_sha256": detail["source_sha256"],
-                       "list_detail_url": detail["source_url"]})
+                       "list_detail_url": detail["source_url"], "list_number_raw": require_list_number(detail, observations)})
     return result
 
 
@@ -99,10 +104,12 @@ def link(session, rows):
         for item in group:
             if (item["source"] != "etp_gpb" or item["capture_status"] != "captured"
                     or obs["source_sha256"] != item["list_source_sha256"]
-                    or obs["detail_url"] != item["list_detail_url"]):
+                    or obs["detail_url"] != item["list_detail_url"]
+                    or not isinstance(item.get("list_number_raw"),str)
+                    or obs["number_raw"].removeprefix("№").strip() != item["list_number_raw"].removeprefix("№").strip()):
                 raise ValueError("list provenance mismatch")
         meta = {"source": "etp_gpb", "capture_status": "verified_private_original",
-                "capture_receipts": group, "dp_index": None}
+                "capture_receipts": [{k:v for k,v in item.items() if k!="list_number_raw"} for item in group], "dp_index": None}
         now = datetime.now(UTC)
         result = session.execute(insert(d).values(
             id=str(uuid.uuid4()), tender_id=tender.id,

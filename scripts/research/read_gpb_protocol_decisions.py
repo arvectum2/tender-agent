@@ -29,6 +29,16 @@ BID_PRICE = re.compile(r"на (?:общую )?сумму\s+" + MONEY + r"\s*ру
 INITIAL = re.compile(r"Начальная \(максимальная\) цена договора:\s*" + MONEY + r"\s*руб\.", re.IGNORECASE)
 
 
+def explicit_clause(line, match):
+    """Only an affirmative operative clause, optionally numbered."""
+    prefix = line[:match.start()]
+    return re.fullmatch(r"\s*(?:(?:[0-9]+[.)]|[0-9]+(?:\.[0-9]+)+\.?)\s*)?(?:(?:Решили|Решение|Комиссия решила|Комиссия приняла решение)\s*:\s*)?", prefix, re.IGNORECASE) is not None
+
+
+def explicit_price_bridge(text):
+    return re.fullmatch(r"\s*,?\s*(?:которой присвоен первый порядковый номер\s*,\s*)?",text,re.IGNORECASE) is not None
+
+
 def read_docx_member(raw):
     with safe_zip(raw) as z:
         infos = z.infolist()
@@ -65,6 +75,8 @@ def parse_decision_lines(lines, member, member_sha256):
         return alternate_decision(lines, member, member_sha256)
     i, m = best[0]
     j, n = initial[0]
+    if not explicit_clause(lines[i],m):
+        raise ValueError("non-affirmative best bid decision")
     prices = list(BID_PRICE.finditer(lines[i], m.end()))
     if len(prices) == 1:
         bid = prices[0]
@@ -76,6 +88,8 @@ def parse_decision_lines(lines, member, member_sha256):
         tax_tail = lines[i][bid.end():prices[1].start()]
     else:
         raise ValueError("ambiguous or absent explicit bid price")
+    if not explicit_price_bridge(lines[i][m.end():bid.start()]):
+        raise ValueError("bid price not directly bound to decision")
     def tax_basis(line):
         if re.search(r"без учета НДС", line, re.IGNORECASE):
             return "excludes_vat"
@@ -104,15 +118,16 @@ def alternate_decision(lines, member, member_sha256):
     base = {"member": member, "member_sha256": member_sha256,
             "participant_platform_id": None, "participant_legal_identity": None,
             "contract_amount": None, "parser_schema": "gpb_outcome_v3"}
-    failed = [(i, line) for i, line in enumerate(lines) if re.search(
-        r"признать.{0,180}несостоявш(?:имся|имися)", line, re.IGNORECASE)]
+    failed = [(i,line) for i,line in enumerate(lines)
+              if (match:=re.search(r"признать.{0,180}несостоявш(?:имся|имися)",line,re.IGNORECASE))
+              and explicit_clause(line,match)]
     if len(failed) == 1:
         i, evidence = failed[0]
         return {**base, "decision": "PROCEDURE_DECLARED_UNSUCCESSFUL",
                 "decision_paragraph": i, "decision_evidence": evidence}
     winner = [(i, re.search(r"Комиссия приняла решение (?:о выборе наиболее выгодных условий.{0,220}в заявке|определить лучшей заявкой по Конкурентному отбору заявку) Участника №\s*(\d+)(?: \(далее [–-] Победитель\))? с ценовым предложением", line, re.IGNORECASE))
               for i, line in enumerate(lines)]
-    winner = [(i, m) for i, m in winner if m]
+    winner = [(i, m) for i, m in winner if m and explicit_clause(lines[i],m)]
     headers = [i for i, line in enumerate(lines) if re.search(
         r"Начальная \(максимальная\) цена договора:\s*$", line, re.IGNORECASE)]
     if len(winner) != 1 or len(headers) != 1:

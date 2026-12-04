@@ -270,7 +270,7 @@ def test_project_pdf_uses_only_bounded_verified_snapshot(tmp_path, monkeypatch):
     monkeypatch.setattr(project.subprocess,"run",lambda *a,**k:pytest.fail("unbounded converter"))
     assert list(project.document_parts(path,raw))==[("pdf_text_layout","STATCOM")]
 
-@pytest.mark.parametrize("bad",["missing_number","wrong_number","valid"])
+@pytest.mark.parametrize("bad",["missing_number","wrong_number","self_consistent_wrong_number","missing_list","valid"])
 def test_historical_detail_replay_checks_number(tmp_path,bad):
     import hashlib
     import json
@@ -279,11 +279,16 @@ def test_historical_detail_replay_checks_number(tmp_path,bad):
     from scripts.research.link_gpb_document_receipts import prepare
     from src.modules.tender_connectors.etp_gpb.documents import parse_document_links
 
-    num="999" if bad=="wrong_number" else "123"
+    num="999" if bad in {"wrong_number","self_consistent_wrong_number"} else "123"
     html=("" if bad=="missing_number" else f"<p>Номер процедуры</p><p>{num}</p>")+'<a class="procedureDocItem__title" href="https://etp.gpb.ru/file/get/t/Protocols/id/1/name/abc.1">protocol.docx</a>'
     raw=html.encode();url="https://etpgpb.ru/procedures/etp/1-test/"
-    detail={"external_id":"etp:1","status":200,"number_present":True,"fields":{"Номер процедуры":"123"},
+    detail={"external_id":"etp:1","status":200,"number_present":True,"fields":{"Номер процедуры":"999" if bad=="self_consistent_wrong_number" else "123"},
             "sha256":hashlib.sha256(raw).hexdigest(),"final_url":url,"source_url":url,"source_sha256":"b"*64}
+    root=tmp_path/"active-priority-details";root.mkdir()
+    if bad!="missing_list":
+        observation={"external_id":"etp:1","number_raw":"123","source_sha256":"b"*64,"detail_url":url}
+        (tmp_path/"geh-verified-db-input-history400.json").write_text(json.dumps({"accepted":[{"observation":observation}]}))
+    tmp_path=root
     (tmp_path/"etp-1.html").write_bytes(raw)
     (tmp_path/"receipts.json").write_text(json.dumps([detail]))
     original=b"synthetic";sha=hashlib.sha256(original).hexdigest()
@@ -293,7 +298,7 @@ def test_historical_detail_replay_checks_number(tmp_path,bad):
     (tmp_path/"document-pilot-receipts.json").write_text(json.dumps([row]))
     if bad=="valid":
         assert references(tmp_path)==links
-        assert prepare(tmp_path)==[row|{"list_source_sha256":"b"*64,"list_detail_url":url}]
+        assert prepare(tmp_path)==[row|{"list_source_sha256":"b"*64,"list_detail_url":url,"list_number_raw":"123"}]
     else:
         for reader in (references,prepare):
             with pytest.raises(ValueError,match="number"):reader(tmp_path)
@@ -313,3 +318,35 @@ def test_atomic_receipt_fsyncs_parent(tmp_path,monkeypatch,module):
     monkeypatch.setattr(os,"fsync",sync)
     m.atomic(path,{"inflight":True})
     assert seen==[False,True]
+
+@pytest.mark.parametrize("variant", ["valid", "changed_queue", "conflicting", "wrong_number"])
+def test_archive_detail_uses_independent_pinned_list(tmp_path, variant):
+    import hashlib
+    import json
+
+    from scripts.research.capture_gpb_priority_details import verified_detail
+
+    root=tmp_path/"detail-lane"/"details";root.mkdir(parents=True)
+    queues=root.parent/"autonomous-runner";queues.mkdir()
+    url="https://etpgpb.ru/procedures/etp/1-test/"
+    observation={"external_id":"etp:1","source_sha256":"a"*64,"detail_url":url,"number_raw":"123"}
+    def save(row):
+        raw=json.dumps({"schema":"geh_archive_priority_v1","candidates":[{"entry":{"observation":row}}]}).encode()
+        path=queues/("queue-"+hashlib.sha256(raw).hexdigest()+".json")
+        path.write_bytes(raw)
+        return path
+    q=save(observation)
+    if variant=="changed_queue":
+        q.write_bytes(q.read_bytes()+b" ")
+    if variant=="conflicting":
+        save(observation|{"number_raw":"999"})
+    num="999" if variant=="wrong_number" else "123"
+    raw=f"<p>Номер процедуры</p><p>{num}</p>".encode()
+    (root/"etp-1.html").write_bytes(raw)
+    rc={"external_id":"etp:1","status":200,"number_present":True,"fields":{"Номер процедуры":num},
+        "sha256":hashlib.sha256(raw).hexdigest(),"final_url":url,"source_url":url,"source_sha256":"a"*64}
+    if variant=="valid":
+        assert verified_detail(root,rc)[0]==raw
+    else:
+        with pytest.raises(ValueError):
+            verified_detail(root,rc)

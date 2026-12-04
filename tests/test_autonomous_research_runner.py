@@ -235,3 +235,56 @@ def test_member_queue_uses_new_authenticated_plan_and_requires_progress(tmp_path
     with pytest.raises(Blocked,match='repeated'):r.member_queue_cycle(None)
     result.update(file=None,digest=None,new_review=1);assert r.member_queue_cycle(None)
     result['new_review']=0;assert not r.member_queue_cycle(None)
+
+@pytest.mark.parametrize("failure", ["link", "decision", "replay", "none"])
+def test_gpb_sync_durable_package_before_mutation(tmp_path, monkeypatch, failure):
+    from contextlib import nullcontext
+    r=Runner(tmp_path,tmp_path,tmp_path,tmp_path)
+    r.update("gpb", status="running")
+    monkeypatch.setattr(r,"module",lambda *a,**k:b"[]")
+    monkeypatch.setattr(r,"mutation_guard",nullcontext)
+    monkeypatch.setattr(r,"gate",lambda _:None)
+    monkeypatch.setattr(r,"backup_ta",lambda _:None)
+    calls=[]
+    def importer(*args):
+        state=json.loads(r.state_path.read_text())["lanes"]["gpb"]
+        assert state["inflight"] is True
+        assert len(state["pending_sha"])==64
+        assert state["pending_stage"]=="historical-priority-details"
+        calls.append(args[2])
+        if len(calls)=={"link":1,"decision":2,"replay":3,"none":99}[failure]:
+            raise Blocked("lost reply")
+        return {"updated":0,"inserted":0}
+    monkeypatch.setattr(r,"importer",importer)
+    if failure=="none":
+        r.gpb_sync("historical-priority-details")
+        assert not json.loads(r.state_path.read_text())["lanes"]["gpb"]["inflight"]
+        r.gpb_sync("historical-priority-details")
+        assert len(calls)==3
+    else:
+        with pytest.raises(Blocked,match="lost reply"):
+            r.gpb_sync("historical-priority-details")
+        restart=Runner(tmp_path,tmp_path,tmp_path,tmp_path)
+        monkeypatch.setattr(restart,"module",lambda *a,**k:pytest.fail("unreconciled package replay"))
+        with pytest.raises(Blocked,match="reconcile"):
+            restart.gpb_sync("historical-priority-details")
+        with pytest.raises(Blocked,match="reconcile"):
+            restart.gpb_lane()
+
+def test_gpb_sync_fsync_failure_prevents_dispatch(tmp_path, monkeypatch):
+    from contextlib import nullcontext
+
+    from scripts.research import autonomous_runner as m
+    r=Runner(tmp_path,tmp_path,tmp_path,tmp_path)
+    r.update("gpb",status="running")
+    monkeypatch.setattr(r,"module",lambda *a,**k:b"[]")
+    monkeypatch.setattr(r,"mutation_guard",nullcontext)
+    monkeypatch.setattr(r,"gate",lambda _:None)
+    monkeypatch.setattr(r,"backup_ta",lambda _:None)
+    monkeypatch.setattr(r,"importer",lambda *a:pytest.fail("dispatch before durable state"))
+    def fail(_):
+        raise OSError("synthetic fsync failure")
+    monkeypatch.setattr(m.os,"fsync",fail)
+    with pytest.raises(OSError,match="fsync"):
+        r.gpb_sync("historical-priority-details")
+    assert r.state["lanes"]["gpb"]["inflight"] is True

@@ -8,6 +8,8 @@ from decimal import Decimal
 from scripts.research.read_gpb_protocol_decisions import (
     BID_PRICE,
     INITIAL,
+    explicit_clause,
+    explicit_price_bridge,
     read_docx_member,
 )
 from scripts.research.technical_document_evidence import safe_zip
@@ -44,12 +46,16 @@ def named_lines(lines,member,member_sha256,detail_title):
     if len(candidates)!=1 or len(initial)!=1:
         raise ValueError("named decision or initial price ambiguous")
     i,m=candidates[0];j,n=initial[0]
+    if not explicit_clause(lines[i],m):
+        raise ValueError("non-affirmative named decision")
     if i<=j or not re.search(r"№\s*"+re.escape(ref)+r"(?![\w/-]|\.[\w])",lines[i],re.IGNORECASE):
         raise ValueError("named decision not explicitly tied to procedure")
     prices=list(BID_PRICE.finditer(lines[i],m.end()))
     if len(prices)!=1:
         raise ValueError("named bid price absent or ambiguous")
     bid=prices[0]
+    if not explicit_price_bridge(lines[i][m.end():bid.start()]):
+        raise ValueError("named bid price not directly bound to decision")
     return {"member":member,"member_sha256":member_sha256,"parser_schema":SCHEMA,
             "decision":"BEST_BID_SELECTED_NOT_SIGNED_CONTRACT","participant_platform_id":None,
             "participant_role":"participant_named_in_protocol","participant_legal_identity":None,

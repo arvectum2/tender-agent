@@ -58,3 +58,45 @@ def test_ordinal_and_unsuccessful_evidence_shapes():
         row=valid_decision()
         identity={k:row[k] for k in ("external_id","protocol_sha256","document_url")}
         validate_decision(identity|parse_decision_lines(lines,None,"a"*64))
+
+def test_mixed_historical_receipts_find_singleton_evidence():
+    row=valid_decision()
+    receipt={"external_id":row["external_id"],"sha256":row["protocol_sha256"],
+             "document_url":row["document_url"],"document_role":"published_protocol"}
+    meta={"source":"etp_gpb","capture_receipts":[receipt|{"document_url":"other"}],
+          "capture_receipt":receipt}
+    assert attach_decision(meta,row)["protocol_decision"]==row
+    with pytest.raises(ValueError,match="evidence mismatch"):
+        attach_decision(meta,row|{"document_url":"unverified"})
+
+@pytest.mark.parametrize("change",[
+    {"best_bid_evidence":"Не определить лучшей заявку участника с идентификационным номером 123, на сумму 90,00 руб."},
+    {"best_bid_evidence":"Определить лучшей заявку участника с идентификационным номером 123, штраф на сумму 90,00 руб."},
+    {"best_bid_evidence":"Определить лучшей заявку участника с идентификационным номером 123, на сумму 90,00 руб., без учета НДС.","best_bid_tax_basis":"includes_vat"},
+    {"initial_price_evidence":"Штраф: 100,00 руб."},
+    {"member_sha256":"b"*64},
+])
+def test_semantic_bid_evidence_not_just_matching_digits(change):
+    from scripts.research.persist_gpb_protocol_decisions import validate_decision
+    with pytest.raises(ValueError):
+        validate_decision(valid_decision()|change)
+
+
+@pytest.mark.parametrize("field", ["protocol_procedure_reference","detail_title_evidence","protocol_reference_evidence"])
+def test_named_reference_replayed(field):
+    from scripts.research.persist_gpb_protocol_decisions import validate_decision
+    from scripts.research.read_gpb_named_decisions import named_lines
+    from tests.test_gpb_named_decisions import HEADER, INITIAL, TITLE, WIN
+    row=valid_decision()|named_lines([HEADER,INITIAL,WIN],"protocol.docx","b"*64,TITLE)
+    validate_decision(row)
+    with pytest.raises(ValueError):
+        validate_decision(row|{field:row[field].replace("2133/КО","9999/КО")})
+
+
+def test_negative_unsuccessful_clause_not_outcome():
+    from scripts.research.persist_gpb_protocol_decisions import validate_decision
+    from scripts.research.read_gpb_protocol_decisions import parse_decision_lines
+    row={k:v for k,v in valid_decision().items() if k in {"external_id","protocol_sha256","document_url"}}
+    row.update(parse_decision_lines(["Признать открытый конкурентный отбор несостоявшимся."],None,"a"*64))
+    with pytest.raises(ValueError):
+        validate_decision(row|{"decision_evidence":"Не признать открытый конкурентный отбор несостоявшимся."})

@@ -32,7 +32,7 @@ def test_no_wrong_or_ambiguous_identity_or_price():
 
 
 def test_named_storage_no_verified_inn_or_signed_contract():
-    r=named_lines([HEADER,INITIAL,WIN],None,"a"*64,TITLE)
+    r=named_lines([HEADER,INITIAL,WIN],"protocol.docx","a"*64,TITLE)
     r.update(external_id="etp:1",protocol_sha256="b"*64,document_url="u")
     m={"source":"etp_gpb","capture_receipts":[{"external_id":"etp:1","sha256":"b"*64,"document_url":"u","document_role":"published_protocol"}]}
     assert attach_decision(m,r)["protocol_decision"]==r
