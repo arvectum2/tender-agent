@@ -129,7 +129,7 @@ def alternate_decision(lines, member, member_sha256):
     failed = [(i,line) for i,line in enumerate(lines)
               if (match:=re.search(r"признать.{0,180}несостоявш(?:имся|имися)",line,re.IGNORECASE))
               and explicit_clause(line,match)
-              and not re.search(r"\bне\b", match.group(), re.IGNORECASE)]
+              and not re.search(r"\bне\b", line[match.start():], re.IGNORECASE)]
     if len(failed) == 1:
         i, evidence = failed[0]
         return {**base, "decision": "PROCEDURE_DECLARED_UNSUCCESSFUL",
@@ -143,18 +143,26 @@ def alternate_decision(lines, member, member_sha256):
         raise ValueError("ambiguous or absent explicit decision")
     i, m = winner[0]
     j = headers[0]
-    gross = re.compile(r"^\s*-?\s*" + MONEY + r"\s*(?:руб\.\s*)?с НДС(?:[.;\s]|$)", re.IGNORECASE)
-    def unique_amount(start):
-        matches = [(k, gross.search(lines[k])) for k in range(start+1, min(start+5,len(lines)))]
+    gross = re.compile(r"^\s*-?\s*" + MONEY + r"\s*(?:руб\.\s*)?с НДС(?:[.;,\s]|$)", re.IGNORECASE)
+    def unique_amount(start, stop):
+        matches = [(k, gross.search(lines[k])) for k in range(start+1, min(start+5,stop,len(lines)))]
         matches = [(k, v) for k, v in matches if v]
         if len(matches) != 1:
             raise ValueError("ambiguous gross price")
         k, v = matches[0]
-        if tax_basis(lines[k]) != "includes_vat":
+        # A second explicit net amount is a separate scope only when it
+        # follows a separator and is fully bound to its own monetary value.
+        line = lines[k]
+        net = re.compile(r"[;,]\s*" + MONEY + r"\s*(?:руб\.\s*)?без\s+(?:уч[её]та\s+)?НДС\s*[.;]?\s*$", re.IGNORECASE)
+        other = net.search(line, v.end() - 1)
+        gross_scope = line[:other.start()] if other else line
+        if tax_basis(gross_scope) != "includes_vat" or len(re.findall(MONEY, gross_scope)) != 1:
             raise ValueError("ambiguous gross price tax basis")
         return k, str(Decimal(v[1].replace(" ", "").replace("\u00a0", "").replace(",", ".")))
-    a, initial = unique_amount(j)
-    b, bid = unique_amount(i)
+    if j >= i:
+        raise ValueError("ambiguous gross price order")
+    a, initial = unique_amount(j, i)
+    b, bid = unique_amount(i, len(lines))
     return {**base, "decision": "BEST_BID_SELECTED_NOT_SIGNED_CONTRACT",
             "participant_role": "procedure_local_ordinal", "participant_local_ordinal": m[1],
             "initial_price_rub": initial, "best_bid_rub": bid,

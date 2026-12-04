@@ -137,3 +137,47 @@ def test_internal_negation_unsuccessful_clause_not_outcome(clause):
     row.update(parse_decision_lines(["Признать открытый конкурентный отбор несостоявшимся."],None,"a"*64))
     with pytest.raises(ValueError):
         validate_decision(row|{"decision_evidence":clause})
+
+@pytest.mark.parametrize("price", [
+    "1830,00 руб. с НДС; 1500,00 руб. без НДС.",
+    "1830,00 руб. с НДС, 1500,00 руб. без НДС.",
+    "1830,00 руб. с НДС.",
+])
+def test_ordinal_gross_distinct_net_amount(price):
+    from scripts.research.persist_gpb_protocol_decisions import validate_decision
+    from scripts.research.read_gpb_protocol_decisions import parse_decision_lines
+    lines=["Начальная (максимальная) цена договора:",
+           "2440,00 руб. с НДС; 2000,00 руб. без НДС.",
+           "Комиссия приняла решение о выборе наиболее выгодных условий поставки товара в заявке Участника №2 с ценовым предложением:",
+           price]
+    row=parse_decision_lines(lines,None,"a"*64)
+    assert row["best_bid_rub"]=="1830.00"
+    assert row["best_bid_tax_basis"]=="includes_vat"
+    identity={k:v for k,v in valid_decision().items() if k in {"external_id","protocol_sha256","document_url"}}
+    validate_decision(identity|row)
+
+
+@pytest.mark.parametrize("price", [
+    "1830,00 руб. с НДС; без НДС.",
+    "1830,00 руб. с НДС; 1500,00 руб. без НДС. С НДС.",
+    "1830,00 руб. с НДС; 1500,00 руб. с НДС.",
+    "1830,00 руб. с НДС; 1500,00 руб. без НДС; 1200,00 руб. без НДС.",
+])
+def test_ordinal_same_amount_contradiction_or_ambiguous_second_amount(price):
+    from scripts.research.read_gpb_protocol_decisions import parse_decision_lines
+    with pytest.raises(ValueError):
+        parse_decision_lines(["Начальная (максимальная) цена договора:", "2440,00 руб. с НДС.",
+            "Комиссия приняла решение о выборе наиболее выгодных условий поставки товара в заявке Участника №2 с ценовым предложением:",price],None,"a"*64)
+
+
+@pytest.mark.parametrize("tail",[" не следует.", " НЕ НАДО.", " не решено.", " — не принято.", ". Не следует."])
+def test_postpredicate_negation_requires_review(tail):
+    from scripts.research.persist_gpb_protocol_decisions import validate_decision
+    from scripts.research.read_gpb_protocol_decisions import parse_decision_lines
+    affirmative="Признать открытый конкурентный отбор несостоявшимся"
+    row=parse_decision_lines([affirmative+"."],None,"a"*64)
+    identity={k:v for k,v in valid_decision().items() if k in {"external_id","protocol_sha256","document_url"}}
+    with pytest.raises(ValueError):
+        parse_decision_lines([affirmative+tail],None,"a"*64)
+    with pytest.raises(ValueError):
+        validate_decision(identity|row|{"decision_evidence":affirmative+tail})
