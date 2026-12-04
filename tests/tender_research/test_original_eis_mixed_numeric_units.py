@@ -134,3 +134,49 @@ def test_review_invalid_or_unrelated_absence_evidence(answer, source):
 ])
 def test_review_valid_exact_values(source, answer):
     assert unsupported_explicit_numeric_claim(answer, [_hit(source)]) is None
+
+@pytest.mark.parametrize("invalid,valid,kind", [
+    ("НМЦК РУБ: 42 руб.%", "42 руб.", "rub"),
+    ("НМЦК РУБ: 42 руб. / кг", "42 руб.", "rub"),
+    ("НМЦК РУБ: 42 руб. кг", "42 руб.", "rub"),
+    ("НМЦК РУБ: 42 руб. %", "42 руб.", "rub"),
+    ("1/2%", "2%", "percent"),
+    ("1 / 2%", "2%", "percent"),
+    ("−\t+42 руб.", "42 руб.", "rub"),
+    ("- +42 руб.", "42 руб.", "rub"),
+    ("42%руб.", "42%", "percent"),
+    ("42%/ 2%", "2%", "percent"),
+    ("42%20%", "20%", "percent"),
+    ("12\t34 руб.", "1234 руб.", "rub"),
+])
+def test_repeat_review_rejects_compound_or_malformed_in_both_directions(invalid,valid,kind):
+    assert unsupported_explicit_numeric_claim(valid, [_hit(invalid)]) == kind
+    assert unsupported_explicit_numeric_claim(invalid, [_hit(valid)]) == kind
+
+
+@pytest.mark.parametrize("source,answer", [
+    ("10%,20%", "20%"),
+    ("10% и 20%", "10%,20%"),
+    ("10%, 20%", "10% и 20%"),
+    ("40% / 60%", "40% и 60%"),
+    ("Пункт 1. 42 руб.", "42 руб."),
+    ("42 руб.", "Пункт 1. 42 руб."),
+    ("Цена 42\tруб.", "42 руб."),
+])
+def test_repeat_review_valid_punctuation_boundaries(source,answer):
+    assert unsupported_explicit_numeric_claim(answer, [_hit(source)]) is None
+
+
+@pytest.mark.parametrize("answer,source,expected", [
+    ("НМЦК не указана.", "НМЦК РУБ: 42 руб. / кг", None),
+    ("НМЦК не указана.", "НМЦК РУБ: 42 руб.%", None),
+    ("Процент не указан.", "1/2%", None),
+    ("Процент не указан.", "42%руб.", None),
+    ("Количество не указано.", "1/2 м3", None),
+    ("Количество не указано.", "10 единиц", "quantity"),
+    ("Количество не указано.", "1\tм3", "quantity"),
+    ("Процент не указан.", "10%,20%", "percent"),
+    ("НМЦК не указана.", "НМЦК РУБ: 42 руб.", "price"),
+])
+def test_repeat_review_absence_uses_same_token_boundaries(answer,source,expected):
+    assert contradicted_absence(answer, [_hit(source)]) == expected

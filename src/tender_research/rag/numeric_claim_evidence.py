@@ -12,13 +12,17 @@ from src.tender_research.rag.search_types import RagSearchHit
 
 # Consume a maximal numeric-looking token before validating it. Matching a
 # valid suffix of a broken number would turn malformed data into evidence.
-_HORIZONTAL = " \u00a0\u202f"
-_RAW_NUMBER = r"(?:[+\-−]+[ \u00a0\u202f]*)?[.,]*[0-9][0-9.,+\-− \u00a0\u202f]*(?:[eE][0-9.,+\-− \u00a0\u202f]*)?"
+_HORIZONTAL = " \t\u00a0\u202f"
+# A period immediately after a digit followed by horizontal whitespace and a
+# new number is sentence/list punctuation, not a decimal separator. All other
+# numeric punctuation, slash and signs stay inside the candidate token.
+_NUMERIC_TAIL = r"(?:[0-9,+\-−/ \t\u00a0\u202f]|\.(?![ \t\u00a0\u202f]+[0-9]))"
+_RAW_NUMBER = rf"(?:[+\-−][ \t\u00a0\u202f]*)*[.,]*[0-9]{_NUMERIC_TAIL}*(?:[eE]{_NUMERIC_TAIL}*)?"
 _UNIT = (
     r"тонн(?:а|ы)?\b|т\b|килограмм[а-я]*\b|кг\b|литр[а-я]*\b|л\b|"
     r"штук[а-я]*\b|шт\b|руб(?:лей|ля|ль)?\b\.?|₽|%|процент(?:ов|а)?\b"
 )
-_NUMBER_TOKEN = re.compile(rf"(?<![\w.,+\-−])({_RAW_NUMBER})")
+_NUMBER_TOKEN = re.compile(rf"(?<![\w.,+\-−/])({_RAW_NUMBER})")
 # Only the exact known field label (including the historical derived XML form).
 _NMCK_LABEL = re.compile(
     r"\bНМЦК[ \u00a0]+РУБ(?:[ \u00a0]+—[ \u00a0]+сумма контракта, НЕ лимит квалификационного опыта)?"
@@ -27,6 +31,7 @@ _NMCK_LABEL = re.compile(
 )
 _RAW_AT = re.compile(_RAW_NUMBER)
 _UNIT_AT = re.compile(rf"\s*({_UNIT})", re.IGNORECASE)
+_OTHER_UNIT_AT = re.compile(rf"\s*({_UNIT}|м3\b|единиц[а-я]*\b)", re.IGNORECASE)
 _VALID_NUMBER = re.compile(
     r"(?P<sign>[+\-−]?)(?P<whole>[0-9]+|[0-9]{1,3}(?:[ \u00a0\u202f][0-9]{3})+)"
     r"(?:[.,](?P<fraction>[0-9]+))?"
@@ -55,6 +60,8 @@ def _kind(token: str) -> str:
     ):
         if low.startswith(name):
             return kind
+    if low == "м3" or low.startswith("единиц"):
+        return "other_quantity"
     return low
 
 
@@ -69,6 +76,26 @@ def _canonical_number(raw: str) -> str | None:
     return "-" + value if match["sign"] in ("-", "−") and value != "0" else value
 
 
+_SPACED_SLASH = re.compile(r"[ \t\u00a0\u202f]+/[ \t\u00a0\u202f]+[+\-−]?[0-9]")
+_SLASH_GAP = re.compile(r"[ \t\u00a0\u202f]*/[ \t\u00a0\u202f]*")
+
+
+def _conflicting_suffix(text: str, end: int, *, labeled: bool = False) -> bool:
+    """Reject compound units and glued tokens, not separated lists."""
+    pos = end
+    while pos < len(text) and text[pos] in _HORIZONTAL:
+        pos += 1
+    if pos == len(text) or text[pos] in "\r\n":
+        return False
+    if _OTHER_UNIT_AT.match(text, pos):
+        return True
+    if text[pos] == "/":
+        # A spaced slash between complete values is an enumeration; an
+        # unspaced slash or a denominator unit is not a scalar value.
+        return labeled or _SPACED_SLASH.match(text, end) is None
+    return pos == end and (text[pos].isalnum() or text[pos] == "_")
+
+
 def _labeled_nmck_tokens(text: str) -> Iterator[tuple[int, int, str | None]]:
     for label in _NMCK_LABEL.finditer(text):
         raw = _RAW_AT.match(text, label.end())
@@ -81,7 +108,7 @@ def _labeled_nmck_tokens(text: str) -> Iterator[tuple[int, int, str | None]]:
         unit = _UNIT_AT.match(text, end)
         if unit is not None and "\n" not in text[end:unit.start(1)] and "\r" not in text[end:unit.start(1)]:
             end = unit.end()
-            if _kind(unit[1]) != "rub" or text[end:end + 1] == "/":
+            if _kind(unit[1]) != "rub" or _conflicting_suffix(text, end, labeled=True):
                 value = None
         elif end < len(text) and not (
             text[end] in "\r\n;)"
@@ -97,25 +124,46 @@ def has_labeled_nmck(text: str) -> bool:
     return any(value is not None for _, _, value in _labeled_nmck_tokens(text))
 
 
-def _numeric_tokens(text: str) -> Iterator[tuple[str, str | None]]:
+def _numeric_tokens(text: str, *, include_other_quantity: bool = False) -> Iterator[tuple[str, str | None]]:
     labels = list(_labeled_nmck_tokens(text))
     for _, _, value in labels:
         yield "rub", value
     label_index = 0
-    # Scan maximal tokens once, then inspect the suffix. Never backtrack
-    # into a smaller numeric substring just to find a matching unit.
+    previous_unit_end = -1
+    unit_pattern = _OTHER_UNIT_AT if include_other_quantity else _UNIT_AT
+    # Scan maximal tokens once. Only a comma immediately following an
+    # already recognized unit is an unambiguous enumeration boundary.
     for match in _NUMBER_TOKEN.finditer(text):
         while label_index < len(labels) and labels[label_index][1] <= match.start():
             label_index += 1
         if label_index < len(labels) and labels[label_index][0] <= match.start() < labels[label_index][1]:
+            previous_unit_end = labels[label_index][1]
             continue
-        unit = _UNIT_AT.match(text, match.end())
+        unit = unit_pattern.match(text, match.end())
         if unit is not None:
-            yield _kind(unit[1]), _canonical_number(match[1])
+            raw = match[1]
+            if match.start() == previous_unit_end and raw.startswith(","):
+                raw = raw[1:]
+            value = _canonical_number(raw)
+            invalid_slash = (
+                previous_unit_end >= 0
+                and _SLASH_GAP.fullmatch(text, previous_unit_end, match.start()) is not None
+                and _SPACED_SLASH.match(text, previous_unit_end) is None
+            )
+            if _conflicting_suffix(text, unit.end()) or invalid_slash or (
+                match.start() == previous_unit_end and not match[1].startswith(",")
+            ):
+                value = None
+            yield _kind(unit[1]), value
+            previous_unit_end = unit.end()
 
 
-def _observed_values(text: str) -> set[tuple[str, str]]:
-    return {(kind, value) for kind, value in _numeric_tokens(text) if value is not None}
+def _observed_values(text: str, *, include_other_quantity: bool = False) -> set[tuple[str, str]]:
+    return {
+        (kind, value)
+        for kind, value in _numeric_tokens(text, include_other_quantity=include_other_quantity)
+        if value is not None
+    }
 
 
 def unsupported_explicit_numeric_claim(

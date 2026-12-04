@@ -6,8 +6,6 @@ import re
 from collections.abc import Sequence
 
 from src.tender_research.rag.numeric_claim_evidence import (
-    _RAW_NUMBER,
-    _canonical_number,
     _observed_values,
     has_labeled_nmck,
 )
@@ -40,13 +38,9 @@ _NMCK_DENIAL = re.compile(
     r"(?:не\s+(?:подтвержд[её]н\w*|указан\w*|определ[её]н\w*|извест\w*)|отсутств\w*)",
     re.IGNORECASE,
 )
-_OTHER_QUANTITY = re.compile(
-    rf"(?<![\w.,+\-−])(?>({_RAW_NUMBER}))\s*(?:м3\b|единиц[а-я]*\b)",
-    re.IGNORECASE,
-)
 _TERM = re.compile(r"\b(?:20\d{2}[.-]\d{2}[.-]\d{2}|\d{1,2}[./]\d{1,2}[./]20\d{2})\b")
 _FIELD_UNITS = {
-    "quantity": {"tonnes", "kilograms", "litres", "pieces"},
+    "quantity": {"tonnes", "kilograms", "litres", "pieces", "other_quantity"},
     "percent": {"percent"},
     "price": {"rub"},
 }
@@ -55,11 +49,10 @@ _FIELD_UNITS = {
 def _has_evidence(field: str, text: str) -> bool:
     if field == "term":
         return _TERM.search(text) is not None
-    if field == "quantity" and any(
-        _canonical_number(m[1]) is not None for m in _OTHER_QUANTITY.finditer(text)
-    ):
-        return True
-    return any(kind in _FIELD_UNITS[field] for kind, _ in _observed_values(text))
+    return any(
+        kind in _FIELD_UNITS[field]
+        for kind, _ in _observed_values(text, include_other_quantity=field == "quantity")
+    )
 
 
 def contradicted_absence(answer: str, contexts: Sequence[RagSearchHit]) -> str | None:
