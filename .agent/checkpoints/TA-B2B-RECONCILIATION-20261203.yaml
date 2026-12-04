@@ -1,0 +1,22 @@
+task_id: TA-B2B-RECONCILIATION-20261203
+status: in_progress
+goal: Consolidate PR477/483 and deferred indexed B2B discovery into one existing non-runtime candidate.
+definition_of_done:
+  - Preserve exact original ancestry and historical evidence, canonical main roadmap pin and existing source/authorization guards.
+  - Exact synthetic tests, hosted CI, independent retained-scope review; retire duplicate PR only with preserved refs.
+completed:
+  - Existing clean PR477 worktree has no observed matching launchd or process references; merged PR483 at 81ad19ce and main c81ab53b at 4be732c9. Current root and MASTER_ROADMAP restored to exact main; no queue, criteria, CI or Skills changes.
+  - Preserved 82 historical absent paths plus retained LLC qualification function; pre-existing corporate triage AST identical to main. PR483 snapshot/parser/tests and distinct public gate preserved.
+  - Four deferred B2B paths from SIBUR c21b8694 copied with exact Git blob equality; historical nine indexed discoveries remain non-current, zero qualified, no external authority.
+  - 265 targeted tests PASS, 2 inherited warnings, scoped Ruff/diff PASS. No live fetch or external action.
+current_stage: candidate_verified_publish_and_independent_review_pending
+baseline_main: c81ab53bfcb67276a04e92d6f809e06db76c9c8b
+prior_pr477: 59c86588a98917a7ac4d8ebe7db91385d621ec5b
+prior_pr483: 3602e48d301dc2a7d9e93a6416e5a89fd60c6bc0
+indexed_source: c21b869432f1925813e81177c1601808a3ae7d5b
+test_results: {focused_passed: 265, warnings: 2, scoped_ruff: pass, diff: pass, hosted_ci: pending, independent_review: pending}
+remaining:
+  - Publish existing PR477 successor, verify exact ancestry and refs, retire duplicate PR483 without deleting branch.
+  - Review all retained historical scripts, source identity, freshness, HTML ambiguity, evidence binding, network/output limits, LLC gate and no-external-action scope; do not infer legal qualification from caller booleans or historical snapshots.
+  - Reconcile overlaps with PQ521, require exact fresh CI and independent review before merge. SPEC012 remains open; 15-20 fresh unique qualified leads and independent operator review not established.
+resume_instruction: Use consolidated PR477, not old PR483 or new duplicate branches. Historical observations only; no spending, messages, bids, legal GO, live fetching or production mutation.

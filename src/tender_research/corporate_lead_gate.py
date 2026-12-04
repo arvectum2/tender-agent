@@ -10,6 +10,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from urllib.parse import urlsplit
+from zoneinfo import ZoneInfo
 
 
 @dataclass(frozen=True)
@@ -31,9 +32,9 @@ _LEGAL_ENTITY = frozenset({"юридическое лицо", "legal entity", "c
 # A platform's landing page, search result or category page is not a
 # procurement notice. This is only a URL-shape check, NOT source attestation.
 _ORIGINAL_CARD_PATHS = {
-    "workspace.ru": r"/tenders/[a-z0-9][a-z0-9-]*-\d{5}/?",
-    "www.b2b-center.ru": r"/market/[a-z0-9][a-z0-9-]*/tender-\d+/?",
-    "b2b-center.ru": r"/market/[a-z0-9][a-z0-9-]*/tender-\d+/?",
+    "workspace.ru": r"/tenders/[a-z0-9][a-z0-9-]*-[0-9]{5}/?",
+    "www.b2b-center.ru": r"/market/[a-z0-9][a-z0-9-]*/tender-[0-9]+/?",
+    "b2b-center.ru": r"/market/[a-z0-9][a-z0-9-]*/tender-[0-9]+/?",
 }
 
 
@@ -90,8 +91,11 @@ def triage_corporate_card(
         return CorporateLeadDecision("REVIEW_REQUIRED", "unsupported_original_platform_url")
     if (
         parts.scheme != "https"
-        or parts.username or parts.password or port is not None
+        or parts.username is not None or parts.password is not None or port is not None
+        or parts.query or parts.fragment or "?" in url or "#" in url
         or parts.hostname not in _ORIGINAL_CARD_PATHS
+        or parts.netloc != parts.hostname
+        or url != f"https://{parts.netloc}{parts.path}"
         or re.fullmatch(_ORIGINAL_CARD_PATHS[parts.hostname], parts.path) is None
     ):
         return CorporateLeadDecision("REVIEW_REQUIRED", "unsupported_original_platform_url")
@@ -119,12 +123,51 @@ def triage_corporate_card(
         if deadline <= checked_at:
             return CorporateLeadDecision("CLOSED", "deadline_elapsed")
     elif isinstance(deadline, date):
-        # Compare in the operator-specified time zone: a date alone does not
-        # establish whether a same-day cutoff is still in the future.
-        local_day = checked_at.astimezone(observed.tzinfo).date()
+        # Date-only values on the supported Russian platforms use Moscow
+        # calendar dates, irrespective of the observation timestamp offset.
+        local_day = checked_at.astimezone(ZoneInfo("Europe/Moscow")).date()
         if deadline < local_day:
             return CorporateLeadDecision("CLOSED", "deadline_date_elapsed")
         if deadline == local_day:
             return CorporateLeadDecision("REVIEW_REQUIRED", "same_day_cutoff_time_unknown")
 
     return CorporateLeadDecision("PUBLIC_CANDIDATE_ONLY", "requires_fresh_platform_and_eligibility_check")
+
+
+@dataclass(frozen=True)
+class CorporateLLCEligibilityDecision:
+    """Read-only screening: never permission to bid, message, pay or sign."""
+
+    state: str
+    blockers: tuple[str, ...]
+    response_authorized: bool = False
+
+
+def qualify_llc_response(
+    card: Mapping[str, object],
+    *,
+    checked_at: datetime,
+    source_sha256: str | None,
+    source_http_status: int | None,
+    company_legal_eligibility_verified: bool = False,
+    mandatory_qualification_verified: bool = False,
+    company_reply_channel_verified: bool = False,
+    commercial_terms_approved: bool = False,
+) -> CorporateLLCEligibilityDecision:
+    """Conservative screening only; legacy booleans and hash strings are hints.
+
+    No verified company/notice/owner evidence provider is available here.
+    Keep the historical call signature, but never promote a caller's assertions.
+    """
+    source = triage_corporate_card(card, checked_at=checked_at)
+    if source.state == "CLOSED":
+        return CorporateLLCEligibilityDecision("CLOSED", (source.reason,))
+    if source.state != "PUBLIC_CANDIDATE_ONLY":
+        return CorporateLLCEligibilityDecision("SOURCE_REVIEW_REQUIRED", (source.reason,))
+    return CorporateLLCEligibilityDecision("LLC_REVIEW_REQUIRED", (
+        "original_source_integrity_unverified",
+        "company_legal_eligibility_unverified",
+        "mandatory_qualifications_unverified",
+        "company_reply_channel_unverified",
+        "commercial_terms_owner_review",
+    ))
