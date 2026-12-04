@@ -184,21 +184,24 @@ def alternate_decision(lines, member, member_sha256):
         supported = rf"\s*-?\s*{MONEY}{rub}{included}{repeated}{net}\s*[.;]?\s*"
         if re.fullmatch(supported, lines[k], re.IGNORECASE) is None:
             raise ValueError("ambiguous gross price tax basis")
-        # A separately stated net amount is supported once, before gross.
+        # A separately stated net amount is supported once, in either order.
         # Other money or tax evidence throughout this section requires review.
         separate_net = re.compile(rf"\s*-?\s*{MONEY}{rub}{excluded}\s*[.;]?\s*",re.IGNORECASE)
         net_rows=[index for index in range(start+1,stop)
                   if index!=k and separate_net.fullmatch(lines[index])]
         inline_net = bool(re.search(excluded,lines[k],re.IGNORECASE))
-        if len(net_rows)>1 or (net_rows and (inline_net or net_rows[0]>=k)):
+        if len(net_rows)>1 or (net_rows and inline_net):
             raise ValueError("ambiguous monetary paragraph")
         bound={k,*net_rows}
         reject_unbound_monetary_paragraphs(lines[start+1:stop],{index-start-1 for index in bound})
-        return k, str(Decimal(v[1].replace(" ", "").replace("\u00a0", "").replace(",", ".")))
+        return k, str(Decimal(v[1].replace(" ", "").replace("\u00a0", "").replace(",", "."))), bound
     if j >= i:
         raise ValueError("ambiguous gross price order")
-    a, initial = unique_amount(j, i)
-    b, bid = unique_amount(i, len(lines))
+    a, initial, initial_bound = unique_amount(j, i)
+    b, bid, bid_bound = unique_amount(i, len(lines))
+    # Price-bearing paragraphs alone may carry monetary evidence. Heading
+    # tails and the preamble must not introduce unbound monetary claims.
+    reject_unbound_monetary_paragraphs(lines,initial_bound|bid_bound)
     return {**base, "decision": "BEST_BID_SELECTED_NOT_SIGNED_CONTRACT",
             "participant_role": "procedure_local_ordinal", "participant_local_ordinal": m[1],
             "initial_price_rub": initial, "best_bid_rub": bid,

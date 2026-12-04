@@ -200,3 +200,46 @@ def test_gpb_stop_after_capture_preserves_receipt_without_extraction(tmp_path,mo
     assert json.loads((out/"state.json").read_text())["status"]=="stopped"
     assert not (out/(sha+".evidence.json")).exists()
     assert not (out/"report.json").exists()
+
+@pytest.mark.parametrize("branch",["gpb","sibur"])
+@pytest.mark.parametrize("free",[1,15*1024**3-1,15*1024**3])
+def test_saved_evidence_replay_honors_disk_floor(tmp_path,monkeypatch,branch,free):
+    import json
+    from types import SimpleNamespace
+
+    from scripts.research import run_technical_evidence as m
+
+    out=tmp_path/"out";out.mkdir()
+    source=out/"originals" if branch=="gpb" else tmp_path/"sibur-archive-discovery/categories/documents"
+    source.mkdir(parents=True)
+    p,sha=synthetic_original(source)
+    evidence=extract(p,sha)
+    (out/(sha+".evidence.json")).write_text(json.dumps(evidence))
+    url="https://synthetic.invalid/doc"
+    if branch=="gpb":
+        ref={"external_id":"etp:1","document_url":url,"detail_sha256":"a"*64,
+             "original_filename":p.name,"document_role":"technical"}
+        receipt=ref|{"capture_status":"captured","file":p.name,"sha256":sha}
+        (out/"capture-receipts.json").write_text(json.dumps([receipt]))
+        monkeypatch.setattr(m,"gpb_tasks",lambda _:([ref],1))
+    else:
+        ref={"external_id":"sibur:1","source_row":1,"source_sha256":"b"*64}
+        receipt={"status":"captured","file":p.name,"sha256":sha,"url":url,"references":[ref]}
+        (source/(sha+".json")).write_text(json.dumps(receipt))
+        db=[{"external_id":"sibur:1","sha256":sha,"raw_meta":{"capture_receipts":[{"url":url,"reference":ref}]}}]
+        monkeypatch.setattr(m.subprocess,"check_output",lambda *a,**k:json.dumps(db))
+    monkeypatch.setattr(m,"capture",lambda *_:pytest.fail("network capture"))
+    monkeypatch.setattr(m.shutil,"disk_usage",lambda _:SimpleNamespace(free=free))
+    calls=[]
+    def replay(*args):
+        calls.append(args)
+        return evidence
+    monkeypatch.setattr(m,"review_extract",replay)
+    getattr(m,branch)(tmp_path,out,1)
+    state=json.loads((out/"state.json").read_text())
+    if free<15*1024**3:
+        assert not calls and state["status"]=="stopped"
+        assert not (out/"report.json").exists()
+    else:
+        assert len(calls)==1 and state["status"]=="finished"
+        assert json.loads((out/"report.json").read_text())["report_complete"]

@@ -243,7 +243,12 @@ def summary(out,links,*,originals=None,verified=None,replay_limit=300,report_aft
                 or e.get("source_sha256")!=sha
                 or e.get("status") not in {"extracted","empty","review","partial_review"}):
             raise ValueError("extraction identity or schema mismatch")
-        expected=verified[sha] if sha in verified else review_extract(originals[sha],sha)
+        if sha in verified:
+            expected=verified[sha]
+        else:
+            if shutil.disk_usage(out).free<15*1024**3:
+                raise ReportStopped("extraction report stopped: insufficient disk space")
+            expected=review_extract(originals[sha],sha)
         if json.dumps(e,sort_keys=True)!=json.dumps(expected,sort_keys=True):
             raise ValueError("extraction replay mismatch")
         statuses[e["status"]]+=1

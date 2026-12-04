@@ -268,3 +268,43 @@ def test_unbound_monetary_paragraph_requires_review(tail,schema):
     else:
         with pytest.raises(ValueError,match="paragraph"):
             parse_decision_lines(lines+["","","","","",tail],None,"a"*64)
+
+@pytest.mark.parametrize("location",["prefix","heading","heading_prefix"])
+def test_v3_unbound_money_outside_price_sections(location):
+    from scripts.research.persist_gpb_protocol_decisions import validate_decision
+    from scripts.research.read_gpb_protocol_decisions import parse_decision_lines
+
+    heading="Комиссия приняла решение о выборе наиболее выгодных условий поставки товара в заявке Участника №2 с ценовым предложением:"
+    lines=["Начальная (максимальная) цена договора:","2440,00 руб. с НДС.",heading,"1830,00 руб. с НДС."]
+    if location=="prefix":
+        lines.insert(0,"2000 руб. с НДС.")
+    elif location=="heading":
+        lines[2]+=" 2000 руб."
+    else:
+        lines[0]="2000 руб. "+lines[0]
+    with pytest.raises(ValueError,match="paragraph"):
+        parse_decision_lines(lines,None,"a"*64)
+    if location=="heading":
+        row=parse_decision_lines(["Начальная (максимальная) цена договора:","2440,00 руб. с НДС.",heading,"1830,00 руб. с НДС."],None,"a"*64)
+        identity={k:v for k,v in valid_decision().items() if k in {"external_id","protocol_sha256","document_url"}}
+        with pytest.raises(ValueError,match="paragraph"):
+            validate_decision(identity|row|{"best_bid_evidence":lines[2]})
+
+
+@pytest.mark.parametrize("initial_net_first",[True,False])
+@pytest.mark.parametrize("bid_net_first",[True,False])
+def test_v3_separate_gross_net_both_orders(initial_net_first,bid_net_first):
+    from scripts.research.persist_gpb_protocol_decisions import validate_decision
+    from scripts.research.read_gpb_protocol_decisions import parse_decision_lines
+
+    initial=["2000,00 руб. без НДС.","2440,00 руб. с НДС."]
+    bid=["1500,00 руб. без НДС.","1830,00 руб. с НДС."]
+    if not initial_net_first:
+        initial.reverse()
+    if not bid_net_first:
+        bid.reverse()
+    row=parse_decision_lines(["Начальная (максимальная) цена договора:",*initial,
+        "Комиссия приняла решение о выборе наиболее выгодных условий поставки товара в заявке Участника №2 с ценовым предложением:",*bid],None,"a"*64)
+    assert row["initial_price_rub"]=="2440.00" and row["best_bid_rub"]=="1830.00"
+    identity={k:v for k,v in valid_decision().items() if k in {"external_id","protocol_sha256","document_url"}}
+    validate_decision(identity|row)
