@@ -157,3 +157,10 @@ def test_runtime_alias_is_exact_not_arbitrary_symlink(tmp_path):
     alias.symlink_to(other, target_is_directory=True)
     with pytest.raises(ValueError):
         m.require_root_binding(alias, target)
+
+
+@pytest.mark.parametrize('status',['429',True,429.0,0])
+def test_http_status_wrong_type_or_range_refused(tmp_path,status):
+    rows=[{**row(1),'http_status':status}]
+    with pytest.raises(ValueError):
+        m.verify_delta([],rows,{'status':'finished','attempted':1,'captured':0},tmp_path)

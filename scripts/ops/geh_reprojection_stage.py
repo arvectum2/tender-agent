@@ -39,7 +39,8 @@ def select_tasks(plan: dict, requested: tuple[str,...], expected_plan_sha256: st
         if (not re.fullmatch(r'[a-f0-9]{64}',sha) or sha in VERIFIED or t.get('action')!='small_office_pdf'
                 or t.get('extension')!='.zip' or type(t.get('entry_count')) is not int
                 or not 1<=t['entry_count']<=5 or type(t.get('declared_expanded_bytes')) is not int
-                or not 0<t['declared_expanded_bytes']<=1024**2 or not 0<t['bytes']<=25*1024**2):
+                or not 0<t['declared_expanded_bytes']<=1024**2 or type(t.get('bytes')) is not int
+                or not 0<t['bytes']<=25*1024**2):
             raise ValueError('task outside small stage')
         selected.append(t)
     return selected

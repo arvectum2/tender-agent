@@ -82,3 +82,9 @@ def test_stage_orchestration(tmp_path,monkeypatch,fail):
         assert (out/'first/inflight.json').exists() and not (out/'first/receipt.json').exists()
         with pytest.raises(ValueError,match='unreconciled'):
             m.run_stage(p,(sha,),**{**kwargs,'stage_id':'another'})
+
+
+def test_boolean_size_is_not_a_byte_count():
+    p=plan();t=p['tasks'][0];t['bytes']=True
+    with pytest.raises(ValueError):
+        m.select_tasks(p,(t['sha256'],),m.plan_digest(p))

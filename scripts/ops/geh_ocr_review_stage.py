@@ -16,6 +16,10 @@ OUTPUT_ROOT = host.SAFE / 'ocr-review-candidates'
 
 
 def verify_result(result, sha, page, capture_sha, prior_sha):
+    if (type(page) is not int or not 1<=page<=20
+            or any(type(result.get(k)) is not int for k in
+                   ('page','pages','dpi','width','height','word_count','chars','low_confidence_words'))):
+        raise ValueError('OCR counts must be exact integers')
     if (result.get('schema')!='technical_ocr_page_review_v1'
             or result.get('source_sha256')!=sha or result.get('page')!=page
             or result.get('capture_receipt_sha256')!=capture_sha

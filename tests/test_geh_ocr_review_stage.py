@@ -111,3 +111,9 @@ def test_retry_failure_consumes_attempt(retired,monkeypatch):
     assert marker.read_bytes()==before
     with pytest.raises(ValueError):m.run_stage(**kw,retry_decision=decision)
     assert calls==[1]
+
+
+@pytest.mark.parametrize('change',[{'page':True},{'pages':1.5},{'dpi':150.0},{'word_count':True},{'chars':3.0},{'low_confidence_words':False}])
+def test_ocr_counts_require_exact_integers(change):
+    with pytest.raises(ValueError):
+        m.verify_result({**candidate(),**change},SHA,1,CAPTURE,PRIOR)

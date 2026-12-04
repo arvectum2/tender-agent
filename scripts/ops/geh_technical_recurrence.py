@@ -143,6 +143,9 @@ def verify_delta(before: list[dict], after: list[dict], state: dict, out: Path) 
     new = after[len(before):]
     if state.get('status') != 'finished' or state.get('attempted') != len(after):
         raise ValueError('worker terminal receipt not reconciled')
+    if any('http_status' in r and (type(r['http_status']) is not int
+                                   or not 100<=r['http_status']<=599) for r in new):
+        raise ValueError('invalid HTTP status evidence')
     if any(r.get('http_status') in ACCESS_STOPS for r in new):
         raise ValueError('access stop requires reconciliation')
     captured = extracted = 0
