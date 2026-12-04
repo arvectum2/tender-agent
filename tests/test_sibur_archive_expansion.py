@@ -199,3 +199,53 @@ def test_member_lineage_dedup_preserves_order_and_full_path():
     append_unique_chains(actual, seen, rows[:3])
     append_unique_chains(actual, seen, rows[3:])
     assert actual == expected and len(seen) == 4
+
+@pytest.mark.parametrize("variant", ["valid","wrong_name","wrong_bytes","forged_nested"])
+def test_real_archive_membership_in_plan_and_materialize(tmp_path,variant):
+    import io
+    import json
+
+    from scripts.research.link_sibur_member_index import materialize
+    from scripts.research.prepare_sibur_member_index import build
+    from scripts.research.run_sibur_archive_members import eligible
+
+    def archive(name,data):
+        b=io.BytesIO()
+        with zipfile.ZipFile(b,"w") as z:z.writestr(name,data)
+        return b.getvalue()
+    def save(folder,raw,ext):
+        h=hashlib.sha256(raw).hexdigest()
+        path=folder/(h+ext);path.write_bytes(raw)
+        return h,path
+    def record(h,path,name):
+        return {"sha256":h,"file":path.name,"bytes":path.stat().st_size,"name":name,"status":"captured_member"}
+    def inspection(folder,h,member):
+        (folder/(h+".inspection.json")).write_text(json.dumps({"archive_sha256":h,"status":"inspected","members":[member]}))
+    source=tmp_path/"source";source.mkdir();base=tmp_path/"base"
+    first=base/"committed-members";first.mkdir(parents=True);second=base/"nested-members";second.mkdir()
+    original=archive("word/document.xml",b"<document/>")
+    ch,cp=save(second,original,".docx")
+    inner=archive("doc.docx",original if variant!="wrong_bytes" else b"z"*len(original))
+    ih,ip=save(first,inner,".zip")
+    root_bytes=archive("inner.zip",inner if variant!="forged_nested" else b"z"*len(inner))
+    rh,rp=save(source,root_bytes,".zip")
+    r1=record(ih,ip,"inner.zip");r2=record(ch,cp,"never-present.docx" if variant=="wrong_name" else "doc.docx")
+    inspection(first,rh,r1);inspection(second,ih,r2)
+    url="https://example.invalid/synthetic.zip";ref={"external_id":"synthetic","source_sha256":"a"*64,"source_row":"1","source_url":"synthetic"}
+    rc={"url":url,"sha256":rh,"file":rp.name,"bytes":len(root_bytes),"mime":"application/zip","status":"captured","references":[ref]}
+    (source/(hashlib.sha256(url.encode()).hexdigest()+".json")).write_text(json.dumps(rc))
+    db=[{"external_id":"synthetic","sha256":rh,"raw_meta":{"capture_receipts":[{k:rc[k] for k in ("url","bytes","mime","file")}|{"reference":ref}]}}]
+    roots=eligible(source,db)
+    steps=[{"archive_sha256":rh,"member_name":r1["name"],"member_sha256":ih},
+           {"archive_sha256":ih,"member_name":r2["name"],"member_sha256":ch}]
+    forged={"schema":"sibur_member_index_plan_v1","ready":[{"sha256":ch,"file":cp.name,"folder":second.name,"bytes":len(original),
+            "chains":[{"root_sha256":rh,"members":steps}]}]}
+    if variant=="valid":
+        plan=build(base,source,db,{},10)
+        assert plan["counts"]["verified_batch"]==1
+        assert ch in materialize(plan,base,roots,{},include_unindexed=True,source=source)
+    else:
+        with pytest.raises(ValueError,match="membership"):
+            build(base,source,db,{},10)
+        with pytest.raises(ValueError,match="membership"):
+            materialize(forged,base,roots,{},include_unindexed=True,source=source)

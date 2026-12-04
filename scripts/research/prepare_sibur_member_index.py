@@ -9,7 +9,9 @@ import subprocess
 from pathlib import Path
 from time import perf_counter
 
-from scripts.research.process_sibur_document_batch import COLLECTION as COLLECTION  # noqa: PLC0414
+from scripts.research.process_sibur_document_batch import (
+    COLLECTION as COLLECTION,  # noqa: PLC0414
+)
 from scripts.research.process_sibur_document_batch import (
     UnsupportedOriginalStructure,
     verified_bytes,
@@ -17,7 +19,7 @@ from scripts.research.process_sibur_document_batch import (
 from scripts.research.reconciled_sibur_index import load_local_index, verify_dp
 from scripts.research.report_sibur_coverage import QUERY
 from scripts.research.run_sibur_archive_members import eligible
-from scripts.research.sibur_archive_expansion import sha
+from scripts.research.sibur_archive_expansion import sha, verify_membership
 
 LEVELS=('committed-members','nested-members','deep-members')
 FORMATS={'.docx','.xlsx','.pptx','.pdf'}
@@ -58,7 +60,7 @@ def build(base,source,db,index,limit,exclude=frozenset(),pending=frozenset(),reg
         return perf_counter()
     def end(name,t):
         if trace is not None:trace({'event':'phase_end','phase':name,'seconds':round(perf_counter()-t,6)})
-    t=begin('build.eligible');roots=eligible(source,db);end('build.eligible',t);groups={};seen_chains={};previous={};current={};used=set();reviews=collections.Counter()
+    t=begin('build.eligible');roots=eligible(source,db);end('build.eligible',t);groups={};seen_chains={};previous={};current={};used=set();reviews=collections.Counter();edge_files={};verified_edges=set()
     for level,folder in enumerate(LEVELS):
         phase='build.'+folder;t=begin(phase);current={};directory=base/folder
         for f in sorted(directory.glob('*.inspection.json')):
@@ -77,8 +79,12 @@ def build(base,source,db,index,limit,exclude=frozenset(),pending=frozenset(),reg
                 if not re.fullmatch('[a-f0-9]{64}',child) or p.parent!=directory or p.stem!=child:raise ValueError('member identity mismatch')
                 # One no-follow metadata lookup, preserving size and symlink checks.
                 st=p.lstat()
-                if not stat.S_ISREG(st.st_mode) or st.st_size!=m['bytes']:raise ValueError('member identity mismatch')
+                if not stat.S_ISREG(st.st_mode) or type(m['bytes']) is not int or st.st_size!=m['bytes']:raise ValueError('member identity mismatch')
                 path={'archive_sha256':h,'member_name':m['name'],'member_sha256':child}
+                edge=(level,h,m['name'],child)
+                if edge in edge_files and edge_files[edge]!=(p,m['bytes']):
+                    raise ValueError('archive membership receipt conflict')
+                edge_files[edge]=(p,m['bytes'])
                 lineage=[{'root_sha256':c['root_sha256'],'members':c['members']+[path]} for c in chains]
                 g=groups.setdefault(child,{'sha256':child,'folder':folder,'file':m['file'],'bytes':m['bytes'],'chains':[]})
                 if g['bytes']!=m['bytes']:raise ValueError('member size disagreement')
@@ -119,10 +125,24 @@ def build(base,source,db,index,limit,exclude=frozenset(),pending=frozenset(),reg
         if len(raw)!=g['bytes']:raise ValueError('member size mismatch')
         for c in g['chains']:
             root=c['root_sha256']
-            if root not in used:
-                q=source/roots[root]['file']
-                if q.parent!=source or q.is_symlink() or q.stat().st_size!=roots[root]['bytes'] or sha(q)!=root:raise ValueError('root archive integrity mismatch')
-                used.add(root)
+            parent=source/roots[root]['file']
+            if parent.parent!=source:
+                raise ValueError('root archive integrity mismatch')
+            prev=root; parent_size=roots[root]['bytes']
+            for depth,step in enumerate(c['members']):
+                if step['archive_sha256']!=prev:
+                    raise ValueError('broken chain')
+                child=step['member_sha256'];name=step['member_name']
+                edge=(depth,prev,name,child)
+                q,size=edge_files[edge]
+                check=(parent,prev,parent_size,q,child,size,name)
+                if check not in verified_edges:
+                    verify_membership(*check)
+                    verified_edges.add(check)
+                parent,prev,parent_size=q,child,size
+            if prev!=h:
+                raise ValueError('wrong terminal member')
+            used.add(root)
         dp=index.get(h)
         if dp is not None:verify_dp(h,dp)
         ready.append({**g,'action':'reuse_verified_receipt' if dp else 'extract_preflight','dp_receipt':dp})

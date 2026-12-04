@@ -11,12 +11,14 @@ import subprocess
 from pathlib import Path
 
 from scripts.research.capture_sibur_archive import atomic
-from scripts.research.process_sibur_document_batch import COLLECTION as COLLECTION  # noqa: PLC0414
+from scripts.research.process_sibur_document_batch import (
+    COLLECTION as COLLECTION,  # noqa: PLC0414
+)
 from scripts.research.process_sibur_document_batch import verified_bytes
 from scripts.research.reconciled_sibur_index import load_local_index, verify_dp
 from scripts.research.report_sibur_coverage import QUERY
 from scripts.research.run_sibur_archive_members import eligible
-from scripts.research.sibur_archive_expansion import sha
+from scripts.research.sibur_archive_expansion import sha, verify_membership
 
 SHA=re.compile('[a-f0-9]{64}')
 LEVELS=('committed-members','nested-members','deep-members')
@@ -27,21 +29,23 @@ def local_index(docs):
     return load_local_index(docs)
 
 
-def materialize(plan,base,roots,index,include_unindexed=False):
+def materialize(plan,base,roots,index,include_unindexed=False,*,source=None):
     if plan.get('schema')!='sibur_member_index_plan_v1':raise ValueError('plan schema')
-    result={};cached={};verified_files=set()
+    result={};cached={};verified_edges=set()
     for row in plan['ready']:
         h=row['sha256'];dp=index.get(h)
         if dp is None and not include_unindexed:continue
         if dp is not None:verify_dp(h,dp)
+        if source is None:raise ValueError('root archive source required')
         if row['folder'] not in LEVELS:raise ValueError('unknown source folder')
         p=base/row['folder']/row['file']
-        if p.parent!=base/row['folder'] or p.is_symlink() or p.stem!=h or p.stat().st_size!=row['bytes'] or len(verified_bytes(p,h))!=row['bytes']:raise ValueError('verified member identity mismatch')
+        if p.parent!=base/row['folder'] or p.is_symlink() or p.stem!=h or type(row['bytes']) is not int or p.stat().st_size!=row['bytes'] or len(verified_bytes(p,h))!=row['bytes']:raise ValueError('verified member identity mismatch')
         links={}
         for chain in row['chains']:
             root=chain['root_sha256'];steps=chain['members']
             if root not in roots or not 1<=len(steps)<=len(LEVELS):raise ValueError('uncommitted root or invalid depth')
-            prev=root
+            prev=root;parent=source/roots[root]['file'];parent_size=roots[root]['bytes']
+            if parent.parent!=source:raise ValueError('root archive integrity mismatch')
             for depth,step in enumerate(steps):
                 if step['archive_sha256']!=prev or not SHA.fullmatch(prev):raise ValueError('broken chain')
                 f=base/LEVELS[depth]/(prev+'.inspection.json')
@@ -53,10 +57,11 @@ def materialize(plan,base,roots,index,include_unindexed=False):
                 if ins['archive_sha256']!=prev or ins['status']!='inspected' or len(members)!=1:raise ValueError('unverified member chain')
                 m=members[0];q=base/LEVELS[depth]/m['file']
                 if q.parent!=base/LEVELS[depth] or q.is_symlink() or q.stem!=child or q.stat().st_size!=m['bytes']:raise ValueError('chain member path or size')
-                if q not in verified_files:
-                    if sha(q)!=child:raise ValueError('chain member hash')
-                    verified_files.add(q)
-                prev=child
+                check=(parent,prev,parent_size,q,child,m['bytes'],step['member_name'])
+                if check not in verified_edges:
+                    verify_membership(*check)
+                    verified_edges.add(check)
+                parent,prev,parent_size=q,child,m['bytes']
             if prev!=h:raise ValueError('wrong terminal member')
             for rc in roots[root]['receipts']:
                 for ref in rc['references']:
@@ -83,7 +88,7 @@ def main():
     with (base/'member-index-registry.lock').open('a') as lock:
         fcntl.flock(lock,fcntl.LOCK_EX)
         db=json.loads(subprocess.check_output(['docker','exec','arvectum-local-e2e-api-1','python','-c',QUERY],timeout=60));roots=eligible(source,db);index=local_index(root/'documents')
-        rows=materialize(plan,base,roots,index);old=json.loads(out.read_text())['rows'] if out.exists() else {};merged=merge(old,rows)
+        rows=materialize(plan,base,roots,index,source=source);old=json.loads(out.read_text())['rows'] if out.exists() else {};merged=merge(old,rows)
         if merge(merged,rows)!=merged:raise ValueError('non-idempotent merge')
         result={'schema':'sibur_member_index_registry_v1','rows':merged}
         if merged!=old or not out.exists():atomic(out,result)

@@ -8,6 +8,7 @@ import fcntl
 import hashlib
 import json
 import os
+import re
 import shutil
 import subprocess
 import time
@@ -19,6 +20,8 @@ from src.modules.tender_connectors.sibur.archive_parser import (
     CATEGORIES,
     MAX_IMPORT_RAW,
     MAX_IMPORT_WIRE,
+    _read_original,
+    _unique_json_members,
     canonical_archive_json,
     project_archive,
     read_archive_original,
@@ -118,6 +121,67 @@ def import_wire(payload, originals):
     return wire
 
 
+def prepare_bounded_batch(root, category, pages):
+    """Return largest admissible contiguous prefix; never advance a skipped page."""
+    if (not 1 <= len(pages) <= 25 or any(type(n) is not int for n in pages)
+            or pages != list(range(pages[0], pages[0] + len(pages)))):
+        raise ValueError("bounded contiguous archive pages required")
+    originals = []
+    total = 0
+    for page in pages:
+        receipt, raw = read_archive_original(root/category, category, page)
+        if total + len(raw) > MAX_IMPORT_RAW:
+            break
+        total += len(raw)
+        originals.append({"receipt": receipt, "raw_b64": base64.b64encode(raw).decode("ascii")})
+    for count in range(len(originals), 0, -1):
+        selected = originals[:count]
+        payload = project_archive(selected)
+        wire = canonical_archive_json({"projection": payload, "originals": selected}).encode()
+        if len(wire) <= MAX_IMPORT_WIRE:
+            return pages[:count], payload, selected, wire
+    raise ValueError("first archive page exceeds batch bounds; review required")
+
+
+def require_original_transfer(grant_path, grant_sha256, *, category, pages, originals, wire):
+    """Separate operator-pinned, exact-batch grant; never issue a grant here.
+
+    The digest is provided independently of the grant file by the operator.
+    The approved two transmissions are the append and its idempotency replay.
+    """
+    if grant_path is None or not isinstance(grant_sha256, str) or not re.fullmatch(r"[0-9a-f]{64}", grant_sha256):
+        raise ValueError("original transfer approval required")
+    raw = _read_original(grant_path, 8192, "unsafe original transfer grant")
+    if hashlib.sha256(raw).hexdigest() != grant_sha256:
+        raise ValueError("original transfer grant digest mismatch")
+    grant = json.loads(raw, object_pairs_hook=_unique_json_members)
+    required = {"schema", "recipient", "purpose", "category", "pages", "wire_sha256",
+                "max_total_raw_bytes", "max_total_wire_bytes", "expires_at"}
+    if not isinstance(grant, dict) or set(grant) != required:
+        raise ValueError("original transfer grant schema")
+    raw_bytes = sum(len(base64.b64decode(x["raw_b64"], validate=True)) for x in originals)
+    if (grant["schema"] != "sibur_original_transfer_grant_v1"
+            or grant["recipient"] != API
+            or grant["purpose"] != "local_archive_projection_replay"
+            or grant["category"] != category
+            or not isinstance(grant["pages"], list)
+            or any(type(n) is not int for n in grant["pages"])
+            or grant["pages"] != pages
+            or grant["wire_sha256"] != hashlib.sha256(wire).hexdigest()
+            or type(grant["max_total_raw_bytes"]) is not int
+            or not 2 * raw_bytes <= grant["max_total_raw_bytes"] <= 2 * MAX_IMPORT_RAW
+            or type(grant["max_total_wire_bytes"]) is not int
+            or not 2 * len(wire) <= grant["max_total_wire_bytes"] <= 2 * MAX_IMPORT_WIRE):
+        raise ValueError("original transfer grant scope or volume mismatch")
+    try:
+        expiry = datetime.fromisoformat(grant["expires_at"])
+        if expiry.tzinfo is None or datetime.now(UTC) >= expiry:
+            raise ValueError("expired grant")
+    except (TypeError, ValueError) as exc:
+        raise ValueError("original transfer grant expiry invalid") from exc
+    return grant_sha256
+
+
 def next_batch(root, cursors, active):
     source=json.loads((root/"state.json").read_text()) if (root/"state.json").exists() else {}
     for cat in CATEGORIES:
@@ -133,7 +197,7 @@ def next_batch(root, cursors, active):
     return None
 
 
-def run(root,runtime,mi,repo,out,state):
+def run(root,runtime,mi,repo,out,state,*,grant_path=None,grant_sha256=None):
     path=out/"state.json"
     def update(**kwargs):
         state.update(kwargs,updated_at=stamp(),pid=os.getpid())
@@ -155,8 +219,11 @@ def run(root,runtime,mi,repo,out,state):
             time.sleep(15)
             continue
         category,pages=batch
-        payload,originals=prepare_with_originals(root,category,pages)
-        wire=import_wire(payload,originals)
+        pages,payload,originals,wire=prepare_bounded_batch(root,category,pages)
+        def admitted(category=category, pages=pages, originals=originals, wire=wire):
+            return require_original_transfer(grant_path, grant_sha256, category=category,
+                                             pages=pages, originals=originals, wire=wire)
+        admitted()
         raw=json.dumps(payload,ensure_ascii=False,sort_keys=True).encode()
         sha=hashlib.sha256(raw).hexdigest()
         input_path=out/(sha+".input.json")
@@ -181,8 +248,12 @@ def run(root,runtime,mi,repo,out,state):
             if gate.get("status")!="pass" or not gate.get("backup",{}).get("sha256"):
                 raise ValueError("MI acceptance gate failed")
             backup=backup_ta(out)
-            update(step="archive append",inflight=True,backup=backup,mi_backup_sha256=gate["backup"]["sha256"])
+            approval_sha=admitted()
+            update(step="archive append",inflight=True,backup=backup,mi_backup_sha256=gate["backup"]["sha256"],
+                   original_transfer_grant_sha256=approval_sha)
+            admitted()
             result=json.loads(command(["docker","exec","-i",API,"python","-c",code],repo,600,wire))
+            admitted()
             replay=json.loads(command(["docker","exec","-i",API,"python","-c",code],repo,600,wire))
             if replay["inserted"] or replay["before"]!=result["after"]:
                 raise ValueError("archive replay not idempotent")
@@ -203,6 +274,8 @@ def main():
     p=argparse.ArgumentParser(description=__doc__)
     for name in ("root","runtime","mi","repo"):
         p.add_argument("--"+name,type=Path,required=True)
+    p.add_argument("--privacy-grant",type=Path)
+    p.add_argument("--privacy-grant-sha256")
     a=p.parse_args()
     os.umask(0o077)
     out=a.root/"import"
@@ -216,7 +289,7 @@ def main():
         path=out/"state.json"
         s=json.loads(path.read_text()) if path.exists() else {"status":"new","cursors":{}}
         try:
-            run(a.root,a.runtime,a.mi,a.repo,out,s)
+            run(a.root,a.runtime,a.mi,a.repo,out,s,grant_path=a.privacy_grant,grant_sha256=a.privacy_grant_sha256)
         except Exception as exc:
             s.update(status="blocked",error_type=type(exc).__name__,error=str(exc)[:300],updated_at=stamp())
             atomic(path,s)

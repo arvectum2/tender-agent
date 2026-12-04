@@ -1,6 +1,17 @@
 """Source-bound archive pilot. Never unpack paths to the filesystem or write DB."""
 from __future__ import annotations
-import argparse, fcntl, hashlib, json, os, re, resource, shutil, stat, subprocess, tempfile, zipfile
+
+import argparse
+import hashlib
+import io
+import json
+import os
+import re
+import resource
+import stat
+import subprocess
+import tempfile
+import zipfile
 from pathlib import Path, PurePosixPath
 
 MAX_MEMBER=25*1024**2
@@ -70,7 +81,7 @@ def limited_run(args, output, cap):
         resource.setrlimit(resource.RLIMIT_FSIZE,(cap,cap))
         resource.setrlimit(resource.RLIMIT_CPU,(20,20))
     try:
-        p=subprocess.run(args,stdin=subprocess.DEVNULL,stdout=output,stderr=subprocess.DEVNULL,timeout=25,preexec_fn=limits)
+        p=subprocess.run(args,stdin=subprocess.DEVNULL,stdout=output,stderr=subprocess.DEVNULL,timeout=25,preexec_fn=limits,check=False)
     except subprocess.TimeoutExpired as e:raise Review('archive tool timeout') from e
     if p.returncode:raise Review('archive tool failed')
 
@@ -80,6 +91,49 @@ def read_seven(p,name,size):
         f.seek(0);raw=f.read(MAX_MEMBER+1)
     if len(raw)!=size:raise Review('member size mismatch')
     return raw
+
+def verify_membership(parent, parent_sha, parent_size, child, child_sha, child_size, name):
+    """Prove the exact member exists in the pinned archive, not just a JSON claim."""
+    from src.modules.tender_connectors.sibur.archive_parser import _read_original
+
+    def pinned(path, digest, size, error):
+        if (type(size) is not int or not 0 < size <= MAX_MEMBER
+                or not isinstance(digest, str) or not re.fullmatch('[a-f0-9]{64}',digest)
+                or path.stem != digest or path.parent.is_symlink()):
+            raise ValueError(error)
+        raw = _read_original(path, MAX_MEMBER, error)
+        if len(raw) != size or hashlib.sha256(raw).hexdigest() != digest:
+            raise ValueError(error)
+        return raw
+
+    raw = pinned(parent,parent_sha,parent_size,'root archive integrity or nested archive identity mismatch')
+    expected = pinned(child,child_sha,child_size,'chain member identity mismatch')
+    if not isinstance(name,str):
+        raise Review('invalid member name')
+    safe_name(name)
+    if parent.suffix == '.zip':
+        with zipfile.ZipFile(io.BytesIO(raw)) as z:
+            if (name,child_size) not in zip_rows(z):
+                raise Review('archive membership mismatch')
+            with z.open(name) as stream:
+                extracted = stream.read(MAX_MEMBER+1)
+    elif parent.suffix in {'.7z','.rar'}:
+        # The extractor only sees a private byte-pinned copy, never a mutable source path.
+        with tempfile.TemporaryDirectory(prefix='sibur-member-') as tmp:
+            snapshot=Path(tmp)/parent.name
+            with snapshot.open('xb') as f:
+                f.write(raw)
+            snapshot.chmod(0o400)
+            if (name,child_size) not in seven_rows(snapshot):
+                raise Review('archive membership mismatch')
+            extracted=read_seven(snapshot,name,child_size)
+            if pinned(snapshot,parent_sha,parent_size,'archive snapshot changed') != raw:
+                raise Review('archive snapshot changed')
+    else:
+        raise Review('unsupported parent archive')
+    if extracted != expected:
+        raise Review('archive membership bytes mismatch')
+
 
 def inspect(receipt, root, dest):
     p=root/receipt['file']

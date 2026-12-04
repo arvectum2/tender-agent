@@ -51,7 +51,7 @@ def test_actual_pinned_planners_same_full_plan(tmp_path, monkeypatch):
     with zipfile.ZipFile(member,'w') as z:z.writestr('word/document.xml','<document/>')
     h=hashlib.sha256(member.read_bytes()).hexdigest();member=member.rename(base/(h+'.docx'))
     archive=source/'x.zip'
-    with zipfile.ZipFile(archive,'w') as z:z.write(member,'x.docx')
+    with zipfile.ZipFile(archive,'w') as z:z.write(member,'тест.docx')
     ah=hashlib.sha256(archive.read_bytes()).hexdigest();archive=archive.rename(source/(ah+'.zip'))
     u='https://example.invalid/a.zip';ref={'external_id':'A','source_row':'1','source_sha256':'a'*64,'source_url':'source'}
     rc={'url':u,'bytes':archive.stat().st_size,'mime':'application/zip','file':archive.name,'status':'captured','sha256':ah,'references':[ref]}
