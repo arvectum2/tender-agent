@@ -1,6 +1,8 @@
 """Contract unit forms and original XML source-field money remain strictly checked."""
 from dataclasses import replace
 
+import pytest
+
 from src.tender_research.rag.numeric_absence_guard import contradicted_absence
 from src.tender_research.rag.numeric_claim_evidence import (
     _observed_values,
@@ -87,3 +89,48 @@ def test_exact_decimal_normalization_preserves_fractional_zeros():
     assert unsupported_explicit_numeric_claim(
         "Цена 00042,5000 руб.", [_hit("НМЦК РУБ: 42.5")]
     ) is None
+
+
+@pytest.mark.parametrize("source,answer,kind", [
+    ("НМЦК РУБ: 12 34", "1234 руб.", "rub"),
+    ("НМЦК РУБ: 42%", "42 руб.", "rub"),
+    ("НМЦК РУБ: 42 .7.1", "42 руб.", "rub"),
+    ("1,2,3%", "2,3%", "percent"),
+    ("2,3%", "1,2,3 процента", "percent"),
+    ("НМЦК РУБ: -42 руб.", "42 руб.", "rub"),
+    ("НМЦК РУБ: 42 кг", "42 руб.", "rub"),
+    ("НМЦК РУБ: 42 процента", "42 руб.", "rub"),
+    ("12 34 рублей", "1234 руб.", "rub"),
+    ("НМЦК РУБ: 42 руб./кг", "42 руб.", "rub"),
+    ("НМЦК РУБ: 42 долларов", "42 руб.", "rub"),
+    ("42 руб.", "42e0 руб.", "rub"),
+    ("−42 руб.", "42 руб.", "rub"),
+    ("2,3%", "1..2,3 процента", "percent"),
+    ("2,3%", "2,3, процента", "percent"),
+])
+def test_review_invalid_numeric_tokens(source, answer, kind):
+    assert unsupported_explicit_numeric_claim(answer, [_hit(source)]) == kind
+
+
+@pytest.mark.parametrize("answer,source", [
+    ("НМЦК не указана.", "Квалификационный опыт 15 000 000 руб."),
+    ("Начальная цена контракта не указана.", "Стоимость опыта 42 руб."),
+    ("НМЦК не указана.", "НМЦК РУБ: 12 34"),
+    ("НМЦК не указана.", "НМЦК РУБ: 42%"),
+    ("НМЦК не указана.", "НМЦК РУБ: 42 .7.1"),
+    ("Процент не указан.", "1,2,3%"),
+])
+def test_review_invalid_or_unrelated_absence_evidence(answer, source):
+    assert contradicted_absence(answer, [_hit(source)]) is None
+
+
+@pytest.mark.parametrize("source,answer", [
+    ("НМЦК РУБ: 1 234 567,50 руб.", "1234567.5 руб."),
+    ("НМЦК РУБ: 42.5", "42,500 руб."),
+    ("Критерий 2,3 процента", "2.30%"),
+    ("Изменение -42 руб.", "-42 руб."),
+    ("НМЦК РУБ: 42\tруб.", "42 руб."),
+    ("Цена 1\u202f234,50 руб.", "1234.5 руб."),
+])
+def test_review_valid_exact_values(source, answer):
+    assert unsupported_explicit_numeric_claim(answer, [_hit(source)]) is None
