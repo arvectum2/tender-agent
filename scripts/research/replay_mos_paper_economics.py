@@ -13,14 +13,40 @@ from src.modules.paper_trading.auction_economics import (
     scenario_report,
     verified_bid_trace,
 )
-from src.modules.tender_connectors.mos_portal.public_auction import DETAIL, LIST
+from src.modules.tender_connectors.mos_portal.public_auction import DETAIL, LIST, query
+
+
+def unique_object(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError("duplicate public query member")
+        result[key] = value
+    return result
+
+
+def validate_list_query(value):
+    try:
+        dto = json.loads(value, object_pairs_hook=unique_object)
+        if not isinstance(dto, dict) or type(dto.get("skip")) is not int or type(dto.get("take")) is not int:
+            raise ValueError("invalid public list query bounds")
+        expected = query(dto["skip"], dto["take"])
+        # JSON canonical comparison distinguishes booleans, integers and floats.
+        if json.dumps(dto, sort_keys=True) != json.dumps(expected, sort_keys=True):
+            raise ValueError("unsupported public list query scope")
+        return dto["take"]
+    except (TypeError, KeyError, ValueError) as exc:
+        raise ValueError("invalid public list query provenance") from exc
 
 
 def load(root, evidence, base, query_name):
     u = urlsplit(evidence["url"])
+    params = parse_qs(u.query, keep_blank_values=True)
     if (u._replace(query="", fragment="").geturl() != base or u.fragment
-            or set(parse_qs(u.query)) != {query_name} or evidence["status"] != 200):
-        raise ValueError("source endpoint mismatch")
+            or set(params) != {query_name} or len(params[query_name]) != 1
+            or evidence["status"] != 200):
+        raise ValueError("source endpoint or query mismatch")
+    take = validate_list_query(params[query_name][0]) if query_name == "queryDto" else None
     sha = evidence["sha256"]
     path = root / evidence["file"]
     if path.parent != root or path.is_symlink():
@@ -28,7 +54,11 @@ def load(root, evidence, base, query_name):
     raw = path.read_bytes()
     if len(raw) > 4_000_000 or hashlib.sha256(raw).hexdigest() != sha or sha not in path.name:
         raise ValueError("evidence integrity mismatch")
-    return json.loads(raw, parse_float=Decimal)
+    result = json.loads(raw, parse_float=Decimal)
+    if take is not None and (not isinstance(result, dict) or not isinstance(result.get("items"), list)
+                             or len(result["items"]) > take):
+        raise ValueError("unexpected public list size")
+    return result
 
 
 def replay(root):

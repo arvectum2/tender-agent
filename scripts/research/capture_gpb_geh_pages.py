@@ -35,14 +35,17 @@ class NoRedirect(HTTPRedirectHandler):
 
 def page_markers(raw):
     html = raw.decode("utf-8")
-    block = PAGINATOR.search(html)
-    current = CURRENT.search(html)
-    if not block or not current:
-        raise ValueError("pagination markers missing")
-    numbers = [int(v) for v in re.findall(r">\s*(\d+)\s*</span>", block[1])]
-    if not numbers or int(current[1]) not in numbers:
-        raise ValueError("invalid paginator")
-    return int(current[1]), max(numbers)
+    blocks = PAGINATOR.findall(html)
+    if len(blocks) != 1:
+        raise ValueError("ambiguous or missing pagination block")
+    currents = CURRENT.findall(blocks[0])
+    if len(currents) != 1:
+        raise ValueError("ambiguous or missing current pagination marker")
+    current = int(currents[0])
+    numbers = [int(v) for v in re.findall(r">\s*(\d+)\s*</span>", blocks[0])]
+    if not numbers or current not in numbers or not 1 <= current <= max(numbers) <= 1000:
+        raise ValueError("invalid paginator bounds")
+    return current, max(numbers)
 
 
 def page_url(base, page):

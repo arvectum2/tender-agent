@@ -10,6 +10,7 @@ import fcntl
 import hashlib
 import json
 import os
+import re
 import shutil
 import subprocess
 import time
@@ -20,7 +21,7 @@ from xml.etree import ElementTree as ET
 
 from scripts.research.acquire_gpb_documents import capture, references
 from scripts.research.capture_gpb_history_partitions import atomic
-from scripts.research.technical_document_evidence import extract
+from scripts.research.technical_document_evidence import extract, read_verified_bytes
 
 SUPPORTED={".doc",".xls",".rar",".7z",".zip",".docx",".xlsx",".pptx",".pdf"}
 GPB_SUPPORTED={".doc",".xls",".rar",".7z",".zip",".docx",".xlsx",".pdf"}
@@ -53,7 +54,18 @@ def gpb_tasks(details):
                                                 r["external_id"],r["document_url"])),len(refs)
 
 
-def gpb(root,out,limit):
+def reconcile_gpb_receipt(originals, task_keys, row):
+    key=(row["external_id"],row["document_url"])
+    if key not in task_keys or any(row[k]!=v for k,v in task_keys[key].items()):
+        raise ValueError("technical source reference mismatch")
+    p=originals/row["file"]
+    if p.is_symlink() or p.parent!=originals or not re.fullmatch(r"[a-f0-9]{64}",row["sha256"]):
+        raise ValueError("technical original mismatch")
+    read_verified_bytes(p,row["sha256"])
+    return p
+
+
+def gpb(root,out,limit,*,report_after_sha=None):
     details=root/"parallel-sources/geh-deadline-archive/detail-lane/details"
     originals=out/"originals"
     originals.mkdir(mode=0o700,exist_ok=True)
@@ -61,8 +73,30 @@ def gpb(root,out,limit):
     manifest=out/"capture-receipts.json"
     rows=read(manifest) if manifest.exists() else []
     seen={(r["external_id"],r["document_url"]) for r in rows}
-    chosen=[r for r in tasks if (r["external_id"],r["document_url"]) not in seen][:limit]
+    task_keys={(r["external_id"],r["document_url"]):r for r in tasks}
+    verified={}
+    recovered=0
     state=out/"state.json"
+    atomic(state,{"status":"running","stage":"recover_extraction"})
+    # Capture receipts and extraction completion have independent queues.
+    for rc in rows:
+        if rc["capture_status"]!="captured":
+            continue
+        path=reconcile_gpb_receipt(originals,task_keys,rc)
+        sha=rc["sha256"]
+        dest=out/(sha+".evidence.json")
+        if dest.exists():
+            continue
+        if (out/"STOP").exists() or shutil.disk_usage(out).free<15*1024**3:
+            atomic(state,{"status":"stopped","attempted":len(rows)})
+            return
+        if recovered>=limit:
+            break
+        evidence=review_extract(path,sha)
+        atomic(dest,evidence)
+        verified[sha]=evidence
+        recovered+=1
+    chosen=[r for r in tasks if (r["external_id"],r["document_url"]) not in seen][:limit-recovered]
     atomic(state,{"status":"running","selected":len(chosen),"detail_links":refs,"eligible":len(tasks)})
     for r in chosen:
         if (out/"STOP").exists() or shutil.disk_usage(out).free<15*1024**3:
@@ -78,33 +112,36 @@ def gpb(root,out,limit):
             atomic(state,{"status":"blocked","attempted":len(rows),"http_status":rc["http_status"]})
             return
         if rc["capture_status"]=="captured":
-            path=originals/rc["file"]
-            dest=out/(rc["sha256"]+".evidence.json")
+            path=reconcile_gpb_receipt(originals,task_keys,rc)
+            sha=rc["sha256"]
+            dest=out/(sha+".evidence.json")
             if not dest.exists():
-                atomic(dest,review_extract(path,rc["sha256"]))
+                evidence=review_extract(path,sha)
+                atomic(dest,evidence)
+                verified[sha]=evidence
         time.sleep(1.5)
     # Reconcile exact original bytes and the immutable detail-link evidence.
-    task_keys={(r["external_id"],r["document_url"]):r for r in tasks}
     links=[]
+    pinned={}
     for r in rows:
         if r["capture_status"]!="captured":
             continue
-        key=(r["external_id"],r["document_url"])
-        if key not in task_keys or any(r[k]!=v for k,v in task_keys[key].items()):
-            raise ValueError("technical source reference mismatch")
-        p=originals/r["file"]
-        if p.is_symlink() or p.parent!=originals or checksum(p)!=r["sha256"]:
-            raise ValueError("technical original mismatch")
+        p=reconcile_gpb_receipt(originals,task_keys,r)
+        pinned[r["sha256"]]=p
         links.append({"source_sha256":r["sha256"],"external_id":r["external_id"],
                       "source_url":r["document_url"],"detail_sha256":r["detail_sha256"],"filename":r["original_filename"]})
-    report=summary(out,links)
+    try:
+        report=summary(out,links,originals=pinned,verified=verified,report_after_sha=report_after_sha)
+    except ReportStopped:
+        atomic(state,{"status":"stopped","attempted":len(rows)})
+        return
     atomic(out/"report.json",report)
-    atomic(state,{"status":"finished","attempted":len(rows),"captured":len(links),"eligible":len(tasks),
+    atomic(state,{"status":"finished" if report["report_complete"] and len(seen|{(r["external_id"],r["document_url"]) for r in rows})==len(tasks) else "pending_extraction_or_report","attempted":len(rows),"captured":len(links),"eligible":len(tasks),
                   "report":{k:v for k,v in report.items() if k!="findings"}})
     print(read(state),flush=True)
 
 
-def sibur(root,out,limit):
+def sibur(root,out,limit,*,report_after_sha=None):
     source=root/"sibur-archive-discovery/categories/documents"
     # Verify references against committed TA document captures; only read-only DB access.
     code="""import json,os
@@ -137,35 +174,75 @@ with create_engine(os.environ['AI_CORP_DATABASE_URL']).connect() as c:
             originals[sha]=p
     state=out/"state.json"
     count=0
+    verified={}
     for sha,p in sorted(originals.items()):
         dest=out/(sha+".evidence.json")
         if dest.exists():
             continue
         if (out/"STOP").exists() or shutil.disk_usage(out).free<15*1024**3 or count>=limit:
             break
-        atomic(dest,review_extract(p,sha))
+        evidence=review_extract(p,sha)
+        atomic(dest,evidence)
+        verified[sha]=evidence
         count+=1
         if count%20==0:
             atomic(state,{"status":"running","processed_new":count,"eligible":len(originals)})
-    report=summary(out,links)
+    try:
+        report=summary(out,links,originals=originals,verified=verified,report_after_sha=report_after_sha)
+    except ReportStopped:
+        atomic(state,{"status":"stopped","processed_new":count})
+        return
     atomic(out/"report.json",report)
-    atomic(state,{"status":"finished","processed_new":count,"eligible":len(originals),
+    atomic(state,{"status":"finished" if report["report_complete"] else "pending_extraction_or_report","processed_new":count,"eligible":len(originals),
                   "report":{k:v for k,v in report.items() if k!="findings"}})
     print(read(state),flush=True)
 
 
-def summary(out,links):
+class ReportStopped(ValueError):
+    pass
+
+
+def summary(out,links,*,originals=None,verified=None,replay_limit=300,report_after_sha=None):
     by={}
     for r in links:
         by.setdefault(r["source_sha256"],[]).append(r)
+    # Derived JSON is not an authority; verify against pinned originals.
+    originals={} if originals is None else originals
+    verified={} if verified is None else verified
+    if type(replay_limit) is not int or not 1<=replay_limit<=300:
+        raise ValueError("invalid extraction report budget")
+    if report_after_sha is not None and report_after_sha not in by:
+        raise ValueError("invalid extraction report cursor")
+    if (out/"STOP").exists():
+        raise ReportStopped("extraction report stopped")
+    ordered=sorted(by)
+    start=ordered.index(report_after_sha)+1 if report_after_sha is not None else 0
+    window=ordered[start:start+replay_limit]
     statuses=Counter();categories=Counter();proc={};findings=[]
-    for sha,refs in sorted(by.items()):
+    visited=[]
+    deadline=time.monotonic()+90
+    for sha in window:
+        if (out/"STOP").exists():
+            raise ReportStopped("extraction report stopped")
+        if time.monotonic()>=deadline:
+            break
+        if not re.fullmatch(r"[a-f0-9]{64}",sha):
+            raise ValueError("invalid extraction identity")
+        visited.append(sha)
+        refs=by[sha]
         p=out/(sha+".evidence.json")
         if not p.exists():
             continue
+        if p.is_symlink() or sha not in originals:
+            raise ValueError("extraction original binding missing")
         e=read(p)
-        if e["source_sha256"]!=sha:
-            raise ValueError("extraction identity mismatch")
+        if (not isinstance(e,dict) or e.get("schema")!="technical_document_evidence_v1"
+                or e.get("source_sha256")!=sha
+                or e.get("status") not in {"extracted","empty","review","partial_review"}):
+            raise ValueError("extraction identity or schema mismatch")
+        expected=verified[sha] if sha in verified else review_extract(originals[sha],sha)
+        if json.dumps(e,sort_keys=True)!=json.dumps(expected,sort_keys=True):
+            raise ValueError("extraction replay mismatch")
         statuses[e["status"]]+=1
         tags={k for part in e["parts"] for k in part["matches"]}
         categories.update(tags)
@@ -173,8 +250,15 @@ def summary(out,links):
             proc.setdefault(k,set()).update(r["external_id"] for r in refs)
         if tags:
             findings.append({"source_sha256":sha,"refs":refs,"evidence":e})
+    if (out/"STOP").exists():
+        raise ReportStopped("extraction report stopped")
+    processed=sum(statuses.values())
+    next_after=visited[-1] if visited and start+len(visited)<len(ordered) else None
     return {"schema":"technical_evidence_report_v1","linked_originals":len(by),"source_links":len(links),
-            "processed_originals":sum(statuses.values()),"statuses":dict(statuses),
+            "report_complete":start==0 and processed==len(by),
+            "report_after_sha":report_after_sha,"next_report_after_sha":next_after,
+            "report_scope_originals":len(visited),"unverified_originals":len(by)-processed,
+            "processed_originals":processed,"statuses":dict(statuses),
             "document_categories":dict(categories),"candidate_procedures_by_category":{k:len(v) for k,v in proc.items()},
             "findings":findings}
 
@@ -184,6 +268,7 @@ def main():
     p.add_argument("--root",type=Path,required=True)
     p.add_argument("--mode",choices=["gpb","sibur"],required=True)
     p.add_argument("--limit",type=int,default=100)
+    p.add_argument("--report-after-sha",help="Explicit next report slice; never a cumulative verification claim")
     a=p.parse_args();os.umask(0o077)
     if not 1<=a.limit<=300:
         raise ValueError("bounded batch required")
@@ -194,7 +279,7 @@ def main():
         if (out/"STOP").exists():
             return
         try:
-            (gpb if a.mode=="gpb" else sibur)(a.root,out,a.limit)
+            (gpb if a.mode=="gpb" else sibur)(a.root,out,a.limit,report_after_sha=a.report_after_sha)
         except Exception as exc:
             atomic(out/"state.json",{"status":"blocked","error":type(exc).__name__,"reason":str(exc)[:150]})
             raise

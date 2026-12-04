@@ -56,6 +56,22 @@ def tax_basis(text):
             "all_taxes": "includes_all_taxes_and_payments"}.get(next(iter(bases), None))
 
 
+# Conservative source-level guard: additional monetary evidence outside
+# admitted paragraphs is not silently discarded. This is not full legal
+# interpretation of arbitrary multi-paragraph protocols.
+_EXTRA_MONEY = re.compile(
+    r"[0-9][0-9 \u00a0\u202f.,]*\s*(?:руб(?:\.|\b)|₽|RUB\b)|"
+    r"\b(?:на\s+(?:общую\s+)?сумму|НДС)\b",
+    re.IGNORECASE,
+)
+
+
+def reject_unbound_monetary_paragraphs(lines, bound):
+    if any(index not in bound and _EXTRA_MONEY.search(line)
+           for index,line in enumerate(lines)):
+        raise ValueError("unbound monetary paragraph; review required")
+
+
 def read_docx_member(raw):
     with safe_zip(raw) as z:
         infos = z.infolist()
@@ -107,6 +123,7 @@ def parse_decision_lines(lines, member, member_sha256):
         raise ValueError("ambiguous or absent explicit bid price")
     if not explicit_price_bridge(lines[i][m.end():bid.start()]):
         raise ValueError("bid price not directly bound to decision")
+    reject_unbound_monetary_paragraphs(lines,{i,j})
     def price(s):
         return str(Decimal(s.replace(" ", "").replace("\u00a0", "").replace(",", ".")))
 
@@ -167,6 +184,16 @@ def alternate_decision(lines, member, member_sha256):
         supported = rf"\s*-?\s*{MONEY}{rub}{included}{repeated}{net}\s*[.;]?\s*"
         if re.fullmatch(supported, lines[k], re.IGNORECASE) is None:
             raise ValueError("ambiguous gross price tax basis")
+        # A separately stated net amount is supported once, before gross.
+        # Other money or tax evidence throughout this section requires review.
+        separate_net = re.compile(rf"\s*-?\s*{MONEY}{rub}{excluded}\s*[.;]?\s*",re.IGNORECASE)
+        net_rows=[index for index in range(start+1,stop)
+                  if index!=k and separate_net.fullmatch(lines[index])]
+        inline_net = bool(re.search(excluded,lines[k],re.IGNORECASE))
+        if len(net_rows)>1 or (net_rows and (inline_net or net_rows[0]>=k)):
+            raise ValueError("ambiguous monetary paragraph")
+        bound={k,*net_rows}
+        reject_unbound_monetary_paragraphs(lines[start+1:stop],{index-start-1 for index in bound})
         return k, str(Decimal(v[1].replace(" ", "").replace("\u00a0", "").replace(",", ".")))
     if j >= i:
         raise ValueError("ambiguous gross price order")

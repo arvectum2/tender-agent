@@ -248,3 +248,23 @@ def test_r5_preserves_supported_price_grammar(price):
     assert row["best_bid_rub"]=="1830.00"
     identity={k:v for k,v in valid_decision().items() if k in {"external_id","protocol_sha256","document_url"}}
     validate_decision(identity|row)
+
+@pytest.mark.parametrize("tail",["2000 руб. с НДС.", "2000 ₽.", "Сумма 2000,00 руб.",
+                                 "Без НДС.", "2000,00 с НДС."])
+@pytest.mark.parametrize("schema",["ordinal","explicit","named"])
+def test_unbound_monetary_paragraph_requires_review(tail,schema):
+    from scripts.research.read_gpb_named_decisions import named_lines
+    from scripts.research.read_gpb_protocol_decisions import parse_decision_lines
+    from tests.test_gpb_named_decisions import HEADER, INITIAL, TITLE, WIN
+    if schema=="ordinal":
+        lines=["Начальная (максимальная) цена договора:", "2440,00 руб. с НДС.",
+               "Комиссия приняла решение о выборе наиболее выгодных условий поставки товара в заявке Участника №2 с ценовым предложением:",
+               "1830,00 руб. с НДС."]
+    else:
+        lines=[INITIAL,"Определить лучшей заявку участника с идентификационным номером 123, на сумму 900,00 руб."]
+    if schema=="named":
+        with pytest.raises(ValueError,match="paragraph"):
+            named_lines([HEADER,INITIAL,WIN,"","","","","",tail],None,"a"*64,TITLE)
+    else:
+        with pytest.raises(ValueError,match="paragraph"):
+            parse_decision_lines(lines+["","","","","",tail],None,"a"*64)

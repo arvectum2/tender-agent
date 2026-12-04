@@ -84,7 +84,10 @@ def parse_list(raw: bytes, source_url: str, *, allow_numberless_etp: bool = Fals
         positions = [(i, LABELS[t]) for i, t in enumerate(p.tokens) if t in LABELS]
         for index, (start, key) in enumerate(positions):
             stop = positions[index+1][0] if index+1 < len(positions) else len(p.tokens)
-            row[key] = " ".join(p.tokens[start+1:stop])
+            value = " ".join(p.tokens[start+1:stop])
+            if key == "price_raw" and key in row and row[key] != value:
+                raise ValueError("conflicting initial price fields; review required")
+            row[key] = value
         rows.append(row)
     if not rows or len({r["external_id"] for r in rows}) != len(rows):
         raise ValueError("empty or duplicate source page")

@@ -70,3 +70,82 @@ def test_source_publication_after_deadline_must_remain_review():
     with pytest.raises(ValueError, match="inconsistent source dates"):
         normalize({"observation": card, "observed_at":
                    datetime(2026, 11, 23, tzinfo=UTC).isoformat()})
+
+@pytest.mark.parametrize("change",[
+    {"external_id":"etp:43","detail_url":"https://etpgpb.ru/procedures/etp/42-test/"},
+    {"detail_url":"https://example.invalid/procedures/etp/1123151-audited/"},
+    {"number_raw":"№"},
+    {"number_raw":"№   "},
+    {"external_id":"price_request:1123151"},
+    {"detail_url":"https://etpgpb.ru.example.invalid/procedures/etp/1123151-audited/"},
+    {"external_id":"gos:77a2fcac-8193-42e4-b561-f6cc11b680e8","detail_url":"https://gos.etpgpb.ru/front/procedure/view/77a2fcac-8193-42e4-b561-f6cc11b680e8/","number_raw":"-"},
+])
+def test_normalize_rejects_unverified_detail_identity(change):
+    with pytest.raises(ValueError,match="identity|number"):
+        normalize({"observation":_verified_card("№ 123")|change,
+                   "observed_at":"2026-11-23T00:00:00+00:00"})
+
+
+@pytest.mark.parametrize("source_id,detail",[
+    ("etp:1123151","https://etpgpb.ru/procedures/etp/1123151-audited/"),
+    ("price_request:123","https://etpgpb.ru/procedures/price_request/123-test/"),
+    ("gos:77a2fcac-8193-42e4-b561-f6cc11b680e8","https://gos.etpgpb.ru/front/procedure/view/77a2fcac-8193-42e4-b561-f6cc11b680e8"),
+])
+def test_normalize_preserves_supported_identity(source_id,detail):
+    row=normalize({"observation":_verified_card("№ 123")|{"external_id":source_id,"detail_url":detail},
+                   "observed_at":"2026-11-23T00:00:00+00:00"})
+    assert row["external_id"]==source_id and row["purchase_number"]=="123"
+
+@pytest.mark.parametrize("variant",["valid","replayed_page","wrong_url","wrong_last","wrong_name","duplicate","bool_page"])
+def test_replay_binds_pagination_to_html(tmp_path,variant):
+    import hashlib
+    import json
+
+    from scripts.research.import_gpb_geh_snapshots import replay
+    from src.modules.tender_connectors.etp_gpb.parser import parse_list
+    from tests.test_gpb_public_list_parser import sample
+
+    receipts=[]
+    for page in (1,2):
+        marker=1 if variant=="replayed_page" and page==2 else page
+        def active(n, current=marker):
+            return "active " if n==current else ""
+        paginator='<ul class="paginationSwitcher">'+ "".join(
+            f'<li class="{active(n)}paginationSwitcher__item"><span>{n}</span></li>'
+            for n in (1,2))+'</ul>'
+        raw=sample().replace(b"123",str(123+page).encode())+paginator.encode()
+        url=URL+"&per=20&page="+str(1 if variant=="wrong_url" and page==2 else page)
+        name=f"geh_hist_p{page}"
+        if variant=="wrong_name" and page==2:
+            name="geh_active_p2"
+        (tmp_path/(name+".html")).write_bytes(raw)
+        receipts.append({"name":name,"url":url,"status":200,
+            "sha256":hashlib.sha256(raw).hexdigest(),"rows":1,
+            "ids":[r["external_id"] for r in parse_list(raw,url)],
+            "advertised_last_page":3 if variant=="wrong_last" and page==2 else 2,
+            "current_page":True if variant=="bool_page" and page==1 else page,
+            "observed_at":"2026-11-23T00:00:00+00:00"})
+    if variant=="duplicate":
+        receipts.append(receipts[0])
+    (tmp_path/"gpb-geh-section-receipts.json").write_text(json.dumps(receipts))
+    if variant=="valid":
+        assert len(replay(tmp_path))==2
+    else:
+        with pytest.raises(ValueError,match="pagination"):
+            replay(tmp_path)
+
+@pytest.mark.parametrize("html", [
+    '<li class="active paginationSwitcher__item"><span>2</span></li><ul class="paginationSwitcher"><li><span>2</span></li></ul>',
+    '<ul class="paginationSwitcher"><li class="active paginationSwitcher__item"><span>1</span></li><li class="active paginationSwitcher__item"><span>2</span></li></ul>',
+    '<ul class="paginationSwitcher"><li class="active paginationSwitcher__item"><span>1</span></li></ul><ul class="paginationSwitcher"><li class="active paginationSwitcher__item"><span>2</span></li></ul>',
+])
+def test_page_markers_require_unique_bound_current(html):
+    from scripts.research.capture_gpb_geh_pages import page_markers
+    with pytest.raises(ValueError,match="paginat"):
+        page_markers(html.encode())
+
+
+def test_page_markers_valid_unique_current():
+    from scripts.research.capture_gpb_geh_pages import page_markers
+    raw=b'<ul class="paginationSwitcher"><li><span>1</span></li><li class="active paginationSwitcher__item"><span>2</span></li><li><span>3</span></li></ul>'
+    assert page_markers(raw)==(2,3)

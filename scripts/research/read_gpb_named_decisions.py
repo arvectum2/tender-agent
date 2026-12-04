@@ -11,6 +11,7 @@ from scripts.research.read_gpb_protocol_decisions import (
     explicit_clause,
     explicit_price_bridge,
     read_docx_member,
+    reject_unbound_monetary_paragraphs,
     tax_basis,
 )
 from scripts.research.technical_document_evidence import safe_zip
@@ -58,6 +59,7 @@ def named_lines(lines,member,member_sha256,detail_title):
     bid=prices[0]
     if not explicit_price_bridge(lines[i][m.end():bid.start()]):
         raise ValueError("named bid price not directly bound to decision")
+    reject_unbound_monetary_paragraphs(lines,{i,j})
     return {"member":member,"member_sha256":member_sha256,"parser_schema":SCHEMA,
             "decision":"BEST_BID_SELECTED_NOT_SIGNED_CONTRACT","participant_platform_id":None,
             "participant_role":"participant_named_in_protocol","participant_legal_identity":None,

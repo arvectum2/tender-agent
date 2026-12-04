@@ -34,3 +34,37 @@ def test_conflicts_and_no_wrong_state_mapping():
     with pytest.raises(ValueError, match="status"):
         detail_row({"id": 123, "state": {"id": 19000005}}, list_row(listing()))
     assert query()["filter"]["auctionSpecificFilter"]["stateIdIn"] == [19000004, 19000008]
+
+@pytest.mark.parametrize("variant", ["invalid-json", "wrong-state", "boolean-skip", "float-take",
+                                     "extra-filter", "duplicate-query", "too-many-rows", "valid"])
+def test_list_receipt_query_provenance(tmp_path,variant):
+    import hashlib
+    import json
+    from urllib.parse import urlencode
+
+    from scripts.research.replay_mos_paper_economics import load
+    from src.modules.tender_connectors.mos_portal.public_auction import LIST
+
+    q=query(0,1)
+    if variant=="wrong-state":
+        q["filter"]["auctionSpecificFilter"]["stateIdIn"]=[19000002]
+    elif variant=="boolean-skip":
+        q["skip"]=False
+    elif variant=="float-take":
+        q["take"]=1.0
+    elif variant=="extra-filter":
+        q["filter"]["extra"]="unexpected"
+    value="invalid-json" if variant=="invalid-json" else json.dumps(q)
+    params=[("queryDto",value)]
+    if variant=="duplicate-query":
+        params.append(("queryDto",value))
+    raw=json.dumps({"items":[listing()]*(2 if variant=="too-many-rows" else 1)}).encode()
+    sha=hashlib.sha256(raw).hexdigest()
+    path=tmp_path/("list-"+sha+".json")
+    path.write_bytes(raw)
+    receipt={"url":LIST+"?"+urlencode(params),"file":path.name,"sha256":sha,"status":200}
+    if variant=="valid":
+        assert load(tmp_path,receipt,LIST,"queryDto")["items"]==[listing()]
+    else:
+        with pytest.raises(ValueError,match="query|list"):
+            load(tmp_path,receipt,LIST,"queryDto")

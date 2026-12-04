@@ -64,3 +64,15 @@ def test_numberless_non_native_or_ambiguous_identity_rejected_even_with_opt_in()
     )
     with pytest.raises(ValueError, match="ambiguous card identity"):
         parse_list(conflicting, "https://etpgpb.ru/procedures/", allow_numberless_etp=True)
+
+@pytest.mark.parametrize("first,second", [("100 ₽","999 ₽"),("Цена не указана","100 ₽"),("100 ₽","Цена не указана")])
+def test_conflicting_initial_price_fields_require_review(first,second):
+    raw=sample().replace("100 ₽".encode(),first.encode()).replace(b"</article>",
+        f"<div>Начальная цена</div><div>{second}</div></article>".encode())
+    with pytest.raises(ValueError,match="conflicting"):
+        parse_list(raw,"https://etpgpb.ru/procedures/")
+
+
+def test_identical_repeated_price_remains_unambiguous():
+    raw=sample().replace(b"</article>","<div>Начальная цена</div><div>100 ₽</div></article>".encode())
+    assert parse_list(raw,"https://etpgpb.ru/procedures/")[0]["price_raw"]=="100 ₽"

@@ -46,9 +46,12 @@ def price_for(value):
 
 
 def replay(root):
+    from scripts.research.capture_gpb_geh_pages import page_markers
     from src.modules.tender_connectors.etp_gpb.parser import parse_list
 
     rows = []
+    seen_pages = set()
+    last_by_stage = {}
     for receipt in json.loads((root / "gpb-geh-section-receipts.json").read_text()):
         if receipt.get("status") != 200:
             raise ValueError("failed source receipt")
@@ -58,13 +61,51 @@ def replay(root):
         raw = (root / (name + ".html")).read_bytes()
         if hashlib.sha256(raw).hexdigest() != receipt["sha256"]:
             raise ValueError("original SHA mismatch")
-        stage_for(receipt["url"])
+        stage = stage_for(receipt["url"])
+        if len(raw) > 4_000_000:
+            raise ValueError("pagination source oversized")
+        current, last = page_markers(raw)
+        prefix = "geh_active" if stage == "accepting" else "geh_hist"
+        params = parse_qs(urlsplit(receipt["url"]).query, keep_blank_values=True)
+        if (type(receipt.get("current_page")) is not int
+                or type(receipt.get("advertised_last_page")) is not int
+                or not 1 <= current <= last
+                or (current, last) != (receipt["current_page"], receipt["advertised_last_page"])
+                or name != f"{prefix}_p{current}"
+                or params.get("page", ["1"]) != [str(current)]
+                or (stage, current) in seen_pages
+                or last_by_stage.get(stage, last) != last):
+            raise ValueError("pagination evidence mismatch")
+        seen_pages.add((stage, current))
+        last_by_stage[stage] = last
         items = parse_list(raw, receipt["url"])
         if len(items) != receipt["rows"] or [r["external_id"] for r in items] != receipt["ids"]:
             raise ValueError("replay count/identity mismatch")
         for row in items:
             rows.append({"observation": row, "observed_at": receipt["observed_at"]})
     return rows
+
+
+def require_detail_identity(row):
+    from src.modules.tender_connectors.etp_gpb.parser import GOS, NATIVE
+
+    url = row["detail_url"]
+    if not isinstance(url, str) or any(c.isspace() or ord(c)<32 for c in url):
+        raise ValueError("invalid detail identity URL")
+    target = urlsplit(url)
+    match = NATIVE.fullmatch(target.path) if target.netloc == "etpgpb.ru" else None
+    gos = GOS.fullmatch(target.path) if target.netloc == "gos.etpgpb.ru" else None
+    if target.scheme != "https" or (match is None and gos is None):
+        raise ValueError("invalid detail identity origin or path")
+    expected = ":".join(match.groups()) if match else "gos:" + gos.group(1)
+    if row["external_id"] != expected:
+        raise ValueError("detail identity mismatch")
+    number = row["number_raw"]
+    if not isinstance(number, str) or not (
+        (number.startswith("№") and number.removeprefix("№").strip())
+        or (number == "-" and expected.startswith("etp:"))
+    ):
+        raise ValueError("invalid source number identity")
 
 
 def normalize(entry):
@@ -87,6 +128,7 @@ def normalize(entry):
             or not re.fullmatch(r"(?:[a-z_]+:[0-9]+|gos:[0-9a-f-]{36})", row["external_id"])
             or not re.fullmatch(r"[a-f0-9]{64}", row["source_sha256"])):
         raise ValueError("invalid source-scoped observation")
+    require_detail_identity(row)
     price = price_for(row["price_raw"])
     meta = {"verification": row["verification"], "observation": row,
             "group_filter": "geh_group", "stage_filter": stage,
