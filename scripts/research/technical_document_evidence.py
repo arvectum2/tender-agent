@@ -19,6 +19,9 @@ from xml.parsers import expat
 MAX_TEXT=1_000_000
 MAX_XML=20_000_000
 MAX_ARCHIVE=100_000_000
+MAX_ORIGINAL=25*1024**2
+MAX_ARCHIVE_SECONDS=90
+MAX_PARTS=3000
 OFFICE={".docx",".xlsx",".pptx"}
 DOCUMENTS=OFFICE|{".pdf",".doc",".xls"}
 PATTERNS={
@@ -33,10 +36,51 @@ def digest(raw):
     return hashlib.sha256(raw).hexdigest()
 
 
+def read_verified_bytes(path, expected_sha):
+    """Read a pinned regular file, at most its initial size plus one."""
+    def identity(st):
+        return (st.st_dev, st.st_ino, st.st_mode, st.st_size, st.st_mtime_ns, st.st_ctime_ns)
+
+    before = path.stat(follow_symlinks=False)
+    if not stat.S_ISREG(before.st_mode) or not 0 < before.st_size <= MAX_ORIGINAL:
+        raise ValueError("original bounds")
+    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    with os.fdopen(fd, "rb", buffering=0) as reader:
+        if identity(os.fstat(reader.fileno())) != identity(before):
+            raise ValueError("original identity changed")
+        raw = bytearray()
+        while len(raw) <= before.st_size:
+            chunk = reader.read(min(65536, before.st_size + 1 - len(raw)))
+            if not chunk:
+                break
+            raw.extend(chunk)
+        if (len(raw) != before.st_size
+                or identity(os.fstat(reader.fileno())) != identity(before)
+                or identity(path.stat(follow_symlinks=False)) != identity(before)):
+            raise ValueError("original identity changed")
+    if digest(raw) != expected_sha:
+        raise ValueError("original SHA mismatch")
+    return bytes(raw)
+
+
+class BudgetExceeded(ValueError):
+    """An aggregate limit stops the entire extraction, not just a member."""
+
+
+def remaining(deadline, cap=25):
+    budget = min(cap, deadline - time.monotonic())
+    if budget <= 0:
+        raise BudgetExceeded("archive deadline exhausted")
+    return budget
+
+
 def safe_zip(raw):
+    if not 0 < len(raw) <= MAX_ORIGINAL:
+        raise ValueError("compressed archive bounds")
     z=zipfile.ZipFile(io.BytesIO(raw))
     infos=z.infolist()
     if (len(infos)>3000 or sum(i.file_size for i in infos)>MAX_ARCHIVE
+            or sum(i.file_size for i in infos)>len(raw)*200
             or any(i.flag_bits&1 for i in infos)
             or len({i.filename for i in infos})!=len(infos)):
         z.close()
@@ -62,7 +106,10 @@ def xml_part(z,name):
     info=z.getinfo(name)
     if info.file_size>MAX_XML:
         raise ValueError("XML size bound")
-    raw=z.read(info)
+    with z.open(info) as reader:
+        raw = reader.read(info.file_size + 1)
+    if len(raw) != info.file_size:
+        raise ValueError("XML size mismatch")
     # Reject declarations at the parser level, including UTF-16 input,
     # before ElementTree is allowed to construct the document.
     def reject(*_args):
@@ -105,6 +152,7 @@ def office_parts(raw,ext):
             for name in sorted(n for n in names if re.fullmatch(r"xl/worksheets/sheet\d+\.xml",n)):
                 root=xml_part(z,name)
                 lines=[]
+                expanded_chars = 0
                 for row in root.iter():
                     if local(row.tag)!="row":
                         continue
@@ -119,7 +167,13 @@ def office_parts(raw,ext):
                             val=shared[int(val)]
                         elif c.get("t")=="inlineStr":
                             val="".join(t.text or "" for t in c.iter() if local(t.tag)=="t")
+                        expanded_chars += len(val) + bool(cells)
+                        if expanded_chars + bool(lines) > MAX_TEXT:
+                            raise ValueError("text limit; no complete extraction claim")
                         cells.append(val)
+                    expanded_chars += bool(lines)
+                    if expanded_chars > MAX_TEXT:
+                        raise ValueError("text limit; no complete extraction claim")
                     lines.append("\t".join(cells))
                 yield name,bounded("\n".join(lines))
         elif ext==".pptx":
@@ -147,6 +201,8 @@ def matches(text):
 
 def archive_stream(args, limit, timeout=25):
     # Read only stdout with a byte cap; never unpack on disk or execute members.
+    if timeout <= 0 or limit < 0:
+        raise ValueError("archive deadline or size budget exhausted")
     env=dict(os.environ, LC_ALL="en_US.UTF-8")
     proc=subprocess.Popen(args, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                           stderr=subprocess.DEVNULL, env=env, close_fds=True)
@@ -156,11 +212,11 @@ def archive_stream(args, limit, timeout=25):
             wait=deadline-time.monotonic()
             if wait<=0 or not select.select([proc.stdout],[],[],wait)[0]:
                 raise ValueError("archive read timeout")
-            chunk=os.read(proc.stdout.fileno(),65536)
+            chunk=os.read(proc.stdout.fileno(),min(65536,limit-len(out)+1))
             if not chunk:break
             out.extend(chunk)
             if len(out)>limit:raise ValueError("archive stream size bound")
-        if proc.wait(timeout=max(.1,deadline-time.monotonic())):
+        if proc.wait(timeout=remaining(deadline)):
             raise ValueError("archive read failed")
         return bytes(out)
     finally:
@@ -174,14 +230,42 @@ def safe_archive_name(name):
             and all(p not in ("",".","..") for p in name.rstrip("/").split("/")))
 
 
-def external_archive_members(path, raw, ext):
+def external_archive_members(path, raw, ext, *, deadline=None):
+    if deadline is None:
+        deadline = time.monotonic() + MAX_ARCHIVE_SECONDS
+    if not 0 < len(raw) <= MAX_ORIGINAL:
+        raise ValueError("compressed archive bounds")
     if ext==".rar" and not raw.startswith((b"Rar!\x1a\x07\x00",b"Rar!\x1a\x07\x01\x00")):
         raise ValueError("RAR signature mismatch")
     if ext==".7z" and not raw.startswith(b"7z\xbc\xaf\x27\x1c"):
         raise ValueError("7z signature mismatch")
+    # Use a private read-only snapshot of the verified bytes, not the original path.
+    with tempfile.TemporaryDirectory(prefix="ta-archive-snapshot-") as tmp:
+        snapshot = Path(tmp)/("verified"+ext)
+        with snapshot.open("xb") as writer:
+            writer.write(raw)
+        snapshot.chmod(0o400)
+        yield from _snapshot_members(snapshot, raw, deadline)
+        read_verified_bytes(snapshot, digest(raw))
+
+
+def _snapshot_members(path, raw, deadline):
     tool="/usr/bin/bsdtar"
-    names=archive_stream([tool,"-tf",str(path)],256000).decode("utf-8").splitlines()
-    verbose=archive_stream([tool,"-tvf",str(path)],512000).decode("utf-8").splitlines()
+    expected = digest(raw)
+
+    def stream(args, limit, timeout):
+        try:
+            read_verified_bytes(path, expected)
+            result = archive_stream(args, limit, timeout)
+        finally:
+            try:
+                read_verified_bytes(path, expected)
+            except (ValueError, OSError) as exc:
+                raise BudgetExceeded("verified snapshot changed") from exc
+        return result
+
+    names=stream([tool,"-tf",str(path)],256000,remaining(deadline)).decode("utf-8").splitlines()
+    verbose=stream([tool,"-tvf",str(path)],512000,remaining(deadline)).decode("utf-8").splitlines()
     if not names or len(names)!=len(verbose) or len(names)>3000:
         raise ValueError("archive listing mismatch")
     entries=[];seen=set();total=0
@@ -189,26 +273,42 @@ def external_archive_members(path, raw, ext):
         key=unicodedata.normalize("NFC",name.rstrip("/")).casefold()
         if not safe_archive_name(name) or key in seen:raise ValueError("unsafe or duplicate archive member")
         seen.add(key)
-        if line.startswith("d"):continue
         fields=line.split(maxsplit=5)
-        if not line.startswith("-") or len(fields)<6 or not fields[4].isdigit():
+        if not line.startswith(("-", "d")) or len(fields)<6 or not fields[4].isdigit():
             raise ValueError("special member or unknown size")
+        metadata = fields[5].split(maxsplit=3)
+        if (len(metadata)!=4 or metadata[3]!=name
+                or " -> " in name or " link to " in name):
+            raise ValueError("archive listing identity mismatch")
+        if line.startswith("d"):
+            if not name.endswith("/") or int(fields[4])!=0:
+                raise ValueError("archive directory listing mismatch")
+            continue
+        if name.endswith("/"):
+            raise ValueError("special member type mismatch")
         size=int(fields[4]);total+=size
         if total>MAX_ARCHIVE or total>len(raw)*200:raise ValueError("archive expansion bound")
         entries.append((name,size))
     for name,size in entries:
+        budget = remaining(deadline)
         suffix=Path(name).suffix.lower()
         if suffix not in DOCUMENTS or size>25*1024**2:
             yield name,None,"unsupported or oversized member";continue
         try:
-            data=archive_stream([tool,"-xOf",str(path),"--",name],size)
+            data=stream([tool,"-xOf",str(path),"--",name],size,budget)
+            remaining(deadline)
             if len(data)!=size:raise ValueError("archive member size mismatch")
             yield name,data,None
+        except BudgetExceeded:
+            raise
         except (ValueError,OSError,subprocess.SubprocessError) as exc:
             yield name,None,str(exc)[:130]
 
 
-def document_parts(raw,ext):
+def document_parts(raw,ext,*,deadline=None):
+    if deadline is None:
+        deadline = time.monotonic()+MAX_ARCHIVE_SECONDS
+    remaining(deadline)
     if ext in OFFICE:
         yield from office_parts(raw,ext);return
     if ext==".pdf" and not (raw.startswith(b"%PDF-") and b"%%EOF" in raw[-4096:]):
@@ -219,12 +319,15 @@ def document_parts(raw,ext):
             yield from office_parts(raw,{".doc":".docx",".xls":".xlsx"}[ext]);return
         raise ValueError("legacy Office signature mismatch")
     with tempfile.TemporaryDirectory(prefix="ta-technical-") as tmp:
-        p=Path(tmp)/("document"+ext);p.write_bytes(raw)
+        p=Path(tmp)/("document"+ext)
+        with p.open("xb") as writer:
+            writer.write(raw)
+        p.chmod(0o400)
         if ext==".pdf":
-            text=archive_stream(["/opt/homebrew/bin/pdftotext","-layout",str(p),"-"],MAX_TEXT*4).decode("utf8")
+            text=archive_stream(["/opt/homebrew/bin/pdftotext","-layout",str(p),"-"],MAX_TEXT*4,remaining(deadline)).decode("utf8")
             part="pdf_text_layout"
         elif ext==".doc":
-            text=archive_stream(["/usr/bin/textutil","-convert","txt","-stdout",str(p)],MAX_TEXT*4).decode("utf8")
+            text=archive_stream(["/usr/bin/textutil","-convert","txt","-stdout",str(p)],MAX_TEXT*4,remaining(deadline)).decode("utf8")
             part="legacy_doc_text"
         elif ext==".xls":
             py=Path.home()/"ArvectumSafe/venvs/ta-technical-xls-20261127/bin/python"
@@ -236,30 +339,36 @@ for s in b.sheets():
  print(s.name)
  for i in range(s.nrows): print('\\t'.join(str(v) for v in s.row_values(i)))
 b.release_resources()"""
-            text=archive_stream([str(py),"-I","-c",code,str(p)],MAX_TEXT*4).decode("utf8")
+            text=archive_stream([str(py),"-I","-c",code,str(p)],MAX_TEXT*4,remaining(deadline)).decode("utf8")
             part="legacy_xls_cells"
         else:raise ValueError("unsupported document format")
+        read_verified_bytes(p, digest(raw))
+        remaining(deadline)
         if not text.strip():raise ValueError("no text layer or empty document")
         yield part,bounded(text)
 
 
 def extract(path,expected_sha):
-    if path.is_symlink() or path.stat().st_size>25*1024**2:
-        raise ValueError("original bounds")
-    raw=path.read_bytes()
-    if digest(raw)!=expected_sha:
-        raise ValueError("original SHA mismatch")
+    deadline = time.monotonic()+MAX_ARCHIVE_SECONDS
+    raw = read_verified_bytes(path, expected_sha)
     ext=path.suffix.lower()
     parts=[];review=[]
+    total_chars = 0
     def add(member,member_sha,part,text):
+        nonlocal total_chars
+        remaining(deadline)
+        total_chars += len(text)
+        if total_chars > MAX_TEXT or len(parts)>=MAX_PARTS:
+            raise BudgetExceeded("aggregate text limit")
         parts.append({"member":member,"member_sha256":member_sha,"part":part,"text_sha256":digest(text.encode()),
                       "chars":len(text),"matches":matches(text)})
     if ext in DOCUMENTS and ext!=".pdf":
-        for part,text in document_parts(raw,ext):
+        for part,text in document_parts(raw,ext,deadline=deadline):
             add(None,expected_sha,part,text)
     elif ext==".zip":
         with safe_zip(raw) as z:
             for info in z.infolist():
+                remaining(deadline)
                 suffix=Path(info.filename).suffix.lower()
                 if info.is_dir():
                     continue
@@ -267,9 +376,14 @@ def extract(path,expected_sha):
                     review.append({"member":info.filename,"reason":"unsupported or oversized member"})
                     continue
                 try:
-                    data=z.read(info)
-                    for part,text in document_parts(data,suffix):
+                    with z.open(info) as reader:
+                        data=reader.read(info.file_size+1)
+                    if len(data)!=info.file_size:
+                        raise ValueError("archive member size mismatch")
+                    for part,text in document_parts(data,suffix,deadline=deadline):
                         add(info.filename,digest(data),part,text)
+                except BudgetExceeded:
+                    raise
                 except NotImplementedError:
                     # A single unsupported compression method must not poison the
                     # entire batch or masquerade as an extracted document.
@@ -278,25 +392,29 @@ def extract(path,expected_sha):
                 except (ValueError,KeyError,OSError,subprocess.SubprocessError,ET.ParseError,zipfile.BadZipFile) as exc:
                     review.append({"member":info.filename,"reason":str(exc)[:130]})
     elif ext in {".rar",".7z"}:
-        for name,data,error in external_archive_members(path,raw,ext):
+        for name,data,error in external_archive_members(path,raw,ext,deadline=deadline):
             if error:
                 review.append({"member":name,"reason":error});continue
             try:
-                for part,text in document_parts(data,Path(name).suffix.lower()):
+                for part,text in document_parts(data,Path(name).suffix.lower(),deadline=deadline):
                     add(name,digest(data),part,text)
+            except BudgetExceeded:
+                raise
             except (ValueError,KeyError,OSError,subprocess.SubprocessError,ET.ParseError,zipfile.BadZipFile,NotImplementedError) as exc:
                 review.append({"member":name,"reason":str(exc)[:130]})
     elif ext==".pdf":
         if not raw.startswith(b"%PDF-") or b"%%EOF" not in raw[-4096:]:
             raise ValueError("invalid PDF")
-        proc=subprocess.run(["/opt/homebrew/bin/pdftotext","-layout",str(path),"-"],capture_output=True,timeout=15,check=True)
-        text=bounded(proc.stdout.decode("utf8"))
-        if not text.strip():
+        try:
+            for part,text in document_parts(raw,ext,deadline=deadline):
+                add(None,expected_sha,part,text)
+        except ValueError as exc:
+            if str(exc)!="no text layer or empty document":
+                raise
             review.append({"member":None,"reason":"no text layer"})
-        else:
-            add(None,expected_sha,"pdf_text_layout",text)
     else:
         review.append({"member":None,"reason":"unsupported container or legacy format"})
+    remaining(deadline)
     return {"schema":"technical_document_evidence_v1","source_sha256":expected_sha,
             "verification":"LEXICAL_HITS_NOT_CONFIRMED_SCOPE_OR_AWARD",
             "parts":parts,"review":review,"status":"partial_review" if review else ("extracted" if parts else "empty")}
