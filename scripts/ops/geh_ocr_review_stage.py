@@ -115,22 +115,53 @@ def run_stage(*, sha, page, capture_sha, prior_sha, stage_id, retry_decision=Non
         if retry_decision is not None:
             retry_claim=reconciliation.verify_retry_decision(OUTPUT_ROOT,decision=retry_decision,sha=sha,page=page,
                 capture_sha=capture_sha,prior_sha=prior_sha,research_sha=OCR_SHA,stage_id=stage_id)
+        # Retired markers are not completed stages. Verify their successor chains first,
+        # then check each completed stage exactly once, including ordinary receipts.
+        successors={}
+        completed=[]
         for old in previous:
             if retry_claim is not None and old.name==retry_decision['old_stage_id']:
                 continue
             if (not old.is_dir() or old.is_symlink() or old.resolve()!=old
-                    or old.stat().st_uid!=os.getuid() or old.stat().st_mode&0o077):
+                    or old.stat().st_uid!=os.getuid() or old.stat().st_mode&0o077
+                    or not re.fullmatch(r'[a-zA-Z0-9_-]{1,64}',old.name)):
                 raise ValueError('unreconciled or unsafe OCR stage')
             if host._present(old/'inflight.json'):
                 if not host._present(old/'retry-claim.json'):
                     raise ValueError('unreconciled OCR stage')
                 r=_completed_retry(OUTPUT_ROOT,old)
+                claim=reconciliation.read_consumed_claim(OUTPUT_ROOT,old,research_sha=OCR_SHA)
+                successor=claim['decision']['new_stage_id']
+                if successor in successors:
+                    raise ValueError('duplicate retry successor')
+                successors[successor]=r
             else:
-                r=host._json(old/'receipt.json',65536)
-            if r.get('status')!='review_only' or r.get('production_authorized') is not False:
+                completed.append(old)
+        seen=set()
+        for old in completed:
+            if {p.name for p in old.iterdir()}!={'receipt.json','candidate.json'}:
+                raise ValueError('invalid prior OCR stage inventory')
+            r=host._json(old/'receipt.json',65536)
+            if old.name in successors:
+                expected=successors[old.name]
+            else:
+                result,digest=host._json_digest(old/'candidate.json')
+                identity=tuple(result.get(k) for k in ('source_sha256','capture_receipt_sha256','prior_evidence_sha256'))
+                if any(not isinstance(x,str) or not re.fullmatch(r'[a-f0-9]{64}',x) for x in identity):
+                    raise ValueError('invalid prior OCR source identity')
+                source,capture,prior=identity
+                summary=verify_result(result,source,result.get('page'),capture,prior)
+                expected=_receipt(summary,digest,capture,prior)
+            if reconciliation.canonical_sha(r)!=reconciliation.canonical_sha(expected):
                 raise ValueError('invalid prior OCR receipt')
-            if r.get('source_sha256')==sha and r.get('page')==page:
-                raise ValueError('OCR page already reviewed')
+            key=(expected['source_sha256'],expected['page'])
+            if key in seen:
+                raise ValueError('duplicate completed OCR page')
+            seen.add(key)
+        if not set(successors)<={old.name for old in completed}:
+            raise ValueError('missing retry successor')
+        if (sha,page) in seen:
+            raise ValueError('OCR page already reviewed')
         stage=OUTPUT_ROOT/stage_id
         if retry_claim is not None:
             if host._present(stage):

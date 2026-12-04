@@ -92,24 +92,16 @@ def run_stage(plan: dict, requested: tuple[str,...], *, expected_plan_sha256: st
         if st.st_uid!=os.getuid() or st.st_mode&0o077:
             raise ValueError('unsafe stage root')
         previous=list(OUTPUT_ROOT.iterdir())
-        if len(previous)>MAX_STAGES:
+        if len(previous)>=MAX_STAGES:
             raise ValueError('stage inventory exceeds bound')
-        for old in previous:
-            if not old.is_dir() or old.is_symlink() or old.resolve()!=old:
-                raise ValueError('unexpected prior stage path')
-            if host._present(old/'inflight.json'):
+        if previous:
+            # Use the same full retained-source and candidate reconciliation as the read-only inventory.
+            from scripts.ops.geh_review_inventory import reconcile
+            if any(host._present(old/'inflight.json') for old in previous):
                 raise ValueError('unreconciled previous stage')
-            receipt=host._json(old/'receipt.json',65536)
-            if receipt.get('status')!='review_only' or receipt.get('production_authorized') is not False:
-                raise ValueError('unverified prior stage receipt')
-            for row in receipt['results']:
-                sha=row['sha256']
-                if not re.fullmatch(r'[a-f0-9]{64}',sha):
-                    raise ValueError('invalid prior candidate identity')
-                _,actual=host._json_digest(old/(sha+'.json'))
-                if row.get('candidate_sha256')!=actual:
-                    raise ValueError('prior candidate digest requires reconciliation')
-            if set(requested)&{x['sha256'] for x in receipt['results']}:
+            inventory=reconcile(OUTPUT_ROOT,out,expected_plan_sha=expected_plan_sha256,
+                                expected_capture_sha=plan['capture_receipt_sha256'])
+            if set(requested)&{row['sha256'] for row in inventory['verified_candidates']}:
                 raise ValueError('already reviewed in prior stage')
         stage=OUTPUT_ROOT/stage_id
         stage.mkdir(mode=0o700,exist_ok=False)

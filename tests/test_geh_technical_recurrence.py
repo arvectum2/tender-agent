@@ -177,3 +177,22 @@ def test_write_new_fsyncs_directory_after_file(tmp_path,monkeypatch):
     monkeypatch.setattr(os,'fsync',observe)
     m._write_new(tmp_path/'marker.json',{'status':'pending'})
     assert calls==[False,True]
+
+
+def test_pinned_worker_non_http_error_is_review(tmp_path):
+    r = {**row(1), 'http_status': None, 'error': 'URLError'}
+    assert m.verify_delta([], [r], {'status': 'finished', 'attempted': 1, 'captured': 0}, tmp_path)['review'] == 1
+    for bad in ({**r, 'error': ''}, {**r, 'capture_status': 'captured'}):
+        with pytest.raises(ValueError, match='HTTP status'):
+            m.verify_delta([], [bad], {'status': 'finished', 'attempted': 1, 'captured': 0}, tmp_path)
+
+
+@pytest.mark.parametrize('attempted,captured', [(True, 0), (1, False), (1.0, 0), (1, 0.0)])
+def test_state_counter_types(runtime, attempted, captured):
+    args, out, _ = runtime
+    state = {'status': 'finished', 'attempted': attempted, 'captured': captured}
+    dump(out / 'state.json', state)
+    with pytest.raises(RuntimeError):
+        m.preflight(**args)
+    with pytest.raises(ValueError):
+        m.verify_delta([], [row(1)], state, out)

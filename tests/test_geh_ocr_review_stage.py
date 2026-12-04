@@ -161,3 +161,36 @@ def test_completed_retry_history_does_not_block_unrelated_page(retired,monkeypat
         with pytest.raises(ValueError):
             m.run_stage(**other)
         assert calls==[1] and not (out/'unrelated').exists()
+
+
+@pytest.mark.parametrize('damage',['none','missing','extra','authority','digest','type','orphan_claim','duplicate'])
+def test_ordinary_history_validated_before_child(tmp_path,monkeypatch,damage):
+    out=tmp_path.resolve()/'ocr';out.mkdir(mode=0o700);worker=tmp_path.resolve()/'worker';worker.mkdir();(worker/'executor.lock').touch(mode=0o600)
+    monkeypatch.setattr(m,'OUTPUT_ROOT',out)
+    monkeypatch.setattr(m.host,'worker_dir',lambda *_:worker)
+    monkeypatch.setattr(m.host,'cooperation_paths',lambda *_:())
+    monkeypatch.setattr(m.host,'checked_head',lambda *_:None)
+    monkeypatch.setattr(m.host,'preflight',lambda *_:None)
+    calls=[]
+    def child(args,*,fds,cwd):
+        calls.append(1);r=candidate();r['source_sha256']=args[args.index('--sha256')+1];m.host._write_new(Path(args[-1]),r)
+    monkeypatch.setattr(m.offline,'run_child',child)
+    kw={'sha':SHA,'page':1,'capture_sha':CAPTURE,'prior_sha':PRIOR,'stage_id':'first'}
+    m.run_stage(**kw)
+    old=out/'first';p=old/'receipt.json';r=json.loads(p.read_text())
+    if damage=='missing':(old/'candidate.json').unlink()
+    elif damage=='extra':(old/'extra').touch()
+    elif damage=='authority':r['index_authorized']=True
+    elif damage=='digest':r['candidate_sha256']='0'*64
+    elif damage=='type':r['page']=True
+    elif damage=='orphan_claim':r['retry_claim_sha256']='0'*64
+    elif damage=='duplicate':
+        duplicate=out/'duplicate';duplicate.mkdir(mode=0o700)
+        for f in old.iterdir():(duplicate/f.name).write_bytes(f.read_bytes())
+    p.write_text(json.dumps(r))
+    other={**kw,'sha':'2'*64,'stage_id':'other'}
+    if damage=='none':
+        assert m.run_stage(**other)['source_sha256']=='2'*64 and calls==[1,1]
+    else:
+        with pytest.raises(ValueError):m.run_stage(**other)
+        assert calls==[1] and not (out/'other').exists()

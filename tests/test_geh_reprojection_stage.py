@@ -55,7 +55,16 @@ def test_stage_orchestration(tmp_path,monkeypatch,fail):
     monkeypatch.setattr(m.host,'cooperation_paths',lambda *_:())
     monkeypatch.setattr(m.host,'preflight',lambda *_:None)
     monkeypatch.setattr(m.host,'checked_head',lambda *_:None)
-    p=plan();p['capture_receipt_sha256']='a'*64;task=p['tasks'][0];sha=task['sha256']
+    import hashlib
+
+    from scripts.ops.geh_review_inventory import metrics
+    raw=b'synthetic archive';sha=hashlib.sha256(raw).hexdigest()
+    (worker/'originals').mkdir();(worker/'originals'/(sha+'.zip')).write_bytes(raw)
+    (worker/'capture-receipts.json').write_text('[]')
+    evidence={'source_sha256':sha,'status':'partial_review','parts':[],'review':[]}
+    prior=worker/(sha+'.evidence.json');prior.write_text(json.dumps(evidence))
+    p=plan();p['capture_receipt_sha256']=hashlib.sha256(b'[]').hexdigest();task=p['tasks'][0]
+    task.update(sha256=sha,bytes=len(raw),prior_evidence_sha256=hashlib.sha256(prior.read_bytes()).hexdigest())
     calls=[]
     def fake(args,*,fds,cwd,stdout=None):
         assert len(fds)==1
@@ -66,9 +75,9 @@ def test_stage_orchestration(tmp_path,monkeypatch,fail):
         else:
             if fail=='child_failure':raise RuntimeError('child failed')
             result={'schema':'technical_reprojection_review_v1','source_sha256':sha,
-                'prior_evidence_sha256':task['prior_evidence_sha256'],'capture_receipt_sha256':'a'*64,
+                'prior_evidence_sha256':task['prior_evidence_sha256'],'capture_receipt_sha256':p['capture_receipt_sha256'],
                 'production_authorized':False,'lexical_hits_confirmed_scope':False,
-                'candidate_evidence':{'source_sha256':sha},'before':{},'after':{}}
+                'candidate_evidence':evidence,'before':metrics(evidence),'after':metrics(evidence)}
             Path(args[-1]).write_text(json.dumps(result))
     monkeypatch.setattr(m,'run_child',fake)
     kwargs={'expected_plan_sha256':m.plan_digest(p),'stage_id':'first'}
@@ -77,6 +86,10 @@ def test_stage_orchestration(tmp_path,monkeypatch,fail):
         assert not (out/'first/inflight.json').exists()
         with pytest.raises(ValueError,match='already reviewed'):
             m.run_stage(p,(sha,),**{**kwargs,'stage_id':'another'})
+        receipt=out/'first/receipt.json';r=json.loads(receipt.read_text());r['results']=[];receipt.write_text(json.dumps(r))
+        with pytest.raises(ValueError):
+            m.run_stage(p,(sha,),**{**kwargs,'stage_id':'tampered'})
+        assert len(calls)==2 and not (out/'tampered').exists()
     else:
         with pytest.raises((ValueError,RuntimeError)):m.run_stage(p,(sha,),**kwargs)
         assert (out/'first/inflight.json').exists() and not (out/'first/receipt.json').exists()

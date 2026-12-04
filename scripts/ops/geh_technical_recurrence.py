@@ -146,7 +146,8 @@ def preflight(root: Path, resource: Path, daily_root: Path, deploy: Path) -> Non
             raise RuntimeError('daily recurrence budget consumed')
     state = _json(out / 'state.json', 65536)
     rows = read_receipts(out)
-    if (state.get('status') != 'finished' or state.get('attempted') != len(rows)
+    if (state.get('status') != 'finished' or type(state.get('attempted')) is not int
+            or type(state.get('captured')) is not int or state.get('attempted') != len(rows)
             or state.get('captured') != sum(r.get('capture_status') == 'captured' for r in rows)):
         raise RuntimeError('previous worker not reconciled')
 
@@ -158,11 +159,17 @@ def verify_delta(before: list[dict], after: list[dict], state: dict, out: Path) 
     if len(keys) != len(set(keys)):
         raise ValueError('duplicate reference or historical replay')
     new = after[len(before):]
-    if state.get('status') != 'finished' or state.get('attempted') != len(after):
+    if (state.get('status') != 'finished' or type(state.get('attempted')) is not int
+            or type(state.get('captured')) is not int or state.get('attempted') != len(after)):
         raise ValueError('worker terminal receipt not reconciled')
-    if any('http_status' in r and (type(r['http_status']) is not int
-                                   or not 100<=r['http_status']<=599) for r in new):
-        raise ValueError('invalid HTTP status evidence')
+    for r in new:
+        if 'http_status' not in r:
+            continue
+        code = r['http_status']
+        if code is None and r.get('capture_status') == 'review' and isinstance(r.get('error'), str) and r['error'].strip():
+            continue  # pinned worker emits None when the exception has no HTTP code
+        if type(code) is not int or not 100 <= code <= 599:
+            raise ValueError('invalid HTTP status evidence')
     if any(r.get('http_status') in ACCESS_STOPS for r in new):
         raise ValueError('access stop requires reconciliation')
     captured = extracted = 0
