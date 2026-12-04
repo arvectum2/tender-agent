@@ -80,25 +80,30 @@ def test_pdf_transport_failure_stops_future_requests(tmp_path, monkeypatch):
 
 
 def test_recovered_server_resource_suppresses_blind_retry(tmp_path):
+    from scripts.research.process_sibur_document_batch import (
+        COLLECTION,
+        known_indexed_sources,
+    )
     from tests.test_sibur_queue_ready_receipts import add_reconciled_fixture
 
-    add_reconciled_fixture(tmp_path)
-    from scripts.research.process_sibur_document_batch import COLLECTION
-
+    h = add_reconciled_fixture(tmp_path)
     p = tmp_path / "dp-export-reconciliation-20261114.json"
     p.write_text("{}")
-    (tmp_path / "dp-recovered-server-resource.json").write_text(json.dumps({
-        "source_sha256": "a", "collection_id": COLLECTION,
+    marker = tmp_path / "dp-recovered-server-resource.json"
+    record = {
+        "source_sha256": h, "collection_id": COLLECTION,
         "verification": "RESOURCE_DOCUMENT_CHUNKS_VERIFIED_EMBEDDINGS_NOT_PER_CHUNK_VERIFIED",
         "export_sha256": hashlib.sha256(p.read_bytes()).hexdigest(),
-    }))
-    (tmp_path / "a.dp-result.json").write_text(json.dumps({
-        "source_sha256": "a", "result": {"extraction_status": "extracted", "chunks": [1]}}))
-    rows = {"a": {"sha256": "a", "bytes": 1, "references": []}}
-    assert not select_batch(tmp_path, rows, set(), "index", 1, 5)
+    }
+    marker.write_text(json.dumps(record))
+    assert known_indexed_sources(tmp_path) == {h}
+    marker.write_text(json.dumps({**record, "source_sha256": "a" * 64}))
+    with pytest.raises(ValueError, match="reconciliation"):
+        known_indexed_sources(tmp_path)
+    marker.write_text(json.dumps(record))
     p.write_text("changed")
     with pytest.raises(ValueError, match="export receipt mismatch"):
-        select_batch(tmp_path, rows, set(), "index", 1, 5)
+        known_indexed_sources(tmp_path)
 
 
 def test_capped_legacy_preview_requires_full_receipt_before_index(tmp_path):

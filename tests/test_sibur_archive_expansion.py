@@ -1,6 +1,10 @@
-import hashlib,zipfile
+import hashlib
+import zipfile
+
 import pytest
-from scripts.research.sibur_archive_expansion import inspect,validate,Review
+
+from scripts.research.sibur_archive_expansion import Review, inspect, validate
+
 
 def test_path_and_limits():
     for n in ('../a','/a','C:/a','a/../b','@a','-a','a\nb'):
@@ -27,7 +31,8 @@ def test_zip_rejects_traversal(tmp_path):
 
 def test_committed_archive_selection_preserves_real_source(tmp_path):
     import json
-    from scripts.research.run_sibur_archive_members import eligible,process
+
+    from scripts.research.run_sibur_archive_members import eligible, process
     p=tmp_path/'raw.zip'
     with zipfile.ZipFile(p,'w') as z:z.writestr('a.docx',b'example')
     h=hashlib.sha256(p.read_bytes()).hexdigest();p=p.rename(tmp_path/(h+'.zip'))
@@ -55,8 +60,9 @@ def test_member_text_screen_and_integrity(tmp_path):
 
 def test_nested_member_keeps_outer_source(tmp_path):
     import json
-    from scripts.research.run_sibur_nested_members import nested_groups,process
+
     from scripts.research.run_sibur_member_text import inventory
+    from scripts.research.run_sibur_nested_members import nested_groups, process
     source=tmp_path/'source';source.mkdir();dest=tmp_path/'nested';dest.mkdir()
     p=source/'inner.zip'
     with zipfile.ZipFile(p,'w') as z:z.writestr('scope.txt','test')
@@ -84,7 +90,10 @@ def test_legacy_sheet_integrity_and_unsupported_format(tmp_path):
 
 
 def test_member_index_plan_source_chain(tmp_path):
-    import json,zipfile,hashlib
+    import hashlib
+    import json
+    import zipfile
+
     from scripts.research.prepare_sibur_member_index import build
     source=tmp_path/'source';source.mkdir();base=tmp_path/'base';base.mkdir();folder=base/'committed-members';folder.mkdir()
     raw=folder/'a.docx'
@@ -103,9 +112,8 @@ def test_member_index_plan_source_chain(tmp_path):
     assert [(e['phase'],e['event']) for e in events]==[(name,event) for name in ('build.eligible','build.committed-members','build.nested-members','build.deep-members','build.supported','build.registry_lineage','build.rank','build.verify') for event in ('phase_start','phase_end')]
     assert all(e['seconds']>=0 for e in events if e['event']=='phase_end')
     assert result['counts']['new_preflight']==1 and result['ready'][0]['chains'][0]['root_sha256']==ah
-    idx={h:{'canonical_uri':'content-sha256://'+h,'collection_id':'tender-agent:sibur-public-research','extraction_status':'extracted','chunks':1,'embeddings':1}}
+    idx={h:{'canonical_uri':'content-sha256://'+h,'collection_id':'tender-agent:sibur-public-research','extraction_status':'extracted','chunks':1,'embeddings':1,'resource_id':'synthetic-resource','document_id':'synthetic-document'}}
     assert build(base,source,db,idx,10)['counts']['reuse']==1
-    from scripts.research.prepare_sibur_member_index import has_new_lineage
     chain=result['ready'][0]['chains'][0]
     link={'root_sha256':ah,'url':u,'reference':ref,'members':chain['members']}
     registry={h:{'sha256':h,'dp_index':idx[h],'links':[link]}}
@@ -152,12 +160,16 @@ def test_member_stage_exact_replay(tmp_path):
 def test_queue_classifies_only_terminal_preflight_reviews():
     from scripts.research.prepare_sibur_member_queue import classify
     def r(n,text='',status='extracted',cap=2000000):return {'extraction_max_chars':cap,'result':{'chunks':[{}]*n,'text':text,'extraction_status':status}}
-    pending,review=classify({'ok':r(2),'heavy':r(121),'empty':r(0),'oldcap':r(2,'a'*200000,cap=200000),'already':r(0),'review':r(1,status='review')},{'already':{}})
+    from tests.test_sibur_dp_receipt_contract import receipt
+    h='a'*64
+    pending,review=classify({'ok':r(2),'heavy':r(121),'empty':r(0),'oldcap':r(2,'a'*200000,cap=200000),h:r(0),'review':r(1,status='review')},{h:receipt(h)})
     assert pending=={'ok'} and set(review)=={'heavy','empty','review'}
 
 
 def test_member_queue_yields_only_for_unsynced_waiting_collector(tmp_path,monkeypatch,capsys):
-    import json,sys
+    import json
+    import sys
+
     from scripts.research import prepare_sibur_member_queue as m
     d=tmp_path/'sibur-archive-discovery/categories/documents';d.mkdir(parents=True);p=d/'state.json'
     assert not m.collector_waiting(tmp_path)

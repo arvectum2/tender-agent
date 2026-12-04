@@ -1,17 +1,29 @@
 """Advance bounded member queue from durable content receipts, never blind retry."""
-import argparse,hashlib,json,os,subprocess,sys
-from datetime import UTC,datetime
+import argparse
+import hashlib
+import json
+import os
+import subprocess
+import sys
+from datetime import UTC, datetime
 from pathlib import Path
 from time import perf_counter
-from scripts.research.prepare_sibur_member_index import build
-from scripts.research.refresh_sibur_archive_index import approved_queue
-from scripts.research.link_sibur_member_index import local_index
-from scripts.research.process_sibur_document_batch import load_extraction_receipts,capped_preview
-from scripts.research.report_sibur_coverage import QUERY
+
 from scripts.research.capture_sibur_archive import atomic
+from scripts.research.link_sibur_member_index import local_index
+from scripts.research.prepare_sibur_member_index import build
+from scripts.research.process_sibur_document_batch import (
+    capped_preview,
+    load_extraction_receipts,
+)
+from scripts.research.reconciled_sibur_index import verify_dp
+from scripts.research.refresh_sibur_archive_index import approved_queue
+from scripts.research.report_sibur_coverage import QUERY
 from scripts.research.sibur_archive_expansion import sha
 
+
 def classify(receipts,index):
+    for h,dp in index.items():verify_dp(h,dp)
     pending=set();review={}
     for h,r in receipts.items():
         if h in index:continue

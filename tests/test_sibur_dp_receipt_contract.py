@@ -102,3 +102,54 @@ def test_delivered_linker_contains_exact_validator():
     ns["verify_dp"](H, receipt())
     with pytest.raises(ValueError):
         ns["link"](None, [], {H: receipt(embeddings=True)})
+
+
+def test_legacy_export_hash_alone_not_index_proof(tmp_path):
+    import hashlib
+
+    add_reconciled_fixture(tmp_path)
+    raw = b"{}"
+    (tmp_path / "dp-export-reconciliation-20261114.json").write_bytes(raw)
+    (tmp_path / "dp-recovered-server-resource.json").write_text(json.dumps({
+        "source_sha256": H, "collection_id": receipt()["collection_id"],
+        "verification": "RESOURCE_DOCUMENT_CHUNKS_VERIFIED_EMBEDDINGS_NOT_PER_CHUNK_VERIFIED",
+        "export_sha256": hashlib.sha256(raw).hexdigest(),
+    }))
+    with pytest.raises(ValueError, match="reconciliation"):
+        known_indexed_sources(tmp_path)
+
+
+def test_dashboard_invalid_receipt_not_counted():
+    from scripts.research.report_sibur_coverage import calculate
+
+    snap = [{"external_id": "1", "observations": [{"documentation_urls": []}]}]
+    db = [{"external_id": "1", "sha256": H, "raw_meta": {"dp_index": receipt(embeddings=True)}}]
+    result = calculate(snap, [], [], db, {})
+    assert result["db"]["indexed_originals"] == 0
+
+
+def test_member_queue_refuses_invalid_index():
+    from scripts.research.prepare_sibur_member_queue import classify
+
+    with pytest.raises(ValueError):
+        classify({}, {H: receipt(embeddings=True)})
+
+
+def test_supplied_index_must_match_legacy_reconciliation(tmp_path):
+    import hashlib
+
+    h = add_reconciled_fixture(tmp_path)
+    raw = b"{}"
+    (tmp_path / "dp-export-reconciliation-20261114.json").write_bytes(raw)
+    (tmp_path / "dp-recovered-server-resource.json").write_text(json.dumps({
+        "source_sha256": h, "collection_id": receipt()["collection_id"],
+        "verification": "RESOURCE_DOCUMENT_CHUNKS_VERIFIED_EMBEDDINGS_NOT_PER_CHUNK_VERIFIED",
+        "export_sha256": hashlib.sha256(raw).hexdigest(),
+    }))
+    index = local_index(tmp_path)
+    assert known_indexed_sources(tmp_path, index) == {h}
+    assert known_indexed_sources(tmp_path) == {h}
+    with pytest.raises(ValueError, match="legacy reconciliation"):
+        known_indexed_sources(tmp_path, {})
+    with pytest.raises(ValueError, match="legacy reconciliation"):
+        known_indexed_sources(tmp_path, {h: {**index[h], "document_id": "wrong"}})

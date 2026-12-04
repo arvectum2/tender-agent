@@ -1,8 +1,17 @@
 """Read-only coverage by procedure, URL and original hash; never infer an award."""
-import argparse,collections,datetime,hashlib,json,os,subprocess
+import argparse
+import collections
+import datetime
+import hashlib
+import json
+import os
+import subprocess
 from pathlib import Path
 from urllib.parse import urlsplit
+
 from scripts.research.acquire_sibur_documents import SUPPORTED
+from scripts.research.reconciled_sibur_index import load_persistent_index, valid_dp
+
 ALLOWED=SUPPORTED|{'.pptx'}
 def load(p):return json.loads(p.read_text())
 def sha(p):return hashlib.sha256(p.read_bytes()).hexdigest()
@@ -14,7 +23,7 @@ def calculate(snap,projects,routing,db,evidence):
     links=collections.defaultdict(dict); dbids=set();idxids=set(); idxhash=set(); originals=collections.defaultdict(set)
     for r in db:
         i,h=r['external_id'],r['sha256'];meta=r['raw_meta'] or {};dbids.add(i);dp=meta.get('dp_index');status=evidence.get(h,'not_scanned')
-        if dp and dp.get('canonical_uri')=='content-sha256://'+h and dp.get('collection_id')=='tender-agent:sibur-public-research' and dp.get('extraction_status')=='extracted' and dp.get('chunks',0)>0 and dp.get('chunks')==dp.get('embeddings'):
+        if valid_dp(h,dp):
             idxids.add(i);idxhash.add(h)
         for c in meta.get('capture_receipts',[]):
             if c['reference']['external_id']!=i:raise ValueError('mismatched ref')
@@ -26,7 +35,7 @@ def calculate(snap,projects,routing,db,evidence):
         full=lambda i,u:u in links[i] and links[i][u][1]=='extracted'
         captured={u for i in g for u in urls[i]&links[i].keys()}; allurls={u for i in g for u in urls[i]}; allsup={u for u in allurls if ext(u) in ALLOWED}; extracted={u for i in g for u in urls[i] if full(i,u)}; hashes={links[i][u][0] for i in g for u in urls[i]&links[i].keys()}
         complete={i for i in eligible if all(full(i,u) for u in sup[i])};allknown={i for i in have_urls if all(full(i,u) for u in urls[i])}
-        return dict(name=name,total=len(g),with_urls=len(have_urls),eligible=len(eligible),db_linked=len(g&dbids),captured_any=sum(bool(urls[i]&links[i].keys()) for i in g),scanned_any=sum(any(v[1]!='not_scanned' for u,v in links[i].items() if u in urls[i]) for i in g),extracted_any=sum(any(full(i,u) for u in urls[i]) for i in g),narrow_any=sum(any(full(i,u) and len(originals[links[i][u][0]])<=5 for u in urls[i]) for i in g),all_supported_extracted=len(complete),all_known_extracted=len(allknown),all_known_no_unverified=len(allknown-unverified),indexed=len(g&idxids),urls=len(allurls),supported_urls=len(allsup),captured_supported_urls=len(allsup&captured),extracted_supported_urls=len(allsup&extracted),hashes=len(hashes),indexed_hashes=len(hashes&idxhash),unverified_markers=len(g&unverified))
+        return {'name': name,'total': len(g),'with_urls': len(have_urls),'eligible': len(eligible),'db_linked': len(g&dbids),'captured_any': sum(bool(urls[i]&links[i].keys()) for i in g),'scanned_any': sum(any(v[1]!='not_scanned' for u,v in links[i].items() if u in urls[i]) for i in g),'extracted_any': sum(any(full(i,u) for u in urls[i]) for i in g),'narrow_any': sum(any(full(i,u) and len(originals[links[i][u][0]])<=5 for u in urls[i]) for i in g),'all_supported_extracted': len(complete),'all_known_extracted': len(allknown),'all_known_no_unverified': len(allknown-unverified),'indexed': len(g&idxids),'urls': len(allurls),'supported_urls': len(allsup),'captured_supported_urls': len(allsup&captured),'extracted_supported_urls': len(allsup&extracted),'hashes': len(hashes),'indexed_hashes': len(hashes&idxhash),'unverified_markers': len(g&unverified)}
     union={i for p in projects for i in p['archive_publication_ids']};industrial={r['external_id'] for r in routing if 'industrial_equipment' in r['channels']};assert industrial<=ids and union<=ids
     return {'cohorts':[cohort('all',ids),cohort('industrial',industrial),cohort('project_union',union),cohort('priority_union',industrial|union),cohort('industrial_in_projects',industrial&union),cohort('industrial_outside_projects',industrial-union),cohort('project_union_outside_industrial',union-industrial)],'projects':[{'id':p['project_id'],'priority':p['priority_recommendation'],**cohort(p['name'],p['archive_publication_ids'])} for p in projects],'memberships':sum(len(set(p['archive_publication_ids'])) for p in projects),'db':{'document_rows':len(db),'linked_procedures':len(dbids),'indexed_procedures':len(idxids),'indexed_originals':len(idxhash)},'index_hashes':sorted(idxhash)}
 QUERY='''import json,os
@@ -43,7 +52,7 @@ def main():
   d=load(f);h=f.name.removesuffix('.evidence.json');assert d['source_sha256']==h;ev[h]=d['status']
  receipts=[load(f) for f in df.glob('*.json') if len(f.stem)==64];result=calculate(load(sf),load(a.map)['projects'],load(rf)['records'],db,ev);br={x['sha256'] for x in load(bf)['ready']};result.update(schema='sibur_project_coverage_v1',observed_at=now.isoformat(),inputs={p.name:sha(p) for p in (sf,rf,bf,a.map)},technical_state=load(tf/'state.json'),archive_state=load(df/'state.json'),index_state=load(root/'autonomous-runner/state.json')['lanes']['sibur'],bridge_targets=len(br),bridge_indexed_linked=len(br&set(result.pop('index_hashes'))),archive_receipts={'attempted':len(receipts),'captured':sum(r['status']=='captured' for r in receipts),'review':sum(r['status']=='review' for r in receipts)})
  result['archive_hourly_samples']={str(h):sum(now-datetime.timedelta(hours=h)<=datetime.datetime.fromisoformat(r['observed_at'])<=now for r in receipts) for h in (1,3)}
- files=[(load(f)['source_sha256'],datetime.datetime.fromtimestamp(f.stat().st_mtime,datetime.UTC)) for f in (root/'documents').glob('persistent-pilot-*.json')];result['index_hourly_samples']={str(h):sum(s in br and now-datetime.timedelta(hours=h)<=t<=now for s,t in files) for h in (1,3)}
+ files=[(h,datetime.datetime.fromtimestamp((root/'documents'/("persistent-pilot-"+h[:12]+".json")).stat().st_mtime,datetime.UTC)) for h in load_persistent_index(root/'documents')];result['index_hourly_samples']={str(h):sum(s in br and now-datetime.timedelta(hours=h)<=t<=now for s,t in files) for h in (1,3)}
  result['note']='Frozen IDs and URL pairs matched to committed capture receipts and technical extraction status. All supported URLs extracted is not complete tender review; shared documents, unreadable and unsupported links, missing contracts and suppliers remain separate. Sequential live reads may vary.'
  with a.output.open('x') as f:json.dump(result,f,ensure_ascii=False,indent=2)
  print('SHA',sha(a.output),'observed',result['observed_at']);print('COHORTS',json.dumps(result['cohorts'],ensure_ascii=False));print('PROJECTS: id, total, with_URL, eligible, any_extracted, all_supported_extracted, all_known_no_unverified, indexed, narrow_any')

@@ -15,7 +15,11 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from scripts.research.acquire_sibur_documents import source_refs
-from scripts.research.reconciled_sibur_index import load_local_index, verify_dp
+from scripts.research.reconciled_sibur_index import (
+    load_local_index,
+    verify_dp,
+    verify_legacy_recovery,
+)
 
 COLLECTION = "tender-agent:sibur-public-research"
 LEGACY_PREVIEW_CAP = 200000
@@ -197,20 +201,10 @@ def known_indexed_sources(directory, verified_index=None):
     for h, receipt in index.items():
         verify_dp(h, receipt)
     indexed = set(index)
-    # A timed-out ingest may have committed server-side. A separate verified
-    # read-only export receipt suppresses blind retries without claiming that
-    # per-document embedding completion has been proven.
-    recovered = directory / "dp-recovered-server-resource.json"
-    if recovered.exists():
-        receipt = json.loads(recovered.read_text())
-        if (receipt.get("collection_id") != COLLECTION
-                or receipt.get("verification") != "RESOURCE_DOCUMENT_CHUNKS_VERIFIED_EMBEDDINGS_NOT_PER_CHUNK_VERIFIED"
-                or not receipt.get("export_sha256")):
-            raise ValueError("invalid recovered-resource receipt")
-        original_export = directory / "dp-export-reconciliation-20261114.json"
-        if hashlib.sha256(original_export.read_bytes()).hexdigest() != receipt["export_sha256"]:
-            raise ValueError("recovered export receipt mismatch")
-        indexed.add(receipt["source_sha256"])
+    if verified_index is not None:
+        legacy = verify_legacy_recovery(directory)
+        if legacy is not None and index.get(legacy[0]) != legacy[1]:
+            raise ValueError("supplied index missing or differing legacy reconciliation")
     return indexed
 
 

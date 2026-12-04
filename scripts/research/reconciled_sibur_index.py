@@ -70,9 +70,40 @@ def load_persistent_index(directory):
     return index
 
 
+def verify_legacy_recovery(directory, recovered=None):
+    """Preserve no-blind-retry for ambiguous historical exports.
+
+    An export digest alone is not an embedding attestation. A legacy marker
+    without independent manifest evidence blocks the lane, never authorizes
+    retries or contributes to indexed counts.
+    """
+    marker = directory / "dp-recovered-server-resource.json"
+    if not marker.exists() and not marker.is_symlink():
+        return
+    receipt = json.loads(_pinned_bytes(marker, 65536), object_pairs_hook=_unique_keys)
+    if not isinstance(receipt, dict):
+        raise TypeError("invalid recovered-resource receipt")
+    h = receipt.get("source_sha256")
+    digest = receipt.get("export_sha256")
+    if (not isinstance(h, str) or not re.fullmatch(r"[a-f0-9]{64}", h)
+            or receipt.get("collection_id") != COLLECTION
+            or receipt.get("verification") != "RESOURCE_DOCUMENT_CHUNKS_VERIFIED_EMBEDDINGS_NOT_PER_CHUNK_VERIFIED"
+            or not isinstance(digest, str) or not re.fullmatch(r"[a-f0-9]{64}", digest)):
+        raise ValueError("invalid recovered-resource receipt")
+    raw = _pinned_bytes(directory / "dp-export-reconciliation-20261114.json", MAX_EVIDENCE_BYTES)
+    if hashlib.sha256(raw).hexdigest() != digest:
+        raise ValueError("recovered export receipt mismatch")
+    confirmed = load(directory) if recovered is None else recovered
+    if h not in confirmed:
+        raise ValueError("legacy recovered resource requires independent reconciliation before queue processing")
+    verify_dp(h, confirmed[h])
+    return h, confirmed[h]
+
+
 def load_local_index(directory):
     index = load_persistent_index(directory)
     recovered = load(directory)
+    verify_legacy_recovery(directory, recovered)
     if set(index) & set(recovered):
         raise ValueError("duplicate reconciled identity")
     for h, row in recovered.items():
@@ -145,7 +176,7 @@ def load(directory):
         if not isinstance(sha,str) or not re.fullmatch(r"[0-9a-f]{64}",sha) or sha in result:
             raise ValueError("recovered original source mismatch")
         original=_checked_file(directory,item["original_file"],MAX_SOURCE_BYTES)
-        if original.stem!=sha or sha256(original)!=sha:
+        if original.stem!=sha or hashlib.sha256(_pinned_bytes(original, MAX_SOURCE_BYTES)).hexdigest()!=sha:
             raise ValueError("recovered original source mismatch")
         uri="content-sha256://"+sha
         if uri not in by:
