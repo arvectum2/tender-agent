@@ -2,9 +2,7 @@
 from __future__ import annotations
 
 import hashlib
-import io
 import re
-import zipfile
 from decimal import Decimal
 
 from scripts.research.read_gpb_protocol_decisions import (
@@ -12,6 +10,7 @@ from scripts.research.read_gpb_protocol_decisions import (
     INITIAL,
     read_docx_member,
 )
+from scripts.research.technical_document_evidence import safe_zip
 
 HEADER = re.compile(r"в части подведения итогов.{1,280}?в электронной форме\s+№\s*(\d+(?:/[А-ЯЁA-Z0-9.-]+)*)\s*\)", re.IGNORECASE)
 CLAUSE = re.compile(
@@ -65,7 +64,7 @@ def named_lines(lines,member,member_sha256,detail_title):
 
 
 def parse_named_protocol(raw,detail_title):
-    with zipfile.ZipFile(io.BytesIO(raw)) as z:
+    with safe_zip(raw) as z:
         infos=z.infolist()
         if "word/document.xml" in z.namelist():
             content,member=raw,None

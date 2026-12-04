@@ -1,12 +1,13 @@
 """Store immutable source-bound protocol decisions on existing document records."""
 from __future__ import annotations
 
-import hashlib
 import json
 import os
+import re
 import sys
 import zipfile
 from datetime import UTC, datetime
+from decimal import Decimal
 from pathlib import Path
 from xml.etree import ElementTree
 
@@ -16,21 +17,21 @@ def prepare(root, *, verified_receipts=None):
     from scripts.research.link_gpb_document_receipts import prepare as prepare_originals
     from scripts.research.read_gpb_named_decisions import parse_named_protocol
     from scripts.research.read_gpb_protocol_decisions import parse_protocol
+    from scripts.research.technical_document_evidence import read_verified_bytes
 
     rows = []
     for receipt in (prepare_originals(root) if verified_receipts is None else verified_receipts):
         if receipt.get("document_role") != "published_protocol":
             continue
-        raw = (root / "originals" / receipt["file"]).read_bytes()
-        if hashlib.sha256(raw).hexdigest() != receipt["sha256"]:
-            raise ValueError("protocol original mismatch")
+        path = root / "originals" / receipt["file"]
+        if path.parent != root / "originals" or path.stem != receipt["sha256"]:
+            raise ValueError("protocol path mismatch")
+        raw = read_verified_bytes(path, receipt["sha256"])
         try:
             decision = parse_protocol(raw)
         except (ValueError, KeyError, zipfile.BadZipFile, ElementTree.ParseError):
             try:
-                detail_raw = (root / (receipt["external_id"].replace(":", "-") + ".html")).read_bytes()
-                if hashlib.sha256(detail_raw).hexdigest() != receipt["detail_sha256"]:
-                    raise ValueError("detail original mismatch")
+                detail_raw = read_verified_bytes(root / (receipt["external_id"].replace(":", "-") + ".html"), receipt["detail_sha256"])
                 visible = Visible()
                 visible.feed(detail_raw.decode("utf8"))
                 decision = parse_named_protocol(raw, visible.tokens[0])
@@ -40,6 +41,76 @@ def prepare(root, *, verified_receipts=None):
                      "document_url": receipt["document_url"], "parser_schema": "gpb_best_bid_v2",
                      **decision})
     return rows
+
+
+def validate_decision(row):
+    """Require the complete evidence structure of the corresponding parser."""
+    def nonempty(k):
+        v=row.get(k)
+        return isinstance(v,str) and bool(v.strip()) and len(v)<=1_000_000
+    def paragraph(prefix):
+        v=row.get(prefix+"_paragraph")
+        return type(v) is int and 0<=v<=1_000_000 and nonempty(prefix+"_evidence")
+    def pattern(k,regex):
+        return isinstance(row.get(k),str) and bool(re.fullmatch(regex,row[k]))
+    base={"external_id","protocol_sha256","document_url","parser_schema","decision","member","member_sha256",
+          "participant_platform_id","participant_legal_identity","contract_amount"}
+    schema=row.get("parser_schema");decision=row.get("decision");role=row.get("participant_role")
+    member=row.get("member")
+    if (not base<=set(row) or not all(pattern(k,r"[0-9a-f]{64}") for k in ("protocol_sha256","member_sha256"))
+            or not nonempty("external_id") or not nonempty("document_url")
+            or (member is not None and (not nonempty("member") or not member.lower().endswith(".docx")))
+            or row["participant_legal_identity"] is not None or row["contract_amount"] is not None):
+        raise ValueError("invalid decision evidence structure")
+    if decision=="PROCEDURE_DECLARED_UNSUCCESSFUL":
+        if (schema!="gpb_outcome_v3" or set(row)!=base|{"decision_paragraph","decision_evidence"}
+                or row["participant_platform_id"] is not None or not paragraph("decision")
+                or not re.search(r"признать.{0,180}несостоявш(?:имся|имися)",row["decision_evidence"],re.IGNORECASE)):
+            raise ValueError("invalid unsuccessful decision evidence")
+        return
+    common=base|{"participant_role","initial_price_rub","best_bid_rub","initial_price_tax_basis","best_bid_tax_basis",
+                 "best_bid_paragraph","best_bid_evidence","initial_price_paragraph","initial_price_evidence"}
+    tax=(None,"excludes_vat","includes_vat","includes_all_taxes_and_payments")
+    if (decision!="BEST_BID_SELECTED_NOT_SIGNED_CONTRACT" or not common<=set(row)
+            or not all(pattern(k,r"[0-9]{1,30}[.][0-9]{2}") for k in ("initial_price_rub","best_bid_rub"))
+            or not paragraph("initial_price") or not paragraph("best_bid")
+            or any(row[k] not in tax for k in ("initial_price_tax_basis","best_bid_tax_basis"))):
+        raise ValueError("invalid best bid evidence structure")
+    if schema=="gpb_best_bid_v2":
+        valid=set(row)==common and role in ("participant","group_leader") and pattern("participant_platform_id",r"[0-9]{1,40}")
+    elif schema=="gpb_outcome_v3":
+        valid=(set(row)==common|{"participant_local_ordinal","best_bid_price_paragraph","best_bid_price_evidence"}
+               and role=="procedure_local_ordinal" and row["participant_platform_id"] is None
+               and pattern("participant_local_ordinal",r"[0-9]{1,40}") and paragraph("best_bid_price")
+               and row["best_bid_paragraph"]<row["best_bid_price_paragraph"]<=row["best_bid_paragraph"]+4
+               and row["initial_price_tax_basis"]==row["best_bid_tax_basis"]=="includes_vat")
+    elif schema=="gpb_named_outcome_v4":
+        extra={"participant_name_as_published","participant_address_as_published","participant_identity_verification",
+               "protocol_procedure_reference","protocol_reference_paragraph","protocol_reference_evidence","detail_title_evidence"}
+        valid=(set(row)==common|extra and role=="participant_named_in_protocol" and row["participant_platform_id"] is None
+               and row.get("participant_identity_verification")=="PUBLISHED_NAME_AND_ADDRESS_IN_EXPLICIT_DECISION_NOT_INN_VERIFIED"
+               and all(nonempty(k) for k in extra-{"protocol_reference_paragraph"}) and paragraph("protocol_reference")
+               and row["protocol_reference_paragraph"]<25 and row["initial_price_paragraph"]<row["best_bid_paragraph"])
+    else:
+        valid=False
+    if not valid:
+        raise ValueError("invalid decision evidence structure")
+    def amount_in(evidence,amount):
+        values=re.findall(r"(?<![0-9])([0-9]+(?:[ \u00a0][0-9]{3})*,[0-9]{2})(?![0-9])",evidence)
+        return any(Decimal(v.replace(" ","").replace("\u00a0","").replace(",","."))==Decimal(amount) for v in values)
+    bid_text=row["best_bid_price_evidence"] if schema=="gpb_outcome_v3" else row["best_bid_evidence"]
+    if (not amount_in(row["initial_price_evidence"],row["initial_price_rub"])
+            or not amount_in(bid_text,row["best_bid_rub"])):
+        raise ValueError("price evidence mismatch")
+    if schema=="gpb_best_bid_v2":
+        label=r"идентификационным номером\s+" if role=="participant" else r"ID\s+Лидера\s*[-–]\s*"
+        if not re.search(label+re.escape(row["participant_platform_id"])+r"(?![0-9])",row["best_bid_evidence"],re.IGNORECASE):
+            raise ValueError("participant evidence mismatch")
+    elif schema=="gpb_outcome_v3":
+        if not re.search(r"Участника №\s*"+re.escape(row["participant_local_ordinal"])+r"(?![0-9])",row["best_bid_evidence"],re.IGNORECASE):
+            raise ValueError("participant evidence mismatch")
+    elif not all(row[k] in row["best_bid_evidence"] for k in ("participant_name_as_published","participant_address_as_published")):
+        raise ValueError("named participant evidence mismatch")
 
 
 def attach_decision(meta, row):
@@ -73,7 +144,9 @@ def attach_decision(meta, row):
             k: v for k, v in row.items() if k != "document_url"
         }:
             raise ValueError("prior decision conflicts")
+        validate_decision(row)
         return meta
+    validate_decision(row)
     return {**meta, "protocol_decision": row}
 
 

@@ -5,6 +5,7 @@ import argparse
 import hashlib
 import json
 import os
+import re
 import ssl
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -78,6 +79,30 @@ def inspect(raw, row, final):
             if i + 1 < len(p.tokens):
                 fields[label] = p.tokens[i + 1]
     return fields, links, unavailable
+
+
+def verified_detail(root, receipt):
+    """Replay stored detail evidence; historical boolean alone is not proof."""
+    from scripts.research.technical_document_evidence import read_verified_bytes
+
+    ident=receipt.get("external_id", "")
+    if (not isinstance(ident,str) or not re.fullmatch(r"(?:etp|price_request):[0-9]+",ident)
+            or type(receipt.get("status")) is not int or receipt["status"]!=200
+            or receipt.get("number_present") is not True):
+        raise ValueError("detail receipt identity mismatch")
+    fields=receipt.get("fields")
+    if not isinstance(fields,dict):
+        raise TypeError("historical detail number requires review")
+    numbers=[fields[k] for k in ("Номер извещения","Номер процедуры") if k in fields]
+    if not numbers or any(not isinstance(n,str) or not n.removeprefix("№").strip() for n in numbers):
+        raise ValueError("historical detail number requires review")
+    if len({n.removeprefix("№").strip() for n in numbers})!=1:
+        raise ValueError("historical detail number conflict")
+    raw=read_verified_bytes(root/(ident.replace(":","-")+".html"),receipt["sha256"])
+    observed,links,_=inspect(raw,{"external_id":ident,"number_raw":numbers[0]},receipt["final_url"])
+    if any(observed.get(k)!=fields.get(k) for k in ("Номер извещения","Номер процедуры")):
+        raise ValueError("historical detail number evidence mismatch")
+    return raw,links
 
 
 def capture(root, row):

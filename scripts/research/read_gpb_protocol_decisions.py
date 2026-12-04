@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import argparse
 import hashlib
-import io
 import json
 import os
 import re
@@ -11,6 +10,12 @@ import zipfile
 from decimal import Decimal
 from pathlib import Path
 from xml.etree import ElementTree
+
+from scripts.research.technical_document_evidence import (
+    read_verified_bytes,
+    safe_zip,
+    xml_part,
+)
 
 NS = {"w": "http://schemas.openxmlformats.org/wordprocessingml/2006/main"}
 MONEY = r"([0-9][0-9 \u00a0]*,[0-9]{2})"
@@ -25,16 +30,13 @@ INITIAL = re.compile(r"Начальная \(максимальная\) цена 
 
 
 def read_docx_member(raw):
-    with zipfile.ZipFile(io.BytesIO(raw)) as z:
+    with safe_zip(raw) as z:
         infos = z.infolist()
         if len(infos) > 2000 or sum(i.file_size for i in infos) > 10_000_000:
             raise ValueError("OOXML bounds")
         if any(i.flag_bits & 1 for i in infos):
             raise ValueError("encrypted member")
-        xml = z.read("word/document.xml")
-    if b"<!DOCTYPE" in xml.upper() or b"<!ENTITY" in xml.upper():
-        raise ValueError("unsupported XML declaration")
-    root = ElementTree.fromstring(xml)
+        root = xml_part(z, "word/document.xml")
     return ["".join(t.text or "" for t in p.findall(".//w:t", NS))
             for p in root.findall(".//w:p", NS)]
 
@@ -42,7 +44,7 @@ def read_docx_member(raw):
 def parse_protocol(raw):
     if raw.startswith(b"%PDF-"):
         raise ValueError("PDF protocol requires separate text-layer or OCR review")
-    with zipfile.ZipFile(io.BytesIO(raw)) as z:
+    with safe_zip(raw) as z:
         infos = z.infolist()
         if "word/document.xml" in z.namelist():
             return parse_decision_lines(read_docx_member(raw), None, hashlib.sha256(raw).hexdigest())
@@ -147,9 +149,9 @@ def main():
         if r.get("document_role") != "published_protocol" or r["capture_status"] != "captured":
             continue
         f = a.root / "originals" / r["file"]
-        raw = f.read_bytes()
-        if hashlib.sha256(raw).hexdigest() != r["sha256"]:
-            raise ValueError("protocol source hash mismatch")
+        if f.parent != a.root / "originals" or f.stem != r["sha256"]:
+            raise ValueError("protocol source path mismatch")
+        raw = read_verified_bytes(f, r["sha256"])
         try:
             result = parse_protocol(raw)
         except (ValueError, zipfile.BadZipFile, KeyError, ElementTree.ParseError) as exc:

@@ -222,3 +222,94 @@ def test_original_growth_during_open_rejected(tmp_path, monkeypatch):
     monkeypatch.setattr(m.os, "open", grow)
     with pytest.raises(ValueError, match="identity changed"):
         m.read_verified_bytes(path, m.digest(b"abc"))
+
+
+@pytest.mark.parametrize("variant", ["traversal", "collision", "symlink", "utf16_dtd"])
+@pytest.mark.parametrize("reader", ["standard", "named"])
+def test_protocol_readers_share_archive_and_xml_guards(variant, reader):
+    from scripts.research.read_gpb_named_decisions import parse_named_protocol
+    from scripts.research.read_gpb_protocol_decisions import NS, parse_protocol
+    from tests.test_gpb_named_decisions import HEADER, INITIAL, TITLE, WIN
+    from tests.test_gpb_protocol_decisions import para
+
+    text = [HEADER, INITIAL, WIN] if reader == "named" else [
+        "Начальная (максимальная) цена договора: 1 000,00 руб.",
+        "Определить лучшей заявку участника с идентификационным номером 123, на сумму 900,00 руб.",
+    ]
+    xml = '<w:document xmlns:w="'+NS['w']+'"><w:body>'+''.join(para(t) for t in text)+'</w:body></w:document>'
+    content = zip_bytes([("word/document.xml", xml)])
+    parse = (lambda data: parse_named_protocol(data, TITLE)) if reader == "named" else parse_protocol
+    assert parse(zip_bytes([("protocol.docx", content)]))["decision"] == "BEST_BID_SELECTED_NOT_SIGNED_CONTRACT"
+    if variant == "traversal":
+        bad = zip_bytes([("../protocol.docx", content)])
+    elif variant == "collision":
+        bad = zip_bytes([("protocol.docx", content), ("A.txt", b"a"), ("a.txt", b"b")])
+    elif variant == "symlink":
+        info = zipfile.ZipInfo("link.txt"); info.create_system = 3; info.external_attr = (stat.S_IFLNK | 0o777) << 16
+        bad = zip_bytes([("protocol.docx", content), (info, b"target")])
+    else:
+        xml = '<?xml version="1.0" encoding="UTF-16"?><!DOCTYPE doc [<!ENTITY x "synthetic">]>'+xml
+        bad = zip_bytes([("word/document.xml", xml.encode("utf-16"))])
+    with pytest.raises(ValueError):
+        parse(bad)
+
+
+def test_project_pdf_uses_only_bounded_verified_snapshot(tmp_path, monkeypatch):
+    from pathlib import Path
+
+    from scripts.research import review_sibur_project_documents as project
+    from scripts.research import technical_document_evidence as core
+
+    raw=b"%PDF-1.7\n%%EOF";path=tmp_path/"source.pdf";path.write_bytes(raw)
+    def stream(args, limit, timeout=25):
+        path.write_bytes(b"replaced")
+        private=Path(args[-2]);assert private!=path and private.read_bytes()==raw
+        assert limit==core.MAX_TEXT*4 and 0<timeout<=15
+        return b"STATCOM"
+    monkeypatch.setattr(core,"archive_stream",stream)
+    monkeypatch.setattr(project.subprocess,"run",lambda *a,**k:pytest.fail("unbounded converter"))
+    assert list(project.document_parts(path,raw))==[("pdf_text_layout","STATCOM")]
+
+@pytest.mark.parametrize("bad",["missing_number","wrong_number","valid"])
+def test_historical_detail_replay_checks_number(tmp_path,bad):
+    import hashlib
+    import json
+
+    from scripts.research.acquire_gpb_documents import references
+    from scripts.research.link_gpb_document_receipts import prepare
+    from src.modules.tender_connectors.etp_gpb.documents import parse_document_links
+
+    num="999" if bad=="wrong_number" else "123"
+    html=("" if bad=="missing_number" else f"<p>Номер процедуры</p><p>{num}</p>")+'<a class="procedureDocItem__title" href="https://etp.gpb.ru/file/get/t/Protocols/id/1/name/abc.1">protocol.docx</a>'
+    raw=html.encode();url="https://etpgpb.ru/procedures/etp/1-test/"
+    detail={"external_id":"etp:1","status":200,"number_present":True,"fields":{"Номер процедуры":"123"},
+            "sha256":hashlib.sha256(raw).hexdigest(),"final_url":url,"source_url":url,"source_sha256":"b"*64}
+    (tmp_path/"etp-1.html").write_bytes(raw)
+    (tmp_path/"receipts.json").write_text(json.dumps([detail]))
+    original=b"synthetic";sha=hashlib.sha256(original).hexdigest()
+    (tmp_path/"originals").mkdir();name=sha+".docx";(tmp_path/"originals"/name).write_bytes(original)
+    links=parse_document_links(raw,detail_url=url,external_id="etp:1")
+    row=links[0]|{"capture_status":"captured","file":name,"sha256":sha,"bytes":len(original)}
+    (tmp_path/"document-pilot-receipts.json").write_text(json.dumps([row]))
+    if bad=="valid":
+        assert references(tmp_path)==links
+        assert prepare(tmp_path)==[row|{"list_source_sha256":"b"*64,"list_detail_url":url}]
+    else:
+        for reader in (references,prepare):
+            with pytest.raises(ValueError,match="number"):reader(tmp_path)
+
+
+@pytest.mark.parametrize("module",["autonomous_runner","capture_gpb_history_partitions"])
+def test_atomic_receipt_fsyncs_parent(tmp_path,monkeypatch,module):
+    import importlib
+    import os
+
+    m=importlib.import_module("scripts.research."+module)
+    seen=[];real=os.fsync;path=tmp_path/"state.json"
+    def sync(fd):
+        directory=stat.S_ISDIR(os.fstat(fd).st_mode)
+        if directory:assert path.exists()
+        seen.append(directory);real(fd)
+    monkeypatch.setattr(os,"fsync",sync)
+    m.atomic(path,{"inflight":True})
+    assert seen==[False,True]

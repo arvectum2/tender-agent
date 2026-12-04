@@ -5,11 +5,18 @@ import hashlib
 import json
 import re
 import subprocess
+import time
 from collections import Counter, defaultdict
 from xml.etree import ElementTree as ET
 from zipfile import BadZipFile
 
-from scripts.research.technical_document_evidence import bounded, office_parts
+from scripts.research.technical_document_evidence import (
+    document_parts as verified_document_parts,
+)
+from scripts.research.technical_document_evidence import (
+    office_parts,
+    read_verified_bytes,
+)
 
 PATTERNS = {
     "electrical_scope": r"\b(?:КРУЭ?|КТП|РУНН|РУВН|НКУ|РЗА|ИБП|УПП|ЧРП|АСДКЭ|E-SCADA)\b|трансформатор\w*|электропривод\w*|электромонтаж\w*|распределительн\w+\s+(?:шкаф|щит|устройств)",
@@ -54,10 +61,7 @@ def document_parts(path, raw):
         # XML only; XLSM VBA is never executed or extracted.
         yield from office_parts(raw, ".xlsx" if ext==".xlsm" else ext)
     elif ext==".pdf":
-        if not raw.startswith(b"%PDF-") or b"%%EOF" not in raw[-4096:]:
-            raise ValueError("invalid PDF")
-        out=subprocess.run(["/opt/homebrew/bin/pdftotext","-layout",str(path),"-"],capture_output=True,timeout=15,check=True)
-        yield "pdf_text_layout", bounded(out.stdout.decode("utf8"))
+        yield from verified_document_parts(raw, ext, deadline=time.monotonic()+15)
     else:
         raise ValueError("legacy or unsupported format")
 
@@ -102,9 +106,7 @@ def run(root, *, remaining=False):
                     raise ValueError("original bounds")
                 h=r["sha256"]
                 if h not in docs:
-                    raw=path.read_bytes()
-                    if sha(raw)!=h:
-                        raise ValueError("original hash mismatch")
+                    raw=read_verified_bytes(path,h)
                     parts=[]
                     error=None
                     try:

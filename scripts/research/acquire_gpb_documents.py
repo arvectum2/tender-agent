@@ -18,8 +18,6 @@ from urllib.request import (
     build_opener,
 )
 
-from src.modules.tender_connectors.etp_gpb.documents import parse_document_entries
-
 MAX_BYTES = 25 * 1024 * 1024
 OFFICE = {".docx": "word/document.xml", ".xlsx": "xl/workbook.xml"}
 SUPPORTED = {".pdf", ".docx", ".xlsx", ".png", ".jpg", ".doc", ".xls", ".rar", ".zip", ".7z"}
@@ -57,12 +55,8 @@ def references(root):
     for receipt in json.loads((root / "receipts.json").read_text()):
         if receipt.get("status") != 200 or not receipt.get("number_present"):
             continue
-        file = root / (receipt["external_id"].replace(":", "-") + ".html")
-        raw = file.read_bytes()
-        if hashlib.sha256(raw).hexdigest() != receipt["sha256"]:
-            raise ValueError("detail hash mismatch")
-        links, _ = parse_document_entries(raw, detail_url=receipt["final_url"],
-                                         external_id=receipt["external_id"])
+        from scripts.research.capture_gpb_priority_details import verified_detail
+        _, links = verified_detail(root, receipt)
         rows.extend(links)
     return rows
 

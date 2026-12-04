@@ -12,28 +12,28 @@ from pathlib import Path
 
 
 def prepare(root):
-    from src.modules.tender_connectors.etp_gpb.documents import parse_document_links
+    from scripts.research.capture_gpb_priority_details import verified_detail
+    from scripts.research.technical_document_evidence import read_verified_bytes
 
     captures = json.loads((root / "document-pilot-receipts.json").read_text())
-    details = {r["external_id"]: r for r in json.loads((root / "receipts.json").read_text())}
+    detail_rows = json.loads((root / "receipts.json").read_text())
+    details = {r["external_id"]: r for r in detail_rows}
+    if len(details) != len(detail_rows):
+        raise ValueError("duplicate detail receipt identity")
     result = []
     for row in captures:
         if row["capture_status"] != "captured":
             continue
         detail = details[row["external_id"]]
-        raw = (root / (row["external_id"].replace(":", "-") + ".html")).read_bytes()
-        if (detail["status"] != 200 or not detail["number_present"]
-                or hashlib.sha256(raw).hexdigest() != detail["sha256"]):
-            raise ValueError("detail receipt mismatch")
-        links = parse_document_links(raw, detail_url=detail["final_url"],
-                                     external_id=row["external_id"])
+        _, links = verified_detail(root, detail)
         if not any(all(row[k] == v for k, v in link.items()) for link in links):
             raise ValueError("document not published on exact detail")
         f = root / "originals" / row["file"]
-        if (f.is_symlink() or f.parent != root / "originals"
-                or f.stem != row["sha256"] or f.stat().st_size != row["bytes"]
-                or hashlib.sha256(f.read_bytes()).hexdigest() != row["sha256"]):
-            raise ValueError("original mismatch")
+        if f.parent != root / "originals" or f.stem != row["sha256"]:
+            raise ValueError("original path mismatch")
+        raw = read_verified_bytes(f, row["sha256"])
+        if type(row.get("bytes")) is not int or len(raw) != row["bytes"]:
+            raise ValueError("original size mismatch")
         result.append({**row, "list_source_sha256": detail["source_sha256"],
                        "list_detail_url": detail["source_url"]})
     return result
