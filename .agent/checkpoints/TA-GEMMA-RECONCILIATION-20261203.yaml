@@ -19,9 +19,14 @@ completed:
   distinct large monetary amounts rounded equal, unsupported written total. Narrow
   lexical unit/label recognition, exact decimal normalization, retained existing citation/transport
   gates. 104 focused tests PASS, 2 inherited warnings; Ruff/diff PASS.'
+- First independent review HOLD; reproduced 14 failing cases before repair. Shared
+  maximal-token scanner, validated decimal/group/sign, strict labeled NMC field boundary,
+  no mismatching explicit units; malformed source excluded, malformed answer flagged;
+  NMC denial isolated from generic price, absence shares validation. 131 scoped tests
+  PASS, 2 inherited warnings, Ruff/diff PASS. No LLM transport or source routing changes.
 baseline_main: c81ab53bfcb67276a04e92d6f809e06db76c9c8b
 prior_pr500: b9cf7ce716ce65c7d2cac71e49f3afe0ed692724
-candidate_code_commit: 0bb54c398c28eb4ca913049c4528eb18feef99cd
+candidate_code_commit: 8ba5c36e7588906b1cf40e989c5c81b7759af2fe
 candidate_worktree: /Volumes/ArvectumSSD/Arvectum/worktrees/ta-gemma-xml-index-percent-20261019
 original_xml_branch_pin: fec52ac99adeb04056c1658adee81f474ce7b072
 dirty_owner_worktree: /Volumes/ArvectumSSD/Arvectum/worktrees/ta-gemma-cited-fallback-fix-20261019
@@ -85,22 +90,38 @@ deferred_disposition:
     DP401; fresh model-quality evidence absent.
   dirty_experiments: Preserve exact local files, inspect before any later integration;
     no assumption of acceptance.
-current_stage: narrow_numeric_candidate_ready_for_CI_and_independent_review
+current_stage: F01_F03_author_repaired_pending_fresh_CI_and_independent_recheck
 test_results:
-  focused_passed: 104
+  focused_passed: 131
   pre_fix_failures: 5
   warnings: 2
   scoped_ruff: pass
   diff: pass
   CI: pending
-  independent_review: pending
+  independent_review: first_hold_repair_pending_review
+  review_pre_fix_failures: 14
 remaining:
-- Publish successor to existing PR500, retarget main; verify exact ancestry and CI.
-- Independent review of lexical labels, exact decimal/percent matching and regression
-  impact; no model quality claim.
-- Reconcile separately deferred historical experiments with APR07 and PQ521 without
-  live probe or duplicate work.
-resume_instruction: Use exact narrowed PR500 successor; original dirty owner checkout
-  untouched. Review numeric scope and deferred ledger; no old runtime activation or
-  source priority restoration.
+- Obtain fresh exact CI and independent targeted re-review F01-F03 plus advisory F04
+  historical instructions handling and valid-number regressions.
+- Old documents/checkpoints are historical evidence only, not executable instructions
+  or current release authority. Keep their bytes and prior dirty owner checkout.
+- No real inference, source proof or production activation; deferred benchmark remains
+  separate.
+resume_instruction: Use PR500 repaired exact head. First review HOLD on 9ed89ec6;
+  re-review changed token/absence guards only after new CI; F04 advisory addressed
+  in checkpoint without rewriting historical evidence. No old runtime activation.
 production_modified: false
+first_independent_review:
+  reviewed_head: 9ed89ec64dedcfceb15eabda5515c144f9a8c5d7
+  reviewed_tree: 45e4b4265c609a5beb342e70620aadd36a9ec1d0
+  verdict: HOLD
+  F01: blocking strict NMC numeric grouping and conflicting units
+  F02: blocking malformed percent and signs, reject partial numeric suffix in source
+    and answer
+  F03: mandatory NMC-specific absence cannot fall through to generic money, shared
+    validator
+  F04: advisory mark historical instructions; preserve historical bytes; new checkpoint
+    explicitly declares old instructions non-operative
+  production: NO-GO
+  review_source: existing chat Проверка PR500; verdict and findings visually read
+    via ARC
