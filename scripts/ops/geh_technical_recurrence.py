@@ -186,7 +186,8 @@ def verify_delta(before: list[dict], after: list[dict], state: dict, out: Path) 
         with path.open('rb') as stream:
             if hashlib.file_digest(stream, 'sha256').hexdigest() != sha:
                 raise ValueError('new original digest mismatch')
-        if path.stat().st_size != row.get('bytes'):
+        size = row.get('bytes')
+        if type(size) is not int or path.stat().st_size != size:
             raise ValueError('new original size mismatch')
         evidence = _json(out / (sha + '.evidence.json'))
         if evidence.get('source_sha256') != sha or evidence.get('status') not in {'extracted', 'partial_review', 'review', 'empty'}:

@@ -196,3 +196,23 @@ def test_state_counter_types(runtime, attempted, captured):
         m.preflight(**args)
     with pytest.raises(ValueError):
         m.verify_delta([], [row(1)], state, out)
+
+
+@pytest.mark.parametrize('size', [True, 1.0, 1, False, 0, 2, '1', None])
+def test_captured_original_size_type(tmp_path, size):
+    out = tmp_path.resolve()
+    (out / 'originals').mkdir()
+    original = b'x'
+    sha = hashlib.sha256(original).hexdigest()
+    filename = sha + '.pdf'
+    (out / 'originals' / filename).write_bytes(original)
+    dump(out / (sha + '.evidence.json'), {'source_sha256': sha, 'status': 'extracted'})
+    new = {**row(1), 'capture_status': 'captured', 'sha256': sha, 'file': filename, 'bytes': size}
+    state = {'status': 'finished', 'attempted': 1, 'captured': 1}
+    if type(size) is int and size == 1:
+        assert m.verify_delta([], [new], state, out) == {
+            'attempted': 1, 'captured': 1, 'review': 0, 'extracted': 1, 'extraction_review': 0,
+        }
+    else:
+        with pytest.raises(ValueError, match='new original size mismatch'):
+            m.verify_delta([], [new], state, out)
