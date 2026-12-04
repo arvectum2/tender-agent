@@ -47,7 +47,7 @@ def existing_lease(path: Path):
         ):
             raise RuntimeError("unsafe existing recovery lease")
         fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        yield
+        yield fd
     finally:
         os.close(fd)
 

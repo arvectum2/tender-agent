@@ -66,9 +66,36 @@ def fetch(opener, url):
 def type_matches(raw, ext):
     if ext == ".pdf":
         return raw.startswith(b"%PDF-")
-    if ext in {".docx", ".xlsx"}:
+    if ext in {".docx", ".xlsx", ".xlsm", ".xlsb", ".pptx"}:
         return raw.startswith(b"PK\x03\x04")
+    if ext in {".doc", ".xls", ".ppt", ".msg"}:
+        return raw.startswith(bytes.fromhex("d0cf11e0a1b11ae1"))
+    if ext == ".zip":
+        return raw.startswith((b"PK\x03\x04", b"PK\x05\x06", b"PK\x07\x08"))
+    if ext == ".rar":
+        return raw.startswith((b"Rar!\x1a\x07\x00", b"Rar!\x1a\x07\x01\x00"))
+    if ext == ".7z":
+        return raw.startswith(b"7z\xbc\xaf\x27\x1c")
+    if ext == ".jpg":
+        return raw.startswith(b"\xff\xd8\xff")
+    if ext == ".png":
+        return raw.startswith(b"\x89PNG\r\n\x1a\n")
+    if ext == ".heic":
+        return len(raw) >= 12 and raw[4:8] == b"ftyp" and raw[8:12] in {
+            b"heic", b"heix", b"mif1", b"msf1", b"hevc", b"hevx"
+        }
     return False
+
+
+def order_candidates(refs, priority_ids, allowed=SUPPORTED):
+    return sorted(
+        refs,
+        key=lambda u: (
+            Path(urlsplit(u).path).suffix.lower() not in allowed,
+            not any(r["external_id"] in priority_ids for r in refs[u]),
+            u,
+        ),
+    )
 
 
 def acquire(snapshot, output, limit):

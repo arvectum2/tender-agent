@@ -1,0 +1,87 @@
+task_id: TA-SIBUR-RECONCILIATION-20261203
+status: in_progress
+goal: Replace stale mixed PR527 with one current SIBUR-only candidate, retaining exact
+  live checkout and all historical code.
+definition_of_done:
+- Preserve main provenance/CLI/policy and old runtime pins
+- Retain original PR527 and queue branch ancestry; explicit disposition for excluded
+  paths
+- Focused regression tests, fresh hosted CI and independent code review before protected
+  merge
+completed:
+- Resolved eight conflicts in existing non-runtime branch 87dd552e; all live worktree
+  and remote PR527 refs unchanged. Original PR527 head, live research2af672dc, queue
+  c21b8694 and current main ancestors.
+- Preserved strict index loader, archive parser and parser tests byte-for-byte; main
+  source_refs, acquire, import_rows and both audit-only CLI functions AST-identical.
+  Ported pure signature classifier, priority helper and explicit canonical archive
+  projection preserving strict SHA and URL checks. Shared config/credentials, policy
+  and unrelated B2B/paper/UPS/storage excluded.
+- Found three test fixture incompatibilities with required historical manifest; do
+  not relax main load() or treat missing manifest as empty. Valid synthetic evidence
+  fixtures and explicit refusal regression. 114 focused tests PASS, 2 inherited warnings;
+  scoped Ruff/diff PASS.
+last_verified_commit: b127759de639471dcea59e4c780422d509a2bcec
+baseline_main: c81ab53bfcb67276a04e92d6f809e06db76c9c8b
+prior_pr527: 85d2495198a876f4e0433175ddd3b8c28d85cb5d
+live_research: 2af672dcdc3970ff78634aa4c8326422e3385aad
+prior_queue: c21b869432f1925813e81177c1601808a3ae7d5b
+candidate_delta_paths_before_checkpoint: 102
+deferred_paths_not_in_active_diff:
+- .agent/checkpoints/TA-AI-TRADING-SOURCE-DISCOVERY-001.yaml
+- .agent/checkpoints/TA-B2B-INDEXED-DISCOVERY-20261115.yaml
+- .agent/checkpoints/TA-INDEPENDENT-UPS-MARKET-20261115.yaml
+- .agent/checkpoints/TA-SOURCE-DISCOVERY-20261114.yaml
+- .agent/checkpoints/TA-STORAGE-MIGRATION-20261115.yaml
+- .agent/current-task.yaml
+- .agent/storage-policy.md
+- AGENTS.md
+- docs/roadmap/b2b_indexed_discovery_2026-11-15.json
+- scripts/research/audit_mos_paper_sessions.py
+- scripts/research/build_b2b_review_queue.py
+- scripts/research/paper_cost_evidence.py
+- scripts/research/reconciled_sibur_index.py
+- scripts/research/split_equipment_sales_channels.py
+- src/modules/tender_connectors/sibur/archive_parser.py
+- src/shared/config/settings.py
+- src/tender_research/config.py
+- src/tender_research/rag/data_platform.py
+- tests/test_b2b_indexed_review_queue.py
+- tests/test_equipment_sales_channel_routing.py
+- tests/test_mos_paper_session_audit.py
+- tests/test_paper_cost_evidence.py
+- tests/test_rag_consumer_configuration.py
+- tests/test_sibur_archive_parser.py
+- tests/test_sibur_reconciled_index.py
+deferred_disposition:
+  B2B: existing PR477/483 review includes retained historical source paths; do not
+    recreate from scratch
+  paper_trading: existing GPB639/PQ521 scope review; preserve original path and commit,
+    paper only
+  equipment_sales_UPS: historical research, separate source-review disposition required
+  shared_consumer_config: review current DP identity/auth contract separately, not
+    included
+  governance_storage_and_old_root: keep current main, historical files retained in
+    ancestry
+  strict_source_gates: main takes precedence; newer parser/index regressions preserved
+current_stage: candidate_focused_tests_pass_publish_replacement_pending
+test_results:
+  focused_passed: 114
+  warnings: 2
+  scoped_ruff: pass
+  diff: pass
+  hosted_ci: pending
+  independent_acceptance: pending
+remaining:
+- Publish existing queue branch replacement draft, verify original branch refs and
+  close stale umbrella only with explicit residual tracking
+- Review full retained scope, operational callers incompatible with strict manifest
+  and source replay, dynamic importer packaging, DP identity, activation/index/authority
+  gates. Full production compatibility NOT established. Do not execute live runner.
+- Fresh exact CI, independent review, then separately authorized merge. SPEC007 documentary
+  acceptance remains closed; actual queue/production not accepted.
+resume_instruction: Use existing non-runtime SIBUR queue branch replacement; preserve
+  old PR527 history/live checkout. Verify exact CI and review narrowed SIBUR scope
+  and deferred residuals. No production activation, live queue replay, new DB writes
+  or source acquisition.
+production_modified: false
