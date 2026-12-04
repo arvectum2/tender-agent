@@ -174,3 +174,29 @@ def test_summary_stop_never_replays_saved_original(tmp_path,monkeypatch):
     monkeypatch.setattr(m,"review_extract",lambda *_:pytest.fail("STOP bypassed"))
     with pytest.raises(ValueError,match="stopped"):
         m.summary(tmp_path,[{"source_sha256":sha,"external_id":"etp:1"}],originals={sha:p})
+
+def test_gpb_stop_after_capture_preserves_receipt_without_extraction(tmp_path,monkeypatch):
+    import json
+    from types import SimpleNamespace
+
+    from scripts.research import run_technical_evidence as m
+
+    out=tmp_path/"out";out.mkdir()
+    originals=out/"originals";originals.mkdir()
+    p,sha=synthetic_original(originals)
+    ref={"external_id":"etp:1","document_url":"https://synthetic.invalid/doc",
+         "detail_sha256":"a"*64,"original_filename":p.name,"document_role":"technical"}
+    receipt=ref|{"capture_status":"captured","file":p.name,"sha256":sha}
+    def capture(*_):
+        (out/"STOP").touch()
+        return receipt
+    monkeypatch.setattr(m,"gpb_tasks",lambda _:([ref],1))
+    monkeypatch.setattr(m,"capture",capture)
+    monkeypatch.setattr(m,"review_extract",lambda *_:pytest.fail("STOP bypassed after capture"))
+    monkeypatch.setattr(m.shutil,"disk_usage",lambda _:SimpleNamespace(free=20*1024**3))
+    monkeypatch.setattr(m.time,"sleep",lambda _:None)
+    m.gpb(tmp_path,out,1)
+    assert json.loads((out/"capture-receipts.json").read_text())==[receipt]
+    assert json.loads((out/"state.json").read_text())["status"]=="stopped"
+    assert not (out/(sha+".evidence.json")).exists()
+    assert not (out/"report.json").exists()

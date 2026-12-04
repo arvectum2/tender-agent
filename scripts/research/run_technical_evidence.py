@@ -111,6 +111,9 @@ def gpb(root,out,limit,*,report_after_sha=None):
         if rc.get("http_status") in {401,402,403,429,503}:
             atomic(state,{"status":"blocked","attempted":len(rows),"http_status":rc["http_status"]})
             return
+        if (out/"STOP").exists() or shutil.disk_usage(out).free<15*1024**3:
+            atomic(state,{"status":"stopped","attempted":len(rows)})
+            return
         if rc["capture_status"]=="captured":
             path=reconcile_gpb_receipt(originals,task_keys,rc)
             sha=rc["sha256"]
