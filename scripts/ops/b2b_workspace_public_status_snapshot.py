@@ -19,6 +19,11 @@ from pathlib import Path
 from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo
 
+from scripts.acceptance.b2b_source_safety import (
+    read_bounded_json,
+    verify_workspace_identity,
+)
+
 _RE_ID = re.compile(r"-(\d{4,6})/\Z")
 _RE_CANONICAL_PATH = re.compile(r"/tenders/[a-z0-9-]+-\d{4,6}/\Z")
 _RE_HEADING = re.compile(r"<h1\b[^>]*>(.*?)</h1>", re.DOTALL | re.IGNORECASE)
@@ -80,7 +85,7 @@ def date_from_original(text: str) -> str:
 def classify_original_page(page: bytes, *, source_url: str, observed_at: datetime) -> dict:
     url = urlsplit(source_url)
     if (url.scheme != "https" or url.netloc != "workspace.ru"
-            or not _RE_CANONICAL_PATH.fullmatch(url.path) or url.query or url.fragment
+            or not _RE_CANONICAL_PATH.fullmatch(url.path) or url.query or url.fragment or "?" in source_url or "#" in source_url
             or not _RE_ID.search(url.path)):
         raise PublicSourceError("untrusted_source_url")
     if not 0 < len(page) <= _MAX_BYTES:
@@ -89,6 +94,10 @@ def classify_original_page(page: bytes, *, source_url: str, observed_at: datetim
         source = page.decode("utf-8")
     except UnicodeDecodeError as exc:
         raise PublicSourceError("unreadable_source_bytes") from exc
+    try:
+        verify_workspace_identity(source, source_url)
+    except ValueError as exc:
+        raise PublicSourceError("original_html_identity_unverified") from exc
     status = _unique_value(_RE_STATUS, source, "platform_status")
     if status not in _ALLOWED_STATUSES:
         raise PublicSourceError("unrecognized_platform_status")
@@ -102,7 +111,7 @@ def classify_original_page(page: bytes, *, source_url: str, observed_at: datetim
     if observed_at.tzinfo is None or observed_at.utcoffset() is None:
         raise PublicSourceError("observation_without_timezone")
     as_of = observed_at.astimezone(ZoneInfo("Europe/Moscow")).date().isoformat()
-    is_current_card = status == "Идет прием заявок" and deadline >= as_of
+    is_current_card = status == "Идет прием заявок" and deadline > as_of
     is_corporate = organizer == "Юридическое лицо"
     if not is_corporate:
         gate = "EXCLUDE_PRIVATE_BUYER"
@@ -110,6 +119,8 @@ def classify_original_page(page: bytes, *, source_url: str, observed_at: datetim
         gate = "EXCLUDE_TERMINAL_PLATFORM_STATUS"
     elif deadline < as_of:
         gate = "EXCLUDE_PAST_PRINTED_DEADLINE"
+    elif deadline == as_of:
+        gate = "REVIEW_REQUIRED_SAME_DAY_CUTOFF_UNKNOWN"
     else:
         gate = "PUBLIC_CORPORATE_CANDIDATE_ONLY"
     return {
@@ -151,7 +162,7 @@ def validated_urls(data: object) -> list[str]:
         parsed = urlsplit(item)
         if (parsed.scheme != "https" or parsed.netloc != "workspace.ru"
                 or not _RE_CANONICAL_PATH.fullmatch(parsed.path)
-                or parsed.query or parsed.fragment
+                or parsed.query or parsed.fragment or "?" in item or "#" in item
                 or item in checked):
             raise PublicSourceError("unsupported or repeated source URL")
         checked.add(item)
@@ -201,6 +212,7 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
 
 
 def read_public(url: str) -> bytes:
+    validated_urls([url])
     request = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
     opener = urllib.request.build_opener(_NoRedirect)
     with opener.open(request, timeout=13) as response:
@@ -220,7 +232,7 @@ def main() -> int:
     args = cli.parse_args()
     if not args.live:
         cli.error("Original site GET requires explicit --live; no cached synthetic card may be reported as current")
-    urls = validated_urls(json.loads(args.allowlist.read_text()))
+    urls = validated_urls(read_bounded_json(args.allowlist))
     data = capture(urls, fetch=read_public, now=datetime.now(UTC))
     if args.output:
         args.output.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")

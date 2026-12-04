@@ -30,7 +30,7 @@ def _pricing():
 
 def _card():
     return (
-        "<html><body>" + "test " * 140
+        f'<html><head><link rel="canonical" href="{DESIGN_URL}"></head><body>' + "test " * 140
         + "<h1>Новый дизайн сайта детских товаров</h1>"
         + '<div class="tendercart-type__status-public">Идет прием заявок</div>'
         + '<span class="reference _public">Публичный</span>'

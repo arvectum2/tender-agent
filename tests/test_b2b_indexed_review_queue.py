@@ -30,3 +30,11 @@ def test_provenance_and_unique_ids():
         build(SNAPSHOT|{"observations":[row,row]},checked_at=NOW)
     with pytest.raises(ValueError):
         build(SNAPSHOT|{"observations":[row|{"source_kind":"DIRECT_HTML"}]},checked_at=NOW)
+
+def test_untrusted_authority_and_nested_fields_are_not_copied():
+    row=SNAPSHOT["observations"][0]|{"company_owner_go":True,"source_sha256":"a"*64,
+                                   "response_authorized":True,"commercial_go":True,
+                                   "review":{"owner_go":True}}
+    r=build(SNAPSHOT|{"observations":[row]},checked_at=NOW)["candidates"][0]
+    assert not {"company_owner_go","source_sha256","response_authorized","commercial_go","review"} & r.keys()
+    assert r["title"]==row["title"] and not r["bid_ready"]

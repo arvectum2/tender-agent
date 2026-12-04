@@ -10,7 +10,6 @@ import argparse
 import hashlib
 import json
 import re
-import subprocess
 import tempfile
 from datetime import UTC, datetime
 from pathlib import Path
@@ -18,6 +17,11 @@ from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo
 
 from lxml import html as lxml_html
+
+from scripts.acceptance.b2b_source_safety import (
+    bounded_browser_stdout,
+    read_bounded_json,
+)
 
 SOURCE_HOST = "https://zakupki.mos.ru"
 CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
@@ -200,18 +204,15 @@ def _browser(number: str) -> str:
     if number not in ORIGINALS:
         raise ValueError("unknown first-party original")
     with tempfile.TemporaryDirectory(prefix="ta-mos-narrow-detail-", dir=TMP_DIR) as temp:
-        proc = subprocess.run(
+        return bounded_browser_stdout(
             [
                 CHROME, "--headless=new", "--disable-gpu", "--disable-extensions",
                 "--disable-sync", "--no-first-run", "--disable-background-networking",
                 "--user-data-dir=" + temp, "--virtual-time-budget=12000",
                 "--dump-dom", f"{SOURCE_HOST}/auction/{number}",
             ],
-            text=True, capture_output=True, timeout=35, check=False,
+            timeout=35,
         )
-    if proc.returncode != 0:
-        raise ValueError("original public Chrome detail unavailable")
-    return proc.stdout
 
 
 def collect(source_raw: dict) -> dict:
@@ -242,7 +243,7 @@ def main() -> None:
     parser.add_argument("--source-observation", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()
-    result = collect(json.loads(args.source_observation.read_text("utf-8")))
+    result = collect(read_bounded_json(args.source_observation))
     args.out.write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(
         "QUERIES", result["original_first_party_query_count"],

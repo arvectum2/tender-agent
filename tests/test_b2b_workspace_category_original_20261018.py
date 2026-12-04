@@ -36,7 +36,7 @@ def _html(
 ) -> bytes:
     extra = " ".join(PRIORITY_SOURCE_ANCHORS["19012"]) if original_requirements else "Описание отсутствует"
     return (
-        "<html><head><title>Оригинал</title></head><body>"
+        f'<html><head><link rel="canonical" href="{ORIGINAL}"><title>Оригинал</title></head><body>'
         f"<h1>{title}</h1>"
         f'<div class="tendercart-type__status-public">{status}</div>'
         f'<span class="reference _{visibility}">Публичный</span>'
@@ -166,3 +166,7 @@ def test_saved_actual_three_indexes_31_origins_dedup_and_urgent_priority():
             assert row["source_http_status"] == 200
             assert row["organizer_type"] == "Юридическое лицо"
             assert row["visibility"] == "public"
+
+def test_other_valid_card_url_cannot_relabel_body():
+    with pytest.raises(ValueError, match="identity"):
+        _evaluate(_html(), number="19013", slug="other", url="https://workspace.ru/tenders/other-19013/")

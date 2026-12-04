@@ -58,11 +58,13 @@ def test_original_receipt_required_even_for_public_open_card():
     assert "original_source_integrity_unverified" in screen(source_http_status=403).blockers
 
 
-def test_all_positive_flags_still_require_human_go():
+def test_all_positive_flags_cannot_promote_unverified_llc():
     r = screen(company_legal_eligibility_verified=True,
                mandatory_qualification_verified=True,
                company_reply_channel_verified=True, commercial_terms_approved=True)
-    assert r.state == "HUMAN_GO_REQUIRED"
+    assert r.state == "LLC_REVIEW_REQUIRED"
+    assert "original_source_integrity_unverified" in r.blockers
+    assert "company_legal_eligibility_unverified" in r.blockers
     assert r.response_authorized is False
 
 
@@ -81,4 +83,16 @@ def test_actual_source_bound_five_originals_are_not_company_bid_ready():
 
 def test_checked_in_snapshot_is_reproducible():
     path = Path(__file__).resolve().parents[1] / "docs/roadmap/b2b_llc_eligibility_snapshot_2026-10-17.json"
-    assert json.loads(path.read_text(encoding="utf-8")) == build_snapshot(NOW)
+    historical = json.loads(path.read_text(encoding="utf-8"))
+    current = build_snapshot(NOW)
+    # Frozen historical report is not an authority source. Only the stricter
+    # current integrity blocker may differ; all other evidence stays identical.
+    for old, new in zip(historical["cases"], current["cases"], strict=True):
+        assert set(new["unresolved_gates"]) == set(old["unresolved_gates"]) | {"original_source_integrity_unverified"}
+        new["unresolved_gates"] = old["unresolved_gates"]
+    assert historical == current
+
+def test_query_and_fragment_not_original_card():
+    for suffix in ("?x=1", "#other", "?", "#"):
+        r = screen(card={**CARD, "source_url": CARD["source_url"]+suffix})
+        assert r.state == "SOURCE_REVIEW_REQUIRED"

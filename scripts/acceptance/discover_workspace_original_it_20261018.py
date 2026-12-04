@@ -20,6 +20,7 @@ from urllib.request import ProxyHandler, Request, build_opener
 
 from scripts.acceptance.audit_schlam_offer_original_oct17 import _Markup
 from scripts.acceptance.audit_workspace_oct17_cards import _MONTHS, _single
+from scripts.acceptance.b2b_source_safety import NoRedirect, verify_workspace_identity
 from scripts.acceptance.refresh_workspace_llc_originals import original_cases
 from src.tender_research.corporate_lead_gate import triage_corporate_card
 
@@ -73,8 +74,8 @@ def _canonical_card(url: str) -> tuple[str, str] | None:
         parsed = urlsplit(url)
         if (
             parsed.scheme != "https" or parsed.hostname != _ALLOWED_HOST
-            or parsed.username or parsed.password or parsed.port is not None
-            or parsed.query or parsed.fragment
+            or parsed.username is not None or parsed.password is not None or parsed.port is not None
+            or parsed.query or parsed.fragment or "?" in url or "#" in url
         ):
             return None
         match = _CARD_RE.fullmatch(parsed.path)
@@ -131,6 +132,7 @@ def evaluate_original_card(
     ):
         raise ValueError("original source identity/timestamp/size invalid")
     original = body.decode("utf-8", "strict")
+    verify_workspace_identity(original, original_url)
     title_html = _single(original, r"<h1[^>]*>\s*(.*?)\s*</h1>", "original title")
     title = " ".join(html.unescape(re.sub(r"<[^>]+>", " ", title_html)).split())
     if not 5 < len(title) < 400 or "<" in title or ">" in title:
@@ -205,11 +207,12 @@ def _get(url: str, *, max_bytes: int) -> bytes:
     parsed = urlsplit(url)
     if (
         parsed.scheme != "https" or parsed.hostname != _ALLOWED_HOST
-        or parsed.username or parsed.password or parsed.port is not None
-        or parsed.query or parsed.fragment
+        or parsed.username is not None or parsed.password is not None or parsed.port is not None
+        or parsed.query or parsed.fragment or "?" in url or "#" in url
+        or (url not in {u for _, u in INDEX_URLS} and _canonical_card(url) is None)
     ):
         raise ValueError("unapproved original read-only source")
-    op = build_opener(ProxyHandler({}))
+    op = build_opener(ProxyHandler({}), NoRedirect())
     with op.open(Request(url, headers={"User-Agent": "ArvectumTenderAgent-OriginalSourceResearch/1.0"}), timeout=12) as r:
         if r.status != 200 or r.geturl() != url:
             raise ValueError("original source not exact HTTP200")

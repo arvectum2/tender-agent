@@ -23,7 +23,7 @@ _NOW = datetime(2026, 10, 18, 13, 35, tzinfo=UTC)
 def sample(status="Идет прием заявок", organizer="Юридическое лицо",
            deadline="31 октября 2026", budget="200 000 - 800 000 рублей"):
     return f"""
-    <html><body>
+    <html><head><link rel="canonical" href="{_URL}"></head><body>
     <div class="tendercart-type__status-public ">{status}</div>
     <h1 class="title">Тестовый корпоративный сайт</h1>
     <div class="b-tender__info-item-title">Бюджет:</div>
@@ -173,3 +173,27 @@ def test_naive_research_time_is_rejected():
         classify_original_page(
             sample(), source_url=_URL, observed_at=datetime(2026, 10, 18)  # noqa: DTZ001 - deliberate invalid time test
         )
+
+def test_same_day_date_only_is_not_current():
+    result = classify_original_page(sample(deadline="18 октября 2026"), source_url=_URL, observed_at=_NOW)
+    assert result["source_gate"] == "REVIEW_REQUIRED_SAME_DAY_CUTOFF_UNKNOWN"
+    assert not result["publicly_accepting_as_printed"] and not result["public_corporate_candidate"]
+
+
+@pytest.mark.parametrize("variant", ["wrong_url", "missing", "conflicting", "comment"])
+def test_structured_card_identity_mandatory(variant):
+    marker = f'<link rel="canonical" href="{_URL}">'.encode()
+    other = _URL.replace("19043", "19042")
+    blob = sample()
+    if variant == "wrong_url":
+        url = other
+    else:
+        url = _URL
+        replacement = {
+            "missing": b"",
+            "conflicting": marker + f'<meta property="og:url" content="{other}">'.encode(),
+            "comment": b"<!--"+marker+b"-->",
+        }[variant]
+        blob = blob.replace(marker, replacement)
+    with pytest.raises(PublicSourceError, match="identity"):
+        classify_original_page(blob, source_url=url, observed_at=_NOW)

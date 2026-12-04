@@ -19,7 +19,7 @@ WHEN = datetime(2026, 10, 17, 19, 2, tzinfo=UTC)
 
 def document(*, status="Идет прием заявок", due="21 октября 2026", missing=False):
     anchors = "" if missing else " ".join(CASE["anchors"])
-    return (f'<html><h1>WordPress corporate service</h1>'
+    return (f'<html><head><link rel="canonical" href="{CASE["url"]}"></head><h1>WordPress corporate service</h1>'
             f'<div class="tendercart-type__status-public">{status}</div>'
             '<div class="reference _public"></div>'
             'Oрганизатор <span>Юридическое лицо</span>'
@@ -91,3 +91,9 @@ def test_stored_live_receipt_does_not_promote_public_observations_to_owner_go():
         "company_legal_eligibility_unverified" in x["unresolved_llc_gates"]
         for x in REPORT["cases"]
     )
+
+def test_missing_canonical_original_does_not_promote():
+    marker = f'<link rel="canonical" href="{CASE["url"]}">'.encode()
+    result = evaluate_original(CASE, document().replace(marker,b""), observed=WHEN)
+    assert result["source_status"] == "SOURCE_REVIEW_REQUIRED"
+    assert not result["response_authorized"]

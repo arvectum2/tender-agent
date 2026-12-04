@@ -6,6 +6,7 @@ import json
 from datetime import datetime
 from pathlib import Path
 
+from scripts.acceptance.b2b_source_safety import read_bounded_json
 from src.tender_research.corporate_lead_gate import qualify_llc_response
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -17,8 +18,8 @@ def build_snapshot(as_of: datetime, *, source_dir: Path = SOURCES) -> dict:
         raise ValueError("as_of must include UTC offset")
     four_file = source_dir / "b2b_workspace_four_original_fit_2026-10-17.json"
     schlam_file = source_dir / "b2b_schlam_19006_original_offer_qa_2026-10-17.json"
-    four = json.loads(four_file.read_text(encoding="utf-8"))
-    schlam = json.loads(schlam_file.read_text(encoding="utf-8"))
+    four = read_bounded_json(four_file)
+    schlam = read_bounded_json(schlam_file)
     items = []
     for case in four["cases"]:
         items.append({

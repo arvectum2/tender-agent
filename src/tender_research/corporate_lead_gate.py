@@ -90,7 +90,8 @@ def triage_corporate_card(
         return CorporateLeadDecision("REVIEW_REQUIRED", "unsupported_original_platform_url")
     if (
         parts.scheme != "https"
-        or parts.username or parts.password or port is not None
+        or parts.username is not None or parts.password is not None or port is not None
+        or parts.query or parts.fragment or "?" in url or "#" in url
         or parts.hostname not in _ORIGINAL_CARD_PATHS
         or re.fullmatch(_ORIGINAL_CARD_PATHS[parts.hostname], parts.path) is None
     ):
@@ -150,32 +151,20 @@ def qualify_llc_response(
     company_reply_channel_verified: bool = False,
     commercial_terms_approved: bool = False,
 ) -> CorporateLLCEligibilityDecision:
-    """Add legal/commercial gates *after* original-platform public triage.
+    """Conservative screening only; legacy booleans and hash strings are hints.
 
-    Caller-supplied positive flags only indicate that independent human evidence
-    exists elsewhere. Even when all are true, final owner GO remains mandatory.
-    This function never authorizes an external action.
+    No verified company/notice/owner evidence provider is available here.
+    Keep the historical call signature, but never promote a caller's assertions.
     """
     source = triage_corporate_card(card, checked_at=checked_at)
     if source.state == "CLOSED":
         return CorporateLLCEligibilityDecision("CLOSED", (source.reason,))
     if source.state != "PUBLIC_CANDIDATE_ONLY":
         return CorporateLLCEligibilityDecision("SOURCE_REVIEW_REQUIRED", (source.reason,))
-    blockers: list[str] = []
-    if (
-        source_http_status != 200
-        or not isinstance(source_sha256, str)
-        or re.fullmatch(r"[a-f0-9]{64}", source_sha256) is None
-    ):
-        blockers.append("original_source_integrity_unverified")
-    if company_legal_eligibility_verified is not True:
-        blockers.append("company_legal_eligibility_unverified")
-    if mandatory_qualification_verified is not True:
-        blockers.append("mandatory_qualifications_unverified")
-    if company_reply_channel_verified is not True:
-        blockers.append("company_reply_channel_unverified")
-    if commercial_terms_approved is not True:
-        blockers.append("commercial_terms_owner_review")
-    if blockers:
-        return CorporateLLCEligibilityDecision("LLC_REVIEW_REQUIRED", tuple(blockers))
-    return CorporateLLCEligibilityDecision("HUMAN_GO_REQUIRED", ("owner_response_go_required",))
+    return CorporateLLCEligibilityDecision("LLC_REVIEW_REQUIRED", (
+        "original_source_integrity_unverified",
+        "company_legal_eligibility_unverified",
+        "mandatory_qualifications_unverified",
+        "company_reply_channel_unverified",
+        "commercial_terms_owner_review",
+    ))

@@ -20,6 +20,11 @@ if __package__ in (None, "") and __file__ != "<stdin>":
 
 from scripts.acceptance.audit_schlam_offer_original_oct17 import _Markup
 from scripts.acceptance.audit_workspace_oct17_cards import extract_public_card
+from scripts.acceptance.b2b_source_safety import (
+    NoRedirect,
+    read_bounded_json,
+    verify_workspace_identity,
+)
 from src.tender_research.corporate_lead_gate import qualify_llc_response
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -28,12 +33,8 @@ MAX_BYTES = 400_000
 
 
 def original_cases(source_dir: Path = SOURCES) -> list[dict]:
-    four = json.loads(
-        (source_dir / "b2b_workspace_four_original_fit_2026-10-17.json").read_text(encoding="utf-8")
-    )
-    schlam = json.loads(
-        (source_dir / "b2b_schlam_19006_original_offer_qa_2026-10-17.json").read_text(encoding="utf-8")
-    )
+    four = read_bounded_json(source_dir / "b2b_workspace_four_original_fit_2026-10-17.json")
+    schlam = read_bounded_json(source_dir / "b2b_schlam_19006_original_offer_qa_2026-10-17.json")
     cases = [{
         "id": case["id"],
         "url": case["source_url"],
@@ -83,6 +84,7 @@ def evaluate_original(case: dict, data: bytes, *, observed: datetime) -> dict:
         "paid_actions_or_responses": 0,
     }
     try:
+        verify_workspace_identity(data.decode("utf-8", "strict"), case["url"])
         key = case["id"]
         slug = urlsplit(case["url"]).path.rstrip("/").split("/")[-1].removesuffix("-" + key)
         parsed = extract_public_card(
@@ -127,7 +129,7 @@ def evaluate_original(case: dict, data: bytes, *, observed: datetime) -> dict:
 
 
 def collect(*, source_dir: Path = SOURCES) -> dict:
-    opener = build_opener(ProxyHandler({}))
+    opener = build_opener(ProxyHandler({}), NoRedirect())
     cases = []
     for case in original_cases(source_dir):
         entry = None

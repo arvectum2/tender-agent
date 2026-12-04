@@ -9,13 +9,17 @@ import argparse
 import hashlib
 import json
 import re
-import subprocess
 import tempfile
 from datetime import UTC, datetime
 from pathlib import Path
 from urllib.parse import urlsplit
 
 from lxml import html as lxml_html
+
+from scripts.acceptance.b2b_source_safety import (
+    bounded_browser_stdout,
+    read_bounded_json,
+)
 
 CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 SSD_TMP = "/Volumes/ArvectumSSD/Arvectum/tmp"
@@ -175,10 +179,7 @@ def _public_browser_html(number: str) -> str:
             "--virtual-time-budget=13500", "--dump-dom",
             "https://zakupki.mos.ru/auction/" + number,
         ]
-        r = subprocess.run(call, text=True, capture_output=True, timeout=32, check=False)
-    if r.returncode != 0:
-        raise ValueError("original public browser returned error")
-    return r.stdout
+        return bounded_browser_stdout(call, timeout=32)
 
 
 def main() -> None:
@@ -186,7 +187,7 @@ def main() -> None:
     cli.add_argument("--source-observation", required=True, type=Path)
     cli.add_argument("--out", required=True, type=Path)
     args = cli.parse_args()
-    saved = json.loads(args.source_observation.read_text("utf-8"))
+    saved = read_bounded_json(args.source_observation)
     search = audit_public_search_observation(saved)
     visible_ids = {x for row in search["queries"] for x in row["original_card_ids_with_visible_links"]}
     if not set(SOURCE_CASES).issubset(visible_ids):
