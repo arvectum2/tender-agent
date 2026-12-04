@@ -51,13 +51,24 @@ def reconcile_capture_metadata(actual, proposed):
         raise ValueError("existing capture status differs")
     if actual.get("dp_index") != proposed["dp_index"]:
         raise ValueError("existing DP receipt differs")
-    old = actual.get("capture_receipts") or [actual.get("capture_receipt")]
-    if any(row is None for row in old):
-        raise ValueError("missing original capture receipt")
-    old_keys = {json.dumps(row, sort_keys=True, ensure_ascii=False) for row in old}
-    new_keys = {json.dumps(row, sort_keys=True, ensure_ascii=False)
-                for row in proposed["capture_receipts"]}
-    if not old_keys <= new_keys:
+    def receipts(meta):
+        rows = []
+        if "capture_receipts" in meta:
+            plural = meta["capture_receipts"]
+            if not isinstance(plural, list):
+                raise ValueError("invalid capture receipts")
+            rows.extend(plural)
+        if "capture_receipt" in meta:
+            rows.append(meta["capture_receipt"])
+        if not rows or any(not isinstance(row, dict) or not row for row in rows):
+            raise ValueError("missing or invalid original capture receipt")
+        return {json.dumps(row, sort_keys=True, ensure_ascii=False) for row in rows}
+
+    old_keys = receipts(actual)
+    # All proposed receipts must be canonical plural entries; a legacy
+    # singleton must not mask removal from the replacement inventory.
+    new_keys = receipts({"capture_receipts": proposed.get("capture_receipts")})
+    if not old_keys <= new_keys or "capture_receipt" in proposed:
         raise ValueError("existing receipt removed or changed")
     if set(actual) - {"source", "capture_status", "capture_receipt", "capture_receipts", "dp_index", "protocol_decision"}:
         raise ValueError("unrecognized metadata")

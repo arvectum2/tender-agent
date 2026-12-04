@@ -54,8 +54,21 @@ def inspect(raw, row, final):
     links, unavailable = parse_document_entries(raw, detail_url=final, external_id=row["external_id"])
     p = Visible()
     p.feed(raw.decode("utf8"))
-    number = row["number_raw"].removeprefix("№").strip()
-    if number not in " ".join(p.tokens):
+    def normalized(value):
+        return value.removeprefix("№").strip()
+
+    number = normalized(row["number_raw"])
+    identities = []
+    for label in ("Номер извещения", "Номер процедуры"):
+        occurrences = [i for i, token in enumerate(p.tokens) if token == label]
+        if len(occurrences) > 1:
+            raise ValueError("ambiguous source number")
+        if occurrences:
+            i = occurrences[0]
+            if i + 1 >= len(p.tokens):
+                raise ValueError("missing source number")
+            identities.append(normalized(p.tokens[i + 1]))
+    if not number or number == "-" or not identities or set(identities) != {number}:
         raise ValueError("source number not confirmed")
     fields = {}
     for label in ("Номер извещения", "Номер процедуры", "Начальная цена", "Валюта процедуры",

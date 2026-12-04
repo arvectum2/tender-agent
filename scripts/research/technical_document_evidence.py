@@ -6,6 +6,7 @@ import io
 import os
 import re
 import select
+import stat
 import subprocess
 import tempfile
 import time
@@ -13,6 +14,7 @@ import unicodedata
 import zipfile
 from pathlib import Path
 from xml.etree import ElementTree as ET
+from xml.parsers import expat
 
 MAX_TEXT=1_000_000
 MAX_XML=20_000_000
@@ -39,6 +41,20 @@ def safe_zip(raw):
             or len({i.filename for i in infos})!=len(infos)):
         z.close()
         raise ValueError("archive bounds or encryption")
+    try:
+        seen = set()
+        for info in infos:
+            name = info.orig_filename
+            key = unicodedata.normalize("NFC", name.rstrip("/")).casefold()
+            kind = stat.S_IFMT(info.external_attr >> 16) if info.create_system == 3 else 0
+            if (not safe_archive_name(name) or key in seen
+                    or kind not in (0, stat.S_IFDIR if info.is_dir() else stat.S_IFREG)
+                    or (info.external_attr & 0x400)):
+                raise ValueError("unsafe or duplicate archive member")
+            seen.add(key)
+    except BaseException:
+        z.close()
+        raise
     return z
 
 
@@ -47,8 +63,19 @@ def xml_part(z,name):
     if info.file_size>MAX_XML:
         raise ValueError("XML size bound")
     raw=z.read(info)
-    if b"<!DOCTYPE" in raw.upper() or b"<!ENTITY" in raw.upper():
+    # Reject declarations at the parser level, including UTF-16 input,
+    # before ElementTree is allowed to construct the document.
+    def reject(*_args):
         raise ValueError("XML declaration rejected")
+
+    parser = expat.ParserCreate()
+    parser.StartDoctypeDeclHandler = reject
+    parser.EntityDeclHandler = reject
+    parser.ExternalEntityRefHandler = reject
+    try:
+        parser.Parse(raw, True)
+    except expat.ExpatError as exc:
+        raise ValueError("invalid XML") from exc
     return ET.fromstring(raw)
 
 

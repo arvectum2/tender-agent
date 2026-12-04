@@ -14,7 +14,7 @@ def test_original_and_member_bound_pq_offsets(tmp_path):
     p=tmp_path/"package.zip"
     with zipfile.ZipFile(p,"w") as z:
         z.writestr("ТЗ.docx",data.getvalue())
-        z.writestr("../legacy.doc",b"legacy")
+        z.writestr("legacy.doc",b"legacy")
     sha=hashlib.sha256(p.read_bytes()).hexdigest()
     r=extract(p,sha)
     assert r["status"]=="partial_review" and len(r["parts"])==1

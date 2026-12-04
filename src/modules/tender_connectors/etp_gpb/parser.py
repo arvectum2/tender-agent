@@ -74,7 +74,8 @@ def parse_list(raw: bytes, source_url: str, *, allow_numberless_etp: bool = Fals
         # Only an explicit, source-audited caller may accept the stable native
         # numeric link identity, and only when both link targets agree.
         numberless_native = allow_numberless_etp and section == "etp" and number == "-"
-        if (not number.startswith("№") and not numberless_native) or not title:
+        if (not (number.startswith("№") and number.removeprefix("№").strip())
+                and not numberless_native) or not title:
             raise ValueError("missing source identity or title")
         row = {"source": "etp_gpb", "external_id": section + ":" + native_id,
                "number_raw": number, "title": title, "detail_url": link,
