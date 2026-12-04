@@ -1,0 +1,16 @@
+task_id: TA-RESOURCE-OPTIMIZATION-20261128
+status: blocked
+goal: Identify resource pressure contributors and prepare a narrow safe light-work admission policy without weakening active full-work gates.
+definition_of_done:
+  - Read-only resource and service inventory verified.
+  - Candidate policy and regression tests verified.
+  - Service lifecycle decisions and activation remain explicitly separate.
+completed:
+  - Confirmed historical memory_pressure and recovery hysteresis, current normal/10.
+  - Confirmed Safari Web Content PID21807; exact tab not identified.
+  - Classified Docker services and identified AWM migration and restore drill candidates, no stop performed.
+current_stage: candidate_verified_service_approval_and_activation_pending
+remaining: [owner_decision_on_four_AWM_drill_containers, identify_Safari_tab, measured_light_work_acceptance, separate_activation]
+last_verified_commit: 50a7641a44ec4c73a8218413389a4a77b412935c
+results: 58_focused_tests_pass_Ruff_pass_live_telemetry_read_only_candidate_no_activation
+resume_instruction: Read docs/ops/TA_RESOURCE_OPTIMIZATION_20261128.md. Four AWM drill containers are reversible stop candidates, total observed about 79 MiB, no proof VM RSS decreases. Require explicit owner confirmation of exact stop scope and dependency check; never stop shared DB, active TA API or WAL receivers. Safari Web Content PID21807 owner tab not identified, do not kill blindly. Candidate light admission evaluated, no caller or governor change; measure bounded workload under proper admission and independently review before activation. Preserve GEH OCR inflight.

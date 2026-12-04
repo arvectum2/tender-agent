@@ -1,0 +1,261 @@
+task_id: TA-DTR-DUAL-PROFILE-DIAGNOSTICS-20261128
+status: in_progress
+goal: Verify normal DTR and GEH cycles and expose bounded preparation failure reasons
+  and profile-specific status without production changes.
+definition_of_done:
+- Verify both actual scheduled DTR runs and normal GEH admission.
+- Keep raw errors private; expose only allowlisted preparation reasons and support
+  explicit 223 profile monitoring.
+- Run focused regression and lint; preserve exact candidate commit and outstanding
+  gates.
+completed:
+- Main fe936c81 confirmed remotely; historical dirty worktree left untouched.
+- DTR 44fz 52 discovered, 12 manager-ready, 40 screened out, no current item failures;
+  223fz 13 discovered, eight screened out, five generic readiness failures.
+- GEH normal cycle 388 rows, 306 accepted, 82 review, 225 inserted, 29186 to 29411,
+  old rows unchanged.
+- Implemented explicit read-only 44/223 profile selector, item-aware error indicator
+  and allowlisted readiness reasons with private message suppression.
+- Verified 77 focused tests, including API failure isolation and diagnostic redaction;
+  Ruff and git diff check PASS.
+- Read-only production DB evidence: all five failed 223fz items have correct law,
+    SOAP not_found, public detail parse_error, zero documents/downloads/text/chunks;
+    all five selected official signature-modal URLs carry the exact number and GUID.
+- Shared source-bound 223 documents URL resolver; strict official host/path, exact
+  identity, GUID, duplicate aliases and file URL allowlist; ambiguous revisions refuse
+  links. Public GUID-bound documents preserve review marker; DTR uses deterministic
+  NEEDS_REVIEW, not hard GO/NO_GO.
+- Actual read-only EIS candidate probes returned success for all five prior failed numbers: 32616626565
+    seven links, 32616625021 two, 32616630166 three, 32616627352 one, 32616630657
+    one; 14 total references, all require revision review. No original binaries downloaded
+    or indexed, no live replay or DB mutation.
+- Draft PR765 created; predecessor head 505c25e7 had nine checks successful, quality
+  still running when inspected. Successor exact CI not yet verified.
+- GEH technical worker receipt unchanged since 25 Nov: 750 attempted / 104 captured
+    / 2475 eligible; 2 extracted, 102 partial review. LaunchAgent RunAtLoad true,
+    no StartInterval or StartCalendarInterval, KeepAlive false; no new normal technical
+    receipt. No schedule change or restart.
+- Successor 113 focused tests PASS, Ruff PASS on all changed modules, diff check PASS.
+- Exact ad8aad66 criterion-review failed because the dated note modified pinned master
+  roadmap bytes. Restore exact canonical source and move note to independent dated
+  progress file; never weaken source criterion gate.
+- Restored canonical master roadmap exactly; dated progress separated. Structural
+  criterion check and 8 tests PASS.
+- Isolated real DOC 32616630657 downloaded 438272 bytes SHA256 8ab9dee31bc8415a0cd6bbd44ad0e8bc3eea2d89fd36caa9514e35b858b3fb3b;
+  local DP extractor 38322fd5 extracted 77738 chars. Temporary original removed; other
+  binaries and live index untested.
+- Additional 51 RAG tests PASS. Existing hourly Watchdog confirmed; no duplicate.
+- Exact predecessor f6756ed052217deabd787668003d17d87106fe77 CI completed success
+  and 10/10 PR checks passed; merge state CLEAN, Draft. No merge or deploy.
+- Follow-up source review found native original downloader weaker than isolated attachment
+  helper and wrong 223 HTML artifact regime. Scoped guard for new review-only public
+  223 documents now rejects unapproved URL, redirects, HTML, empty/oversized bytes,
+  unsupported formats and invalid magic. Legacy paths unchanged. HTML artifacts correctly
+  tagged 223fz.
+- Real isolated native pipeline 32616625021: two documents downloaded, SHA verified
+    (DOCX 75756 bytes 9905c88a418a2adafa41578ce5e6664846113016d42da99008be21e15c53a8b3;
+    DOC 313856 bytes ef877f495a54005228f61ed842acd6468c94488c2e1fbb4dff204b101e69dd8f),
+    offline DP extracted 65266 + 68579 chars and 50 + 53 chunks. SQLite in memory,
+    temp originals removed. SOAP stubbed to recorded not_found; no live index.
+- Isolated native 32616627352 page yielded one 7z; unsupported review, not processed.
+  Successor rejects unsupported format before network; do not retry blindly. First
+  harness failed before ingest due to missing model registrations; corrected via shared
+  models import. Other cases not yet binary-verified.
+- 192 targeted tests PASS, 22 inherited runtime warnings; Ruff on four changed modules/tests
+  PASS. pipeline.py has 22 unchanged baseline Ruff findings (one provenance line modified);
+  structural criterion and diff checks PASS.
+- Exact predecessor 409fa506f83a04c1fe07d5831d54db6cd80dffc9 CI 10/10 PASS, Draft
+  CLEAN; no merge or deployment.
+- Reused existing RI223 RAR member streaming for explicit isolated 7z review, informed
+  by GEH archive worker. Bounded stdout during reading (listing/member), timeouts,
+  NFC/casefold duplicates, unsafe paths, symlink archives, signature/entry/expansion
+  budgets. Automatic 7z ingestion remains disabled; no child registration or active
+  revision proof.
+- Actual 32616627352 7z fetched via explicit restricted review route: 672946 bytes
+    SHA256 c97279a75ba7db41feaba79c145c17a4a85df330928c4eba18954f3a517dd8eb; 9 regular
+    members streamed, total 747793 bytes; first 3 DOCX extracted 159271/6080/57998
+    chars and 123/5/45 chunks; other six text projections untested. Disposable files
+    removed; no production mutation.
+- Actual 32616630166 native pipeline: 3/3 originals downloaded and extracted offline
+    (DOC 19004 chars/15 chunks; XLS 2400/2; DOCX 1833/2). SQLite isolated, SOAP stubbed
+    to recorded not_found.
+- Actual 32616626565 guarded downloads in two bounded batches: 7 distinct original
+    SHA256 across two page observations with same count/extension ordering, 7 text
+    extractions (6 DOCX and 1 XLSX), 327392 chars and 254 chunks. Source inventory
+    cross-observation UID identity not persisted; no claim of exact immutable whole-page
+    manifest. Detailed SHA receipts in dated progress report.
+- 213 targeted tests PASS, 22 inherited warnings; Ruff four changed files PASS, criterion
+  structural check and git diff check PASS. No new live vector index, no protected
+  merge/restart.
+- Exact predecessor 874a283e97363ddf07605a3ccafcac822c3ac8a7 CI 10/10 PASS, Draft
+  CLEAN.
+- Local 7612a47df52ea1a13693b71ede2fcf431d59378b adds pinned source-page/archive/member
+  review manifest and deterministic review registration plan. 228 targeted tests passed.
+  Actual pinned 7z archive verified unchanged, 9/9 members extracted, 399627 chars
+  and 310 offline chunks (137 new); exact JSON evidence SHA256 a286de471204785923950191c83b6fec355202ef8c5c8a5f942519a2d2946885.
+  No live index, active revision unverified.
+- Explicit pipeline operation register_public_223_archive_review persists one digest-addressed
+  review-only raw artifact with immutable member identities. Checks exact tender/parent
+  scope, retained public page SHA/URL/identity, actual archive pin, storage admission,
+  and existing artifact consistency; no ordinary document or chunk row, no status
+  upgrade and no DP call. Same input idempotent in SQLite; missing/tampered page,
+  wrong parent/tender/digest, changed artifact and blocked storage refused. No normal
+  ingestion call or API exposure; metadata only, no retained inner original bytes.
+- 238 targeted tests PASS, 32 known-class warnings; 25 archive review tests rerun
+  after lint-only correction PASS. New store and tests Ruff PASS; exact pipeline baseline
+  comparison 22 unchanged findings. Criterion structural and diff checks PASS. Initial
+  import lint discrepancy corrected in 00d92dc2; no production mutations.
+- Successor 14b95992 exact PR checks observed 9 success, quality in progress; no merge.
+  GEH recurrence code 703fc4ee verified separately (60 tests); details in GEH child
+  checkpoint. No live replay or index.
+- '2026-12-03 reconciliation: existing branch merged exact main 72a249d0 into preserved
+  local 2ce573ae ancestry, resolved all twelve overlapping source/test conflicts in
+  favor of stricter main provenance. Merge 7c7645fa, tree 86e42272. All src/ identical
+  to main. Only 19 remaining paths: GEH five modules/five tests/shared lease descriptor
+  plus historical evidence. Six focused GEH/lease suites 76 passed, two inherited
+  warnings, scoped Ruff/diff pass. Earlier 223 candidate verification retained as
+  history, not current source authority. No actual worker or live deployment.'
+current: reconciled_geh_only_residual_pending_exact_ci_and_independent_review
+remaining:
+- exact_successor_hosted_ci_and_independent_geh_review
+- separately_admitted_geh_execution_and_activation
+- 223_source_readiness_under_existing_main_PR768_and_DTR_release_gate
+last_verified_commit: 7c7645fae46354f9f46aca74278f20ee0366469d
+test_results: 76 targeted GEH and shared lease tests PASS; Ruff/diff PASS; all src
+  identical to main; hosted CI pending
+real_public_probe:
+  cases: 5
+  successful: 5
+  links: 14
+  requires_review: 5
+  isolated_outer_downloaded: 14
+  isolated_office_text_extracted: 13
+  archive_members_read: 9
+  archive_members_text_extracted: 9
+  offline_chunks_observed: 686
+  live_indexed: 0
+review_pr: 765
+resume_instruction: PR765 residual is GEH review/recurrence and resource admission
+  only. Preserve main stricter 223 source gates; do not reintroduce superseded branch
+  source code. Await exact successor CI/independent review. Historical OCR inflight
+  and prior admitted stages remain unchanged; no live replay, schedule change or production
+  activation. DTR source readiness tracked separately in consolidated Dec3 checkpoint.
+redirect_boundary_20261201: Exact 4a8d43cc had CI10/10 after SDK integrity retry.
+  Subsequent author review found inherited redirect-follow behavior in GUID-bound
+  public notice metadata transport; candidate now explicitly disallows redirects for
+  that path only. Ordinary 44-FZ transport unchanged. Regression tests 100 PASS after
+  updating fixture signature, Ruff/diff PASS. Three bounded real metadata probes after
+  change return success, 6/5/6 links, all revision unknown/review required. No binary
+  download, live indexing, runtime rollout or source data write. New exact head must
+  pass CI and security review before integration/activation.
+attachment_identity_conflict_20261201: Author regression check on exact ad9504f4 reproduced
+  3/3 failures for a GUID-bound official file URL with distinct observed filenames.
+  Narrow successor clears the bound attachment inventory, requires review and records
+  conflicting_public_223_attachment_names; identical filenames still deduplicate;
+  legacy nonbound path semantics unchanged. Retained archive-page reparse rejects
+  a conflicting inventory before download. 148 focused tests PASS (32 inherited warnings),
+  Ruff and diff-check PASS. Same literal URL scope, not a claim of semantic equivalence
+  across differently encoded URLs or recovery of older stored metadata. No actual
+  source probe, download, index, deploy or merge. Next review exact successor and
+  hosted CI; do not use predecessor CI as successor acceptance.
+independent_review_r1_r2_20261201:
+- Exact dc1065c8 independent documentary HOLD, report SHA256 5cedbe3ef686e06fd3de8510497b9ab3aedf14e32c6c237e4d1ac479ae076c80,
+  F01-F05 HIGH, F06-F08 MEDIUM. No independent tests or downloads.
+- F01/F02 author correction: 12/12 new synthetic cases failed on original head; strict
+    EPZ documents/signature routes and GUID-bearing common-info always bind number
+    and GUID before network, infer sole URL number only if argument absent, reject
+    incomplete/contradictory identity, disable redirects. Bound file dedup identity
+    is validated endpoint and decoded identifier (hex uid lowercased, decimal id spelling
+    retained); preserve first observed URL, clear entire inventory on conflicting
+    names. Archive reparse rejects explicit default-port alias conflict before download.
+    Tests 201/201 PASS across 12 focused suites, 38 inherited warnings, Ruff and diff
+    PASS. No source probe, actual original download or deployment. F01/F02 author
+    candidate only; numeric id leading-zero semantics not established, F05 other transports
+    and F06 structural page identity remain open. F03-F08 unresolved, independent
+    successor review required. PR remains draft, do not merge.
+independent_review_r3_20261201:
+- F03: reproduced 4/4 synthetic failures on 5941a170 where stale docs and missing/ambiguous
+    current acquisition state permit normal synthesis. 81991c82c38de1057131166bf05440ae05c8838f
+    deliberately makes DTR public 223-FZ path review-only before preparation/index/deep
+    analysis/report; no current-authority revision verifier exists in this path, even
+    SOAP availability alone is not active-revision proof. Persists explicit public
+    detail revision_review_required true / active_revision_verified false / unknown
+    or ambiguous. Manager NEEDS_REVIEW, analysis not_started_revision_review, no new
+    analytical references. Historical document records untouched; existing 44-FZ flow
+    retained. 72 focused PASS. Restrictive behavior requires independent review, not
+    production readiness. Other caller/intake and human-decision paths not accepted
+    here.
+- F06: reproduced 6/6 weak/conflicting identity scenarios on 81991c82. Exact d09fa5c613296ef420540949c40847d48e84b090
+    requires unique explicitly labeled adjacent structured registry field on canonical
+    GUID-bound response, optional observed explicit GUID must match; reject comments/scripts/nav/link/hidden
+    fields and conflicting registry/GUID, unsupported structure metadata-only/no attachment
+    links. Archive review reuses same check before download. Explicit GUID match does
+    not verify active revision. Parser supports limited plain-text field markup; actual
+    EIS layouts, computed CSS visibility and principal-object semantics not established.
+    No new live source calls, prior metadata probe results not transferable. Joint
+    213/213 focused PASS,42 inherited warnings; Ruff clean modified service/provider/tests,
+    pipeline baseline22 existing findings unchanged (no new). Diff-check PASS. F03/F06
+    author candidate only, F04/F05/F07/F08 open.
+independent_review_f04_20261202:
+- Three original and two supplemental SHA provenance counterexamples reproduced before
+  corrections. New 223 HTML snapshots retained by content-addressed create-exclusive
+  link, bounded size, file identity/readback, fsync, DB scope conflict rejected; no
+  44-FZ path changes, no legacy migration. Bound document identity incorporates canonical
+  file identity and GUID source URL, explicitly unverified revision. Repeat metadata
+  does not replace first page binding or processed status; exact content update requires
+  same metadata and file identity; same SHA across incompatible identities refuses
+  implicit merge. Archive registration checks recorded page digest when present (legacy
+  missing digest remains a limitation). Existing global SHA uniqueness and ancestor
+  races retained; no guarantee against privileged concurrent path replacement. 237
+  focused PASS, 51 inherited warnings; Ruff new module/archive/tests clean, diff PASS.
+  No live data changes. F04 author candidate only; F05/F07/F08 open.
+independent_review_f05_20261202:
+- Six baseline redirect/endpoint failures reproduced on exact892577c3. Shared attachment
+  downloader applies strict official 223 HTTPS endpoint allowlist to source_regime223,
+  no redirects, exact response URL and HTTP200, manual review on saved file. Custom
+  injected transport checks input endpoint but is trusted caller/test seam; no response
+  metadata guarantee for injected transport. Legacy 44-FZ default transport unchanged.
+  Native RI223 always retains revision_requires_review true even single historical
+  GUID and checks structured page identity and 223 file endpoint; PQ same structural
+  check/endpoint. Four further status/response tests; combined 278 focused PASS,51
+  inherited warnings; final focused rerun, Ruff/diff PASS. No live network or writes.
+  F05 author correction only; other untagged legacy callers and real page compatibility
+  still require independent examination. F07/F08 open; no merge/activation.
+independent_review_f07_20261202:
+- Added separate reconcile_public_archive_review with caller-pinned tender/parent/page/archive/review
+  SHA, clean session required, no ingestion gate, commit, upsert, source retrieval
+  or decompression. Validates retained structural page/parent, exact artifact scope/path/digest/size,
+  canonical manifest with bounded records and deterministic rows, strict flags and
+  DB metadata. Rejects tamper/mismatch and dirty session; explicitly original_bytes_reverified/member_bytes_reverified/active_revision_verified
+  false. Original registration still performs acquisition; offline reconciliation
+  is separate, not replacement for current-byte proof. No legacy migration, ancestor
+  replacement race remains bounded scope limitation. 44 archive tests PASS incl seven
+  new offline cases,28 inherited warnings; Ruff/diff PASS. F07 author candidate; F08
+  shared decompression and network deadline open. No real downloads or mutations.
+independent_review_f08_20261202:
+- Single monotonic 90s inspection deadline for both archive listings and all member
+  extractions, individual caps20/25 retained, refuses next member after exhaustion,
+  no partial result. Cleanup/kill and process startup overhead not a hard OS real-time
+  guarantee. Explicit public7z network acquisition isolated in one trusted Python
+  child, exact URL via stdin only, verified endpoint and bounded bytes before output,
+  parent subprocess timeout45s, no retry or redirect. Network and inspection budgets
+  separate; no end-to-end DB/storage deadline claim. Synthetic clock tests, actual
+  sleeping child terminated by deadline, actual worker invalid-request exit2 no network.
+  Final combined18 focused suites316 PASS,58 inherited warnings; changed archive modules/tests
+  Ruff/diff PASS. Worker subprocess success tested through mocked transport; real
+  EIS layout, successful live fetch, untrusted child output and privileged filesystem
+  races not established. F01-F08 author repair candidates only; independent exact-head
+  review required. No source calls, indexing, deployment, schema changes or merge.
+ci_soap_diagnostic_regression_20261202:
+- ? Exact 1c57c863 CI run46750703121 quality job143012689202 FAILURE, other9 SUCCESS;
+    full test summary 7410 passed,1 failed,293 skipped,646 warnings,7 subtests passed.
+    Reproduced exact failure locally in test_real_namespace_ri223_rar_is_source_bound_and_uninspected
+  : prior synthetic /docs/3727.rar URL outside new 223 endpoint contract. Deliberately
+    preserve strict transport policy, not restore acceptance of arbitrary official-host
+    paths. Positive synthetic fixture now uses allowed 223 endpoint; old fixture retained
+    as negative with no transport, zero saved and explicit url_rejected. SOAP diagnostics
+    keeps requires_manual_review true and content_analysis_complete false on all tagged
+    RI223 attachments, including rejected ones. 73 focused PASS,2 integration skipped,2
+    inherited warnings, Ruff/diff PASS. No live network. Compatibility of legacy URLs
+    not established; review this intentional behavior change. Fresh exact-head CI
+    and independent re-review required.
