@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import argparse
+import ast
+import base64
 import fcntl
 import hashlib
 import json
@@ -9,14 +11,17 @@ import os
 import shutil
 import subprocess
 import time
-from collections import defaultdict
 from datetime import UTC, datetime
 from pathlib import Path
 
 from scripts.research.capture_sibur_archive import atomic
 from src.modules.tender_connectors.sibur.archive_parser import (
     CATEGORIES,
-    read_archived_page,
+    MAX_IMPORT_RAW,
+    MAX_IMPORT_WIRE,
+    canonical_archive_json,
+    project_archive,
+    read_archive_original,
 )
 
 MI_PY = "/Users/master/ArvectumSafe/.venvs/tender-agent-mi/bin/python"
@@ -45,12 +50,29 @@ def command(args, cwd=None, timeout=180, data=None):
 
 
 def db_code(repo):
-    folder=repo/"scripts/research"
-    a=(folder/"import_sibur_public_snapshot.py").read_text().rsplit('if __name__ == "__main__":',1)[0]
-    b=(folder/"import_sibur_archive.py").read_text().replace("from __future__ import annotations","").replace(
-        "from scripts.research.import_sibur_public_snapshot import SOURCE, build_rows","")
-    code=a+"\n"+b
-    compile(code,"<archive importer>","exec")
+    # The receiver must use the exact candidate parser, not a stale module
+    # from an active container. Deliver only these four local source files.
+    root = repo / "src/modules/tender_connectors/sibur"
+    folder = repo / "scripts/research"
+    def strip_imports(source, modules):
+        tree = ast.parse(source)
+        lines = source.splitlines(keepends=True)
+        for node in tree.body:
+            if isinstance(node, ast.ImportFrom) and node.module in modules:
+                lines[node.lineno-1:node.end_lineno] = ["\n"]*(node.end_lineno-node.lineno+1)
+        return "".join(lines)
+    parser = (root/"parser.py").read_text()
+    archive = strip_imports((root/"archive_parser.py").read_text(),
+        {"__future__", "src.modules.tender_connectors.sibur.parser"})
+    public = strip_imports((folder/"import_sibur_public_snapshot.py").read_text().rsplit(
+        'if __name__ == "__main__":',1)[0],
+        {"__future__", "src.modules.tender_connectors.sibur.archive_parser",
+         "scripts.research.verify_sibur_public_snapshot"})
+    importer = strip_imports((folder/"import_sibur_archive.py").read_text(),
+        {"__future__", "scripts.research.import_sibur_public_snapshot",
+         "src.modules.tender_connectors.sibur.archive_parser"})
+    code = f"{parser}\n{archive}\n{public}\n{importer}"
+    compile(code, "<archive importer>", "exec")
     return code
 
 
@@ -71,27 +93,29 @@ def backup_ta(root):
         return {"file":path.name,"sha256":hashlib.file_digest(f,"sha256").hexdigest()}
 
 
-def prepare(root, category, pages):
-    groups=defaultdict(list)
-    evidence=[]
-    older=0
+def prepare_with_originals(root, category, pages):
+    if not 1 <= len(pages) <= 25:
+        raise ValueError("bounded archive page batch required")
+    originals = []
+    total = 0
     for page in pages:
-        receipt, parsed = read_archived_page(root/category, category, page)
-        evidence.append(receipt)
-        for row in parsed.records:
-            day=datetime.strptime(row["published_raw"],"%d.%m.%Y").date()
-            if day.isoformat()<"2024-01-01":
-                older+=1
-                continue
-            groups[row["external_id"]].append(row)
-    accepted,review=[],[]
-    for key,obs in groups.items():
-        if len({x["published_raw"] for x in obs})!=1:
-            review.append({"external_id":key,"observations":obs,"reason":"conflicting publication date"})
-        else:
-            accepted.append({"external_id":key,"observations":obs})
-    return {"schema":"sibur_archive_pages_v1","groups":accepted,"older_rows":older,
-            "review":review,"pages":evidence}
+        receipt, raw = read_archive_original(root/category, category, page)
+        total += len(raw)
+        if total > MAX_IMPORT_RAW:
+            raise ValueError("archive original batch bounds")
+        originals.append({"receipt": receipt, "raw_b64": base64.b64encode(raw).decode("ascii")})
+    return project_archive(originals), originals
+
+
+def prepare(root, category, pages):
+    return prepare_with_originals(root, category, pages)[0]
+
+
+def import_wire(payload, originals):
+    wire = canonical_archive_json({"projection": payload, "originals": originals}).encode()
+    if len(wire) > MAX_IMPORT_WIRE:
+        raise ValueError("archive import wire bounds")
+    return wire
 
 
 def next_batch(root, cursors, active):
@@ -131,7 +155,8 @@ def run(root,runtime,mi,repo,out,state):
             time.sleep(15)
             continue
         category,pages=batch
-        payload=prepare(root,category,pages)
+        payload,originals=prepare_with_originals(root,category,pages)
+        wire=import_wire(payload,originals)
         raw=json.dumps(payload,ensure_ascii=False,sort_keys=True).encode()
         sha=hashlib.sha256(raw).hexdigest()
         input_path=out/(sha+".input.json")
@@ -157,8 +182,8 @@ def run(root,runtime,mi,repo,out,state):
                 raise ValueError("MI acceptance gate failed")
             backup=backup_ta(out)
             update(step="archive append",inflight=True,backup=backup,mi_backup_sha256=gate["backup"]["sha256"])
-            result=json.loads(command(["docker","exec","-i",API,"python","-c",code],repo,600,raw))
-            replay=json.loads(command(["docker","exec","-i",API,"python","-c",code],repo,600,raw))
+            result=json.loads(command(["docker","exec","-i",API,"python","-c",code],repo,600,wire))
+            replay=json.loads(command(["docker","exec","-i",API,"python","-c",code],repo,600,wire))
             if replay["inserted"] or replay["before"]!=result["after"]:
                 raise ValueError("archive replay not idempotent")
         receipt=out/(sha+".result.json")

@@ -14,7 +14,11 @@ from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert
 
 from scripts.research.verify_sibur_public_snapshot import replay_verified_originals
-from src.modules.tender_connectors.sibur.archive_parser import archive_url
+from src.modules.tender_connectors.sibur.archive_parser import (
+    archive_url,
+    canonical_archive_json,
+    verify_archive_projection,
+)
 from src.tender_research.models import ProcurementTender
 
 SOURCE = "sibur_public"
@@ -37,9 +41,16 @@ def source_scope(url, archive):
         return False
 
 
-def build_rows(groups, *, archive=False):
+def build_rows(groups, *, archive=False, archive_payload=None, originals=None):
     if type(archive) is not bool:
         raise ValueError("invalid archive scope")
+    if archive:
+        verified = verify_archive_projection(archive_payload, originals)
+        if canonical_archive_json(groups) != canonical_archive_json(verified["groups"]):
+            raise ValueError("archive groups do not match original projection")
+        groups = verified["groups"]
+    elif archive_payload is not None or originals is not None:
+        raise ValueError("unexpected archive evidence")
     rows = []
     seen = set()
     allowed = {

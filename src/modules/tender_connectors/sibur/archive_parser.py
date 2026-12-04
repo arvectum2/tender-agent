@@ -1,11 +1,13 @@
 """Source-specific archive contract, sharing the verified SIBUR HTML table primitives."""
 from __future__ import annotations
 
+import base64
 import hashlib
 import json
 import os
 import re
 import stat
+from collections import defaultdict
 from datetime import datetime
 from pathlib import Path
 from urllib.parse import urlencode, urljoin, urlsplit
@@ -125,17 +127,8 @@ def _read_original(path: Path, limit: int, error: str) -> bytes:
         raise ValueError(error) from exc
 
 
-def read_archived_page(source_dir: Path, category: str, page: int) -> tuple[dict, RegistryPage]:
-    """Strictly replay a retained receipt and its byte-pinned original; no capture."""
+def validate_archive_receipt(evidence, category, page):
     archive_url(category, page)
-    if (not source_dir.is_dir() or source_dir.is_symlink()
-            or source_dir.resolve() != source_dir):
-        raise ValueError("unsafe original archive directory")
-    receipt_path = source_dir / f"p{page:05d}.json"
-    evidence = json.loads(
-        _read_original(receipt_path, 8192, "unverified archived page receipt"),
-        object_pairs_hook=_unique_json_members,
-    )
     if not isinstance(evidence, dict):
         raise TypeError("invalid archived source receipt")
     digest = evidence.get("sha256")
@@ -146,8 +139,11 @@ def read_archived_page(source_dir: Path, category: str, page: int) -> tuple[dict
             or evidence.get("file") != f"p{page:05d}-{digest}.raw.json"
             or not isinstance(evidence.get("observed_at"), str) or not evidence["observed_at"]):
         raise ValueError("original archived page identity mismatch")
-    raw = _read_original(source_dir / evidence["file"], MAX_RESPONSE,
-                         "original archive bytes missing or unsafe")
+    return digest
+
+
+def verify_archive_original(evidence, raw, category, page):
+    digest = validate_archive_receipt(evidence, category, page)
     if hashlib.sha256(raw).hexdigest() != digest:
         raise ValueError("original archive bytes hash mismatch")
     parsed = archive_page(raw, category, page)
@@ -156,9 +152,104 @@ def read_archived_page(source_dir: Path, category: str, page: int) -> tuple[dict
             or type(evidence.get("rows")) is not int or evidence["rows"] != len(parsed.records)
             or evidence.get("ids") != [r["external_id"] for r in parsed.records]):
         raise ValueError("original archive receipt and parsed members disagree")
-    return evidence, parsed
+    return parsed
+
+
+def read_archive_original(source_dir: Path, category: str, page: int) -> tuple[dict, bytes]:
+    """Strictly replay a retained receipt and its byte-pinned original; no capture."""
+    archive_url(category, page)
+    if (not source_dir.is_dir() or source_dir.is_symlink()
+            or source_dir.resolve() != source_dir):
+        raise ValueError("unsafe original archive directory")
+    receipt_path = source_dir / f"p{page:05d}.json"
+    evidence = json.loads(
+        _read_original(receipt_path, 8192, "unverified archived page receipt"),
+        object_pairs_hook=_unique_json_members,
+    )
+    validate_archive_receipt(evidence, category, page)
+    raw = _read_original(source_dir / evidence["file"], MAX_RESPONSE,
+                         "original archive bytes missing or unsafe")
+    return evidence, raw
+
+
+def read_archived_page(source_dir: Path, category: str, page: int) -> tuple[dict, RegistryPage]:
+    evidence, raw = read_archive_original(source_dir, category, page)
+    return evidence, verify_archive_original(evidence, raw, category, page)
+
 
 
 def replay_archived_page(source_dir: Path, category: str, page: int) -> RegistryPage:
     """Read-only original page replay, never capture or authorize writes."""
     return read_archived_page(source_dir, category, page)[1]
+
+# Candidate-only local importer transport. Never persist raw originals in a
+# projection receipt; live transport requires separate operational review.
+MAX_IMPORT_RAW = 16 * 1024 * 1024
+MAX_IMPORT_WIRE = 32 * 1024 * 1024
+
+
+def project_archive(originals):
+    if not isinstance(originals, list) or not 1 <= len(originals) <= 25:
+        raise ValueError("bounded archive page batch required")
+    groups = defaultdict(list)
+    evidence = []
+    older = total = 0
+    category = None
+    previous = None
+    for item in originals:
+        if not isinstance(item, dict) or set(item) != {"receipt", "raw_b64"}:
+            raise ValueError("invalid archive original envelope")
+        receipt = item["receipt"]
+        if not isinstance(receipt, dict):
+            raise TypeError("invalid archive receipt")
+        cat, page = receipt.get("category"), receipt.get("page")
+        if not isinstance(cat, str):
+            raise TypeError("invalid archive category")
+        validate_archive_receipt(receipt, cat, page)
+        if category is not None and (cat != category or page != previous + 1):
+            raise ValueError("archive batch must be contiguous in one category")
+        category, previous = cat, page
+        encoded = item["raw_b64"]
+        if not isinstance(encoded, str) or not 0 < len(encoded) <= 4*((MAX_RESPONSE+2)//3):
+            raise ValueError("archive original encoded bounds")
+        raw = base64.b64decode(encoded, validate=True)
+        total += len(raw)
+        if not 0 < len(raw) <= MAX_RESPONSE or total > MAX_IMPORT_RAW:
+            raise ValueError("archive original batch bounds")
+        parsed = verify_archive_original(receipt, raw, cat, page)
+        evidence.append(receipt)
+        for row in parsed.records:
+            day = datetime.strptime(row["published_raw"], "%d.%m.%Y").date()
+            if day.isoformat() < "2024-01-01":
+                older += 1
+            else:
+                groups[row["external_id"]].append(row)
+    accepted, review = [], []
+    for key, obs in groups.items():
+        if len({x["published_raw"] for x in obs}) != 1:
+            review.append({"external_id": key, "observations": obs, "reason": "conflicting publication date"})
+        else:
+            accepted.append({"external_id": key, "observations": obs})
+    return {"schema": "sibur_archive_pages_v1", "groups": accepted,
+            "older_rows": older, "review": review, "pages": evidence}
+
+
+def canonical_archive_json(value):
+    return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False)
+
+
+def verify_archive_projection(payload, originals):
+    expected = project_archive(originals)
+    if canonical_archive_json(payload) != canonical_archive_json(expected):
+        raise ValueError("archive projection does not match original bytes")
+    return expected
+
+
+def read_archive_import_wire(stream):
+    raw = stream.read(MAX_IMPORT_WIRE + 1)
+    if not 0 < len(raw) <= MAX_IMPORT_WIRE:
+        raise ValueError("archive import wire bounds")
+    envelope = json.loads(raw, object_pairs_hook=_unique_json_members)
+    if not isinstance(envelope, dict) or set(envelope) != {"projection", "originals"}:
+        raise ValueError("archive import requires original evidence")
+    return envelope

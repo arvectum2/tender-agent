@@ -29,9 +29,10 @@ from scripts.research.run_sibur_archive_import import (
     MI_PY,
     backup_ta,
     command,
-    prepare,
+    prepare_with_originals,
 )
 from scripts.research.triage_sibur_document_text import classify_text
+from src.modules.tender_connectors.sibur.archive_parser import canonical_archive_json
 
 ALLOWED=SUPPORTED | {".pptx"}
 COMPRESSED={".zip", ".7z", ".rar"}
@@ -67,10 +68,11 @@ def source_refs(root, hashes):
         nums=[x["page"] for x in pages]
         if nums[-1]>cursors.get(cat,0):
             continue
-        if any(x["category"]!=cat for x in pages) or payload!=prepare(root,cat,nums):
+        expected, originals = prepare_with_originals(root,cat,nums)
+        if canonical_archive_json(payload)!=canonical_archive_json(expected):
             raise ValueError("raw archive replay mismatch")
-        for group in payload["groups"]:
-            record=build_rows([group],archive=True)[0]
+        records=build_rows(payload["groups"],archive=True,archive_payload=payload,originals=originals)
+        for group, record in zip(payload["groups"], records, strict=True):
             key=record["external_id"]
             if hashes.get(key)!=record["content_hash"]:
                 continue
