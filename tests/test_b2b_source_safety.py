@@ -117,3 +117,30 @@ def test_identity_duplicate_attributes_cannot_hide_conflict(ambiguous):
     url="https://workspace.ru/tenders/test-19043/"
     with pytest.raises(ValueError,match="identity"):
         verify_workspace_identity(f'<head>{ambiguous}<link rel="canonical" href="{url}"></head>',url)
+
+@pytest.mark.parametrize("wrapper", ["template","body","noscript","div"])
+def test_head_itself_requires_document_context(wrapper):
+    from scripts.acceptance.b2b_source_safety import verify_workspace_identity
+    url="https://workspace.ru/tenders/test-19043/"
+    head=f'<head><link rel="canonical" href="{url}"></head>'
+    with pytest.raises(ValueError,match="identity|head"):
+        verify_workspace_identity(f"<html><{wrapper}>{head}</{wrapper}></html>",url)
+    verify_workspace_identity(f"<!doctype html><html>{head}<body></body></html>",url)
+    verify_workspace_identity(head,url)
+
+
+@pytest.mark.parametrize("name", [
+    "audit_workspace_19030_attachment_gate",
+    "audit_workspace_19032_wordpress",
+    "audit_workspace_19042_19043_qualification",
+])
+def test_standalone_audit_bootstrap_without_pythonpath(tmp_path,name):
+    import subprocess
+    from pathlib import Path
+
+    path=Path(__file__).resolve().parents[1]/"scripts"/"acceptance"/(name+".py")
+    probe="import runpy,sys; m=runpy.run_path(sys.argv[1],run_name='isolated_probe'); assert m['NoRedirect'].__name__=='NoRedirect'; print('BOOTSTRAP_OK')"
+    result=subprocess.run([sys.executable,"-I","-B","-c",probe,str(path)],cwd=tmp_path,
+                          capture_output=True,text=True,timeout=20,check=False)
+    assert result.returncode==0,result.stderr
+    assert result.stdout.strip()=="BOOTSTRAP_OK"

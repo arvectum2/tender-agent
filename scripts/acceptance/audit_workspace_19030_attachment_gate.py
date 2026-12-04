@@ -10,13 +10,12 @@ from datetime import UTC, datetime
 from pathlib import Path
 from urllib.request import ProxyHandler, Request, build_opener
 
-from scripts.acceptance.b2b_source_safety import NoRedirect
-
 if __package__ in (None, "") and __file__ != "<stdin>":
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from scripts.acceptance.audit_schlam_offer_original_oct17 import _Markup
 from scripts.acceptance.audit_workspace_oct17_cards import extract_public_card
+from scripts.acceptance.b2b_source_safety import NoRedirect
 from src.tender_research.corporate_lead_gate import qualify_llc_response
 
 SLUG = "vnedrenie-ii-sistemy-ucheta-syrya-sklada-i-proizvodstva-dlya-proizvoditelya-sellera-wb-i-ozon"
