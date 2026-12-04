@@ -58,6 +58,7 @@ def synthetic_authority(tmp_path, monkeypatch):
     # Ordinary temporary files exercise actual flock/write/fsync behavior.
     # The kernel attribute policy is tested separately without setting flags.
     monkeypatch.setattr(m, "_ledger_file_trusted", lambda st: st.st_ino == ledger.stat().st_ino)
+    monkeypatch.setattr(m, "_require_no_extended_acl", lambda fd: None)
     return authority
 
 
@@ -272,3 +273,77 @@ def test_ledger_requires_administrator_and_system_append_only(monkeypatch):
     for change in ({"st_uid":501},{"st_mode":stat.S_IFREG|0o666},{"st_gid":124},
                    {"st_nlink":2},{"st_flags":0},{"st_mode":stat.S_IFDIR|0o660}):
         assert not m._ledger_file_trusted(SimpleNamespace(**(fields|change)))
+
+@pytest.mark.parametrize("status", ["absent", "present", "io_error", "no_errno", "unavailable", "unsupported"])
+def test_darwin_acl_adapter_fails_closed(monkeypatch, status):
+    import ctypes
+    import errno
+    from types import SimpleNamespace
+
+    from scripts.research import run_sibur_archive_import as m
+    monkeypatch.setattr(m.sys, "platform", "linux" if status=="unsupported" else "darwin")
+    freed=[]
+    def acl_get(fd, kind):
+        assert fd==42 and kind==0x100
+        ctypes.set_errno({"absent":errno.ENOENT,"io_error":errno.EIO}.get(status,0))
+        return 123 if status=="present" else None
+    def library():
+        if status=="unavailable":
+            raise OSError("synthetic unavailable library")
+        return SimpleNamespace(acl_get_fd_np=acl_get,acl_free=freed.append)
+    monkeypatch.setattr(m,"_darwin_acl_library",library)
+    if status=="absent":
+        m._require_no_extended_acl(42)
+    else:
+        with pytest.raises(ValueError,match="ACL"):
+            m._require_no_extended_acl(42)
+    assert freed==([123] if status=="present" else [])
+
+
+@pytest.mark.parametrize("target", ["root","ancestor","authority"])
+def test_authority_chain_refuses_extended_acl(tmp_path, monkeypatch, target):
+    from types import SimpleNamespace
+
+    from scripts.research import run_sibur_archive_import as m
+    # Model root-owned 0755 directories even though the test process owns the
+    # temporary fixtures. Real opened descriptors are checked at every step.
+    authority=tmp_path.resolve()/"authority";authority.mkdir()
+    root_paths=[m.Path("/"),*list(reversed(authority.parents))[1:],authority]
+    inodes=[p.stat().st_ino for p in root_paths]
+    denied={"root":inodes[0],"ancestor":inodes[-2],"authority":inodes[-1]}[target]
+    real_fstat=os.fstat
+    monkeypatch.setattr(m,"_AUTHORITY_ROOT",authority)
+    monkeypatch.setattr(m.os,"geteuid",lambda:501)
+    monkeypatch.setattr(m.os,"fstat",lambda fd:SimpleNamespace(st_uid=0,st_mode=0o40755))
+    seen=[]
+    def check(fd):
+        inode=real_fstat(fd).st_ino
+        seen.append(inode)
+        if inode==denied:
+            raise ValueError("synthetic effective-write ACL")
+    monkeypatch.setattr(m,"_require_no_extended_acl",check)
+    with pytest.raises(ValueError,match="effective-write ACL"):
+        m._open_authority_dir()
+    assert seen[-1]==denied
+
+
+@pytest.mark.parametrize("target", ["approval","ledger"])
+def test_trusted_files_refuse_acl_before_use(tmp_path, synthetic_authority, monkeypatch, target):
+    import hashlib
+
+    from scripts.research import run_sibur_archive_import as m
+    raw=b'{"synthetic":true}'
+    path=tmp_path/"grant.json";path.write_bytes(raw);pin=hashlib.sha256(raw).hexdigest()
+    approved=_approve(synthetic_authority,path,pin)
+    ledger=synthetic_authority/"consumed.log"
+    denied=(approved if target=="approval" else ledger).stat().st_ino
+    def check(fd):
+        if os.fstat(fd).st_ino==denied:
+            raise ValueError("synthetic effective-write ACL")
+    monkeypatch.setattr(m,"_require_no_extended_acl",check)
+    with pytest.raises(ValueError,match="effective-write ACL"):
+        if target=="approval":
+            m._trusted_approval(pin,raw)
+        else:
+            m._transfer_ledger(pin,consume=True)
+    assert ledger.read_bytes()==b""

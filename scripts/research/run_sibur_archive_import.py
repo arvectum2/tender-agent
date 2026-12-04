@@ -4,6 +4,8 @@ from __future__ import annotations
 import argparse
 import ast
 import base64
+import ctypes
+import errno
 import fcntl
 import hashlib
 import json
@@ -12,6 +14,7 @@ import re
 import shutil
 import stat
 import subprocess
+import sys
 import time
 from datetime import UTC, datetime
 from pathlib import Path
@@ -159,6 +162,40 @@ _MAX_LEDGER_BYTES = 8 * 1024 * 1024
 _LEDGER_NAME = "consumed.log"
 
 
+def _darwin_acl_library():
+    # Use the system library, never PATH, a caller-provided command or filename.
+    lib = ctypes.CDLL("/usr/lib/libSystem.B.dylib", use_errno=True)
+    lib.acl_get_fd_np.argtypes = [ctypes.c_int, ctypes.c_int]
+    lib.acl_get_fd_np.restype = ctypes.c_void_p
+    lib.acl_free.argtypes = [ctypes.c_void_p]
+    lib.acl_free.restype = ctypes.c_int
+    return lib
+
+
+def _require_no_extended_acl(fd):
+    """Conservatively reject every extended ACL on the exact opened inode.
+
+    Darwin acl_get_fd_np(ACL_TYPE_EXTENDED) reports ENOENT for an absent ACL
+    on a valid descriptor. Other errors and unsupported platforms deny
+    admission. No interpretation of ACL principal or inheritance is needed:
+    even a benign ACL requires separate administrator review.
+    """
+    if sys.platform != "darwin":
+        raise ValueError("trusted original transfer ACL verification unsupported")
+    try:
+        lib = _darwin_acl_library()
+        ctypes.set_errno(0)
+        acl = lib.acl_get_fd_np(fd, 0x100)
+        error = ctypes.get_errno()
+        if acl:
+            lib.acl_free(acl)
+            raise ValueError("trusted original transfer extended ACL refused")
+        if error != errno.ENOENT:
+            raise ValueError("trusted original transfer ACL verification failed")
+    except (OSError, AttributeError) as exc:
+        raise ValueError("trusted original transfer ACL verification unavailable") from exc
+
+
 def _open_authority_dir():
     """Return a descriptor anchored in an administrator-controlled directory."""
     if os.geteuid() == 0:
@@ -166,6 +203,10 @@ def _open_authority_dir():
     flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
     fd = os.open("/", flags)
     try:
+        root = os.fstat(fd)
+        if root.st_uid != _TRUSTED_UID or root.st_mode & 0o022:
+            raise ValueError("untrusted original transfer authority directory")
+        _require_no_extended_acl(fd)
         for component in _AUTHORITY_ROOT.parts[1:]:
             nxt = os.open(component, flags, dir_fd=fd)
             os.close(fd)
@@ -173,6 +214,7 @@ def _open_authority_dir():
             st = os.fstat(fd)
             if st.st_uid != _TRUSTED_UID or st.st_mode & 0o022:
                 raise ValueError("untrusted original transfer authority directory")
+            _require_no_extended_acl(fd)
         return fd
     except BaseException:
         os.close(fd)
@@ -192,6 +234,7 @@ def _trusted_approval(digest, raw):
                         or before.st_mode & 0o022 or before.st_nlink != 1
                         or before.st_size != len(raw) or not 0 < before.st_size <= 8192):
                     raise ValueError("untrusted original transfer grant issuer")
+                _require_no_extended_acl(stream.fileno())
                 approved = stream.read(8193)
                 after = os.fstat(stream.fileno())
                 if (approved != raw or (before.st_dev, before.st_ino, before.st_size, before.st_mtime_ns, before.st_ctime_ns) != (after.st_dev, after.st_ino, after.st_size, after.st_mtime_ns, after.st_ctime_ns)
@@ -237,6 +280,7 @@ def _transfer_ledger(digest, *, consume):
                         or st.st_size > _MAX_LEDGER_BYTES
                         or st != os.stat(_LEDGER_NAME, dir_fd=authority, follow_symlinks=False)):
                     raise ValueError("unsafe original transfer consumption ledger")
+                _require_no_extended_acl(stream.fileno())
                 data = stream.read(_MAX_LEDGER_BYTES + 1)
                 records = data[:-1].split(b"\n") if data else []
                 if (len(data) != st.st_size or len(data) > _MAX_LEDGER_BYTES
