@@ -44,6 +44,11 @@ def prepare(root):
     return result
 
 
+def persisted_capture_receipt(row):
+    """Project only admission-only fields out of immutable capture receipts."""
+    return {k:v for k,v in row.items() if k!="list_number_raw"}
+
+
 def reconcile_capture_metadata(actual, proposed):
     """Preserve previous immutable receipts; allow only new equivalent-source links."""
     if actual and "protocol_decision" in actual:
@@ -109,7 +114,7 @@ def link(session, rows):
                     or obs["number_raw"].removeprefix("№").strip() != item["list_number_raw"].removeprefix("№").strip()):
                 raise ValueError("list provenance mismatch")
         meta = {"source": "etp_gpb", "capture_status": "verified_private_original",
-                "capture_receipts": [{k:v for k,v in item.items() if k!="list_number_raw"} for item in group], "dp_index": None}
+                "capture_receipts": [persisted_capture_receipt(item) for item in group], "dp_index": None}
         now = datetime.now(UTC)
         result = session.execute(insert(d).values(
             id=str(uuid.uuid4()), tender_id=tender.id,

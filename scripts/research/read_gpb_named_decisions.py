@@ -11,6 +11,7 @@ from scripts.research.read_gpb_protocol_decisions import (
     explicit_clause,
     explicit_price_bridge,
     read_docx_member,
+    tax_basis,
 )
 from scripts.research.technical_document_evidence import safe_zip
 
@@ -27,6 +28,7 @@ def monetary(value):
 
 
 def tax_tail(text):
+    tax_basis(text)  # Reject contradictions anywhere within the same amount tail.
     match=re.match(r"\s*[,;]?\s*\(?\s*(без учета НДС|с учетом НДС|включая все налоги и платежи)",text,re.IGNORECASE)
     if not match:
         return None

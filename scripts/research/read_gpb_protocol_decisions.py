@@ -39,6 +39,23 @@ def explicit_price_bridge(text):
     return re.fullmatch(r"\s*,?\s*(?:которой присвоен первый порядковый номер\s*,\s*)?",text,re.IGNORECASE) is not None
 
 
+_TAX_BASIS = re.compile(
+    r"\b(?:(?P<excludes>без\s+(?:уч[её]та\s+)?НДС)|"
+    r"(?P<includes>с\s+(?:уч[её]том\s+)?НДС)|"
+    r"(?P<all_taxes>включая\s+все\s+налоги\s+и\s+платежи))\b",
+    re.IGNORECASE,
+)
+
+
+def tax_basis(text):
+    """Require consistent tax evidence within the same amount's scope."""
+    bases = {m.lastgroup for m in _TAX_BASIS.finditer(text)}
+    if len(bases) > 1:
+        raise ValueError("ambiguous tax basis")
+    return {"excludes": "excludes_vat", "includes": "includes_vat",
+            "all_taxes": "includes_all_taxes_and_payments"}.get(next(iter(bases), None))
+
+
 def read_docx_member(raw):
     with safe_zip(raw) as z:
         infos = z.infolist()
@@ -90,15 +107,6 @@ def parse_decision_lines(lines, member, member_sha256):
         raise ValueError("ambiguous or absent explicit bid price")
     if not explicit_price_bridge(lines[i][m.end():bid.start()]):
         raise ValueError("bid price not directly bound to decision")
-    def tax_basis(line):
-        if re.search(r"без учета НДС", line, re.IGNORECASE):
-            return "excludes_vat"
-        if re.search(r"с учетом НДС", line, re.IGNORECASE):
-            return "includes_vat"
-        if re.search(r"включая все налоги и платежи", line, re.IGNORECASE):
-            return "includes_all_taxes_and_payments"
-        return None
-
     def price(s):
         return str(Decimal(s.replace(" ", "").replace("\u00a0", "").replace(",", ".")))
 
@@ -120,7 +128,8 @@ def alternate_decision(lines, member, member_sha256):
             "contract_amount": None, "parser_schema": "gpb_outcome_v3"}
     failed = [(i,line) for i,line in enumerate(lines)
               if (match:=re.search(r"признать.{0,180}несостоявш(?:имся|имися)",line,re.IGNORECASE))
-              and explicit_clause(line,match)]
+              and explicit_clause(line,match)
+              and not re.search(r"\bне\b", match.group(), re.IGNORECASE)]
     if len(failed) == 1:
         i, evidence = failed[0]
         return {**base, "decision": "PROCEDURE_DECLARED_UNSUCCESSFUL",
@@ -141,6 +150,8 @@ def alternate_decision(lines, member, member_sha256):
         if len(matches) != 1:
             raise ValueError("ambiguous gross price")
         k, v = matches[0]
+        if tax_basis(lines[k]) != "includes_vat":
+            raise ValueError("ambiguous gross price tax basis")
         return k, str(Decimal(v[1].replace(" ", "").replace("\u00a0", "").replace(",", ".")))
     a, initial = unique_amount(j)
     b, bid = unique_amount(i)

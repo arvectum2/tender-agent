@@ -100,3 +100,40 @@ def test_negative_unsuccessful_clause_not_outcome():
     row.update(parse_decision_lines(["Признать открытый конкурентный отбор несостоявшимся."],None,"a"*64))
     with pytest.raises(ValueError):
         validate_decision(row|{"decision_evidence":"Не признать открытый конкурентный отбор несостоявшимся."})
+
+@pytest.mark.parametrize("kind",["initial_v2","bid_v2","named","ordinal"])
+def test_conflicting_tax_basis_never_verified(kind):
+    from scripts.research.persist_gpb_protocol_decisions import validate_decision
+    from scripts.research.read_gpb_named_decisions import named_lines
+    from scripts.research.read_gpb_protocol_decisions import parse_decision_lines
+    from tests.test_gpb_named_decisions import HEADER, INITIAL, TITLE, WIN
+    row=valid_decision()
+    if kind=="named":
+        row|=named_lines([HEADER,INITIAL,WIN],"protocol.docx","b"*64,TITLE)
+        row["best_bid_evidence"]+=" С учетом НДС."
+    elif kind=="ordinal":
+        row={k:row[k] for k in ("external_id","protocol_sha256","document_url")}
+        row|=parse_decision_lines(["Начальная (максимальная) цена договора:",
+            "100,00 без НДС;", "122,00 с НДС.",
+            "Комиссия приняла решение о выборе наиболее выгодных условий поставки товара в заявке Участника №2 с ценовым предложением:",
+            "90,00 руб. без НДС;", "109,80 руб. с НДС."],None,"a"*64)
+        row["best_bid_price_evidence"]+=" Без учета НДС."
+    else:
+        field="initial_price" if kind=="initial_v2" else "best_bid"
+        row[field+"_evidence"]+=", без учета НДС. С учетом НДС."
+        row[field+"_tax_basis"]="excludes_vat"
+    with pytest.raises(ValueError):
+        validate_decision(row)
+
+
+@pytest.mark.parametrize("clause",[
+    "Признать открытый конкурентный отбор не несостоявшимся.",
+    "Признать открытый конкурентный отбор не являющимся несостоявшимся.",
+])
+def test_internal_negation_unsuccessful_clause_not_outcome(clause):
+    from scripts.research.persist_gpb_protocol_decisions import validate_decision
+    from scripts.research.read_gpb_protocol_decisions import parse_decision_lines
+    row={k:v for k,v in valid_decision().items() if k in {"external_id","protocol_sha256","document_url"}}
+    row.update(parse_decision_lines(["Признать открытый конкурентный отбор несостоявшимся."],None,"a"*64))
+    with pytest.raises(ValueError):
+        validate_decision(row|{"decision_evidence":clause})

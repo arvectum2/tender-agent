@@ -9,7 +9,10 @@ import json
 import subprocess
 from collections import defaultdict
 
-from scripts.research.link_gpb_document_receipts import reconcile_capture_metadata
+from scripts.research.link_gpb_document_receipts import (
+    persisted_capture_receipt,
+    reconcile_capture_metadata,
+)
 from scripts.research.persist_gpb_protocol_decisions import attach_decision
 
 QUERY = """import json,os
@@ -40,7 +43,7 @@ def plan(links, decisions, actual):
     for key,group in groups.items():
         group=sorted(group,key=lambda r:r["document_url"])
         proposed={"source":"etp_gpb","capture_status":"verified_private_original",
-                  "capture_receipts":group,"dp_index":None}
+                  "capture_receipts":[persisted_capture_receipt(row) for row in group],"dp_index":None}
         if key not in actual or reconcile_capture_metadata(actual[key],proposed):
             delta_links.extend(group)
         expected[key]=proposed
