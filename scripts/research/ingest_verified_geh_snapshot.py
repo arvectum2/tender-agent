@@ -81,11 +81,14 @@ def process(snapshot):
   raise RuntimeError('unconfirmed previous attempt; manual reconciliation required')
  state={'status':'in_progress','created_at':utc(),'snapshot':str(snapshot),'plan_sha256':sha(plan),'valid':len(accepted),'review':len(reviews),'stage':'preflight'}
  def save(**kw):state.update(kw,updated_at=utc());atomic(state_file,state)
+ def check_stop():
+  if (RUN/'STOP').exists():raise OSError('operator STOP before write')
  save()
  lock=locks()
  try:
   # Same source-scoped locks as the running SIBUR/GEH workers, no concurrent GPB writer.
   with lock.source_guard(RUN,'gpb',lambda:(RUN/'STOP').exists()):
+   check_stop()
    if shutil.disk_usage(ROOT).free < 15*1024**3:raise RuntimeError('disk safety threshold')
    existing=ids();new=[e for e in accepted if e['observation']['external_id'] not in existing]
    changed_known=sum(normalize(e)['content_hash']!=existing[e['observation']['external_id']] for e in accepted if e['observation']['external_id'] in existing)
@@ -95,18 +98,28 @@ def process(snapshot):
     print(json.dumps(state,ensure_ascii=False));return
    # A shared backup gate serializes MI snapshots across independent source workers.
    with lock.backup_guard(RUN,lambda:False):
+    check_stop()
     save(stage='fresh_MI_backup')
     backup=json.loads(cmd([VENV_PY,'-m','scripts.market_intelligence.backup_pq_postgres'],cwd=MI,timeout=330))
     gate=json.loads(cmd([VENV_PY,'-m','scripts.market_intelligence.verify_internal_runtime'],cwd=MI,timeout=150))
     verify_mi_backup_gate(backup, gate)
+    check_stop()
     receipt=backup_ta(status_dir)
+    check_stop()
     save(stage='backups_verified',mi_sha=backup['sha256'],ta_backup=receipt)
    raw=json.dumps({'accepted':new},ensure_ascii=False).encode()
    payload=status_dir/'new-only.json'
    with payload.open('xb') as out:
     out.write(raw);out.flush();os.fsync(out.fileno())
-   save(stage='inflight',inflight=True,source_input_sha256=sha(payload))
    importer=(GPB/'scripts/research/import_gpb_geh_snapshots.py').read_text()
+   digest=sha(payload)
+   check_stop()
+   save(stage='inflight',inflight=True,source_input_sha256=digest)
+   # Last cooperative STOP boundary: dispatch has not started. Once invoked,
+   # keep reconciliation even when STOP arrives or acknowledgement is lost.
+   if (RUN/'STOP').exists():
+    save(stage='stopped_before_dispatch',inflight=False)
+    raise OSError('operator STOP before write')
    result=json.loads(cmd(['docker','exec','-i',API,'python','-c',importer],cwd=GPB,timeout=180,input=raw))
    replayed=json.loads(cmd(['docker','exec','-i',API,'python','-c',importer],cwd=GPB,timeout=180,input=raw))
    after=ids()
