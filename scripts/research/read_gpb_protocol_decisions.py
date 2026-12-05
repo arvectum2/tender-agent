@@ -106,17 +106,14 @@ _UNSAFE_EVIDENCE_MARKUP = frozenset((
     "delText", "delInstrText", "fldSimple", "fldChar", "instrText",
     "altChunk", "subDoc", "AlternateContent", "sdt", "customXml", "attachedTemplate",
 ))
-_COUNT_MARKER = re.compile(
-    r"(?:количество|кол\s*[-–]\s*во|число)\s+(?:[а-яё]+\s+){0,5}заяв[а-яё]*"
-    r"|(?:подан[а-яё]*|поступил[а-яё]*|получен[а-яё]*)\s+[0-9]+\s+заяв[а-яё]*"
-    r"|[0-9]+\s+заяв[а-яё]*\s+(?:подан[а-яё]*|поступил[а-яё]*|получен[а-яё]*)",
+_EXACT_SINGLE_BID_COUNT = re.compile(
+    r"(?:количество|кол\s*[-–]\s*во|число) поданных заявок\s*:\s*1\s*\.?",
     re.IGNORECASE,
 )
-_COMPETING_OUTCOME = re.compile(
-    r"несостоявш|отмен[аи][а-яё]*|аннулир|договор\s+не\s+заключ"
-    r"|определить\s+лучш|выбрать\s+наиболее\s+выгодн"
-    r"|признать\s+победител|определить\s+победител"
-    r"|комиссия\s+приняла\s+решение",
+# Complete tax suffix, not a lexical hit somewhere in an unparsed clause.
+_EXACT_TAX_SUFFIX = re.compile(
+    r"\s*,?\s*(?:(?:без\s+(?:уч[её]та\s+)?НДС|с\s+(?:уч[её]том\s+)?НДС)"
+    r"|\((?:без\s+(?:уч[её]та\s+)?НДС|с\s+(?:уч[её]том\s+)?НДС)\))\s*[.;]?\s*",
     re.IGNORECASE,
 )
 
@@ -208,19 +205,32 @@ def _single_bid_context_safe(root, body, table, paragraphs, lines, decision_inde
         return False
     if not _visibility_context_safe(root, raw):
         return False
+    # Positive, closed context grammar for this exception only. Extra
+    # prose is not evidence that a one-row table describes the whole award.
+    # The existing parser still handles non-table decisions as before.
     for i, p in enumerate(paragraphs):
+        if p in table_paragraphs:
+            continue
         context = lines[i]
         if i == decision_index:
             hit = DECISION.search(context)
-            context = context[hit.end():] if hit else context
-        if p not in table_paragraphs:
-            line = " ".join(context.lower().replace("ё", "е").split())
-            if _COUNT_MARKER.search(line) and not re.fullmatch(
-                r"(?:количество|кол\s*[-–]\s*во|число) поданных заявок\s*:\s*1\s*\.?", line
-            ):
+            bids = list(BID_PRICE.finditer(context, hit.end())) if hit else []
+            if (not hit or not explicit_clause(context, hit) or len(bids) != 1
+                    or not explicit_price_bridge(context[hit.end():bids[0].start()])
+                    or not _EXACT_TAX_SUFFIX.fullmatch(context[bids[0].end():])):
                 return False
-        if _COMPETING_OUTCOME.search(context):
-            return False
+        elif i == initial_index:
+            hit = INITIAL.match(context.lstrip())
+            normalized = context.lstrip()
+            if not hit:
+                return False
+            tail = normalized[hit.end():]
+            if tail.strip() and not _EXACT_TAX_SUFFIX.fullmatch(tail):
+                return False
+        else:
+            line = " ".join(context.split())
+            if line and not _EXACT_SINGLE_BID_COUNT.fullmatch(line):
+                return False
     if any(child.tag not in {_W+"p", _W+"tbl", _W+"sectPr"} for child in body):
         return False
     if any(el.attrib or len(el) or (el.text or "").strip()
@@ -320,6 +330,15 @@ def _corroborated_single_bid_table(root, lines, decision_index, initial_index, p
         for el in table.findall(".//w:"+prop, NS):
             if any(child.tag not in {w+name for name in allowed} for child in el):
                 return set()
+            tags = [child.tag for child in el]
+            if len(tags) != len(set(tags)):
+                return set()
+            # A nested formatting property must not contain competing
+            # definitions either. No repeated child in this narrow grammar.
+            for child in el.iter():
+                names = [item.tag for item in child]
+                if len(names) != len(set(names)):
+                    return set()
     if any(len(el.findall("w:"+prop, NS)) > 1
            for el, prop in [(table, "tblPr"), *((r, "trPr") for r in rows),
                             *((c, "tcPr") for row in cells for c in row)]):

@@ -147,3 +147,61 @@ def test_hidden_decision_rendering_marker_refused():
     decision=para(DECISION).replace("<w:r>","<w:r><w:lastRenderedPageBreak w:val=\"1\"/>")
     with pytest.raises(ValueError):
         parse_protocol(package(para(INITIAL)+table()+decision))
+
+
+@pytest.mark.parametrize("statement", [
+    "Подано две заявки", "Заявок подано: 2", "Поступило: 2 заявки", "Подано заявок — 2",
+    "Победителем признать участника 43.", "Закупку признать не состоявшейся.",
+    "Решение о выборе лучшей заявки отменено.",
+])
+def test_r1_independent_context_witness(statement):
+    with pytest.raises(ValueError):
+        parse_protocol(package(para(statement)+para(INITIAL)+table()+para(DECISION)))
+
+
+def test_r1_duplicate_width_witness():
+    prop='<w:tcPr><w:tcW w:w="500" w:type="dxa"/><w:tcW w:w="600" w:type="dxa"/></w:tcPr>'
+    t=table().replace("<w:tc>"+para("123"),"<w:tc>"+prop+para("123"))
+    with pytest.raises(ValueError):
+        parse_protocol(package(para(INITIAL)+t+para(DECISION)))
+
+
+@pytest.mark.parametrize("statement", [
+    "Заявки: две.", "Решение комиссии подлежит пересмотру.",
+    "Заявок больше одной.", "Результат не утвержден.",
+    "Иные сведения без установленной семантики.",
+])
+def test_unknown_context_not_silently_ignored(statement):
+    with pytest.raises(ValueError):
+        parse_protocol(package(para(INITIAL)+table()+para(DECISION)+para(statement)))
+
+
+@pytest.mark.parametrize("suffix", [
+    " Решение отменено.", " Признать победителем другого участника.",
+    " При условии последующего согласования.", " 2 заявки поступило.",
+])
+def test_operative_suffix_must_be_complete(suffix):
+    with pytest.raises(ValueError):
+        parse_protocol(package(para(INITIAL)+table()+para(DECISION+suffix)))
+
+
+def test_initial_suffix_must_be_complete():
+    with pytest.raises(ValueError):
+        parse_protocol(package(para(INITIAL+" Закупка отменена.")+table()+para(DECISION)))
+
+
+def test_empty_context_and_matching_total_accepted():
+    result=parse_protocol(package(para("")+para("Число поданных заявок: 1.")+para(INITIAL)+table()+para(DECISION)+para(" ")))
+    assert result["best_bid_rub"]=="900.00"
+
+
+def test_single_width_property_accepted():
+    t=table().replace("<w:tc>"+para("123"),'<w:tc><w:tcPr><w:tcW w:w="500" w:type="dxa"/></w:tcPr>'+para("123"))
+    assert parse_protocol(package(para(INITIAL)+t+para(DECISION)))["best_bid_rub"]=="900.00"
+
+
+def test_duplicate_nested_border_refused():
+    prop='<w:tcPr><w:tcBorders><w:top w:val="single"/><w:top w:val="nil"/></w:tcBorders></w:tcPr>'
+    t=table().replace("<w:tc>"+para("123"),"<w:tc>"+prop+para("123"))
+    with pytest.raises(ValueError):
+        parse_protocol(package(para(INITIAL)+t+para(DECISION)))
