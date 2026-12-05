@@ -31,7 +31,10 @@ def verified_bid_trace(listing, detail):
     if (not winner.get("supplierId") or final.get("id") != winner["supplierId"]
             or final.get("name") != winner["name"]):
         raise ValueError("winner identity mismatch between list and final detail")
-    bids = sorted(detail.get("bets") or [], key=lambda b: b["num"])
+    bids = detail.get("bets") or []
+    if any(type(b.get("num")) is not int for b in bids):
+        raise ValueError("invalid bid sequence ordinal")
+    bids = sorted(bids, key=lambda b: b["num"])
     if not bids or row["offer_count"] != len(bids) or [b["num"] for b in bids] != list(range(1, len(bids)+1)):
         raise ValueError("incomplete sequence")
     if len({b["id"] for b in bids}) != len(bids):

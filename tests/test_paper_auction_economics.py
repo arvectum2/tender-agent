@@ -57,3 +57,11 @@ def test_reject_missing_and_invalid_bids():
     d["bets"][0]["isBlocked"]=True
     with pytest.raises(ValueError,match="inconsistent"):
         verified_bid_trace(l,d)
+
+
+@pytest.mark.parametrize("num", [True, 1.0])
+def test_bid_sequence_requires_exact_integer_ordinal(num):
+    listing, detail = source()
+    detail["bets"][1]["num"] = num
+    with pytest.raises(ValueError, match="sequence"):
+        verified_bid_trace(listing, detail)

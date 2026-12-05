@@ -68,3 +68,17 @@ def test_list_receipt_query_provenance(tmp_path,variant):
     else:
         with pytest.raises(ValueError,match="query|list"):
             load(tmp_path,receipt,LIST,"queryDto")
+
+
+@pytest.mark.parametrize("variant", ["bool-trade", "float-trade", "reversed-dates"])
+def test_list_rejects_noninteger_trade_type_and_reversed_dates(variant):
+    raw = listing() | {"beginDate": "13.11.2026 10:00:00", "endDate": "13.11.2026 12:00:00"}
+    assert list_row(raw)["begin_raw"] == raw["beginDate"]
+    if variant == "bool-trade":
+        raw["tradeType"] = True
+    elif variant == "float-trade":
+        raw["tradeType"] = 1.0
+    else:
+        raw["endDate"] = "12.11.2026 12:00:00"
+    with pytest.raises(ValueError):
+        list_row(raw)

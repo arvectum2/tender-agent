@@ -317,6 +317,8 @@ class Runner:
             sha, result = r["source_sha256"], r["result"]
             if result["canonical_uri"] != "content-sha256://" + sha or not result["embeddings"]:
                 raise Blocked("invalid local index receipt")
+            if sha in index and json.dumps(index[sha], sort_keys=True) != json.dumps(result, sort_keys=True):
+                raise Blocked("conflicting local index receipts for source")
             index[sha] = result
         # Recovered resources have a distinct read-only per-chunk attestation,
         # not a fabricated HTTP ingest response.
@@ -628,8 +630,7 @@ class Runner:
         result=json.loads(self.cmd(lane,"prepare member queue",[MI_PY,"-m","scripts.research.prepare_sibur_member_queue","--root",str(self.root),"--limit","10"],self.sibur,180))
         self.update(lane,member_queue=result)
         if not result.get("file"):
-            if result.get("new_review",0):return True
-            return False
+            return bool(result.get("new_review", 0))
         folder=self.root/"sibur-sales-map-20261115";p=folder/result["file"];digest=result["digest"]
         if p.parent!=folder or p.is_symlink() or not re.fullmatch(r"member-index-auto-[0-9]{8}T[0-9]{12}Z\.json",p.name) or hashlib.sha256(p.read_bytes()).hexdigest()!=digest:raise Blocked("member queue plan identity mismatch")
         if state.get("member_pilot_completed_sha256")==digest:raise Blocked("member queue repeated completed plan")

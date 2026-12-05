@@ -54,7 +54,7 @@ def identity(v):
 
 def list_row(raw):
     i = raw.get("auctionId")
-    if (type(i) is not int or i <= 0 or raw.get("tradeType") != 1
+    if (type(i) is not int or i <= 0 or type(raw.get("tradeType")) is not int or raw["tradeType"] != 1
             or raw.get("id") != f"Auction{i}" or raw.get("number") != str(i)):
         raise ValueError("source auction identity mismatch")
     status = STATE.get(raw.get("stateId"))
@@ -66,6 +66,11 @@ def list_row(raw):
     bids = raw.get("offerCount")
     if bids is not None and (type(bids) is not int or bids < 0):
         raise ValueError("invalid offer count")
+    begin, end = date_text(raw.get("beginDate")), date_text(raw.get("endDate"))
+    if (begin is not None and end is not None
+            and datetime.strptime(begin, "%d.%m.%Y %H:%M:%S")  # noqa: DTZ007 - source wall-clock comparison only
+            > datetime.strptime(end, "%d.%m.%Y %H:%M:%S")):  # noqa: DTZ007 - source wall-clock comparison only
+        raise ValueError("reversed auction dates")
     return {"source": "mos_portal", "external_id": str(i), "title": raw["name"],
             "url": f"https://zakupki.mos.ru/auction/{i}", "state": status,
             "state_id": raw["stateId"], "state_raw": raw.get("stateName"),
@@ -73,7 +78,7 @@ def list_row(raw):
             "list_initial_price_rub": money(raw.get("startPrice"), required=True),
             "list_current_bid_rub": money(raw.get("auctionCurrentPrice")),
             "offer_count": bids, "region": raw.get("regionName"), "law": raw.get("federalLawName"),
-            "begin_raw": date_text(raw.get("beginDate")), "end_raw": date_text(raw.get("endDate")),
+            "begin_raw": begin, "end_raw": end,
             "signed_contract_amount": None, "verification": "PUBLIC_AUCTION_LIST_ONLY"}
 
 

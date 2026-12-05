@@ -211,28 +211,54 @@ def matches(text):
     return result
 
 
-def archive_stream(args, limit, timeout=25):
-    # Read only stdout with a byte cap; never unpack on disk or execute members.
+def archive_stream(args, limit, timeout=25, *, source_bytes=None):
+    # Bounded stdout; RAR input uses a genuinely non-seekable pipe so libarchive
+    # cannot select the embedded ZIP at the end of a stored Office member.
     if timeout <= 0 or limit < 0:
         raise ValueError("archive deadline or size budget exhausted")
+    if source_bytes is not None:
+        if not 0 < len(source_bytes) <= MAX_ORIGINAL or args[0] != "/usr/bin/bsdtar":
+            raise ValueError("archive input bounds")
+        args = [*args[:2], "-", *args[3:]]
     env=dict(os.environ, LC_ALL="en_US.UTF-8")
-    proc=subprocess.Popen(args, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                          stderr=subprocess.DEVNULL, env=env, close_fds=True)
+    proc=subprocess.Popen(args, stdin=subprocess.PIPE if source_bytes is not None else subprocess.DEVNULL,
+                          stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, env=env, close_fds=True)
     out=bytearray(); deadline=time.monotonic()+timeout
+    offset = 0
     try:
+        if proc.stdin is not None:
+            os.set_blocking(proc.stdin.fileno(), False)
         while True:
             wait=deadline-time.monotonic()
-            if wait<=0 or not select.select([proc.stdout],[],[],wait)[0]:
+            if wait <= 0:
                 raise ValueError("archive read timeout")
-            chunk=os.read(proc.stdout.fileno(),min(65536,limit-len(out)+1))
-            if not chunk:break
-            out.extend(chunk)
-            if len(out)>limit:raise ValueError("archive stream size bound")
+            pending = [proc.stdin] if proc.stdin is not None and not proc.stdin.closed else []
+            readable, writable, _ = select.select([proc.stdout], pending, [], wait)
+            if not readable and not writable:
+                raise ValueError("archive read timeout")
+            if writable:
+                try:
+                    offset += os.write(proc.stdin.fileno(), memoryview(source_bytes)[offset:offset+65536])
+                except BlockingIOError:
+                    pass
+                except BrokenPipeError:
+                    proc.stdin.close()
+                if offset == len(source_bytes) and not proc.stdin.closed:
+                    proc.stdin.close()
+            if readable:
+                chunk=os.read(proc.stdout.fileno(),min(65536,limit-len(out)+1))
+                if not chunk:break
+                out.extend(chunk)
+                if len(out)>limit:raise ValueError("archive stream size bound")
+        if proc.stdin is not None and not proc.stdin.closed:
+            proc.stdin.close()
         if proc.wait(timeout=remaining(deadline)):
             raise ValueError("archive read failed")
         return bytes(out)
     finally:
         if proc.poll() is None:proc.kill();proc.wait(timeout=5)
+        if proc.stdin is not None and not proc.stdin.closed:
+            proc.stdin.close()
         proc.stdout.close()
 
 
@@ -268,7 +294,10 @@ def _snapshot_members(path, raw, deadline):
     def stream(args, limit, timeout):
         try:
             read_verified_bytes(path, expected)
-            result = archive_stream(args, limit, timeout)
+            if path.suffix == ".rar":
+                result = archive_stream(args, limit, timeout, source_bytes=raw)
+            else:
+                result = archive_stream(args, limit, timeout)
         finally:
             try:
                 read_verified_bytes(path, expected)
@@ -277,7 +306,13 @@ def _snapshot_members(path, raw, deadline):
         return result
 
     names=stream([tool,"-tf",str(path)],256000,remaining(deadline)).decode("utf-8").splitlines()
-    verbose=stream([tool,"-tvf",str(path)],512000,remaining(deadline)).decode("utf-8").splitlines()
+    verbose=stream([tool,"-tvvf",str(path)],512000,remaining(deadline)).decode("utf-8").splitlines()
+    expected_format = "7-Zip" if path.suffix == ".7z" else (
+        "RAR5" if raw.startswith(b"Rar!\x1a\x07\x01\x00") else "RAR")
+    if not verbose or not re.fullmatch(r"Archive Format: " + re.escape(expected_format)
+                                       + r",\s+Compression: none", verbose[-1]):
+        raise ValueError("archive listing format identity mismatch")
+    verbose.pop()
     if not names or len(names)!=len(verbose) or len(names)>3000:
         raise ValueError("archive listing mismatch")
     entries=[];seen=set();total=0

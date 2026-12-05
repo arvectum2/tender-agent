@@ -22,16 +22,28 @@ def label_key(row):
 def build(rows, tenders):
     grouped=defaultdict(list)
     for row in rows:
-        if row.get("parser_schema")=="gpb_named_outcome_v4":
-            grouped[row["external_id"]].append(row)
+        grouped[row["external_id"]].append(row)
     accepted,review=[],[]
     companies=defaultdict(list)
-    for ident,items in grouped.items():
+    for ident,evidence in grouped.items():
+        items = [r for r in evidence if r.get("parser_schema") == "gpb_named_outcome_v4"]
+        if not items:
+            continue
         # Same procedure + same named result may have duplicate published originals.
         # Different price/name/address or tax basis requires revision review.
         facts={(label_key(r),r["best_bid_rub"],r["best_bid_tax_basis"],r["initial_price_rub"],r["initial_price_tax_basis"]) for r in items}
-        if len(facts)!=1:
-            review.append({"external_id":ident,"reason":"conflicting published decisions; revision unresolved","evidence":items})
+        # Non-named schemas cannot identify the winner by name, but can contradict
+        # the decision or shared monetary evidence. Do not silently discard them.
+        shared = ("best_bid_rub", "best_bid_tax_basis", "initial_price_rub", "initial_price_tax_basis")
+        first = items[0]
+        incompatible = any(
+            r.get("decision") != "BEST_BID_SELECTED_NOT_SIGNED_CONTRACT"
+            or r.get("parser_schema") not in {"gpb_best_bid_v2", "gpb_outcome_v3"}
+            or any(k not in r or r[k] != first[k] for k in shared)
+            for r in evidence if r.get("parser_schema") != "gpb_named_outcome_v4"
+        )
+        if len(facts)!=1 or incompatible:
+            review.append({"external_id":ident,"reason":"conflicting published decisions; revision unresolved","evidence":evidence})
             continue
         t=tenders.get(ident)
         if not t or t["source"]!="etp_gpb":
@@ -46,7 +58,7 @@ def build(rows, tenders):
                 "initial_price_rub":first["initial_price_rub"],"initial_price_tax_basis":first["initial_price_tax_basis"],
                 "best_bid_rub":first["best_bid_rub"],"best_bid_tax_basis":first["best_bid_tax_basis"],
                 "lexical_scope_tags":list(matches(title)),"signed_contract_amount_rub":None,
-                "legal_entity_inn":None,"source_evidence":items}
+                "legal_entity_inn":None,"source_evidence":evidence}
         accepted.append(record)
         companies[label_key(first)].append(record)
     ranks=[]

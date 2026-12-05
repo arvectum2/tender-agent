@@ -80,10 +80,11 @@ def test_external_reads_verified_snapshot_not_original(tmp_path, monkeypatch):
     path = tmp_path / "original.rar"
     path.write_bytes(raw)
     data = zip_bytes([("word/document.xml", b"<document><p><t>STATCOM</t></p></document>")])
-    outputs = iter([b"a.docx\n", f"-rw-r--r-- 0 0 0 {len(data)} Nov 27 12:00 a.docx\n".encode(), data])
+    outputs = iter([b"a.docx\n", f"-rw-r--r-- 0 0 0 {len(data)} Nov 27 12:00 a.docx\nArchive Format: RAR,  Compression: none\n".encode(), data])
     calls = []
 
-    def stream(args, limit, timeout=25):
+    def stream(args, limit, timeout=25, *, source_bytes=None):
+        assert source_bytes == raw
         snapshot = Path(args[2])
         calls.append(snapshot)
         path.write_bytes(b"replaced")
@@ -107,7 +108,7 @@ def test_external_deadline_is_shared(tmp_path, monkeypatch):
     def stream(args, limit, timeout=25):
         calls.append(timeout)
         clock[0] += 20
-        return b"a.docx\n" if len(calls) == 1 else b"-rw-r--r-- 0 0 0 1 Nov 27 12:00 a.docx\n"
+        return b"a.docx\n" if len(calls) == 1 else b"-rw-r--r-- 0 0 0 1 Nov 27 12:00 a.docx\nArchive Format: 7-Zip,  Compression: none\n"
 
     monkeypatch.setattr(m.time, "monotonic", lambda: clock[0])
     monkeypatch.setattr(m, "MAX_ARCHIVE_SECONDS", 30, raising=False)
@@ -123,7 +124,7 @@ def test_verbose_identity_mismatch(tmp_path, monkeypatch):
     raw = b"7z\xbc\xaf\x27\x1c" + b"x" * 100
     path = tmp_path / "a.7z"
     path.write_bytes(raw)
-    outputs = iter([b"a.docx\n", b"-rw-r--r-- 0 0 0 1 Nov 27 12:00 b.docx\n", b"x"])
+    outputs = iter([b"a.docx\n", b"-rw-r--r-- 0 0 0 1 Nov 27 12:00 b.docx\nArchive Format: 7-Zip,  Compression: none\n", b"x"])
     monkeypatch.setattr(m, "archive_stream", lambda *args, **kw: next(outputs))
     with pytest.raises(ValueError, match="listing"):
         list(m.external_archive_members(path, raw, ".7z"))
@@ -184,7 +185,8 @@ def test_snapshot_mutation_never_yields_evidence(tmp_path, monkeypatch):
     path = tmp_path / "a.rar"
     path.write_bytes(raw)
 
-    def stream(args, limit, timeout):
+    def stream(args, limit, timeout, *, source_bytes=None):
+        assert source_bytes == raw
         snapshot = Path(args[2])
         snapshot.chmod(0o600)
         snapshot.write_bytes(raw[:-1] + b"y")

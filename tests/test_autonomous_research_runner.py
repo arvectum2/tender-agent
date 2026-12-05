@@ -95,7 +95,7 @@ def test_archive_refresh_empty_does_not_change_bridge(tmp_path, monkeypatch):
     bridge = tmp_path / "bridge.json"
     atomic(bridge, {"ready": []})
     digest = hashlib.sha256(bridge.read_bytes()).hexdigest()
-    monkeypatch.setattr(r, "local_index", lambda: {})
+    monkeypatch.setattr(r, "local_index", dict)
     monkeypatch.setattr(r, "module", lambda *a, **k: json.dumps({"prior_digest": digest, "indexed_count": 0, "new_ready": 0}).encode())
     assert r.refresh_archive_bridge("sibur", bridge, digest) is None
     assert hashlib.sha256(bridge.read_bytes()).hexdigest() == digest
@@ -110,7 +110,7 @@ def test_drained_archive_refresh_continues_without_restart(tmp_path, monkeypatch
     atomic(bridge, {"ready": []})
     digest = hashlib.sha256(bridge.read_bytes()).hexdigest()
     r.update("sibur", archive_bridge_sha256=digest, archive_synced_count=0)
-    monkeypatch.setattr(r, "local_index", lambda: {})
+    monkeypatch.setattr(r, "local_index", dict)
     monkeypatch.setattr(r, "reconcile_index", lambda _: None)
     monkeypatch.setattr(r, "gate", lambda _: tmp_path / "gate.json")
     monkeypatch.setattr("scripts.research.autonomous_runner.time.sleep", lambda _: None)
@@ -134,9 +134,10 @@ def test_drained_archive_refresh_continues_without_restart(tmp_path, monkeypatch
 
 
 def test_review_only_refresh_commits_bounded_structural_progress(tmp_path, monkeypatch):
-    import hashlib,json
+    import hashlib
+    import json
+
     from scripts.research.autonomous_runner import Runner
-    import inspect
     # Construct the minimal runner state in the same way as the append test.
     r=Runner(tmp_path,tmp_path,tmp_path,tmp_path)
     r.run.mkdir(parents=True,exist_ok=True)
@@ -147,7 +148,7 @@ def test_review_only_refresh_commits_bounded_structural_progress(tmp_path, monke
     p=tmp_path/"archive-index-bridge-auto-20261116T160000000001Z.json";p.write_text(json.dumps(new))
     new_digest=hashlib.sha256(p.read_bytes()).hexdigest()
     r.state_path.write_text(json.dumps(r.state))
-    monkeypatch.setattr(r,"local_index",lambda:{})
+    monkeypatch.setattr(r,"local_index",dict)
     monkeypatch.setattr(r,"module",lambda *a,**k:json.dumps({"new_ready":0,"new_review":1,"prior_digest":digest,"indexed_count":0,"file":p.name,"digest":new_digest}))
     assert r.refresh_archive_bridge("sibur",bridge,digest)==(new_digest,[])
     assert json.loads(bridge.read_text())==new
@@ -339,3 +340,20 @@ def test_gpb_lane_stop_between_capture_and_sync(tmp_path, monkeypatch, stop_on):
         expected.append(stop_on)
     assert calls == expected
     assert r.state["lanes"]["gpb"]["status"] == "stopped"
+
+
+@pytest.mark.parametrize("conflicting", [False, True])
+def test_local_index_never_overwrites_conflicting_source_receipt(tmp_path, monkeypatch, conflicting):
+    r = Runner(tmp_path, tmp_path, tmp_path, tmp_path)
+    r.docs.mkdir()
+    sha = "a"*64
+    result = {"canonical_uri": "content-sha256://" + sha, "chunks": 1, "embeddings": 1}
+    atomic(r.docs / "persistent-pilot-a.json", {"source_sha256": sha, "result": result})
+    atomic(r.docs / "persistent-pilot-b.json", {"source_sha256": sha, "result": (
+        result | {"chunks": 2, "embeddings": 2} if conflicting else result)})
+    monkeypatch.setattr("scripts.research.autonomous_runner.subprocess.check_output", lambda *a, **k: b"{}")
+    if conflicting:
+        with pytest.raises(Blocked, match="conflicting"):
+            r.local_index()
+    else:
+        assert r.local_index() == {sha: result}
