@@ -11,12 +11,18 @@ from scripts.research.capture_gpb_history_partitions import (
     archive_rows,
     inspect,
     source_url,
+    validate_page_receipt,
 )
 from scripts.research.import_gpb_geh_snapshots import normalize
 
 
 def prepare(root, months):
     state = json.loads((root / "state.json").read_text())
+    return _prepare(root, months, state)
+
+
+def _prepare(root, months, state):
+    """Replay against proposed state without publishing it before validation."""
     accepted, review, manifests = [], [], []
     seen = set()
     for month in months:
@@ -29,10 +35,8 @@ def prepare(root, months):
         hashes = []
         for page in range(1, expected + 1):
             receipt = json.loads((folder / f"p{page:04d}.json").read_text())
-            filename = f"p{page:04d}-{receipt['sha256']}.html"
-            if receipt["file"] != filename:
-                raise ValueError("receipt filename mismatch")
-            path = folder / filename
+            validate_page_receipt(receipt, month, page)
+            path = folder / receipt["file"]
             if path.is_symlink():
                 raise ValueError("unexpected symlink")
             raw = path.read_bytes()
@@ -40,7 +44,8 @@ def prepare(root, months):
             if receipt["url"] != url or hashlib.sha256(raw).hexdigest() != receipt["sha256"]:
                 raise ValueError("source receipt mismatch")
             scope = inspect(raw, month, page)
-            if scope != receipt["scope"] or scope["reported_total"] != status["source_count"]:
+            if (scope != receipt["scope"] or scope["reported_total"] != status["source_count"]
+                    or scope["expected_pages"] != expected or scope["exposed_pages"] != expected):
                 raise ValueError("partition provenance mismatch")
             hashes.append(receipt["sha256"])
             ids.extend(scope["ids"])

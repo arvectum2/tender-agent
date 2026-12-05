@@ -8,8 +8,13 @@ import os
 from collections import defaultdict
 from pathlib import Path
 
-from scripts.research.capture_gpb_history_partitions import atomic, capture, inspect
-from scripts.research.prepare_gpb_history_import import prepare
+from scripts.research.capture_gpb_history_partitions import (
+    atomic,
+    capture,
+    inspect,
+    validate_page_receipt,
+)
+from scripts.research.prepare_gpb_history_import import _prepare
 
 
 def audit(root, month, pages, replacement=None, replaced=frozenset()):
@@ -20,6 +25,7 @@ def audit(root, month, pages, replacement=None, replaced=frozenset()):
         folder=replacement if page in replaced else root/month
         name=f"p{page:04d}.json"
         rc=json.loads((folder/name).read_text())
+        validate_page_receipt(rc, month, page)
         f=folder/rc["file"]
         if f.is_symlink() or f.parent!=folder:
             raise ValueError("invalid source path")
@@ -27,7 +33,7 @@ def audit(root, month, pages, replacement=None, replaced=frozenset()):
         if hashlib.sha256(raw).hexdigest()!=rc["sha256"]:
             raise ValueError("source SHA mismatch")
         scope=inspect(raw,month,page)
-        if scope!=rc["scope"] or scope["expected_pages"]!=pages:
+        if scope!=rc["scope"] or scope["expected_pages"]!=pages or scope["exposed_pages"]!=pages:
             raise ValueError("scope mismatch")
         if total is None:
             total=scope["reported_total"]
@@ -72,10 +78,11 @@ def repair(root,month,version):
         provenance.append({"page":page,"source_folder":str(folder),"sha256":rc["sha256"],
                            "observed_at":rc["observed_at"]})
     atomic(out/"provenance.json",provenance)
-    atomic(out/"state.json",{month:{"status":"verified_complete","source_count":total,
+    proposed_state = {month:{"status":"verified_complete","source_count":total,
         "expected_pages":pages,"exposed_pages":pages,"pages":pages,"unique_ids":total,"rows":total,
-        "replaced_pages":sorted(affected),"capture_version":"audited_mixed_capture"}})
-    report=prepare(out,[month])
+        "replaced_pages":sorted(affected),"capture_version":"audited_mixed_capture"}}
+    report = _prepare(out, [month], proposed_state)
+    atomic(out / "state.json", proposed_state)
     print("repair",month,"replaced",sorted(affected),"unique",total,
           "accepted",len(report["accepted"]),"review",len(report["review"]),flush=True)
     return out

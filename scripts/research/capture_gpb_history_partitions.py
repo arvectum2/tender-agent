@@ -19,7 +19,7 @@ from urllib.parse import urlencode
 from urllib.request import HTTPSHandler, ProxyHandler, Request, build_opener
 from zoneinfo import ZoneInfo
 
-from scripts.research.capture_gpb_geh_pages import NoRedirect, page_markers
+from scripts.research.capture_gpb_geh_pages import PAGINATOR, NoRedirect, page_markers
 from scripts.research.import_gpb_geh_snapshots import parse_date
 from src.modules.tender_connectors.etp_gpb.parser import parse_list
 
@@ -81,11 +81,22 @@ def inspect(raw, month, page):
     first, last = bounds(month)
     if any(not first <= deadline_calendar_date(r["deadline_raw"]) <= last for r in rows):
         raise ValueError("deadline outside requested partition")
-    current, exposed = page_markers(raw) if total > 20 else (1, 1)
-    if current != page or len(rows) > 20:
+    expected = (total + 19) // 20
+    current, exposed = page_markers(raw) if total > 20 or PAGINATOR.search(raw.decode()) else (1, 1)
+    if (not 1 <= page <= expected or current != page or exposed != expected
+            or len(rows) != min(20, total - 20 * (page - 1))):
         raise ValueError("pagination mismatch")
     return {"reported_total": total, "exposed_pages": exposed,
-            "expected_pages": (total+19)//20, "ids": [r["external_id"] for r in rows]}
+            "expected_pages": expected, "ids": [r["external_id"] for r in rows]}
+
+
+def validate_page_receipt(row, month, page):
+    digest = row.get("sha256")
+    if (not isinstance(digest, str) or not re.fullmatch(r"[0-9a-f]{64}", digest)
+            or row.get("month") != month or type(row.get("page")) is not int
+            or row["page"] != page or row.get("url") != source_url(month, page)
+            or row.get("file") != f"p{page:04d}-{digest}.html"):
+        raise ValueError("source receipt identity mismatch")
 
 
 def atomic(path, obj):
@@ -107,8 +118,12 @@ def capture(folder, month, page):
     receipt = folder / f"p{page:04d}.json"
     if receipt.exists():
         row = json.loads(receipt.read_text())
-        raw = (folder / row["file"]).read_bytes()
-        if row["url"] != url or hashlib.sha256(raw).hexdigest() != row["sha256"]:
+        validate_page_receipt(row, month, page)
+        path = folder / row["file"]
+        if path.is_symlink():
+            raise ValueError("unexpected symlink")
+        raw = path.read_bytes()
+        if hashlib.sha256(raw).hexdigest() != row["sha256"]:
             raise ValueError("prior source receipt mismatch")
         if inspect(raw, month, page) != row["scope"]:
             raise ValueError("prior source scope mismatch")
