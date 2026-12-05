@@ -34,22 +34,34 @@ completed:
   limit. Snapshot mutation, original growth and aggregate exhaustion regressions added.
   54 scoped tests PASS, scoped Ruff/diff PASS. Real archive backend, hard RSS/time
   isolation and full source semantics not independently established.
-current_stage: F01_F06_author_repairs_verified_pending_fresh_CI_and_independent_review
+- 2026-12-05 prior exact F01-F15 independently closed; F16 and OOXML successor
+  published bf25db74feb38a358c152595adc614115c4a6a2a, tree
+  b4d0c457aac81764cc123a03154612c96432ac96, hosted CI 10/10. Independent F16/OOXML pending.
+- F17-F18 exact author witnesses recovered and reproduced (five pre-fix failures).
+  Monthly page size and total page count exact, shared receipt identity checks, and
+  full source replay before atomic verified_complete publication. 12 focused and
+  357 broad isolated tests PASS, Ruff/diff PASS. Code commit d3262675804814a15410f56051f36862c7640e53,
+  tree 62db03d37f09d8cc824e40d888cba9d0429dd6fb. Local only; no real data/DB/network.
+current_stage: F17_F18_local_verified_F19_F24_pending
 remaining:
 - Publish successor to existing draft PR639; fresh CI and independent Chat-only review
   of all findings and remaining original semantic scope.
 - Validate conservative archive listing assumptions with isolated review; resource
   bounds are cooperative, not proof of hard RSS/process isolation. No real source
   acquisition or production mutation. Preserve live GPB checkout.
-last_verified_commit: b6da2210d9a2c544ed52e30f216a9472b8d0c034
+last_verified_commit: d3262675804814a15410f56051f36862c7640e53
 test_results:
-  focused: 54
-  pre_fix_failures_reproduced: 15
-  warnings: 2
+  focused: 12
+  broad_isolated: 357
+  pre_fix_failures_reproduced_this_stage: 5
   scoped_ruff: pass
   diff: pass
-  full_CI: pending
-  independent_review: first_hold_successor_pending
-resume_instruction: Review exact successor and remaining scope; no merge until independent
-  code GO and CI. No production deployment.
+  full_CI: pending_for_local_successor
+  independent_review: F17_F18_pending
+resume_instruction: >-
+  Local F17/F18 repair at d3262675 verified; do not repeat. Next F19 backup/gate
+  exact identity and no preflight mutation, F20 STOP across capture/recovery/sync,
+  then F21-F24 exact remaining witnesses. Remote still bf25db74; publish only after
+  authorized fast-forward, then independent Chat review and fresh CI. Preserve
+  parent reconciliation checkpoint, currently dirty with other work; no production.
 production_modified: false
