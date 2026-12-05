@@ -161,7 +161,11 @@ def main():
                 mi_backup = json.loads(command([MI_PY,"-m","scripts.market_intelligence.backup_pq_postgres"],a.mi,180))
                 gate=json.loads(command([MI_PY,"-m","scripts.market_intelligence.verify_internal_runtime"],a.mi,180))
                 verify_mi_backup_gate(mi_backup, gate)
+                if (a.root/"STOP").exists():
+                    raise OSError("operator STOP before write")
                 backup=backup_ta(out)
+                if (a.root/"STOP").exists():
+                    raise OSError("operator STOP before write")
                 s.update(inflight=True,step="append verified day",backup=backup,mi_backup_sha256=gate["backup"]["sha256"])
                 atomic(state,s)
                 args=["docker","exec","-i",API,"python","-c",db_code(a.repo)]

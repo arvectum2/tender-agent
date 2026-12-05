@@ -57,7 +57,8 @@ def list_row(raw):
     if (type(i) is not int or i <= 0 or type(raw.get("tradeType")) is not int or raw["tradeType"] != 1
             or raw.get("id") != f"Auction{i}" or raw.get("number") != str(i)):
         raise ValueError("source auction identity mismatch")
-    status = STATE.get(raw.get("stateId"))
+    state_id = raw.get("stateId")
+    status = STATE.get(state_id) if type(state_id) is int else None
     if status is None or not isinstance(raw.get("name"), str) or not raw["name"].strip():
         raise ValueError("unknown public auction status/title")
     customers = raw.get("customers")
@@ -85,8 +86,14 @@ def list_row(raw):
 def detail_row(raw, listing):
     if str(raw.get("id")) != listing["external_id"]:
         raise ValueError("detail identity mismatch")
-    if raw.get("state", {}).get("id") != listing["state_id"]:
+    state_id = raw.get("state", {}).get("id")
+    if type(state_id) is not int or type(listing["state_id"]) is not int or state_id != listing["state_id"]:
         raise ValueError("detail status changed; review")
+    for list_key, detail_key in (("begin_raw", "startDate"), ("end_raw", "endDate")):
+        published = listing.get(list_key)
+        detailed = date_text(raw.get(detail_key))
+        if published is not None and published != detailed:
+            raise ValueError("list/detail auction dates changed; review")
     if raw.get("name") != listing["title"]:
         raise ValueError("detail title changed; review")
     start = money(raw.get("startCost"), required=True)

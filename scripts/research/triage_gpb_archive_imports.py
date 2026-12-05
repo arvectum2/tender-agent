@@ -45,15 +45,23 @@ def build(folders, db_hashes):
             sha=receipt["source_input_sha256"]
             if f.name != sha+".result.json" or receipt["replay"]["inserted"]:
                 raise ValueError("unverified import result")
-            months={v["month"] for v in receipt["result"]["completed_partitions"]}
-            if not months <= imported:
-                continue
             raw=(folder/(sha+".input.json")).read_bytes()
             if hashlib.sha256(raw).hexdigest()!=sha:
                 raise ValueError("import input integrity mismatch")
             entries=json.loads(raw)
             if entries["schema"]!="gpb_deadline_archive_v1":
                 raise ValueError("unexpected import schema")
+            partitions = entries["completed_partitions"]
+            result_partitions = receipt["result"]["completed_partitions"]
+            # Result and input carry exactly the same immutable partition ledger.
+            if (not isinstance(partitions, list) or not partitions
+                    or json.dumps(partitions, sort_keys=True) != json.dumps(result_partitions, sort_keys=True)):
+                raise ValueError("import partition identity mismatch")
+            months = {v["month"] for v in partitions}
+            if len(months) != len(partitions) or any(not isinstance(m, str) or not m for m in months):
+                raise ValueError("invalid import partition identities")
+            if not months <= imported:
+                continue
             batches.append({"input_sha256":sha,"months":sorted(months),"rows":len(entries["accepted"])})
             for entry in entries["accepted"]:
                 norm=normalize(entry);row=entry["observation"];identity=norm["external_id"]

@@ -7,6 +7,7 @@ import json
 import os
 import re
 import ssl
+import stat
 import time
 from datetime import UTC, datetime
 from pathlib import Path
@@ -75,10 +76,27 @@ def capture(root, base, page, prefix):
     rows = parse_list(raw, url)
     name = f"{prefix}_p{page}"
     target = root / (name + ".html")
-    with target.open("xb") as stream:
-        stream.write(raw)
-        stream.flush()
-        os.fsync(stream.fileno())
+    try:
+        with target.open("xb") as stream:
+            stream.write(raw)
+            stream.flush()
+            os.fsync(stream.fileno())
+    except FileExistsError:
+        # A crash after fsync but before receipt publication can leave an
+        # original. Reconcile only with a fresh, fully validated exact response.
+        # Never replace an orphan or follow a symlink.
+        fd = os.open(target, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+        with os.fdopen(fd, "rb") as stream:
+            before = os.fstat(stream.fileno())
+            if (not stat.S_ISREG(before.st_mode) or before.st_size != len(raw)
+                    or stream.read(MAX_BYTES + 1) != raw):
+                raise ValueError("orphan page conflicts with validated response")
+            after = os.fstat(stream.fileno())
+            current_path = target.stat(follow_symlinks=False)
+            identity = lambda s: (s.st_dev, s.st_ino, s.st_size, s.st_mtime_ns, s.st_ctime_ns)
+            if identity(before) != identity(after) or identity(after) != identity(current_path):
+                raise ValueError("orphan page identity changed")
+            os.fsync(stream.fileno())
     time.sleep(0.5)
     return {"name": name, "url": url, "status": 200,
             "sha256": hashlib.sha256(raw).hexdigest(), "rows": len(rows),

@@ -52,7 +52,7 @@ def locks():
 
 def process(snapshot):
  from scripts.research.import_gpb_geh_snapshots import normalize, replay
- from scripts.research.run_gpb_archive_import import backup_ta
+ from scripts.research.run_gpb_archive_import import backup_ta, verify_mi_backup_gate
  os.umask(0o077)
  parent=ROOT/'parallel-sources'
  if not re.fullmatch(r'geh-active-refresh-\d{8}T\d{6}Z',snapshot.name) or snapshot.is_symlink() or snapshot.resolve().parent!=parent.resolve():
@@ -98,8 +98,7 @@ def process(snapshot):
     save(stage='fresh_MI_backup')
     backup=json.loads(cmd([VENV_PY,'-m','scripts.market_intelligence.backup_pq_postgres'],cwd=MI,timeout=330))
     gate=json.loads(cmd([VENV_PY,'-m','scripts.market_intelligence.verify_internal_runtime'],cwd=MI,timeout=150))
-    if gate.get('status')!='pass' or gate.get('postgresql_mutated_by_preflight') is not False or backup.get('sha256')!=gate.get('backup',{}).get('sha256'):
-     raise RuntimeError('MI acceptance gate or backup identity failed')
+    verify_mi_backup_gate(backup, gate)
     receipt=backup_ta(status_dir)
     save(stage='backups_verified',mi_sha=backup['sha256'],ta_backup=receipt)
    raw=json.dumps({'accepted':new},ensure_ascii=False).encode()

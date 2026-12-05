@@ -134,7 +134,13 @@ def execute(archive, runtime, mi, repo, out, state):
             mi_backup = json.loads(command([MI_PY, "-m", "scripts.market_intelligence.backup_pq_postgres"], mi, 180))
             gate = json.loads(command([MI_PY, "-m", "scripts.market_intelligence.verify_internal_runtime"], mi, 180))
             verify_mi_backup_gate(mi_backup, gate)
+            if (out/"STOP").exists():
+                update(status="stopped", step="operator STOP before write")
+                return
             backup = backup_ta(out)
+            if (out/"STOP").exists():
+                update(status="stopped", step="operator STOP before write")
+                return
             update(step="DB append", inflight=True, backup=backup, mi_backup_sha256=gate["backup"]["sha256"])
             result = json.loads(command(["docker", "exec", "-i", API, "python", "-c", code], repo, 600, data))
             replay = json.loads(command(["docker", "exec", "-i", API, "python", "-c", code], repo, 600, data))

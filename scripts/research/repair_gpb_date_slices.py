@@ -18,7 +18,7 @@ from pathlib import Path
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 from urllib.request import HTTPSHandler, ProxyHandler, Request, build_opener
 
-from scripts.research.capture_gpb_geh_pages import NoRedirect, page_markers
+from scripts.research.capture_gpb_geh_pages import PAGINATOR, NoRedirect, page_markers
 from scripts.research.capture_gpb_history_partitions import (
     Count,
     archive_rows,
@@ -69,12 +69,14 @@ def inspect(raw, first, last, page):
     if not total:
         if CARD.search(raw.decode()) or page!=1:
             raise ValueError("zero count contradicts card/page")
+        if PAGINATOR.search(raw.decode()) and page_markers(raw) != (1, 1):
+            raise ValueError("slice pagination mismatch")
         return {"reported_total":0,"expected_pages":1,"ids":[]},[]
     rows=archive_rows(raw,url)
     if any(not first<=deadline_calendar_date(r["deadline_raw"])<=last for r in rows):
         raise ValueError("deadline outside slice")
     pages=(total+19)//20
-    current,exposed=page_markers(raw) if total>20 else (1,1)
+    current,exposed=page_markers(raw) if total>20 or PAGINATOR.search(raw.decode()) else (1,1)
     if current!=page or exposed!=pages or page>pages or len(rows)!=min(20,total-20*(page-1)):
         raise ValueError("slice pagination mismatch")
     return {"reported_total":total,"expected_pages":pages,"ids":[r["external_id"] for r in rows]},rows
@@ -237,7 +239,11 @@ def run(root,archive,runtime,mi,repo,months):
                 mi_backup = json.loads(command([MI_PY,"-m","scripts.market_intelligence.backup_pq_postgres"],mi,180))
                 gate=json.loads(command([MI_PY,"-m","scripts.market_intelligence.verify_internal_runtime"],mi,180))
                 verify_mi_backup_gate(mi_backup, gate)
+                if (root/"STOP").exists():
+                    raise OSError("operator STOP before write")
                 backup=backup_ta(out)
+                if (root/"STOP").exists():
+                    raise OSError("operator STOP before write")
                 imp.update(inflight=True,step="append verified slices",backup=backup,mi_backup_sha256=gate["backup"]["sha256"])
                 atomic(ip,imp)
                 args=["docker","exec","-i",API,"python","-c",db_code(repo)]
