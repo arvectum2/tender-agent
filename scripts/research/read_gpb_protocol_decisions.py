@@ -7,6 +7,7 @@ import json
 import os
 import re
 import zipfile
+from datetime import datetime
 from decimal import Decimal
 from pathlib import Path
 from xml.etree import ElementTree
@@ -72,16 +73,136 @@ def reject_unbound_monetary_paragraphs(lines, bound):
         raise ValueError("unbound monetary paragraph; review required")
 
 
-def read_docx_member(raw):
+def _read_docx_root(raw):
     with safe_zip(raw, office_ext=".docx") as z:
         infos = z.infolist()
         if len(infos) > 2000 or sum(i.file_size for i in infos) > 10_000_000:
             raise ValueError("OOXML bounds")
         if any(i.flag_bits & 1 for i in infos):
             raise ValueError("encrypted member")
-        root = xml_part(z, "word/document.xml")
-    return ["".join(t.text or "" for t in p.findall(".//w:t", NS))
-            for p in root.findall(".//w:p", NS)]
+        return xml_part(z, "word/document.xml")
+
+
+def _paragraph_text(p):
+    return "".join(t.text or "" for t in p.findall(".//w:t", NS))
+
+
+def read_docx_member(raw):
+    return [_paragraph_text(p) for p in _read_docx_root(raw).findall(".//w:p", NS)]
+
+
+def _normalized_cell(cell):
+    return " ".join(" ".join(_paragraph_text(p).lower().replace("ё", "е").split())
+                    for p in cell.findall("w:p", NS) if _paragraph_text(p).strip())
+
+
+def _corroborated_single_bid_table(root, lines, decision_index, initial_index, participant, amount, basis):
+    """Bind a narrow, plain single-bid table to an already admitted decision.
+
+    Never infer a decision from a table, select between bids, or drop other
+    monetary evidence. Only the actual table paragraph indexes may be bound.
+    Unknown structure, extra fields, mismatches and multiple tables fail closed.
+    """
+    if root is None or participant is None or basis not in {"includes_vat", "excludes_vat"}:
+        return set()
+    paragraphs = root.findall(".//w:p", NS)
+    positions = {p: i for i, p in enumerate(paragraphs)}
+    body = root.find("w:body", NS)
+    if body is None:
+        return set()
+    direct = body.findall("w:p", NS)
+    if paragraphs[decision_index] not in direct or paragraphs[initial_index] not in direct:
+        return set()
+    flagged = {i for i, line in enumerate(lines) if i not in {decision_index, initial_index}
+               and (_EXTRA_MONEY.search(line) or _TAX_BASIS.search(line))}
+    if not flagged:
+        return set()
+    candidates = []
+    for table in body.findall("w:tbl", NS):
+        indexes = {positions[p] for p in table.findall(".//w:p", NS)}
+        if flagged <= indexes and indexes and max(indexes) < decision_index:
+            candidates.append((table, indexes))
+    if len(candidates) != 1:
+        return set()
+    table, indexes = candidates[0]
+    # Only a plain 2x4 table, no alternate or hidden content, no merges.
+    forbidden = ("tbl", "gridBefore", "gridAfter", "gridSpan", "vMerge", "hMerge",
+                 "ins", "del", "moveFrom", "moveTo", "fldSimple", "fldChar", "instrText",
+                 "hyperlink", "sdt", "vanish", "webHidden", "specVanish", "br", "tab",
+                 "drawing", "object", "pict", "footnoteReference", "endnoteReference")
+    if any(table.findall(".//w:" + name, NS) for name in forbidden):
+        return set()
+    w = "{" + NS["w"] + "}"
+    if any(not el.tag.startswith(w) for el in table.iter()):
+        return set()
+    rows = table.findall("w:tr", NS)
+    if len(rows) != 2 or len(table.findall("w:tblGrid/w:gridCol", NS)) != 4:
+        return set()
+    if any(child.tag not in {w+"tblPr", w+"tblGrid", w+"tr"} for child in table):
+        return set()
+    cells = [row.findall("w:tc", NS) for row in rows]
+    if any(len(row) != 4 for row in cells):
+        return set()
+    if any(child.tag not in {w+"trPr", w+"tc"} for row in rows for child in row):
+        return set()
+    if any(child.tag not in {w+"tcPr", w+"p"} for row in cells for cell in row for child in cell):
+        return set()
+    if any(child.tag not in {w+"pPr", w+"r"} for row in cells for cell in row
+           for p in cell.findall("w:p", NS) for child in p):
+        return set()
+    if any(child.tag not in {w+"rPr", w+"t", w+"lastRenderedPageBreak"}
+           for row in cells for cell in row
+           for run in cell.findall("w:p/w:r", NS) for child in run):
+        return set()
+    # Rendering metadata must not contain text or nested content. In particular,
+    # hidden paragraphs/text in table or run properties cannot become evidence.
+    if any(el.attrib or len(el) or (el.text or "").strip()
+           for el in table.findall(".//w:lastRenderedPageBreak", NS)):
+        return set()
+    plain_paragraphs = {p for row in cells for cell in row for p in cell.findall("w:p", NS)}
+    plain_text = {t for p in plain_paragraphs for t in p.findall("w:r/w:t", NS)}
+    if set(table.findall(".//w:p", NS)) != plain_paragraphs or set(table.findall(".//w:t", NS)) != plain_text:
+        return set()
+    if any(len(t) for t in plain_text):
+        return set()
+    headers, data = [[_normalized_cell(c) for c in row] for row in cells]
+    count, identity, money, registration = headers
+    if not re.fullmatch(r"кол\s*[-–]\s*во поданных заявок", count):
+        return set()
+    if not re.fullmatch(
+        r"идентификационный номер(?:\s*\(id\)\s*участника| участника\s*\(id\))"
+        r"\s*,\s*присвоенный оператором электронной площадки", identity
+    ):
+        return set()
+    if not re.fullmatch(
+        r"цена(?: заявки| предложения)?\s*,?\s*(?:руб\.?\s*,?\s*)?"
+        r"\(?\s*(?:без(?: учета)?|с(?: учетом)?)\s+ндс\s*\)?(?:,?\s*руб\.?)?", money
+    ) or tax_basis(money) != basis:
+        return set()
+    if registration != "дата и время регистрации заявки" or data[0] != "1" or data[1] != participant:
+        return set()
+    if not re.fullmatch(r"[0-9]{1,30}", data[1]):
+        return set()
+    if not re.fullmatch(r"(?:[0-9]+|[0-9]{1,3}(?: [0-9]{3})+)(?:,[0-9]{2})?", data[2]):
+        return set()
+    if Decimal(data[2].replace(" ", "").replace(",", ".")) != amount:
+        return set()
+    if not re.fullmatch(r"[0-9]{2}\.[0-9]{2}\.[0-9]{4} [0-9]{1,2}:[0-9]{2}:[0-9]{2} \(мск\)", data[3]):
+        return set()
+    try:
+        datetime.strptime(data[3], "%d.%m.%Y %H:%M:%S (мск)")  # noqa: DTZ007 - validate source wall time
+    except ValueError:
+        return set()
+    # All flagged lines must be the exact admitted header, never the data row
+    # or a hidden/additional monetary paragraph in another cell.
+    money_indexes = {positions[p] for p in cells[0][2].findall("w:p", NS)}
+    return money_indexes if flagged <= money_indexes else set()
+
+
+def _parse_docx(raw, member, sha):
+    root = _read_docx_root(raw)
+    return parse_decision_lines([_paragraph_text(p) for p in root.findall(".//w:p", NS)],
+                                member, sha, root=root)
 
 
 def parse_protocol(raw):
@@ -90,7 +211,7 @@ def parse_protocol(raw):
     with safe_zip(raw, office_ext=".docx") as z:
         infos = z.infolist()
         if "word/document.xml" in z.namelist():
-            return parse_decision_lines(read_docx_member(raw), None, hashlib.sha256(raw).hexdigest())
+            return _parse_docx(raw, None, hashlib.sha256(raw).hexdigest())
         if len(infos) > 20 or sum(i.file_size for i in infos) > 20_000_000:
             raise ValueError("archive bounds")
         members = [i for i in infos if i.filename.lower().endswith(".docx")]
@@ -98,10 +219,10 @@ def parse_protocol(raw):
             raise ValueError("expected one bounded DOCX protocol")
         member = members[0]
         content = z.read(member)
-    return parse_decision_lines(read_docx_member(content), member.filename, hashlib.sha256(content).hexdigest())
+    return _parse_docx(content, member.filename, hashlib.sha256(content).hexdigest())
 
 
-def parse_decision_lines(lines, member, member_sha256):
+def parse_decision_lines(lines, member, member_sha256, *, root=None):
     best = [(i, DECISION.search(line)) for i, line in enumerate(lines) if DECISION.search(line)]
     initial = [(i, INITIAL.search(line)) for i, line in enumerate(lines) if INITIAL.search(line)]
     if len(best) != 1 or len(initial) != 1:
@@ -123,10 +244,13 @@ def parse_decision_lines(lines, member, member_sha256):
         raise ValueError("ambiguous or absent explicit bid price")
     if not explicit_price_bridge(lines[i][m.end():bid.start()]):
         raise ValueError("bid price not directly bound to decision")
-    reject_unbound_monetary_paragraphs(lines,{i,j})
     def price(s):
         return str(Decimal(s.replace(" ", "").replace("\u00a0", "").replace(",", ".")))
 
+    basis = tax_basis(tax_tail)
+    table_bound = _corroborated_single_bid_table(root, lines, i, j, m["participant"],
+                                               Decimal(price(bid[1])), basis)
+    reject_unbound_monetary_paragraphs(lines, {i,j} | table_bound)
     return {"member": member, "member_sha256": member_sha256,
             "decision": "BEST_BID_SELECTED_NOT_SIGNED_CONTRACT",
             "participant_platform_id": m["participant"] or m["leader"],
@@ -134,7 +258,7 @@ def parse_decision_lines(lines, member, member_sha256):
             "participant_legal_identity": None,
             "initial_price_rub": price(n[1]), "best_bid_rub": price(bid[1]),
             "initial_price_tax_basis": tax_basis(lines[j]),
-            "best_bid_tax_basis": tax_basis(tax_tail),
+            "best_bid_tax_basis": basis,
             "contract_amount": None, "best_bid_paragraph": i, "best_bid_evidence": lines[i],
             "initial_price_paragraph": j, "initial_price_evidence": lines[j]}
 
