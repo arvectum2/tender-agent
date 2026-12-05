@@ -42,26 +42,47 @@ completed:
   full source replay before atomic verified_complete publication. 12 focused and
   357 broad isolated tests PASS, Ruff/diff PASS. Code commit d3262675804814a15410f56051f36862c7640e53,
   tree 62db03d37f09d8cc824e40d888cba9d0429dd6fb. Local only; no real data/DB/network.
-current_stage: F17_F18_local_verified_F19_F24_pending
+- F19/F20 author repairs at 528ce52549cbe881b87dd93f8abd16c7d8031657,
+  tree 43437d4f8d53d1c510e50971c3dc7606a05e5686. Exact fresh MI SHA and explicit
+  non-mutating preflight gate shared by four existing callers; STOP before subsequent
+  capture, recovery, preparation, backup or sync dispatch. 13 pre-fix failures;
+  34 focused and 372 broad isolated PASS.
+- F21-F23 seven pre-fix failures: conflicting duplicate index receipts no longer
+  overwrite; cross-schema unsuccessful or different monetary decisions route named
+  report to review; reversed list dates and boolean/float tradeType or bid num refused.
+- F24 real local bsdtar 3.5.3/libarchive 3.7.4 selected inner ZIP when opening a stored
+  synthetic RAR4 DOCX on a seekable path. Nonseekable bounded RAR pipe and exact
+  outer decoder format attestation; 7z remains seekable. Actual synthetic small and
+  128KiB RAR4 and stored 7z DOCX member SHA verified, wrong format refused. No install,
+  live files, network, real DB or operational corpus. RAR5 mock only, not actual backend.
+- F21-F24 code commit a840ff1802be0d67ebbec0bd112047211ebf8817, tree
+  bfe06afcc6165b5b67aaed9316b783fff8465c14. All 384/384 isolated tests PASS across
+  30 modules; six inherited lint diagnostics fixed mechanically in touched files,
+  all successor changed-path Ruff and diff PASS. 26 reproduced pre-fix failures
+  across F17-F24. F16/OOXML and F17-F24 still require independent acceptance.
+current_stage: F16_F24_author_repairs_complete_independent_review_pending
 remaining:
 - Publish successor to existing draft PR639; fresh CI and independent Chat-only review
   of all findings and remaining original semantic scope.
 - Validate conservative archive listing assumptions with isolated review; resource
   bounds are cooperative, not proof of hard RSS/process isolation. No real source
   acquisition or production mutation. Preserve live GPB checkout.
-last_verified_commit: d3262675804814a15410f56051f36862c7640e53
+last_verified_commit: a840ff1802be0d67ebbec0bd112047211ebf8817
 test_results:
-  focused: 12
-  broad_isolated: 357
-  pre_fix_failures_reproduced_this_stage: 5
+  broad_isolated: 384
+  files: 30
+  pre_fix_failures_reproduced_F17_F24: 26
+  actual_synthetic_backend: RAR4_and_7z_pass
   scoped_ruff: pass
   diff: pass
   full_CI: pending_for_local_successor
-  independent_review: F17_F18_pending
+  independent_review: F16_F24_and_OOXML_pending
 resume_instruction: >-
-  Local F17/F18 repair at d3262675 verified; do not repeat. Next F19 backup/gate
-  exact identity and no preflight mutation, F20 STOP across capture/recovery/sync,
-  then F21-F24 exact remaining witnesses. Remote still bf25db74; publish only after
-  authorized fast-forward, then independent Chat review and fresh CI. Preserve
-  parent reconciliation checkpoint, currently dirty with other work; no production.
+  F17-F24 local author repairs complete on a840ff18; 384/384 isolated PASS.
+  Remote bf25db74 has CI10/10. Next verify exact clean successor and remote pin,
+  publish existing draft via authorized ordinary fast-forward only, request independent
+  Chat review of F16-F24 and OOXML deltas on exact new head/tree, complete remaining
+  ledger/gates B02/C01/C02/D01 within owner-approved isolation, and reconcile current
+  main before protected merge. Do not repeat F01-F15 absent regression. Historical
+  corpus/production not verified. Preserve dirty parent checkpoint and live checkout.
 production_modified: false
