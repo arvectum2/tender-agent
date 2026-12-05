@@ -139,3 +139,42 @@ def test_no_links_preserves_all_candidates(tmp_path):
     result = resolve(leads=leads, links=links, queue=queue)
     assert result['candidate_rows'] == result['candidate_need_groups_after_only_proven_reissue_merges'] == 2
     assert result['source_verified_relation_edges'] == 0
+
+
+def test_actual_queue_roundtrip_synthetic_docx(tmp_path):
+    from docx import Document
+
+    from src.modules.market_intelligence.pq_review_queue import accept, enqueue
+
+    queue = tmp_path / 'queue'
+    ontology = tmp_path / 'ontology.yaml'
+    ontology.write_text("families:\n  - id: ukrm\n    positive: ['УКРМ']\n")
+    cases, legs = [], []
+    for i in range(2):
+        number = str(32000000011 + i)
+        cid = f'223fz:{number}:lot1'
+        folder = tmp_path / number
+        folder.mkdir()
+        document = Document()
+        for paragraph in (number, QUOTE, FAILED):
+            document.add_paragraph(paragraph)
+        original = folder / 'protocol.docx'
+        document.save(original)
+        item = enqueue(source_dir=folder, ontology=ontology, registry_number=number, queue_dir=queue)
+        sha = hashlib.sha256(original.read_bytes()).hexdigest()
+        assert item['packet']['documents'][0]['sha256'] == sha
+        review = {'registry_number': number, 'classification': 'relevant',
+                  'evidence': [{'sha256': sha, 'quote': q} for q in (QUOTE, FAILED)]}
+        assert accept(queue_dir=queue, identity=item['id'], review=review)['state'] == 'reviewed'
+        cases.append({'canonical_id': cid, 'procedure_id': number, 'scope': 'design', 'family': 'ukrm'})
+        legs.append({'canonical_id': cid, 'queue_id': item['id'], 'sha256': sha,
+                     'quote': QUOTE, 'outcome_quote': FAILED})
+    leads, links = tmp_path/'leads.json', tmp_path/'links.json'
+    dump(leads, {'records': cases})
+    dump(links, {'schema_version': 'pq-reviewed-project-links/1', 'links': [{
+        'link_id': 'synthetic-roundtrip', 'relation': 'same_lot_reissued_no_bids',
+        'same_lot_code': LOT, 'left': legs[0], 'right': legs[1], 'signed_contract_verified': False}]})
+    result = resolve(leads=leads, links=links, queue=queue)
+    assert result['candidate_need_groups_after_only_proven_reissue_merges'] == 1
+    assert result['original_bytes_independently_verified'] is False
+    assert result['verified_equipment_market_value_rub'] is None
