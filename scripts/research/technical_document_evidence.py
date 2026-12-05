@@ -6,6 +6,7 @@ import io
 import os
 import re
 import select
+import signal
 import stat
 import subprocess
 import tempfile
@@ -222,7 +223,8 @@ def archive_stream(args, limit, timeout=25, *, source_bytes=None):
         args = [*args[:2], "-", *args[3:]]
     env=dict(os.environ, LC_ALL="en_US.UTF-8")
     proc=subprocess.Popen(args, stdin=subprocess.PIPE if source_bytes is not None else subprocess.DEVNULL,
-                          stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, env=env, close_fds=True)
+                          stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, env=env, close_fds=True,
+                          start_new_session=True)
     out=bytearray(); deadline=time.monotonic()+timeout
     offset = 0
     try:
@@ -256,7 +258,16 @@ def archive_stream(args, limit, timeout=25, *, source_bytes=None):
             raise ValueError("archive read failed")
         return bytes(out)
     finally:
-        if proc.poll() is None:proc.kill();proc.wait(timeout=5)
+        # On interrupted reads the leader has not been reaped yet.
+        # Terminate its whole session's initial process group, not just
+        # the leader. Do not signal a potentially reused ID after wait().
+        if proc.returncode is None:
+            try:
+                os.killpg(proc.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+            finally:
+                proc.wait(timeout=5)
         if proc.stdin is not None and not proc.stdin.closed:
             proc.stdin.close()
         proc.stdout.close()
