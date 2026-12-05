@@ -18,6 +18,8 @@ from urllib.request import (
     build_opener,
 )
 
+from scripts.research.capture_gpb_geh_pages import BLOCKING_HTTP_STATUSES
+
 MAX_BYTES = 25 * 1024 * 1024
 OFFICE = {".docx": "word/document.xml", ".xlsx": "xl/workbook.xml"}
 SUPPORTED = {".pdf", ".docx", ".xlsx", ".png", ".jpg", ".doc", ".xls", ".rar", ".zip", ".7z"}
@@ -126,6 +128,8 @@ def main():
             os.fsync(f.fileno())
         tmp.replace(manifest)
         print(row["external_id"], Path(row["original_filename"]).suffix, rc["capture_status"], rc.get("error", ""), flush=True)
+        if rc.get("http_status") in BLOCKING_HTTP_STATUSES:
+            raise RuntimeError("source document access restricted; stop batch")
         time.sleep(0.4)
     print("attempted", len(tasks), "receipts", len(old), "captured", sum(r["capture_status"] == "captured" for r in old), flush=True)
 

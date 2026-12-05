@@ -11,12 +11,11 @@ import json
 import os
 import subprocess
 import sys
-from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
 from pathlib import Path
 from urllib.parse import urlencode
 
-from scripts.research.capture_gpb_geh_pages import capture
+from scripts.research.capture_gpb_geh_pages import BLOCKING_HTTP_STATUSES, capture
 from scripts.research.import_gpb_geh_snapshots import normalize, replay, stage_for
 
 ROOT=Path('/Users/master/ArvectumSafe/runtime/ta-source-discovery-20261114/parallel-sources')
@@ -50,10 +49,13 @@ def cycle(root, *, importer=True):
  try:
   first=capture(root,URL,1,'geh_active');last=first['advertised_last_page']
   if not 1<=last<=MAX_PAGES:raise ValueError('unexpected page count; check source scope')
-  def get(page):
-   try:return capture(root,URL,page,'geh_active')
-   except (OSError,ValueError) as exc:return {'page':page,'error':type(exc).__name__,'reason':str(exc)[:240]}
-  with ThreadPoolExecutor(max_workers=3) as pool: subsequent=list(pool.map(get,range(2,last+1)))
+  subsequent=[]
+  for page in range(2,last+1):
+   try:subsequent.append(capture(root,URL,page,'geh_active'))
+   except (OSError,ValueError) as exc:
+    code=getattr(exc,'code',None)
+    subsequent.append({'page':page,'error':type(exc).__name__,'reason':str(exc)[:240],'http_status':code})
+    if code in BLOCKING_HTTP_STATUSES:break
   fail=[r for r in subsequent if 'error' in r];receipts=[first]+[r for r in subsequent if 'error' not in r]
   for r in receipts:
    raw=(root/(r['name']+'.html')).read_bytes()
@@ -78,7 +80,7 @@ def cycle(root, *, importer=True):
   status.update(status='completed',stage='verified',finished_at=datetime.now(UTC).isoformat());save()
   print(json.dumps(status,ensure_ascii=False),flush=True)
  except Exception as exc:
-  status.update(status='blocked',error_type=type(exc).__name__,error=str(exc)[:400],finished_at=datetime.now(UTC).isoformat());save()
+  status.update(status='blocked',error_type=type(exc).__name__,error=str(exc)[:400],http_status=getattr(exc,'code',None),finished_at=datetime.now(UTC).isoformat());save()
   raise
 
 def main():

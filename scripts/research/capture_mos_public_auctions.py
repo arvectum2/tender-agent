@@ -19,6 +19,7 @@ from urllib.request import (
     build_opener,
 )
 
+from scripts.research.capture_gpb_geh_pages import BLOCKING_HTTP_STATUSES
 from src.modules.tender_connectors.mos_portal.public_auction import (
     DETAIL,
     LIST,
@@ -117,8 +118,11 @@ def main():
             print(ident, row["state"], len(row["items"]), row["initial_position_sum_matches"], flush=True)
         except (OSError, ValueError, KeyError, ArithmeticError, TypeError) as exc:
             append(root / "review.jsonl", {"external_id": str(raw.get("auctionId")), "list_receipt": receipt,
-                                           "error": type(exc).__name__, "reason": str(exc)[:200]})
+                                           "error": type(exc).__name__, "reason": str(exc)[:200],
+                                           "http_status": getattr(exc, "code", None)})
             print("review", raw.get("auctionId"), type(exc).__name__, flush=True)
+            if isinstance(exc, HTTPError) and exc.code in BLOCKING_HTTP_STATUSES:
+                raise
         time.sleep(0.8)
 
 

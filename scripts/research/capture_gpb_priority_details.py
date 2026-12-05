@@ -8,7 +8,6 @@ import os
 import re
 import ssl
 import time
-from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
 from html.parser import HTMLParser
 from pathlib import Path
@@ -21,6 +20,7 @@ from urllib.request import (
     build_opener,
 )
 
+from scripts.research.capture_gpb_geh_pages import BLOCKING_HTTP_STATUSES
 from src.modules.tender_connectors.etp_gpb.documents import parse_document_entries
 
 
@@ -211,33 +211,33 @@ def main():
     if sales:
         print("excluded_sale_observations", len(sales), flush=True)
 
-    def run(row):
+    for row in selected:
         try:
-            return capture(output, row)
+            receipt = capture(output, row)
         except (OSError, ValueError) as exc:
-            return {"external_id": row["external_id"], "error": type(exc).__name__, "reason": str(exc)[:200]}
-
-    with ThreadPoolExecutor(max_workers=2) as pool:
-        for receipt in pool.map(run, selected):
-            if receipt.get("status") != 200:
-                key = receipt["external_id"]
-                reviews[key] = {**receipt, "attempts": reviews.get(key, {}).get("attempts", 0) + 1}
-                tmp_review = review_file.with_suffix(".partial")
-                with tmp_review.open("w") as out:
-                    json.dump(reviews, out, ensure_ascii=False, indent=2)
-                    out.flush()
-                    os.fsync(out.fileno())
-                tmp_review.replace(review_file)
-                print("review", reviews[key], flush=True)
-                continue
-            existing.append(receipt)
-            tmp = manifest.with_suffix(".partial")
-            with tmp.open("w") as out:
-                json.dump(existing, out, ensure_ascii=False, indent=2)
+            receipt = {"external_id": row["external_id"], "error": type(exc).__name__,
+                       "reason": str(exc)[:200], "http_status": getattr(exc, "code", None)}
+        if receipt.get("status") != 200:
+            key = receipt["external_id"]
+            reviews[key] = {**receipt, "attempts": reviews.get(key, {}).get("attempts", 0) + 1}
+            tmp_review = review_file.with_suffix(".partial")
+            with tmp_review.open("w") as out:
+                json.dump(reviews, out, ensure_ascii=False, indent=2)
                 out.flush()
                 os.fsync(out.fileno())
-            tmp.replace(manifest)
-            print(receipt["external_id"], receipt["fields"].get("Текущий статус"), len(receipt["published_document_links"]), flush=True)
+            tmp_review.replace(review_file)
+            print("review", reviews[key], flush=True)
+            if receipt.get("http_status") in BLOCKING_HTTP_STATUSES:
+                raise RuntimeError("source detail access restricted; stop batch")
+            continue
+        existing.append(receipt)
+        tmp = manifest.with_suffix(".partial")
+        with tmp.open("w") as out:
+            json.dump(existing, out, ensure_ascii=False, indent=2)
+            out.flush()
+            os.fsync(out.fileno())
+        tmp.replace(manifest)
+        print(receipt["external_id"], receipt["fields"].get("Текущий статус"), len(receipt["published_document_links"]), flush=True)
     print("attempted", len(selected), "total captured", len(existing), flush=True)
 
 

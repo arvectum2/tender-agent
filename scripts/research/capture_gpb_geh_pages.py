@@ -8,9 +8,9 @@ import os
 import re
 import ssl
 import time
-from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
 from pathlib import Path
+from urllib.error import HTTPError
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 from urllib.request import (
     HTTPRedirectHandler,
@@ -23,6 +23,7 @@ from urllib.request import (
 from scripts.research.import_gpb_geh_snapshots import stage_for
 from src.modules.tender_connectors.etp_gpb.parser import parse_list
 
+BLOCKING_HTTP_STATUSES = frozenset({401, 402, 403, 429, 503})
 MAX_BYTES = 4_000_000
 PAGINATOR = re.compile(r'<ul class="paginationSwitcher[^"]*"[^>]*>(.*?)</ul>', re.DOTALL)
 CURRENT = re.compile(r'<li class="active paginationSwitcher__item"[^>]*>\s*<span[^>]*>\s*(\d+)\s*</span>')
@@ -105,25 +106,34 @@ def main():
     prefix = "geh_active" if a.stage == "accepting" else "geh_hist"
     tasks = [n for n in range(a.start, min(a.end, last) + 1)
              if f"{prefix}_p{n}" not in {r["name"] for r in existing}]
-    def run(n):
+    # Serial requests ensure that a blocking response cannot be followed by
+    # queued or concurrently scheduled requests in the same batch.
+    attempted = 0
+    for n in tasks:
+        attempted += 1
         try:
-            return capture(a.output, base["url"], n, prefix)
+            r = capture(a.output, base["url"], n, prefix)
         except (OSError, ValueError) as exc:
-            return {"page": n, "error": type(exc).__name__}
-    with ThreadPoolExecutor(max_workers=3) as pool:
-        for r in pool.map(run, tasks):
-            if "error" not in r:
-                existing.append(r)
-                temp = manifest.with_suffix(".partial")
-                with temp.open("w") as stream:
-                    json.dump(existing, stream, ensure_ascii=False, indent=2)
-                    stream.flush()
-                    os.fsync(stream.fileno())
-                temp.replace(manifest)
-                print(r["name"], r["rows"], r["advertised_last_page"], flush=True)
-            else:
-                print("review", r, flush=True)
-    print("attempted", len(tasks), flush=True)
+            review = {"page": n, "error": type(exc).__name__,
+                      "http_status": getattr(exc, "code", None)}
+            with (a.output / "gpb-geh-capture-review.jsonl").open("a") as stream:
+                json.dump(review, stream, ensure_ascii=False)
+                stream.write("\n")
+                stream.flush()
+                os.fsync(stream.fileno())
+            print("review", review, flush=True)
+            if isinstance(exc, HTTPError) and exc.code in BLOCKING_HTTP_STATUSES:
+                raise
+            continue
+        existing.append(r)
+        temp = manifest.with_suffix(".partial")
+        with temp.open("w") as stream:
+            json.dump(existing, stream, ensure_ascii=False, indent=2)
+            stream.flush()
+            os.fsync(stream.fileno())
+        temp.replace(manifest)
+        print(r["name"], r["rows"], r["advertised_last_page"], flush=True)
+    print("attempted", attempted, flush=True)
 
 
 if __name__ == "__main__":
