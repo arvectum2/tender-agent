@@ -56,7 +56,7 @@ def test_invalid_legacy_signature_rejected(ext):
 
 def test_unavailable_backend_is_review(tmp_path):
     from scripts.research.run_technical_evidence import review_extract
-    p=tmp_path/'doc.doc';p.write_bytes(bytes.fromhex('d0cf11e0a1b11ae1')+b'fake')
+    p=tmp_path/'doc.doc';p.write_bytes((bytes.fromhex('d0cf11e0a1b11ae1')+b'fake').ljust(512,b'\0'))
     with patch.object(m,'archive_stream',side_effect=FileNotFoundError('backend')):
         r=review_extract(p,hashlib.sha256(p.read_bytes()).hexdigest())
     assert r['status']=='review' and not r['parts']

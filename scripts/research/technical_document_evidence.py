@@ -365,6 +365,11 @@ def document_parts(raw,ext,*,deadline=None):
         if raw.startswith(b"PK\x03\x04"):
             yield from office_parts(raw,{".doc":".docx",".xls":".xlsx"}[ext]);return
         raise ValueError("legacy Office signature mismatch")
+    # CFB requires a complete 512-byte header. A magic prefix alone is
+    # not a legacy Word document. Force textutil to use its DOC decoder,
+    # never its generic text auto-detection fallback.
+    if ext==".doc" and len(raw)<512:
+        raise ValueError("truncated legacy DOC header")
     with tempfile.TemporaryDirectory(prefix="ta-technical-") as tmp:
         p=Path(tmp)/("document"+ext)
         with p.open("xb") as writer:
@@ -374,7 +379,7 @@ def document_parts(raw,ext,*,deadline=None):
             text=archive_stream(["/opt/homebrew/bin/pdftotext","-layout",str(p),"-"],MAX_TEXT*4,remaining(deadline)).decode("utf8")
             part="pdf_text_layout"
         elif ext==".doc":
-            text=archive_stream(["/usr/bin/textutil","-convert","txt","-stdout",str(p)],MAX_TEXT*4,remaining(deadline)).decode("utf8")
+            text=archive_stream(["/usr/bin/textutil","-format","doc","-convert","txt","-stdout",str(p)],MAX_TEXT*4,remaining(deadline)).decode("utf8")
             part="legacy_doc_text"
         elif ext==".xls":
             py=Path.home()/"ArvectumSafe/venvs/ta-technical-xls-20261127/bin/python"
