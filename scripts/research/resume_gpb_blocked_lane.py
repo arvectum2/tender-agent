@@ -44,8 +44,12 @@ class Recovery(Runner):
 
     def gpb_sync(self, stage):
         lane = "gpb"
+        if self.stop_requested():
+            return
         folder = self.gpb_root / stage
         links = self.module(lane, self.gpb, "link_gpb_document_receipts", "--prepare", folder, timeout=180)
+        if self.stop_requested():
+            return
         decisions = self.module(lane, self.gpb, "persist_gpb_protocol_decisions", "--prepare", folder, timeout=180)
         fingerprint = hashlib.sha256(links + decisions).hexdigest()
         key = stage + "_sync_sha"
@@ -53,6 +57,8 @@ class Recovery(Runner):
             return
         all_links, all_decisions = json.loads(links), json.loads(decisions)
         with self.mutation_guard():
+            if self.stop_requested():
+                return
             ldelta, ddelta = plan(all_links, all_decisions, db_snapshot())
             self.update(lane, step="source-bound delta reconciliation",
                         pending_links=len(ldelta), pending_decisions=len(ddelta))
@@ -60,8 +66,14 @@ class Recovery(Runner):
                       "verified_url_receipts": len(all_links)}
             outcomes = {"updated": 0, "verified": len(all_decisions)}
             if ldelta or ddelta:
+                if self.stop_requested():
+                    return
                 self.gate(lane)
+                if self.stop_requested():
+                    return
                 self.backup_ta(lane)
+                if self.stop_requested():
+                    return
                 self.update(lane, inflight=True, pending_sha=fingerprint)
                 if ldelta:
                     linked["inserted"] = self.importer(lane, self.gpb, "link_gpb_document_receipts", json.dumps(ldelta).encode())["inserted"]
@@ -77,11 +89,17 @@ class Recovery(Runner):
         state = self.state["lanes"]["gpb"]
         if state.get("inflight"):
             raise Blocked("prior recovery write unconfirmed; reconcile first")
+        if self.stop_requested():
+            self.update("gpb", status="stopped", step="operator STOP")
+            return
         if not state.get("parent_failure_recorded"):
             atomic(self.run / "parent-failure.json", prior)
             self.update("gpb", parent_failure_recorded=True)
         # Sync captured but not yet committed decisions before further collection.
         self.gpb_sync("historical-priority-details")
+        if self.stop_requested():
+            self.update("gpb", status="stopped", step="operator STOP")
+            return
         self.parent_blocked()
         super().gpb_lane()
 

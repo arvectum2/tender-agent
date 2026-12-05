@@ -288,3 +288,54 @@ def test_gpb_sync_fsync_failure_prevents_dispatch(tmp_path, monkeypatch):
     with pytest.raises(OSError,match="fsync"):
         r.gpb_sync("historical-priority-details")
     assert r.state["lanes"]["gpb"]["inflight"] is True
+
+
+@pytest.mark.parametrize("variant", ["different", "mutated", "missing_flag", "valid"])
+def test_runner_gate_requires_exact_fresh_mi_backup(tmp_path, monkeypatch, variant):
+    from types import SimpleNamespace
+
+    r = Runner(tmp_path, tmp_path, tmp_path, tmp_path)
+    monkeypatch.setattr("scripts.research.autonomous_runner.shutil.disk_usage", lambda *a: SimpleNamespace(free=20*1024**3))
+    gate = {"status": "pass", "backup": {"sha256": "a"*64}, "postgresql_mutated_by_preflight": False}
+    if variant == "different":
+        gate["backup"]["sha256"] = "b"*64
+    if variant == "mutated":
+        gate["postgresql_mutated_by_preflight"] = True
+    if variant == "missing_flag":
+        del gate["postgresql_mutated_by_preflight"]
+    monkeypatch.setattr(r, "cmd", lambda lane, step, *a: json.dumps({"sha256": "a"*64} if step == "MI backup" else gate).encode())
+    if variant == "valid":
+        assert json.loads(r.gate("gpb").read_text()) == gate
+    else:
+        with pytest.raises((Blocked, ValueError), match="gate|backup"):
+            r.gate("gpb")
+        assert not (r.run / "gpb-gate.json").exists()
+
+
+@pytest.mark.parametrize("stop_on", ["capture_gpb_priority_details", "acquire_gpb_documents"])
+def test_gpb_lane_stop_between_capture_and_sync(tmp_path, monkeypatch, stop_on):
+    from types import SimpleNamespace
+
+    r = Runner(tmp_path, tmp_path, tmp_path, tmp_path)
+    r.update("gpb", status="running")
+    for folder in ("historical-priority-details", "active-priority-details"):
+        p = r.gpb_root / folder
+        p.mkdir(parents=True)
+        for name in ("receipts.json", "document-pilot-receipts.json"):
+            atomic(p / name, [])
+    calls = []
+    def module(lane, repo, name, *args, **kwargs):
+        calls.append(name)
+        if name == stop_on:
+            (r.run / "STOP").touch()
+        return b"attempted 1\n"
+    monkeypatch.setattr(r, "module", module)
+    monkeypatch.setattr(r, "gpb_sync", lambda stage: calls.append("sync"))
+    monkeypatch.setattr("scripts.research.autonomous_runner.shutil.disk_usage", lambda *a: SimpleNamespace(free=20*1024**3))
+    monkeypatch.setattr("scripts.research.autonomous_runner.time.sleep", lambda *a: None)
+    r.gpb_lane()
+    expected = ["capture_gpb_priority_details"]
+    if stop_on == "acquire_gpb_documents":
+        expected.append(stop_on)
+    assert calls == expected
+    assert r.state["lanes"]["gpb"]["status"] == "stopped"

@@ -12,6 +12,7 @@ import time
 from datetime import UTC, datetime
 from pathlib import Path
 
+from scripts.research.autonomous_runner import verify_mi_backup_gate
 from scripts.research.capture_gpb_history_partitions import atomic
 from scripts.research.prepare_gpb_history_import import prepare
 
@@ -130,10 +131,9 @@ def execute(archive, runtime, mi, repo, out, state):
             if shutil.disk_usage(out).free < 15*1024**3:
                 raise ValueError("disk safety threshold reached")
             update(step="fresh MI backup and gate")
-            command([MI_PY, "-m", "scripts.market_intelligence.backup_pq_postgres"], mi, 180)
+            mi_backup = json.loads(command([MI_PY, "-m", "scripts.market_intelligence.backup_pq_postgres"], mi, 180))
             gate = json.loads(command([MI_PY, "-m", "scripts.market_intelligence.verify_internal_runtime"], mi, 180))
-            if gate.get("status") != "pass" or not gate.get("backup", {}).get("sha256"):
-                raise ValueError("MI acceptance gate failed")
+            verify_mi_backup_gate(mi_backup, gate)
             backup = backup_ta(out)
             update(step="DB append", inflight=True, backup=backup, mi_backup_sha256=gate["backup"]["sha256"])
             result = json.loads(command(["docker", "exec", "-i", API, "python", "-c", code], repo, 600, data))

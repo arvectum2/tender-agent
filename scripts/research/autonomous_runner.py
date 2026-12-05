@@ -66,6 +66,16 @@ class Blocked(RuntimeError):
     pass
 
 
+def verify_mi_backup_gate(backup, gate):
+    """Bind the gate to the fresh backup and explicitly non-mutating preflight."""
+    digest = backup.get("sha256") if isinstance(backup, dict) else None
+    checked = gate.get("backup") if isinstance(gate, dict) else None
+    if (not isinstance(digest, str) or not re.fullmatch(r"[0-9a-f]{64}", digest)
+            or not isinstance(checked, dict) or checked.get("sha256") != digest
+            or gate.get("status") != "pass" or gate.get("postgresql_mutated_by_preflight") is not False):
+        raise Blocked("MI gate or fresh backup identity failed")
+
+
 class FileReview(Blocked):
     """Explicit file-scoped failure from a bounded, trusted subprocess."""
     def __init__(self, step, mode, failures):
@@ -186,11 +196,10 @@ class Runner:
     def gate(self, lane):
         if shutil.disk_usage(self.root).free < 15 * 1024**3:
             raise Blocked("runtime disk safety threshold reached")
-        self.cmd(lane, "MI backup", [MI_PY, "-m", "scripts.market_intelligence.backup_pq_postgres"], self.mi, 330)
+        backup = json.loads(self.cmd(lane, "MI backup", [MI_PY, "-m", "scripts.market_intelligence.backup_pq_postgres"], self.mi, 330))
         raw = self.cmd(lane, "MI runtime gate", [MI_PY, "-m", "scripts.market_intelligence.verify_internal_runtime"], self.mi, 150)
         gate = json.loads(raw)
-        if gate["status"] != "pass" or not gate.get("backup", {}).get("sha256"):
-            raise Blocked("MI gate failed")
+        verify_mi_backup_gate(backup, gate)
         path = self.run / f"{lane}-gate.json"
         atomic(path, gate)
         return path
@@ -225,16 +234,26 @@ class Runner:
         lane = "gpb"
         if self.state["lanes"].get(lane, {}).get("inflight"):
             raise Blocked("unconfirmed GPB package; reconcile before retry")
+        if self.stop_requested():
+            return
         folder = self.gpb_root / stage
         links = self.module(lane, self.gpb, "link_gpb_document_receipts", "--prepare", folder, timeout=120)
+        if self.stop_requested():
+            return
         decisions = self.module(lane, self.gpb, "persist_gpb_protocol_decisions", "--prepare", folder, timeout=120)
         fingerprint = hashlib.sha256(links + decisions).hexdigest()
         key = stage + "_sync_sha"
         if self.state["lanes"][lane].get(key) == fingerprint:
             return
         with self.mutation_guard():
+            if self.stop_requested():
+                return
             self.gate(lane)
+            if self.stop_requested():
+                return
             self.backup_ta(lane)
+            if self.stop_requested():
+                return
             if self.state["lanes"].get(lane, {}).get("inflight"):
                 raise Blocked("unconfirmed GPB package; reconcile before retry")
             self.update(lane, inflight=True, pending_sha=fingerprint, pending_stage=stage)
@@ -257,12 +276,22 @@ class Runner:
                 raise Blocked("runtime disk safety threshold reached")
             details = self.module(lane, self.gpb, "capture_gpb_priority_details", "--root", self.gpb_root,
                                   "--stage", "completed", "--limit", 30, timeout=420).decode()
+            if self.stop_requested():
+                break
             protocols = self.module(lane, self.gpb, "acquire_gpb_documents", "--root", hist,
                                     "--limit", 30, "--include-archives", "--protocols-only", timeout=650).decode()
+            if self.stop_requested():
+                break
             self.gpb_sync("historical-priority-details")
+            if self.stop_requested():
+                break
             active_docs = self.module(lane, self.gpb, "acquire_gpb_documents", "--root", active,
                                       "--limit", 20, "--include-archives", timeout=480).decode()
+            if self.stop_requested():
+                break
             self.gpb_sync("active-priority-details")
+            if self.stop_requested():
+                break
             self.update(lane, historical_details=len(read(hist / "receipts.json")),
                         historical_capture_receipts=len(read(hist / "document-pilot-receipts.json")),
                         active_capture_receipts=len(read(active / "document-pilot-receipts.json")),
@@ -270,7 +299,11 @@ class Runner:
             if not any(planned(output, "attempted") for output in (details, protocols, active_docs)):
                 extra = self.module(lane, self.gpb, "acquire_gpb_documents", "--root", hist,
                                     "--limit", 30, "--include-archives", timeout=650).decode()
+                if self.stop_requested():
+                    break
                 self.gpb_sync("historical-priority-details")
+                if self.stop_requested():
+                    break
                 if not planned(extra, "attempted"):
                     self.update(lane, status="exhausted", step="verified snapshot queue drained; review exceptions and older history")
                     return

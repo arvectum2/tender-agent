@@ -123,6 +123,8 @@ with e.connect() as c:
         return len(tasks)
 
     def sync(self):
+        if self.stop_requested():
+            return
         # Verify the entire source set once, then parse decisions from those exact receipts.
         prepared=json.loads(self.module(LANE,self.gpb,"prepare_gpb_archive_sync",self.output,timeout=600))
         links=prepared["links_json"].encode()
@@ -131,8 +133,14 @@ with e.connect() as c:
         if self.state["lanes"][LANE].get("sync_sha")==sha or not json.loads(links):
             return
         with self.mutation_guard():
+            if self.stop_requested():
+                return
             self.gate(LANE)
+            if self.stop_requested():
+                return
             self.backup_ta(LANE)
+            if self.stop_requested():
+                return
             self.update(LANE,inflight=True,pending_sha=sha)
             linked=self.importer(LANE,self.gpb,"link_gpb_document_receipts",links)
             outcomes=self.importer(LANE,self.gpb,"persist_gpb_protocol_decisions",decisions)
@@ -152,9 +160,17 @@ with e.connect() as c:
             if shutil.disk_usage(self.root).free<15*1024**3:
                 raise Blocked("disk threshold")
             queue=self.refresh()
+            if self.stop_requested():
+                break
             a=self.capture_details(queue)
+            if self.stop_requested():
+                break
             b=self.capture_protocols()
+            if self.stop_requested():
+                break
             self.sync()
+            if self.stop_requested():
+                break
             self.update(LANE,details=len(read(self.output/"receipts.json")),
                         document_receipts=len(read(self.output/"document-pilot-receipts.json")),
                         cycles=self.state["lanes"][LANE].get("cycles",0)+1)

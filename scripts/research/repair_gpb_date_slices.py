@@ -34,6 +34,7 @@ from scripts.research.run_gpb_archive_import import (
     backup_ta,
     command,
     db_code,
+    verify_mi_backup_gate,
 )
 from src.modules.tender_connectors.etp_gpb.parser import CARD
 
@@ -233,10 +234,9 @@ def run(root,archive,runtime,mi,repo,months):
                     raise OSError("operator STOP before write")
                 if shutil.disk_usage(root).free<15*1024**3:
                     raise OSError("disk safety threshold")
-                command([MI_PY,"-m","scripts.market_intelligence.backup_pq_postgres"],mi,180)
+                mi_backup = json.loads(command([MI_PY,"-m","scripts.market_intelligence.backup_pq_postgres"],mi,180))
                 gate=json.loads(command([MI_PY,"-m","scripts.market_intelligence.verify_internal_runtime"],mi,180))
-                if gate.get("status")!="pass" or not gate.get("backup",{}).get("sha256"):
-                    raise ValueError("MI acceptance gate failed")
+                verify_mi_backup_gate(mi_backup, gate)
                 backup=backup_ta(out)
                 imp.update(inflight=True,step="append verified slices",backup=backup,mi_backup_sha256=gate["backup"]["sha256"])
                 atomic(ip,imp)

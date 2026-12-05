@@ -28,6 +28,7 @@ from scripts.research.run_gpb_archive_import import (
     backup_ta,
     command,
     db_code,
+    verify_mi_backup_gate,
 )
 from src.modules.tender_connectors.etp_gpb.parser import CARD, NATIVE, ORIGIN, Card
 
@@ -157,10 +158,9 @@ def main():
                 fcntl.flock(guard,fcntl.LOCK_EX)
                 if (a.root/"STOP").exists():
                     raise ValueError("operator STOP")
-                command([MI_PY,"-m","scripts.market_intelligence.backup_pq_postgres"],a.mi,180)
+                mi_backup = json.loads(command([MI_PY,"-m","scripts.market_intelligence.backup_pq_postgres"],a.mi,180))
                 gate=json.loads(command([MI_PY,"-m","scripts.market_intelligence.verify_internal_runtime"],a.mi,180))
-                if gate.get("status")!="pass" or not gate.get("backup",{}).get("sha256"):
-                    raise ValueError("MI gate failed")
+                verify_mi_backup_gate(mi_backup, gate)
                 backup=backup_ta(out)
                 s.update(inflight=True,step="append verified day",backup=backup,mi_backup_sha256=gate["backup"]["sha256"])
                 atomic(state,s)
