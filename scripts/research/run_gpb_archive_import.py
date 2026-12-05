@@ -6,9 +6,11 @@ import fcntl
 import hashlib
 import json
 import os
+import re
 import shutil
 import subprocess
 import time
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -53,38 +55,75 @@ def command(args, cwd=None, timeout=180, data=None):
     return proc.stdout
 
 
-def verify_ta_archive(partial):
-    """Use the actual source PG16 container's client, without DB access."""
+@dataclass(frozen=True)
+class _BackupTarget:
+    container: str
+    database: str
+    user: str
+    system_identifier: bytes
+
+    def __post_init__(self):
+        if (not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_.-]*", self.container)
+                or not re.fullmatch(r"[a-zA-Z0-9_]+", self.database)
+                or not re.fullmatch(r"[a-zA-Z0-9_]+", self.user)
+                or not re.fullmatch(rb"[1-9][0-9]{0,19}", self.system_identifier)):
+            raise ValueError("invalid backup target")
+
+
+def _production_backup_target():
+    # Deliberately not configurable via CLI or environment. All existing
+    # operational callers retain the pinned working cluster identity.
+    return _BackupTarget(DB, "arvectum_local", "arvectum", b"7694400479046774822")
+
+
+def _assert_ta_identity(target):
+    identity = command(["docker", "exec", target.container, "psql", "-XqAt",
+                        "-U", target.user, "-d", target.database,
+                        "-v", "ON_ERROR_STOP=1", "-c",
+                        "SELECT system_identifier FROM pg_control_system()"], timeout=15)
+    if identity.strip() != target.system_identifier:
+        raise RuntimeError("TA source database identity mismatch")
+
+
+def _verify_ta_archive(partial, target):
     if partial.is_symlink() or not partial.is_file() or not partial.stat().st_size:
         raise ValueError("invalid backup archive")
-    identity = command(["docker", "exec", DB, "psql", "-XqAt", "-U", "arvectum",
-                        "-d", "arvectum_local", "-v", "ON_ERROR_STOP=1", "-c",
-                        "SELECT system_identifier FROM pg_control_system()"], timeout=15)
-    if identity.strip() != b"7694400479046774822":
-        raise RuntimeError("TA source database identity mismatch")
+    _assert_ta_identity(target)
     with partial.open("rb") as archive:
-        result = subprocess.run(["docker", "exec", "-i", DB, "pg_restore", "--list"],
+        result = subprocess.run(["docker", "exec", "-i", target.container, "pg_restore", "--list"],
                                 stdin=archive, capture_output=True, timeout=60, check=False)
     if result.returncode or b"TABLE DATA" not in result.stdout:
         raise RuntimeError("TA backup archive listing verification failed")
 
 
-def backup_ta(folder):
+def verify_ta_archive(partial):
+    """Verify source identity and list the archive without restoring it."""
+    _verify_ta_archive(partial, _production_backup_target())
+
+
+def _backup_ta(folder, target):
+    # Bind both dump and verification to the same explicit target, not
+    # POSTGRES_* environment variables inside the container.
+    _assert_ta_identity(target)
     dest = folder / ("archive-ta-" + datetime.now(UTC).strftime("%Y%m%dT%H%M%S%f") + ".dump")
     partial = dest.with_suffix(".partial")
     with partial.open("xb") as f:
-        subprocess.run(["docker", "exec", DB, "sh", "-c",
-                        'exec pg_dump -Fc -U "$POSTGRES_USER" -d "$POSTGRES_DB" --no-owner --no-acl'],
+        subprocess.run(["docker", "exec", target.container, "pg_dump", "-Fc",
+                        "-U", target.user, "-d", target.database, "--no-owner", "--no-acl"],
                        stdout=f, stderr=subprocess.PIPE, timeout=180, check=True)
         f.flush()
         os.fsync(f.fileno())
     if not partial.stat().st_size:
         raise ValueError("empty DB backup")
-    verify_ta_archive(partial)
+    _verify_ta_archive(partial, target)
     partial.replace(dest)
     with dest.open("rb") as f:
         sha = hashlib.file_digest(f, "sha256").hexdigest()
     return {"file": dest.name, "sha256": sha}
+
+
+def backup_ta(folder):
+    return _backup_ta(folder, _production_backup_target())
 
 
 def execute(archive, runtime, mi, repo, out, state):
