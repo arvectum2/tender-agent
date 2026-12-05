@@ -96,7 +96,149 @@ def _normalized_cell(cell):
                     for p in cell.findall("w:p", NS) if _paragraph_text(p).strip())
 
 
-def _corroborated_single_bid_table(root, lines, decision_index, initial_index, participant, amount, basis):
+_W = "{" + NS["w"] + "}"
+# Narrow evidence admission, not an arbitrary Word renderer.
+_UNSAFE_EVIDENCE_MARKUP = frozenset((
+    "vanish", "webHidden", "specVanish", "del", "ins", "moveFrom", "moveTo",
+    "moveFromRangeStart", "moveFromRangeEnd", "moveToRangeStart", "moveToRangeEnd",
+    "cellDel", "cellIns", "cellMerge", "tblPrChange", "trPrChange", "tcPrChange",
+    "pPrChange", "rPrChange", "tblGridChange", "sectPrChange", "numberingChange",
+    "delText", "delInstrText", "fldSimple", "fldChar", "instrText",
+    "altChunk", "subDoc", "AlternateContent", "sdt", "customXml", "attachedTemplate",
+))
+_COUNT_MARKER = re.compile(
+    r"(?:количество|кол\s*[-–]\s*во|число)\s+(?:[а-яё]+\s+){0,5}заяв[а-яё]*"
+    r"|(?:подан[а-яё]*|поступил[а-яё]*|получен[а-яё]*)\s+[0-9]+\s+заяв[а-яё]*"
+    r"|[0-9]+\s+заяв[а-яё]*\s+(?:подан[а-яё]*|поступил[а-яё]*|получен[а-яё]*)",
+    re.IGNORECASE,
+)
+_COMPETING_OUTCOME = re.compile(
+    r"несостоявш|отмен[аи][а-яё]*|аннулир|договор\s+не\s+заключ"
+    r"|определить\s+лучш|выбрать\s+наиболее\s+выгодн"
+    r"|признать\s+победител|определить\s+победител"
+    r"|комиссия\s+приняла\s+решение",
+    re.IGNORECASE,
+)
+
+
+def _visibility_context_safe(root, raw):
+    if raw is None:
+        return False
+
+    def unsafe(xml):
+        return any(el.tag.rsplit("}", 1)[-1] in _UNSAFE_EVIDENCE_MARKUP for el in xml.iter())
+
+    if unsafe(root):
+        return False
+    try:
+        with safe_zip(raw, office_ext=".docx") as z:
+            names = set(z.namelist())
+            allowed = {"word/styles.xml", "word/stylesWithEffects.xml"}
+            if any(n.startswith("word/styles") and n.endswith(".xml") and n not in allowed for n in names):
+                return False
+            linked = set()
+            if "word/_rels/document.xml.rels" in names:
+                rels = xml_part(z, "word/_rels/document.xml.rels")
+                for rel in rels:
+                    kind = rel.get("Type", "").rsplit("/", 1)[-1]
+                    if kind not in {"styles", "stylesWithEffects"}:
+                        continue
+                    target = "word/" + kind + ".xml"
+                    if (rel.get("TargetMode", "Internal") != "Internal"
+                            or rel.get("Target") != kind + ".xml"
+                            or target not in names or target in linked):
+                        return False
+                    linked.add(target)
+            if names & allowed != linked:
+                return False
+            # Inspect every definition, including defaults and unused styles.
+            # Do not attempt to interpret hiding toggles or overrides.
+            style_ids = {}
+            for name in sorted(linked):
+                xml = xml_part(z, name)
+                if xml.tag != _W+"styles" or unsafe(xml):
+                    return False
+                ids = {}
+                for style in xml.findall("w:style", NS):
+                    sid = style.get(_W+"styleId")
+                    if not sid or sid in ids:
+                        return False
+                    ids[sid] = style.get(_W+"type")
+                parents = {}
+                for style in xml.findall("w:style", NS):
+                    refs = style.findall("w:basedOn", NS)
+                    if len(refs) > 1:
+                        return False
+                    if refs:
+                        parent = refs[0].get(_W+"val")
+                        sid = style.get(_W+"styleId")
+                        if parent not in ids or ids[parent] != ids[sid]:
+                            return False
+                        parents[sid] = parent
+                resolved = set()
+                for start in list(parents):
+                    sid = start
+                    seen = set()
+                    while sid in parents and sid not in resolved:
+                        if sid in seen:
+                            return False
+                        seen.add(sid)
+                        sid = parents[sid]
+                    resolved.update(seen)
+                if name == "word/styles.xml":
+                    style_ids = ids
+            for tag, kind in (("rStyle", "character"), ("pStyle", "paragraph"), ("tblStyle", "table")):
+                if any(style_ids.get(e.get(_W+"val")) != kind for e in root.findall(".//w:"+tag, NS)):
+                    return False
+            if "word/settings.xml" in names and unsafe(xml_part(z, "word/settings.xml")):
+                return False
+    except (ValueError, KeyError, zipfile.BadZipFile, ElementTree.ParseError):
+        return False
+    return True
+
+
+def _single_bid_context_safe(root, body, table, paragraphs, lines, decision_index, initial_index, raw):
+    # Unknown auxiliary tables cannot be silently excluded from the
+    # single-bid assertion. They require their own evidence binding.
+    if root.findall(".//w:tbl", NS) != [table]:
+        return False
+    table_paragraphs = set(table.findall(".//w:p", NS))
+    direct_paragraphs = set(body.findall("w:p", NS))
+    if set(paragraphs) != direct_paragraphs | table_paragraphs:
+        return False
+    if not _visibility_context_safe(root, raw):
+        return False
+    for i, p in enumerate(paragraphs):
+        context = lines[i]
+        if i == decision_index:
+            hit = DECISION.search(context)
+            context = context[hit.end():] if hit else context
+        if p not in table_paragraphs:
+            line = " ".join(context.lower().replace("ё", "е").split())
+            if _COUNT_MARKER.search(line) and not re.fullmatch(
+                r"(?:количество|кол\s*[-–]\s*во|число) поданных заявок\s*:\s*1\s*\.?", line
+            ):
+                return False
+        if _COMPETING_OUTCOME.search(context):
+            return False
+    if any(child.tag not in {_W+"p", _W+"tbl", _W+"sectPr"} for child in body):
+        return False
+    if any(el.attrib or len(el) or (el.text or "").strip()
+           for el in root.findall(".//w:lastRenderedPageBreak", NS)):
+        return False
+    for p in direct_paragraphs:
+        if any(child.tag not in {_W+"pPr", _W+"r"} for child in p):
+            return False
+        if any(child.tag not in {_W+"rPr", _W+"t", _W+"lastRenderedPageBreak"}
+               for run in p.findall("w:r", NS) for child in run):
+            return False
+        text_nodes = p.findall("w:r/w:t", NS)
+        if set(p.findall(".//w:t", NS)) != set(text_nodes) or any(len(t) for t in text_nodes):
+            return False
+    return True
+
+
+def _corroborated_single_bid_table(root, lines, decision_index, initial_index, participant, amount, basis, *, raw=None):
     """Bind a narrow, plain single-bid table to an already admitted decision.
 
     Never infer a decision from a table, select between bids, or drop other
@@ -125,6 +267,8 @@ def _corroborated_single_bid_table(root, lines, decision_index, initial_index, p
     if len(candidates) != 1:
         return set()
     table, indexes = candidates[0]
+    if not _single_bid_context_safe(root, body, table, paragraphs, lines, decision_index, initial_index, raw):
+        return set()
     # Only a plain 2x4 table, no alternate or hidden content, no merges.
     forbidden = ("tbl", "gridBefore", "gridAfter", "gridSpan", "vMerge", "hMerge",
                  "ins", "del", "moveFrom", "moveTo", "fldSimple", "fldChar", "instrText",
@@ -136,7 +280,9 @@ def _corroborated_single_bid_table(root, lines, decision_index, initial_index, p
     if any(not el.tag.startswith(w) for el in table.iter()):
         return set()
     rows = table.findall("w:tr", NS)
-    if len(rows) != 2 or len(table.findall("w:tblGrid/w:gridCol", NS)) != 4:
+    if (len(rows) != 2 or len(table.findall("w:tblGrid", NS)) != 1
+            or len(table.findall("w:tblGrid/w:gridCol", NS)) != 4
+            or any(child.tag != w+"gridCol" for child in table.find("w:tblGrid", NS))):
         return set()
     if any(child.tag not in {w+"tblPr", w+"tblGrid", w+"tr"} for child in table):
         return set()
@@ -164,6 +310,19 @@ def _corroborated_single_bid_table(root, lines, decision_index, initial_index, p
     if set(table.findall(".//w:p", NS)) != plain_paragraphs or set(table.findall(".//w:t", NS)) != plain_text:
         return set()
     if any(len(t) for t in plain_text):
+        return set()
+    allowed_properties = {
+        "tblPr": {"tblStyle", "tblW", "jc", "tblLayout", "tblBorders", "tblCellMar", "tblLook", "tblInd", "shd"},
+        "trPr": {"trHeight", "cantSplit", "tblHeader", "jc"},
+        "tcPr": {"tcW", "tcBorders", "shd", "noWrap", "tcMar", "textDirection", "tcFitText", "vAlign"},
+    }
+    for prop, allowed in allowed_properties.items():
+        for el in table.findall(".//w:"+prop, NS):
+            if any(child.tag not in {w+name for name in allowed} for child in el):
+                return set()
+    if any(len(el.findall("w:"+prop, NS)) > 1
+           for el, prop in [(table, "tblPr"), *((r, "trPr") for r in rows),
+                            *((c, "tcPr") for row in cells for c in row)]):
         return set()
     headers, data = [[_normalized_cell(c) for c in row] for row in cells]
     count, identity, money, registration = headers
@@ -202,7 +361,7 @@ def _corroborated_single_bid_table(root, lines, decision_index, initial_index, p
 def _parse_docx(raw, member, sha):
     root = _read_docx_root(raw)
     return parse_decision_lines([_paragraph_text(p) for p in root.findall(".//w:p", NS)],
-                                member, sha, root=root)
+                                member, sha, root=root, raw=raw)
 
 
 def parse_protocol(raw):
@@ -222,7 +381,7 @@ def parse_protocol(raw):
     return _parse_docx(content, member.filename, hashlib.sha256(content).hexdigest())
 
 
-def parse_decision_lines(lines, member, member_sha256, *, root=None):
+def parse_decision_lines(lines, member, member_sha256, *, root=None, raw=None):
     best = [(i, DECISION.search(line)) for i, line in enumerate(lines) if DECISION.search(line)]
     initial = [(i, INITIAL.search(line)) for i, line in enumerate(lines) if INITIAL.search(line)]
     if len(best) != 1 or len(initial) != 1:
@@ -249,7 +408,7 @@ def parse_decision_lines(lines, member, member_sha256, *, root=None):
 
     basis = tax_basis(tax_tail)
     table_bound = _corroborated_single_bid_table(root, lines, i, j, m["participant"],
-                                               Decimal(price(bid[1])), basis)
+                                               Decimal(price(bid[1])), basis, raw=raw)
     reject_unbound_monetary_paragraphs(lines, {i,j} | table_bound)
     return {"member": member, "member_sha256": member_sha256,
             "decision": "BEST_BID_SELECTED_NOT_SIGNED_CONTRACT",
