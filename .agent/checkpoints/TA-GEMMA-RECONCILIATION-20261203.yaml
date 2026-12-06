@@ -1,0 +1,127 @@
+task_id: TA-GEMMA-RECONCILIATION-20261203
+status: in_progress
+goal: Recover only compatible numeric source guards from historical PR500 without
+  replacing accepted main retry and provenance gates.
+definition_of_done:
+- Preserve historical published ancestry and uncommitted owner checkout; explicitly
+  record residual experiments
+- Prove numeric defects and current caller regression tests; require exact CI and
+  independent review before merge
+- Do not equate lexical evidence with original source proof or model quality acceptance
+completed:
+- PR500 historical owner worktree dirty at 94410848, 5 modified and 2 untracked files;
+  no reset/stash/switch/write to it. Existing clean historical XML worktree detached
+  at exact published head, original XML branch ref retained. No new worktree or branch.
+- Merged current main, restored 35 non-document historical paths to exact main, 8
+  historical Gemma documents retained. No hard-coded single-procurement source prioritizer,
+  old protected runtime, extra LLM POST, obsolete root or source pipeline changes.
+- 'Five pre-fix regressions reproduced: label, written percentage, false NMC absence,
+  distinct large monetary amounts rounded equal, unsupported written total. Narrow
+  lexical unit/label recognition, exact decimal normalization, retained existing citation/transport
+  gates. 104 focused tests PASS, 2 inherited warnings; Ruff/diff PASS.'
+- First independent review HOLD; reproduced 14 failing cases before repair. Shared
+  maximal-token scanner, validated decimal/group/sign, strict labeled NMC field boundary,
+  no mismatching explicit units; malformed source excluded, malformed answer flagged;
+  NMC denial isolated from generic price, absence shares validation. 131 scoped tests
+  PASS, 2 inherited warnings, Ruff/diff PASS. No LLM transport or source routing changes.
+baseline_main: c81ab53bfcb67276a04e92d6f809e06db76c9c8b
+prior_pr500: b9cf7ce716ce65c7d2cac71e49f3afe0ed692724
+candidate_code_commit: 8ba5c36e7588906b1cf40e989c5c81b7759af2fe
+candidate_worktree: /Volumes/ArvectumSSD/Arvectum/worktrees/ta-gemma-xml-index-percent-20261019
+original_xml_branch_pin: fec52ac99adeb04056c1658adee81f474ce7b072
+dirty_owner_worktree: /Volumes/ArvectumSSD/Arvectum/worktrees/ta-gemma-cited-fallback-fix-20261019
+dirty_owner_head: 94410848ed96bacb3abc4fb0c8f67c94444cc318
+dirty_paths:
+- M .agent/checkpoints/TA-GEMMA-CITED-FALLBACK-FIX-20261019.yaml
+- ' M docs/roadmap/GEMMA_SMOLENSK_SOURCE_GUARD_REPAIR_2026-10-19.md'
+- ' M scripts/procurement_llm/probe_gemma_source_repair.py'
+- ' M scripts/runtime/verified_procurement_runtime.py'
+- ' M src/tender_research/rag/llm.py'
+- ?? scripts/procurement_llm/diagnose_gemma_evaluation_percent.py
+- ?? tests/procurement_learning_corpus/test_gemma_percent_rejection_trace.py
+dirty_file_sha256:
+  docs/roadmap/GEMMA_SMOLENSK_SOURCE_GUARD_REPAIR_2026-10-19.md: 510f49d13d28be9199ab43175c6d21b26d9529dcc0cd595a9d1df14bec89351c
+  scripts/procurement_llm/probe_gemma_source_repair.py: 96c030e4eefa6f5432a527aefd115fbb55d0feb41a42b095cdc485c58ff40a92
+  scripts/runtime/verified_procurement_runtime.py: e0f7559bddcb5611dd056700a5bc2f7f2b53d76484edaa1e7901f9c5313a5cde
+  src/tender_research/rag/llm.py: e3fb1107fabd5b4aa6f460b00eb2646d9c7642599ae06f87efc9fc9270aaa5fa
+  scripts/procurement_llm/diagnose_gemma_evaluation_percent.py: 31fc08b07de36daaede1eb4eeb1a8da3fcc0997c729221b1bf8abaeb3299de00
+  tests/procurement_learning_corpus/test_gemma_percent_rejection_trace.py: a2fd36f6dfe8d9376037a390ccde2eb451d7db16a45d9bc5bacdf5410f7e7a67
+historical_paths_deferred_or_replaced:
+- .agent/checkpoints/TA-PROTECTED-RUNTIME-BOOTSTRAP-20261019.yaml
+- .agent/current-task.yaml
+- docs/roadmap/MASTER_ROADMAP.md
+- scripts/procurement_llm/analysis_queue_worker.py
+- scripts/procurement_llm/audit_gemma_four_same_version.py
+- scripts/procurement_llm/compare_canonical_gemma_reports.py
+- scripts/procurement_llm/compare_gemma_original_source_reports.py
+- scripts/procurement_llm/gemma_originals_quality_benchmark.py
+- scripts/procurement_llm/official_eis_criteria_percent.py
+- scripts/procurement_llm/official_eis_xml_context.py
+- scripts/procurement_llm/prepare_eis_original_documents.py
+- scripts/procurement_llm/probe_gemma_source_repair.py
+- scripts/procurement_llm/source_derived_docx.py
+- scripts/procurement_llm/source_quality_rerun.py
+- scripts/runtime/verified_procurement_runtime.py
+- src/tender_research/rag/analysis_service.py
+- src/tender_research/rag/llm.py
+- src/tender_research/rag/official_eis_priority.py
+- tests/procurement_learning_corpus/test_audit_gemma_four_same_version.py
+- tests/procurement_learning_corpus/test_compare_canonical_gemma_reports.py
+- tests/procurement_learning_corpus/test_compare_gemma_original_source_reports.py
+- tests/procurement_learning_corpus/test_criteria_numeric_evidence.py
+- tests/procurement_learning_corpus/test_derived_legacy_identity_reuse.py
+- tests/procurement_learning_corpus/test_gemma_four_source_only_receipts.py
+- tests/procurement_learning_corpus/test_gemma_originals_quality_benchmark.py
+- tests/procurement_learning_corpus/test_official_eis_criteria_percent.py
+- tests/procurement_learning_corpus/test_official_eis_xml_context.py
+- tests/procurement_learning_corpus/test_source_derived_docx.py
+- tests/procurement_learning_corpus/test_source_quality_rerun.py
+- tests/procurement_learning_corpus/test_verified_procurement_runtime.py
+- tests/tender_research/test_original_eis_priority_and_llm_retry.py
+- tests/tender_research/test_rag_analysis_modes.py
+deferred_disposition:
+  source_priority: Historical single-procurement hardcoded archive/path; preserve
+    evidence, review reusable revision/provenance design separately against current
+    main.
+  retry: Do not restore old evidence repair POST or alter accepted DTR no-replay;
+    review bounded successful-response validation and attempt accounting separately.
+  benchmark_runtime: Preserved old scripts and tests in ancestor, no private live
+    probe, no old auth workaround. Historical four-section result 3/4, latest probe
+    DP401; fresh model-quality evidence absent.
+  dirty_experiments: Preserve exact local files, inspect before any later integration;
+    no assumption of acceptance.
+current_stage: F01_F03_author_repaired_pending_fresh_CI_and_independent_recheck
+test_results:
+  focused_passed: 131
+  pre_fix_failures: 5
+  warnings: 2
+  scoped_ruff: pass
+  diff: pass
+  CI: pending
+  independent_review: first_hold_repair_pending_review
+  review_pre_fix_failures: 14
+remaining:
+- Obtain fresh exact CI and independent targeted re-review F01-F03 plus advisory F04
+  historical instructions handling and valid-number regressions.
+- Old documents/checkpoints are historical evidence only, not executable instructions
+  or current release authority. Keep their bytes and prior dirty owner checkout.
+- No real inference, source proof or production activation; deferred benchmark remains
+  separate.
+resume_instruction: Use PR500 repaired exact head. First review HOLD on 9ed89ec6;
+  re-review changed token/absence guards only after new CI; F04 advisory addressed
+  in checkpoint without rewriting historical evidence. No old runtime activation.
+production_modified: false
+first_independent_review:
+  reviewed_head: 9ed89ec64dedcfceb15eabda5515c144f9a8c5d7
+  reviewed_tree: 45e4b4265c609a5beb342e70620aadd36a9ec1d0
+  verdict: HOLD
+  F01: blocking strict NMC numeric grouping and conflicting units
+  F02: blocking malformed percent and signs, reject partial numeric suffix in source
+    and answer
+  F03: mandatory NMC-specific absence cannot fall through to generic money, shared
+    validator
+  F04: advisory mark historical instructions; preserve historical bytes; new checkpoint
+    explicitly declares old instructions non-operative
+  production: NO-GO
+  review_source: existing chat Проверка PR500; verdict and findings visually read
+    via ARC
