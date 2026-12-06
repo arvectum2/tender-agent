@@ -4,9 +4,9 @@ import hashlib
 import json
 import re
 import subprocess
+from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
-
 
 EVIDENCE_FILES = (
     "acceptance-report.md",
@@ -134,3 +134,32 @@ def finalize(root: Path) -> None:
         digest, name = line.split("  ", 1)
         if hashlib.sha256((root / name).read_bytes()).hexdigest() != digest:
             raise RuntimeError("evidence checksum verification failed")
+
+
+def write_and_verify_r9_checksums(
+    root: Path, expected_files: tuple[str, ...], digest: Callable[[Path], str],
+    *, extended: bool = False,
+) -> dict:
+    """Preserve the R9 runner receipt and exact file-set contract."""
+    names = sorted(
+        path.name for path in root.iterdir()
+        if path.is_file() and path.name != "SHA256SUMS"
+    )
+    (root / "SHA256SUMS").write_text(
+        "".join(f"{digest(root / name)}  {name}\n" for name in names)
+    )
+    rows = [line.split("  ", 1) for line in (root / "SHA256SUMS").read_text().splitlines()]
+    bad = [name for value, name in rows if not (root / name).is_file() or digest(root / name) != value]
+    return {
+        "valid": names == sorted(expected_files) and len(rows) == len(expected_files)
+        and len({name for _, name in rows}) == len(rows) and not bad,
+        "entry_count": len(rows),
+        "expected_file_count": len(expected_files),
+        "missing_files": sorted(set(expected_files) - set(names)),
+        "unexpected_files": sorted(set(names) - set(expected_files)),
+        **({"duplicate_files": sorted(
+            {name for _, name in rows if [item[1] for item in rows].count(name) > 1}
+        )} if extended else {}),
+        "hash_mismatches": bad,
+        **({"self_included": any(name == "SHA256SUMS" for _, name in rows)} if extended else {}),
+    }

@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
+import hashlib
 import importlib.util
 import socket
 from pathlib import Path
-
 
 MODULE = (
     Path(__file__).parents[1]
@@ -82,3 +82,49 @@ def test_compose_names_are_unique_and_dynamic_ports_are_bindable() -> None:
     port = runtime.free_port()
     with socket.socket() as probe:
         probe.bind(("127.0.0.1", port))
+
+
+def test_r9_checksum_receipt_preserves_sorted_exact_file_set(tmp_path: Path) -> None:
+    (tmp_path / "b.json").write_bytes(b"B")
+    (tmp_path / "a.json").write_bytes(b"A")
+    (tmp_path / "nested").mkdir()
+    (tmp_path / "SHA256SUMS").write_text("old receipt")
+    def digest(path: Path) -> str:
+        return hashlib.sha256(path.read_bytes()).hexdigest()
+    result = evidence.write_and_verify_r9_checksums(tmp_path, ("b.json", "a.json"), digest)
+    assert result == {
+        "valid": True, "entry_count": 2, "expected_file_count": 2,
+        "missing_files": [], "unexpected_files": [], "hash_mismatches": [],
+    }
+    assert (tmp_path / "SHA256SUMS").read_text() == (
+        f"{digest(tmp_path / 'a.json')}  a.json\n"
+        f"{digest(tmp_path / 'b.json')}  b.json\n"
+    )
+
+
+def test_r9_checksum_receipt_rejects_missing_extra_and_changed_bytes(tmp_path: Path) -> None:
+    (tmp_path / "extra.json").write_bytes(b"extra")
+    calls = 0
+    def digest(path: Path) -> str:
+        nonlocal calls
+        calls += 1
+        return str(calls).zfill(64)
+    result = evidence.write_and_verify_r9_checksums(tmp_path, ("required.json",), digest)
+    assert result == {
+        "valid": False, "entry_count": 1, "expected_file_count": 1,
+        "missing_files": ["required.json"], "unexpected_files": ["extra.json"],
+        "hash_mismatches": ["extra.json"],
+    }
+
+
+def test_r9_extended_checksum_receipt_preserves_diagnostic_fields(tmp_path: Path) -> None:
+    (tmp_path / "a.json").write_bytes(b"A")
+    result = evidence.write_and_verify_r9_checksums(
+        tmp_path, ("a.json",), lambda p: hashlib.sha256(p.read_bytes()).hexdigest(),
+        extended=True,
+    )
+    assert result == {
+        "valid": True, "entry_count": 1, "expected_file_count": 1,
+        "missing_files": [], "unexpected_files": [], "duplicate_files": [],
+        "hash_mismatches": [], "self_included": False,
+    }

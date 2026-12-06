@@ -18,6 +18,7 @@ from typing import Any
 ROOT = Path(__file__).resolve().parents[2]
 COMPOSE = ROOT / "tests/integration/compose.r8-postgres.yml"
 sys.path.insert(0, str(ROOT / "scripts" / "acceptance"))
+from r8_acceptance.evidence import write_and_verify_r9_checksums
 from r8_acceptance.runtime import http  # noqa: E402
 
 FILES = (
@@ -95,33 +96,7 @@ def hygiene(root: Path, forbidden: list[str]) -> dict[str, Any]:
 
 
 def checksum(root: Path) -> dict[str, Any]:
-    names = sorted(
-        path.name for path in root.iterdir() if path.is_file() and path.name != "SHA256SUMS"
-    )
-    (root / "SHA256SUMS").write_text(
-        "".join(f"{sha(root / name)}  {name}\n" for name in names)
-    )
-    rows = [line.split("  ", 1) for line in (root / "SHA256SUMS").read_text().splitlines()]
-    bad = [
-        name
-        for digest, name in rows
-        if not (root / name).is_file() or sha(root / name) != digest
-    ]
-    return {
-        "valid": names == sorted(FILES)
-        and len(rows) == len(FILES)
-        and len({name for _, name in rows}) == len(rows)
-        and not bad,
-        "entry_count": len(rows),
-        "expected_file_count": len(FILES),
-        "missing_files": sorted(set(FILES) - set(names)),
-        "unexpected_files": sorted(set(names) - set(FILES)),
-        "duplicate_files": sorted(
-            {name for _, name in rows if [item[1] for item in rows].count(name) > 1}
-        ),
-        "hash_mismatches": bad,
-        "self_included": any(name == "SHA256SUMS" for _, name in rows),
-    }
+    return write_and_verify_r9_checksums(root, FILES, sha, extended=True)
 
 
 def bootstrap(path: Path) -> None:

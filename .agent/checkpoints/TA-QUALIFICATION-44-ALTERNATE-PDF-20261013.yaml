@@ -22,7 +22,7 @@ completed:
   - Independently downloaded exact procurement 0173300009226000009 getDocsByReestrNumber SOAP original ZIP SHA256 655a3014a9fac9df2228332a562e05c2e050afcac62a0a7ad2ab3d235f366a91, latest v2 XML SHA256 c6805b5ff2618938c677a7754abe0cba0a8b1b446c0830ad8c47fc3dd2bead86.
   - Original attached EIS PDF name Приложение 5 Порядок оценки Зюзино 1С .pdf UID 01A0F69F0B337A1996519D98C9AA2046 size 341407 bytes SHA256 6b0eca7991118be9d0f6d8d213f8fb37d2b263c7d0e5aea1477e58e79692aa0f, 8 pages landscape A4.
   - Primary PDF text: 60% price /40% qualification; inside qualifying criterion 5% completed related contracts /95% specialists (not entire qualifying criterion based on experience), formal endDT 2026-10-22T08:00:00+03:00.
-current: Engineering child COMPLETED. PR413 exact code/docs checkpoint head c9cafab33abece6f56be08687445d1c233b0b291: GitHub pull_request run 38441925371 and both push runs 38441916713/38441916714 all SUCCESS. Draft unmerged.
+current: "Engineering child COMPLETED. PR413 exact code/docs checkpoint head c9cafab33abece6f56be08687445d1c233b0b291: GitHub pull_request run 38441925371 and both push runs 38441916713/38441916714 all SUCCESS. Draft unmerged."
 pending: []
 last_verified_commit: 'PR413 exact source head c9cafab33abece6f56be08687445d1c233b0b291: GitHub PR38441925371 and pushes38441916713/38441916714 3/3 completed SUCCESS. Mac mini 81 focused pytest PASS, Ruff PASS, private original 1C 44-FZ v2 EIS ZIP+PDF replay PASS.'
 test_results:
