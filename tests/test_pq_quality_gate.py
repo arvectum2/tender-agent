@@ -308,3 +308,51 @@ def test_verified_primary_partition_valid_rad_and_duplicate_eis_lots():
     m.update(primary_rad_223_cases_without_eis_originals=1, primary_223_cases_with_originals_from_any_source=2)
     m["primary_eis_no_document_cases"] = []
     assert audit(coverage=c, projects=p, market=m)["source_arithmetic_consistency_passed"]
+
+
+def _receipt_only_projects(p):
+    p = p.copy()
+    p["schema_version"] = "pq-reviewed-project-links-audit/2"
+    p["receipt_consistent_relation_edges"] = p.pop("source_verified_relation_edges")
+    p["candidate_need_groups_after_receipt_consistent_reissue_merges"] = p.pop(
+        "candidate_need_groups_after_only_proven_reissue_merges"
+    )
+    p["evidence_boundary"] = "supplied_review_receipt_consistency_only"
+    p["original_bytes_independently_verified"] = False
+    p["project_identity_independently_verified"] = False
+    return p
+
+
+def test_receipt_only_quality_gate_preserves_boundary():
+    c, p, m = _sources()
+    result = audit(coverage=c, projects=_receipt_only_projects(p), market=m)
+    assert result["source_arithmetic_consistency_passed"] is True
+    assert result["full_market_acceptance_passed"] is False
+    assert result["project_linkage_evidence_boundary"] == "supplied_review_receipt_consistency_only"
+    assert result["project_linkage_independently_verified"] is False
+    assert result["market_volume_rub"] is None
+
+
+@pytest.mark.parametrize("key,value", [
+    ("evidence_boundary", "verified"),
+    ("original_bytes_independently_verified", True),
+    ("original_bytes_independently_verified", 0),
+    ("project_identity_independently_verified", True),
+    ("project_identity_independently_verified", None),
+    ("source_verified_relation_edges", 2),
+    ("candidate_need_groups_after_only_proven_reissue_merges", 4),
+])
+def test_receipt_only_quality_gate_rejects_authority_or_mixed_schema(key, value):
+    c, p, m = _sources()
+    p = _receipt_only_projects(p)
+    p[key] = value
+    with pytest.raises(ValueError, match="receipt-only project linkage"):
+        audit(coverage=c, projects=p, market=m)
+
+
+def test_receipt_only_quality_gate_rejects_inconsistent_counts():
+    c, p, m = _sources()
+    p = _receipt_only_projects(p)
+    p["receipt_consistent_relation_edges"] = 3
+    with pytest.raises(ValueError, match="project_linkage"):
+        audit(coverage=c, projects=p, market=m)
