@@ -168,7 +168,7 @@ geh_protocol_outcomes_batch4_complete:
   group_leaders: 3
   procedure_local_ordinals: 2
   distinct_global_ids: 23
-  remaining_review: [etp:1293269, etp:1290716]
+  remaining_review: ["etp:1293269", "etp:1290716"]
   historical_document_links: 68
   total_gpb_links: 81
   repeat_inserts: 0
@@ -185,7 +185,7 @@ geh_protocol_outcomes_batch5:
   historical_document_links: 96
   total_gpb_links: 109
   old_65_decisions_unchanged: true
-  remaining_review: [etp:1293269, etp:1289266]
+  remaining_review: ["etp:1293269", "etp:1289266"]
   repeat_inserts: 0
   repeat_updates: 0
   prewrite_gate: pass
@@ -204,7 +204,7 @@ geh_protocol_outcomes_batch6:
   historical_document_links: 116
   total_gpb_links: 129
   old_93_decisions_unchanged: true
-  remaining_review: [etp:1293269, etp:1286980, etp:1284906]
+  remaining_review: ["etp:1293269", "etp:1286980", "etp:1284906"]
   repeat_inserts: 0
   repeat_updates: 0
   prewrite_gate: pass
@@ -220,7 +220,7 @@ geh_protocol_outcomes_batch7:
   historical_document_links: 136
   total_gpb_links: 149
   old_112_decisions_unchanged: true
-  remaining_review: [etp:1293269, etp:1282317]
+  remaining_review: ["etp:1293269", "etp:1282317"]
   historical_list_reported_total: 60048
   historical_exposed_pages: 400
   historical_observed_cards: 8000

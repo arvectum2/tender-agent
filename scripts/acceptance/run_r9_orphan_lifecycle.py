@@ -16,6 +16,7 @@ from typing import Any
 ROOT = Path(__file__).resolve().parents[2]
 COMPOSE = ROOT / "tests/integration/compose.r8-postgres.yml"
 sys.path.insert(0, str(ROOT / "scripts" / "acceptance"))
+from r8_acceptance.evidence import write_and_verify_r9_checksums
 from r8_acceptance.runtime import http  # noqa: E402
 from run_r9_db_filesystem_mismatch import (  # noqa: E402
     bootstrap,
@@ -106,20 +107,7 @@ def request(
 
 
 def checksums(evidence: Path) -> dict[str, Any]:
-    names = sorted(path.name for path in evidence.iterdir() if path.is_file() and path.name != "SHA256SUMS")
-    (evidence / "SHA256SUMS").write_text(
-        "".join(f"{sha(evidence / name)}  {name}\n" for name in names)
-    )
-    rows = [line.split("  ", 1) for line in (evidence / "SHA256SUMS").read_text().splitlines()]
-    bad = [name for digest, name in rows if not (evidence / name).is_file() or sha(evidence / name) != digest]
-    return {
-        "valid": names == sorted(FILES) and len(rows) == len(FILES) and len({name for _, name in rows}) == len(rows) and not bad,
-        "entry_count": len(rows),
-        "expected_file_count": len(FILES),
-        "missing_files": sorted(set(FILES) - set(names)),
-        "unexpected_files": sorted(set(names) - set(FILES)),
-        "hash_mismatches": bad,
-    }
+    return write_and_verify_r9_checksums(evidence, FILES, sha)
 
 
 def main() -> int:

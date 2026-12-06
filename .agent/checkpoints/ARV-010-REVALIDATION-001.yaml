@@ -19,12 +19,13 @@ last_verified_commit: 79754ce83cab50c2a47038a0ff2fc4e3d19f01a4
 test_results:
   - "113 focused/relevant tests passed; 1 Docker-backed R9 acceptance deselected after local Docker daemon unavailability was isolated."
   - "Current-main PR #99 CI run 35470123590 SUCCESS 9/9."
-  - "uv run make check PASS."\n  - "PR #100 bookkeeping head 7e3d482f4394cf5ab7bdf44b6658af2e99419205 CI run 35495895435 failed only on stale AM-4 counter assertion (policy=3/test=2); no runtime/product regression."
+  - "uv run make check PASS."
+  - "PR #100 bookkeeping head 7e3d482f4394cf5ab7bdf44b6658af2e99419205 CI run 35495895435 failed only on stale AM-4 counter assertion (policy=3/test=2); no runtime/product regression."
 resume_instruction: Completed. Require rebuilt exact-head CI green, then guarded-auto-merge PR #100 under renewed AM-4 as automatic merge 5/10 if all repository gates remain satisfied.
 updated_at: '2026-09-20T10:52:00+03:00'
 execution:
   claimed_by: null
   execution_id: null
   branch: null
-    base_commit: 79754ce83cab50c2a47038a0ff2fc4e3d19f01a4
+  base_commit: 79754ce83cab50c2a47038a0ff2fc4e3d19f01a4
   lease_until: null
