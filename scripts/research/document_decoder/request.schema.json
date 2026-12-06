@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "format",
+    "source_sha256",
+    "source_bytes"
+  ],
+  "properties": {
+    "schema": {
+      "const": "arvectum_decoder_request_v1"
+    },
+    "format": {
+      "enum": [
+        "pdf",
+        "doc",
+        "xls",
+        "docx",
+        "xlsx",
+        "pptx",
+        "zip",
+        "rar",
+        "7z"
+      ]
+    },
+    "source_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$",
+      "minLength": 64,
+      "maxLength": 64
+    },
+    "source_bytes": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 26214400
+    }
+  }
+}
