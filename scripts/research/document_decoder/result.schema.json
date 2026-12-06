@@ -1,0 +1,259 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "source_sha256",
+    "verification",
+    "status",
+    "parts",
+    "review"
+  ],
+  "properties": {
+    "schema": {
+      "const": "arvectum_decoder_result_v1"
+    },
+    "source_sha256": {
+      "$ref": "#/$defs/sha"
+    },
+    "verification": {
+      "const": "TEXT_EXTRACTION_ONLY"
+    },
+    "status": {
+      "enum": [
+        "extracted",
+        "partial_review",
+        "review",
+        "empty"
+      ]
+    },
+    "parts": {
+      "type": "array",
+      "maxItems": 3000,
+      "items": {
+        "$ref": "#/$defs/part"
+      }
+    },
+    "review": {
+      "type": "array",
+      "maxItems": 3000,
+      "items": {
+        "$ref": "#/$defs/review"
+      }
+    }
+  },
+  "$defs": {
+    "sha": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$",
+      "minLength": 64,
+      "maxLength": 64
+    },
+    "member": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "minLength": 1,
+      "maxLength": 1024
+    },
+    "part": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "member",
+        "member_sha256",
+        "locator",
+        "decoder",
+        "decoder_version",
+        "text",
+        "text_sha256",
+        "chars"
+      ],
+      "properties": {
+        "member": {
+          "$ref": "#/$defs/member"
+        },
+        "member_sha256": {
+          "$ref": "#/$defs/sha"
+        },
+        "locator": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1024
+        },
+        "decoder": {
+          "enum": [
+            "poppler",
+            "antiword",
+            "xlrd",
+            "ooxml"
+          ]
+        },
+        "decoder_version": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "text": {
+          "type": "string",
+          "maxLength": 1000000
+        },
+        "text_sha256": {
+          "$ref": "#/$defs/sha"
+        },
+        "chars": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        }
+      }
+    },
+    "review": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "member",
+        "reason"
+      ],
+      "properties": {
+        "member": {
+          "$ref": "#/$defs/member"
+        },
+        "reason": {
+          "enum": [
+            "unsupported",
+            "malformed",
+            "encrypted",
+            "empty_text_layer",
+            "ambiguous_format",
+            "input_size",
+            "input_sha256_mismatch",
+            "resource_limit",
+            "deadline",
+            "backend_unavailable",
+            "decoder_failure",
+            "invalid_output",
+            "response_size"
+          ]
+        }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "extracted"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "parts": {
+            "minItems": 1
+          },
+          "review": {
+            "maxItems": 0
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "partial_review"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "parts": {
+            "minItems": 1
+          },
+          "review": {
+            "minItems": 1
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "review"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "parts": {
+            "maxItems": 0
+          },
+          "review": {
+            "minItems": 1
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "empty"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "parts": {
+            "maxItems": 0
+          },
+          "review": {
+            "maxItems": 0
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "review": {
+            "contains": {
+              "properties": {
+                "reason": {
+                  "enum": [
+                    "input_size",
+                    "input_sha256_mismatch",
+                    "resource_limit",
+                    "deadline",
+                    "backend_unavailable",
+                    "decoder_failure",
+                    "invalid_output",
+                    "response_size"
+                  ]
+                }
+              },
+              "required": [
+                "reason"
+              ]
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "status": {
+            "const": "review"
+          },
+          "parts": {
+            "maxItems": 0
+          }
+        }
+      }
+    }
+  ]
+}
