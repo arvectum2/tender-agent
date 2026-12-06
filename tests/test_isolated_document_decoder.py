@@ -1,5 +1,6 @@
 """Offline admission/receipt/report controls; real pinned image is opt-in."""
 import copy
+import fcntl
 import io
 import json
 import os
@@ -175,3 +176,58 @@ def test_reconciliation_only_clears_proven_terminal_token(source, monkeypatch):
         "token": tok, "image": launcher.IMAGE, "phase": "removed"})
     assert admission.reconcile(token)["phase"] == "removed"
     assert not marker.exists()
+
+
+@pytest.mark.parametrize("fault,expected", [
+    ("queue_pin", ValueError),
+    ("detail_missing", FileNotFoundError),
+    ("receipts_missing", FileNotFoundError),
+    ("receipts_malformed", json.JSONDecodeError),
+])
+def test_preflight_failure_invalidates_finished(source, tmp_path, monkeypatch, fault, expected):
+    base, path, sha = source
+    monkeypatch.setattr(launcher, "_launch", simulated)
+    assert pipeline.gpb_isolated_offline(tmp_path, base, 1)["report_complete"]
+    out = base / "isolated-v2"
+    assert pipeline.read(out / "state.json")["status"] == "finished"
+    before = (out / "report.json").read_bytes()
+    evidence = (out / (sha + ".evidence.json")).read_bytes()
+    manifest = base / "capture-receipts.json"
+    if fault in {"queue_pin", "detail_missing"}:
+        def reject(_):
+            raise expected("synthetic detail preflight refusal")
+        monkeypatch.setattr(pipeline, "gpb_tasks", reject)
+    elif fault == "receipts_missing":
+        manifest.unlink()
+    else:
+        manifest.write_text("{")
+    monkeypatch.setattr(launcher, "_launch", lambda *a, **k: pytest.fail("preflight launched decoder"))
+    with pytest.raises(expected):
+        pipeline.gpb_isolated_offline(tmp_path, base, 1)
+    assert pipeline.read(out / "state.json") == {"status": "blocked", "error": expected.__name__}
+    assert (out / "report.json").read_bytes() == before
+    assert (out / (sha + ".evidence.json")).read_bytes() == evidence
+    assert v.sha(path.read_bytes()) == sha
+
+
+@pytest.mark.parametrize("gate", ["lock", "base_stop", "isolated_stop"])
+def test_preentry_gate_does_not_read_or_clobber_active_state(source, tmp_path, monkeypatch, gate):
+    base, _, _ = source
+    monkeypatch.setattr(launcher, "_launch", simulated)
+    assert pipeline.gpb_isolated_offline(tmp_path, base, 1)["report_complete"]
+    out = base / "isolated-v2"
+    state = out / "state.json"
+    before = state.read_bytes()
+    report = (out / "report.json").read_bytes()
+    monkeypatch.setattr(pipeline, "gpb_tasks", lambda _: pytest.fail("preflight before gate"))
+    monkeypatch.setattr(launcher, "_launch", lambda *a, **k: pytest.fail("launch before gate"))
+    if gate == "lock":
+        with (out / "executor.lock").open("r+") as lock:
+            fcntl.flock(lock.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+            with pytest.raises(BlockingIOError):
+                pipeline.gpb_isolated_offline(tmp_path, base, 1)
+    else:
+        ((base if gate == "base_stop" else out) / "STOP").touch()
+        assert pipeline.gpb_isolated_offline(tmp_path, base, 1) is None
+    assert state.read_bytes() == before
+    assert (out / "report.json").read_bytes() == report

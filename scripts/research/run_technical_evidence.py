@@ -295,9 +295,6 @@ def gpb_isolated_offline(root,base,limit,*,report_after_sha=None):
     if (base/"STOP").exists():
         return
     journal.private_dir(base)
-    tasks,_=gpb_tasks(root/"parallel-sources/geh-deadline-archive/detail-lane/details")
-    task_keys={(r["external_id"],r["document_url"]):r for r in tasks}
-    rows=read(base/"capture-receipts.json")
     out=base/"isolated-v2"
     out.mkdir(mode=0o700,exist_ok=True)
     journal.private_dir(out)
@@ -316,6 +313,9 @@ def gpb_isolated_offline(root,base,limit,*,report_after_sha=None):
         # A previous report is historical until this invocation finishes.
         atomic(out/"state.json",{"status":"running","schema":"technical_evidence_report_v2"})
         active=True
+        tasks,_=gpb_tasks(root/"parallel-sources/geh-deadline-archive/detail-lane/details")
+        task_keys={(r["external_id"],r["document_url"]):r for r in tasks}
+        rows=read(base/"capture-receipts.json")
         originals={};links=[]
         for row in rows:
             if stopped():
