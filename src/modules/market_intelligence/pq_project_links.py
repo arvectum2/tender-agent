@@ -1,8 +1,8 @@
-"""Source-verified links between PQ tenders, lots and overarching projects.
+"""Candidate PQ project links from internally consistent supplied review receipts.
 
-Same underlying need (including a failed reissue) is merged ONLY with
-specific quoted original protocols. Shared-program edges are NEVER merged
-into a single purchasing lot or equipment price. Missing links remain unknown.
+Grouping is conditional on the supplied quotes and labels, not independent
+authentication of original documents, legal outcomes, or project identity.
+Shared-program edges never merge purchasing lots or attribute equipment prices.
 """
 from __future__ import annotations
 
@@ -97,7 +97,7 @@ def _document_leg(leg: dict, *, queue: Path, corpus: dict[str, dict]) -> dict:
         "canonical_id": identity, "procedure_id": number,
         "source_sha256": sha, "source_quote": quote,
         "review_queue_id": packet_id,
-        "original_commission_outcome_quote_verified": outcome is not None,
+        "review_receipt_no_bids_quote_matched": outcome is not None,
         "outcome_quote": outcome,
     }
 
@@ -154,8 +154,8 @@ def resolve(*, leads: Path, links: Path, queue: Path) -> dict:
                     or left["procedure_id"] == right["procedure_id"]
                     or left["source_sha256"] == right["source_sha256"]
                     or any(notice_counts[leg["procedure_id"]] != 1 for leg in (left, right))
-                    or not left["original_commission_outcome_quote_verified"]
-                    or not right["original_commission_outcome_quote_verified"]):
+                    or not left["review_receipt_no_bids_quote_matched"]
+                    or not right["review_receipt_no_bids_quote_matched"]):
                 raise ValueError("Reissue merge requires exact common lot and two failed originals")
             for field in ("scope", "family"):
                 a_value = cases[left["canonical_id"]].get(field)
@@ -200,22 +200,23 @@ def resolve(*, leads: Path, links: Path, queue: Path) -> dict:
         for number, identities in sorted(notices.items()) if len(identities) > 1
     ]
     return {
-        "schema_version": "pq-reviewed-project-links-audit/1",
+        "schema_version": "pq-reviewed-project-links-audit/2",
         "completeness": "known_reviewed_links_only_not_final_project_census",
         "evidence_boundary": "supplied_review_receipt_consistency_only",
         "original_bytes_independently_verified": False,
+        "project_identity_independently_verified": False,
         "candidate_rows": len(cases),
-        "candidate_need_groups_after_only_proven_reissue_merges": len(groups),
-        "source_verified_relation_edges": len(verified_edges),
+        "candidate_need_groups_after_receipt_consistent_reissue_merges": len(groups),
+        "receipt_consistent_relation_edges": len(verified_edges),
         "same_lot_reissue_links": len(merge_edges),
         "shared_parent_program_edges_no_contract_merge": len(shared_program),
         "same_notice_distinct_lot_groups": duplicate_notices,
         "project_need_groups": [
             {"representative_candidate_id": representative,
              "member_candidate_ids": sorted(members),
-             "group_relation": ("one_need_two_unsuccessful_notices" if len(members) == 2
-                                else "one_need_multiple_unsuccessful_notices" if len(members) > 2
-                                else "not_proven_duplicate_to_other_candidates"),
+             "group_relation": ("candidate_same_need_two_unsuccessful_notices_from_receipts" if len(members) == 2
+                                else "candidate_same_need_multiple_unsuccessful_notices_from_receipts" if len(members) > 2
+                                else "no_receipt_consistent_reissue_merge"),
              "signed_contract_verified": False,
              "equipment_value_rub": None}
             for representative, members in sorted(groups.items())

@@ -51,10 +51,24 @@ def _month_inventory(coverage: dict) -> list[dict]:
 
 def audit(*, coverage: dict, projects: dict, market: dict,
           data_platform: dict | None = None) -> dict:
+    project_schema = projects.get("schema_version")
     if (coverage.get("schema_version") != "pq-discovery-coverage/1"
-            or projects.get("schema_version") != "pq-reviewed-project-links-audit/1"
+            or project_schema not in ("pq-reviewed-project-links-audit/1", "pq-reviewed-project-links-audit/2")
             or market.get("schema_version") != "pq-verified-partial-market/1"):
         raise ValueError("Unrecognized source-based MI report artifacts")
+    # Preserve the historical arithmetic-only v1 contract; v2 cannot claim
+    # independent source authentication or mix legacy authority-shaped keys.
+    receipt_only = project_schema == "pq-reviewed-project-links-audit/2"
+    groups_key = "candidate_need_groups_after_only_proven_reissue_merges"
+    edges_key = "source_verified_relation_edges"
+    if receipt_only:
+        if (projects.get("evidence_boundary") != "supplied_review_receipt_consistency_only"
+                or projects.get("original_bytes_independently_verified") is not False
+                or projects.get("project_identity_independently_verified") is not False
+                or groups_key in projects or edges_key in projects):
+            raise ValueError("Invalid receipt-only project linkage evidence boundary")
+        groups_key = "candidate_need_groups_after_receipt_consistent_reissue_merges"
+        edges_key = "receipt_consistent_relation_edges"
     observed = coverage["candidate_denominator"]
     kinds = coverage["source_category_counts"]
     states = coverage["source_state_counts"]
@@ -80,8 +94,7 @@ def audit(*, coverage: dict, projects: dict, market: dict,
             "candidate_rows_without_verified_primary_original",
         )),
         (projects, (
-            "candidate_rows", "candidate_need_groups_after_only_proven_reissue_merges",
-            "source_verified_relation_edges", "same_lot_reissue_links",
+            "candidate_rows", groups_key, edges_key, "same_lot_reissue_links",
             "shared_parent_program_edges_no_contract_merge",
         )),
         (market, (
@@ -115,7 +128,7 @@ def audit(*, coverage: dict, projects: dict, market: dict,
     period_rows = _month_inventory(coverage)
     unique_primary = coverage["unique_notice_or_etp_numbers_with_primary_original"]
     verified_rows = coverage["candidate_rows_with_primary_original"]
-    groups = projects["candidate_need_groups_after_only_proven_reissue_merges"]
+    groups = projects[groups_key]
     merges = projects["same_lot_reissue_links"]
     checks = [
         {
@@ -215,12 +228,12 @@ def audit(*, coverage: dict, projects: dict, market: dict,
                 and observed - groups <= merges <= (observed - groups) * (observed - groups + 1) // 2
                 and projects["shared_parent_program_edges_no_contract_merge"] <= observed * (observed - 1) // 2
                 and (groups == observed if merges == 0 else groups < observed)
-                and projects["source_verified_relation_edges"] <= observed * (observed - 1)
+                and projects[edges_key] <= observed * (observed - 1)
                 and projects["national_unique_project_count"] is None
                 and projects["verified_equipment_market_value_rub"] is None
                 and projects["same_lot_reissue_links"] +
                 projects["shared_parent_program_edges_no_contract_merge"] ==
-                projects["source_verified_relation_edges"]
+                projects[edges_key]
                 and all(row.get("collapse_lots") is False for row in
                         projects["same_notice_distinct_lot_groups"])
             ),
@@ -286,6 +299,10 @@ def audit(*, coverage: dict, projects: dict, market: dict,
         "data_platform_source_bytes_preserved": dp_preserved,
         "source_arithmetic_consistency_passed": True,
         "full_market_acceptance_passed": False,
+        **({
+            "project_linkage_evidence_boundary": "supplied_review_receipt_consistency_only",
+            "project_linkage_independently_verified": False,
+        } if receipt_only else {}),
         "source_consistency_checks": checks,
         "observed_candidate_rows": observed,
         "unique_primary_source_procedures": coverage[

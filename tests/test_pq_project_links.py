@@ -51,7 +51,7 @@ def fixture(root, *, count=2):
 def test_valid_bounded_receipts(tmp_path):
     leads, links, queue, _, _ = fixture(tmp_path)
     result=resolve(leads=leads, links=links, queue=queue)
-    assert result['candidate_need_groups_after_only_proven_reissue_merges']==1
+    assert result['candidate_need_groups_after_receipt_consistent_reissue_merges']==1
     assert result['national_unique_project_count'] is None
     assert result['verified_equipment_market_value_rub'] is None
 
@@ -99,7 +99,7 @@ def test_reviewed_shared_program_remains_distinct(tmp_path):
         edge[side].pop('outcome_quote')
     dump(links, manifest)
     result = resolve(leads=leads, links=links, queue=queue)
-    assert result['candidate_need_groups_after_only_proven_reissue_merges'] == 2
+    assert result['candidate_need_groups_after_receipt_consistent_reissue_merges'] == 2
     assert result['shared_parent_program_edges_no_contract_merge'] == 1
     assert result['original_bytes_independently_verified'] is False
 
@@ -111,8 +111,8 @@ def test_transitive_same_lot_and_contradictory_shared_program(tmp_path):
     manifest['links'].append(edge | {'link_id':'synthetic-link-2','left':legs[1],'right':legs[2]})
     dump(links, manifest)
     result = resolve(leads=leads, links=links, queue=queue)
-    assert result['candidate_need_groups_after_only_proven_reissue_merges'] == 1
-    assert result['project_need_groups'][0]['group_relation'] == 'one_need_multiple_unsuccessful_notices'
+    assert result['candidate_need_groups_after_receipt_consistent_reissue_merges'] == 1
+    assert result['project_need_groups'][0]['group_relation'] == 'candidate_same_need_multiple_unsuccessful_notices_from_receipts'
     assert result['same_lot_reissue_links'] == 2
     manifest['links'].append(edge | {'link_id':'synthetic-link-3','left':legs[0],'right':legs[2],
         'relation':'shared_parent_program_distinct_contract_scope','shared_title_anchor':QUOTE})
@@ -137,8 +137,8 @@ def test_no_links_preserves_all_candidates(tmp_path):
     manifest['links'] = []
     dump(links, manifest)
     result = resolve(leads=leads, links=links, queue=queue)
-    assert result['candidate_rows'] == result['candidate_need_groups_after_only_proven_reissue_merges'] == 2
-    assert result['source_verified_relation_edges'] == 0
+    assert result['candidate_rows'] == result['candidate_need_groups_after_receipt_consistent_reissue_merges'] == 2
+    assert result['receipt_consistent_relation_edges'] == 0
 
 
 def test_actual_queue_roundtrip_synthetic_docx(tmp_path):
@@ -175,6 +175,24 @@ def test_actual_queue_roundtrip_synthetic_docx(tmp_path):
         'link_id': 'synthetic-roundtrip', 'relation': 'same_lot_reissued_no_bids',
         'same_lot_code': LOT, 'left': legs[0], 'right': legs[1], 'signed_contract_verified': False}]})
     result = resolve(leads=leads, links=links, queue=queue)
-    assert result['candidate_need_groups_after_only_proven_reissue_merges'] == 1
+    assert result['candidate_need_groups_after_receipt_consistent_reissue_merges'] == 1
     assert result['original_bytes_independently_verified'] is False
     assert result['verified_equipment_market_value_rub'] is None
+
+
+def test_receipt_only_boundary_is_explicit(tmp_path):
+    leads, links, queue, _, _ = fixture(tmp_path)
+    result = resolve(leads=leads, links=links, queue=queue)
+    assert result["schema_version"] == "pq-reviewed-project-links-audit/2"
+    assert result["evidence_boundary"] == "supplied_review_receipt_consistency_only"
+    assert result["original_bytes_independently_verified"] is False
+    assert result["project_identity_independently_verified"] is False
+    assert result["receipt_consistent_relation_edges"] == 1
+    assert result["candidate_need_groups_after_receipt_consistent_reissue_merges"] == 1
+    assert "source_verified_relation_edges" not in result
+    assert "candidate_need_groups_after_only_proven_reissue_merges" not in result
+    for side in ("left", "right"):
+        leg = result["relation_edges"][0][side]
+        assert leg["review_receipt_no_bids_quote_matched"] is True
+        assert "original_commission_outcome_quote_verified" not in leg
+    assert result["project_need_groups"][0]["group_relation"] == "candidate_same_need_two_unsuccessful_notices_from_receipts"
