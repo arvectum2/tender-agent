@@ -219,8 +219,9 @@ def markdown(report: dict) -> str:
         ),
         "",
         (
-            f"Три цены предложений по прямым поставкам конденсаторов/компонентов "
-            f"(с НДС): {_rub(report['direct_capacitor_supply_bid_sample_vat_included_rub'])}. "
+            f"Количество цен предложений по прямым поставкам конденсаторов/компонентов "
+            f"(с НДС): {report['direct_capacitor_supply_bid_sample_cases']}; "
+            f"сумма: {_rub(report['direct_capacitor_supply_bid_sample_vat_included_rub'])}. "
             "Это лишь наблюдаемые предложения выбранных комиссией участников, "
             "не реализованные продажи, не подписанные договоры и не объём рынка."
         ),

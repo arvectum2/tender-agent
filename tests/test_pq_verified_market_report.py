@@ -153,3 +153,24 @@ def test_duplicate_notice_lots_are_not_commercial_candidates():
     assert report["non_223_or_nonstandard_candidate_rows"] == 1
     assert report["warnings"][1].startswith("1 non-223/nonstandard lead is ")
     assert "1 уникальных извещений (2 лотовых записей)" in markdown(report)
+
+
+@pytest.mark.parametrize("count", [0, 1, 2, 3, 4])
+def test_markdown_capacitor_sample_count_is_data_derived(count):
+    records = [
+        {"procedure_id": str(32600000000 + i), "bid_price_rub": "10.00",
+         "initial_price_rub": "20.00", "committee_participant": "Fixture",
+         "price_kind": "commission_winning_offer_vat_included",
+         "market_category": "filter_capacitor_supply"}
+        for i in range(count)
+    ]
+    report = summarize(
+        leads=[], eis=[], commissions={"facts_accepted": count, "records": records},
+        etp={"original_etp_cases_verified": 0, "records": []},
+        contracts={"distinct_contract_lots_matched": 0,
+                   "contract_lots_with_rub_price": 0, "records": []},
+    )
+    assert report["direct_capacitor_supply_bid_sample_cases"] == count
+    assert f"(с НДС): {count}; сумма: " in markdown(report)
+    assert report["pq_equipment_market_value_rub"] is None
+    assert report["verified_signed_contract_suppliers"] == 0
