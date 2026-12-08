@@ -19,3 +19,5 @@
 | APR09/10, ARV069, wider ETP, paid SaaS | no successor until original triggers/owner decision | gated | MASTER_ROADMAP and 23/30-Nov overlays |
 
 Source: [06-Dec status overlay](../docs/roadmap/PRODUCT_PROGRESS_2026-12-06.md); 03-Dec, 30-Nov and 23-Nov overlays retained as history. SPEC007 closure is documentary only; all runtime/production gates remain. Stage order is a proposed engineering projection of existing priorities, not a release decision. For external Data Platform internals use its own repository/contract; TA spec owns only integration acceptance.
+
+08.12.2026: [EIS-ACCESS-01 P0](../docs/roadmap/EIS_ACCESS_01_2026-12-08.md) extends existing 004/006 tracks; no new stage, no closure of original criteria or execution admission.

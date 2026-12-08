@@ -20,3 +20,6 @@ All required criteria must pass with exact source commit, artifact SHA256, recei
 
 ## Evidence update — 03 Dec 2026
 Merged independent code GO on PR769/770 and main CI PASS at 3b2a9fbc; active 8e741462 unchanged. 03-Dec dual-profile receipts 44fz 19 manager-ready/1 failed, 223fz 0/3 analyzed, all three failed source acquisition. AC01–03 remain open; seven-day latency evidence UNKNOWN. No forced replay, fresh release approval separate.
+
+## Owner overlay — 08 Dec 2026
+[EIS-ACCESS-01 A/B/C/E (P0)](../../docs/roadmap/EIS_ACCESS_01_2026-12-08.md) links planned/active extensions to this existing track. Keep existing SOAP First owner and AC01–03/T01–04; no forced natural-cycle replay or relaxed SLO. XML bounded GO, listing independent pending, operational NO-GO. New scope is not executable admission; follow overlay dependencies and native checkpoints, no duplicate owner/task.
