@@ -4082,3 +4082,30 @@ product_status_snapshot_2026_12_03:
   execution_queue_unchanged: true
   single_watchdog_unchanged: true
   external_actions_authorized: false
+
+eis_access_01_2026_12_08:
+  id: EIS-ACCESS-01
+  priority: P0
+  role: owner_scope_overlay_not_execution_admission
+  owner_decision_date: '2026-12-08'
+  document: docs/roadmap/EIS_ACCESS_01_2026-12-08.md
+  base_main: 6925da7c8247f2f687a58251c981c1d4057f6eea
+  existing_tracks: [APR-03, APR-03B, SPEC004, SPEC006]
+  channel_priority: [verified_existing_originals, official_soap, permitted_public_http, authorized_browser, operator_original]
+  items:
+    - {id: EIS-ACCESS-01A, scope: shared_access_classification, state: planned_extension, track: SPEC004, depends_on: [shared_contract]}
+    - {id: EIS-ACCESS-01B, scope: existing_soap_first, state: existing_in_progress_listing_review, track: SPEC004, depends_on: []}
+    - {id: EIS-ACCESS-01C, scope: permitted_browser_reserve, state: planned_extension, track: SPEC004, depends_on: [EIS-ACCESS-01A, separate_live_admission]}
+    - {id: EIS-ACCESS-01D, scope: original_reuse_and_revision, state: existing_scope_extension, track: SPEC006, depends_on: [shared_contract]}
+    - {id: EIS-ACCESS-01E, scope: actual_metrics_and_independent_acceptance, state: planned_extension, track: SPEC004, depends_on: [EIS-ACCESS-01A, EIS-ACCESS-01B, EIS-ACCESS-01C, EIS-ACCESS-01D]}
+    - {id: EIS-ACCESS-01F, scope: existing_tender_review_skill_ab, state: gated, track: SPEC006, depends_on: [EIS-ACCESS-01E, separate_skill_owner_decision]}
+  shared_contract: existing_source_adapter_and_original_provenance
+  live_canaries: {region_77: HOLD_UNKNOWN, region_78: HOLD_LISTING_BUDGET, verified_archives: 0, replay_authorized: false}
+  latest_candidate: {large_xml: bounded_independent_go, listing_stream: author_310_pass_independent_pending, key_restore: synthetic_pass_real_backup_pending}
+  metrics_baseline: UNKNOWN_PENDING_MEASUREMENT
+  historical_criteria_unchanged: true
+  execution_queue_unchanged: true
+  single_watchdog_unchanged: true
+  implementation_authorized_by_this_overlay: false
+  external_actions_authorized: false
+  operational: NO_GO

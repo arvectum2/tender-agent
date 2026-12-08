@@ -20,3 +20,6 @@ All required criteria must pass with exact source commit, artifact SHA256, recei
 
 ## Evidence update — 03 Dec 2026
 235 verified chunks retained. Final v2 timeout receipt shows SIGKILL at 1800.072s, no report, independent failure reconciliation pending. AC03 remains OPEN; historical recovery authority exhausted. PR770 merged code GO, not authorization to reuse old plan digests. Resumable generation design only; no replay or business write.
+
+## Owner overlay — 08 Dec 2026
+[EIS-ACCESS-01 D/F (P0)](../../docs/roadmap/EIS_ACCESS_01_2026-12-08.md) links planned/active extensions to this existing track. Keep the exact five-target scope and AC01–03/T01–04, old grants exhausted and remaining AC03/authority gates open. General reuse audit is a linked extension, not reopening or enlarging historical recovery; F gated by E and separate owner decision. New scope is not executable admission; follow overlay dependencies and native checkpoints, no duplicate owner/task.
