@@ -556,7 +556,12 @@ def search_public_44fz(
             local_post_filter_applied=False,
             eis_pages_fetched=1 if ps else 0,
             has_more=False,
-            source_coverage_complete=bool(outcome_val == ProcurementSearchOutcome.SUCCESS_EMPTY and fetch_result.get("explicit_zero_count") is True and not cursor and not region),
+            source_coverage_complete=bool(
+                outcome_val == ProcurementSearchOutcome.SUCCESS_EMPTY
+                and fetch_result.get("explicit_zero_count") is True
+                and not cursor
+                and not region
+            ),
             next_page=None,
             next_cursor=None,
             requested_limit=requested_limit,
@@ -565,6 +570,8 @@ def search_public_44fz(
             eis_search_url=url,
             error=err,
             parser_status=ps or status_val,
+            access_failure=fetch_result.get("access_failure")
+            or fetch_result.get("fallback_access_failure"),
             message=msg,
             warnings=[],
         ).model_dump(mode="json")
@@ -572,32 +579,50 @@ def search_public_44fz(
     fetch_result = fetch_public_44fz_search_page(first_fetch_url)
     parser_status = fetch_result.get("status", Public44FzSearchStatus.NETWORK_ERROR)
 
-    if parser_status == Public44FzSearchStatus.EMPTY_RESULTS:
+    if (
+        parser_status == Public44FzSearchStatus.EMPTY_RESULTS
+        and fetch_result.get("explicit_zero_count") is True
+        and not fetch_result.get("access_failure")
+    ):
         return _build_error_response(
-            parser_status, ProcurementSearchOutcome.SUCCESS_EMPTY,
+            parser_status,
+            ProcurementSearchOutcome.SUCCESS_EMPTY,
             "Источник доступен, но по заданным фильтрам закупки не найдены.",
             ps=parser_status,
         )
 
-    if parser_status != Public44FzSearchStatus.PARSED or not fetch_result.get("html"):
+    if parser_status == Public44FzSearchStatus.EMPTY_RESULTS:
+        parser_status = Public44FzSearchStatus.PARSE_ERROR
+    if (
+        parser_status != Public44FzSearchStatus.PARSED
+        or not fetch_result.get("html")
+        or fetch_result.get("access_failure")
+    ):
         error_message = fetch_result.get("error")
         outcome = ProcurementSearchOutcome.SOURCE_ERROR
         message = "Поиск ЕИС завершился с ошибкой обработки ответа."
-        if parser_status in {
-            Public44FzSearchStatus.NETWORK_ERROR,
-            Public44FzSearchStatus.TIMEOUT,
-            Public44FzSearchStatus.BAD_GATEWAY,
-            Public44FzSearchStatus.BLOCKED,
-            Public44FzSearchStatus.CAPTCHA,
-            Public44FzSearchStatus.CAPTCHA_OR_BLOCKED,
-            Public44FzSearchStatus.JS_HEAVY,
-        }:
+        if (
+            fetch_result.get("access_failure")
+            or fetch_result.get("fallback_access_failure")
+            or parser_status
+            in {
+                Public44FzSearchStatus.NETWORK_ERROR,
+                Public44FzSearchStatus.TIMEOUT,
+                Public44FzSearchStatus.BAD_GATEWAY,
+                Public44FzSearchStatus.BLOCKED,
+                Public44FzSearchStatus.CAPTCHA,
+                Public44FzSearchStatus.CAPTCHA_OR_BLOCKED,
+                Public44FzSearchStatus.JS_HEAVY,
+            }
+        ):
             outcome = ProcurementSearchOutcome.SOURCE_UNAVAILABLE
             message = "Публичный поиск ЕИС сейчас недоступен для автоматического чтения. Откройте выдачу в ЕИС или используйте демо-закупку."
         elif parser_status == Public44FzSearchStatus.MANUAL_OPEN_REQUIRED:
             outcome = ProcurementSearchOutcome.UNSUPPORTED_SEARCH_MODE
             message = "Этот режим поиска не поддерживается автоматически. Откройте поиск в ЕИС вручную."
-        return _build_error_response(parser_status, outcome, message, err=error_message, ps=parser_status)
+        return _build_error_response(
+            parser_status, outcome, message, err=error_message, ps=parser_status
+        )
 
     parsed_total_count = extract_public_search_total_count(fetch_result["html"])
     total_count_source: str | None = None
@@ -614,7 +639,12 @@ def search_public_44fz(
     current_eis_page = next_eis_page
 
     backfill_failed = False
-    while len(valid_cards) < requested_limit and pages_fetched < effective_backfill_limit and eis_has_more:
+    backfill_failure = None
+    while (
+        len(valid_cards) < requested_limit
+        and pages_fetched < effective_backfill_limit
+        and eis_has_more
+    ):
         if pages_fetched == 0 and not cursor:
             fetch_url = first_fetch_url
             raw_html = fetch_result.get("html", "")
@@ -632,8 +662,13 @@ def search_public_44fz(
                 max_results=physical_eis_page_size,
             )
             page_fetch = fetch_public_44fz_search_page(fetch_url)
-            if page_fetch.get("status") != Public44FzSearchStatus.PARSED or not page_fetch.get("html"):
+            if page_fetch.get(
+                "status"
+            ) != Public44FzSearchStatus.PARSED or not page_fetch.get("html"):
                 backfill_failed = True
+                backfill_failure = page_fetch.get("access_failure") or page_fetch.get(
+                    "fallback_access_failure"
+                )
                 break
             raw_html = page_fetch.get("html", "")
 
@@ -678,6 +713,17 @@ def search_public_44fz(
 
     is_backfill = pages_fetched > 1
 
+    if not valid_cards and backfill_failed:
+        response = _build_error_response(
+            Public44FzSearchStatus.NETWORK_ERROR,
+            ProcurementSearchOutcome.SOURCE_UNAVAILABLE,
+            "Поиск ЕИС прерван; отсутствие подходящих закупок не подтверждено.",
+            err="partial_source_unavailable",
+        )
+        response["access_failure"] = backfill_failure
+        response["eis_pages_fetched"] = pages_fetched
+        return response
+
     if not valid_cards:
         return PublicProcurementSearchResponse(
             status=Public44FzSearchStatus.EMPTY_RESULTS,
@@ -695,7 +741,13 @@ def search_public_44fz(
             local_post_filter_applied=True,
             eis_pages_fetched=pages_fetched,
             has_more=False,
-            source_coverage_complete=bool(fetch_result.get("explicit_zero_count") is True and parsed_total_count == 0 and total_raw_count == 0 and not cursor and not region),
+            source_coverage_complete=bool(
+                fetch_result.get("explicit_zero_count") is True
+                and parsed_total_count == 0
+                and total_raw_count == 0
+                and not cursor
+                and not region
+            ),
             next_page=None,
             next_cursor=None,
             requested_limit=requested_limit,
@@ -797,7 +849,8 @@ def search_public_44fz(
         error=None,
         parser_status=Public44FzSearchStatus.PARSED,
         message=summary_message,
-        warnings=[],
+        access_failure=backfill_failure,
+        warnings=["Получена неполная выдача ЕИС; продолжение недоступно."] if backfill_failed else [],
     ).model_dump(mode="json")
 
 

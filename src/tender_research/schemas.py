@@ -78,3 +78,4 @@ class FetchResult:
     extracted_title: str | None = None
     fetcher: str = "requests"
     error_message: str | None = None
+    access_failure: dict | None = None

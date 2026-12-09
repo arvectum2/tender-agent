@@ -7,6 +7,7 @@ from decimal import Decimal
 from html.parser import HTMLParser
 from urllib.parse import parse_qs, urlencode, urljoin, urlsplit
 
+from src.tender_research.eis_access import AccessReason, explicit_zero_html, observe
 from src.tender_research.providers.public_44fz_search import (
     DEFAULT_PAGE_SIZE,
     MAX_PAGE_SIZE,
@@ -444,15 +445,59 @@ class Public223FzSearchProvider(Public44FzSearchProvider):
     ) -> PublicTenderSearchPage:
         url = self._build_223fz_url(query, date_from, date_to, page, page_size)
         fetched = self._fetch_page(url)
-        if fetched.get("status") != PublicSearchStatus.SUCCESS or fetched.get("html") is None:
-            return PublicTenderSearchPage(page=page, page_size=page_size, source_url=url, status=fetched.get("status") or PublicSearchStatus.NETWORK_ERROR, error=fetched.get("error"))
+        if (
+            fetched.get("status") != PublicSearchStatus.SUCCESS
+            or fetched.get("html") is None
+        ):
+            return PublicTenderSearchPage(
+                page=page,
+                page_size=page_size,
+                source_url=url,
+                status=fetched.get("status") or PublicSearchStatus.NETWORK_ERROR,
+                error=fetched.get("error"),
+                access_failure=fetched.get("access_failure"),
+            )
         items = parse_223fz_search_results(fetched["html"])
+        if not items and not explicit_zero_html(fetched["html"]):
+            failure = observe(
+                AccessReason.UNVERIFIED_LAYOUT,
+                channel="public_http",
+                stage="search",
+                body=fetched["html"].encode(),
+            )
+            return PublicTenderSearchPage(
+                page=page,
+                page_size=page_size,
+                source_url=url,
+                status=PublicSearchStatus.PARSE_ERROR,
+                error=failure["reason"],
+                access_failure=failure,
+            )
+
         for item in items:
             item.source_url = url
-        return PublicTenderSearchPage(items=items, page=page, page_size=page_size, has_next=len(items) >= page_size, source_url=url, status=PublicSearchStatus.SUCCESS if items else PublicSearchStatus.EMPTY)
+        return PublicTenderSearchPage(
+            items=items,
+            page=page,
+            page_size=page_size,
+            has_next=len(items) >= page_size,
+            source_url=url,
+            status=PublicSearchStatus.SUCCESS if items else PublicSearchStatus.EMPTY,
+        )
 
-    def _build_223fz_url(self, query: str | None, date_from: date | None, date_to: date | None, page: int, page_size: int) -> str:
-        params: dict[str, str] = {"fz223": "on", "pageNumber": str(page), "recordsPerPage": str(min(max(page_size, 1), MAX_PAGE_SIZE))}
+    def _build_223fz_url(
+        self,
+        query: str | None,
+        date_from: date | None,
+        date_to: date | None,
+        page: int,
+        page_size: int,
+    ) -> str:
+        params: dict[str, str] = {
+            "fz223": "on",
+            "pageNumber": str(page),
+            "recordsPerPage": str(min(max(page_size, 1), MAX_PAGE_SIZE)),
+        }
         if date_from:
             params["publishDateFrom"] = date_from.strftime("%d.%m.%Y")
         if date_to:
@@ -468,38 +513,84 @@ class Public223FzSearchProvider(Public44FzSearchProvider):
         card_url: str | None = None,
     ) -> PublicTenderDetail:
         item = item_or_url if isinstance(item_or_url, PublicTenderSearchItem) else None
-        resolved_url = card_url or (item_or_url if isinstance(item_or_url, str) else None) or (item.card_url if item else None)
+        resolved_url = (
+            card_url
+            or (item_or_url if isinstance(item_or_url, str) else None)
+            or (item.card_url if item else None)
+        )
         resolved_registry = registry_number or (item.registry_number if item else None)
         if not resolved_url:
-            return PublicTenderDetail(registry_number=resolved_registry, law_type="223fz", network_status=PublicSearchStatus.UNSUPPORTED_LAYOUT, error_message="223-FZ detail URL unavailable; no 44-FZ fallback permitted", raw={"source_regime": "223fz", "requires_review": True, "review_reasons": ["detail_url_unavailable"]})
+            return PublicTenderDetail(
+                registry_number=resolved_registry,
+                law_type="223fz",
+                network_status=PublicSearchStatus.UNSUPPORTED_LAYOUT,
+                error_message="223-FZ detail URL unavailable; no 44-FZ fallback permitted",
+                raw={
+                    "source_regime": "223fz",
+                    "requires_review": True,
+                    "review_reasons": ["detail_url_unavailable"],
+                },
+            )
         documents_url = source_bound_223_documents_url(resolved_url, resolved_registry)
         modal = documents_url is not None
         if modal:
             resolved_url = documents_url
-            resolved_registry = parse_qs(urlsplit(documents_url).query)["purchaseNoticeNumber"][0]
+            resolved_registry = parse_qs(urlsplit(documents_url).query)[
+                "purchaseNoticeNumber"
+            ][0]
         else:
             metadata = source_223_metadata_url(resolved_url, resolved_registry)
             if metadata is None:
                 return PublicTenderDetail(
-                    registry_number=resolved_registry, law_type="223fz",
+                    registry_number=resolved_registry,
+                    law_type="223fz",
                     network_status=PublicSearchStatus.UNSUPPORTED_LAYOUT,
                     error_message="223-FZ source notice identity unavailable",
-                    raw={"source_regime": "223fz", "requires_review": True,
-                         "review_reasons": ["public_notice_guid_binding_unavailable"]},
+                    raw={
+                        "source_regime": "223fz",
+                        "requires_review": True,
+                        "review_reasons": ["public_notice_guid_binding_unavailable"],
+                    },
                 )
             resolved_url, resolved_registry = metadata
         fetched = self._fetch_page(resolved_url, follow_redirects=False)
-        if fetched.get("status") != PublicSearchStatus.SUCCESS or fetched.get("html") is None:
-            return PublicTenderDetail(registry_number=resolved_registry, law_type="223fz", card_url=resolved_url, source_url=resolved_url, network_status=fetched.get("status") or PublicSearchStatus.NETWORK_ERROR, error_message=fetched.get("error"), raw={"source_regime": "223fz", "requires_review": True})
+        if (
+            fetched.get("status") != PublicSearchStatus.SUCCESS
+            or fetched.get("html") is None
+        ):
+            return PublicTenderDetail(
+                registry_number=resolved_registry,
+                law_type="223fz",
+                card_url=resolved_url,
+                source_url=resolved_url,
+                network_status=fetched.get("status")
+                or PublicSearchStatus.NETWORK_ERROR,
+                error_message=fetched.get("error"),
+                raw={
+                    "source_regime": "223fz",
+                    "requires_review": True,
+                    **(
+                        {"access_failure": fetched["access_failure"]}
+                        if fetched.get("access_failure")
+                        else {}
+                    ),
+                },
+            )
         detail = parse_223fz_detail(fetched["html"], resolved_url, resolved_registry)
         if modal:
             detail.raw["requires_review"] = True
             detail.raw["review_reasons"].append("public_notice_revision_unverified")
             detail.error_message = "; ".join(detail.raw["review_reasons"])
-            detail.document_links = [link for link in detail.document_links if is_official_223_file_url(link.url)]
+            detail.document_links = [
+                link
+                for link in detail.document_links
+                if is_official_223_file_url(link.url)
+            ]
             if detail.raw.get("revision_status") == "ambiguous":
                 detail.document_links = []
             for link in detail.document_links:
                 link.raw["revision_review_required"] = True
-                link.raw["source_level"] = "public_notice_guid_bound_not_active_revision_proof"
+                link.raw["source_level"] = (
+                    "public_notice_guid_bound_not_active_revision_proof"
+                )
         return detail
