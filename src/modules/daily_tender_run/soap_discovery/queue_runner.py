@@ -1,0 +1,255 @@
+"""Full-scope collection using existing lock, Governor and owned-child supervisor.
+Schema 2 plans are explicit finite scopes, not time-expiring pilot windows.
+A batch caps work in this invocation; all remaining tasks stay eligible.
+"""
+
+from __future__ import annotations
+
+import os
+import sys
+import time
+from datetime import UTC, date, datetime, timedelta
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+from src.modules.daily_tender_run.soap_discovery.backlog import load_plan
+from src.modules.daily_tender_run.soap_discovery.failure import (
+    Failure,
+    FailureHold,
+    failure_code,
+)
+from src.modules.daily_tender_run.soap_discovery.full_queue import (
+    checked_key,
+)
+from src.modules.daily_tender_run.soap_discovery.generations import GenerationQueue
+from src.modules.daily_tender_run.soap_discovery.progress_supervisor import (
+    ProgressStopped,
+    notify,
+    supervise_progress,
+)
+from src.modules.daily_tender_run.soap_discovery.resumable import (
+    CollectionHold,
+    directory,
+    ident,
+    read,
+)
+from src.modules.daily_tender_run.soap_discovery.runner import (
+    admission_guard,
+    cycle_lock,
+    governor_limit,
+    marker_identity,
+    queue_disk_admitted,
+)
+from src.modules.daily_tender_run.soap_discovery.soap_catalog import SliceKey
+
+MODULE = "src.modules.daily_tender_run.soap_discovery.queue_runner"
+
+
+def closed_day(now):
+    return min(
+        now.astimezone(UTC).date(), now.astimezone(ZoneInfo("Europe/Moscow")).date()
+    ) - timedelta(days=1)
+
+
+def inspect(root, pin, queue, now):
+    plan = load_plan(root, pin, full=True)
+    latest = closed_day(now)
+    cells = []
+    eligible = []
+    future_conflict = False
+    planned = plan.keys()
+    for k in planned:
+        try:
+            s = queue.status(k, now=now)
+        except (
+            CollectionHold,
+            OSError,
+            ValueError,
+            TypeError,
+            KeyError,
+            AttributeError,
+        ):
+            s = {
+                "status": "REVIEW",
+                "listed": None,
+                "verified": 0,
+                "pending": 0,
+                "review": 1,
+                "documents": 0,
+            }
+        if k.day > latest:
+            if s["status"] != "MISSING":
+                future_conflict = True
+                s["status"] = "REVIEW"
+                s["reason"] = "FUTURE_EVIDENCE"
+            else:
+                s["status"] = "NOT_DUE"
+        elif (
+            s.get("refresh_ready")
+            or s["status"] in ("MISSING", "READY")
+            or (s["status"] == "PENDING" and s["pending"] > s.get("retry_waiting", 0))
+        ):
+            eligible.append(k)
+        cells.append({"slice": ident(k), **s})
+    rate_limits = [
+        c["rate_limit_until_utc"] for c in cells if c.get("rate_limit_until_utc")
+    ]
+    if future_conflict or rate_limits:
+        eligible = []
+    return {
+        "status": "OBSERVED_SLICES_VERIFIED"
+        if all(c["status"] == "VERIFIED" for c in cells)
+        else "PENDING"
+        if eligible
+        else "HOLD",
+        "current_market_complete": False,
+        "rate_limit_until_utc": max(rate_limits) if rate_limits else None,
+        "cells": cells,
+        "cycle": None,
+    }, eligible
+
+
+def tick(root, pin, *, key_file=None, governor_path=None, batch_size=2, collect=False):
+    root = Path(root)
+    directory(root)
+    directory(root / "scratch")
+    queue = GenerationQueue(root / "store")
+    if type(batch_size) is not int or batch_size < 1:
+        raise ValueError("batch_size")
+    with cycle_lock(root) as fd:
+        result, eligible = inspect(root, pin, queue, datetime.now(UTC))
+        if not collect or not eligible:
+            return result
+        if key_file is None or governor_path is None:
+            raise ValueError("admission_inputs")
+        checked_key(key_file, root)
+        g = Path(governor_path)
+        if not g.is_absolute() or g.resolve() != g:
+            raise CollectionHold("governor_identity")
+        cap = governor_limit(read(g, 65536), datetime.now(UTC))
+        if not cap or not queue_disk_admitted(root):
+            result["cycle"] = {"status": "PAUSED", "reason": "RESOURCE_HOLD"}
+            return result
+        k = eligible[0]
+        dev, ino = marker_identity(root)
+        deadline = time.monotonic() + 30
+        argv = [
+            sys.executable,
+            "-B",
+            "-m",
+            MODULE,
+            str(root),
+            k.subsystem,
+            k.region,
+            k.day.isoformat(),
+            k.document_type,
+            str(fd),
+            pin,
+            str(g),
+            str(os.getpid()),
+            str(dev),
+            str(ino),
+            str(deadline),
+            "1",
+            str(key_file),
+            str(min(batch_size, cap)),
+        ]
+        outcome = supervise_progress(argv, lock_fd=fd)
+        result, _ = inspect(root, pin, queue, datetime.now(UTC))
+        result["cycle"] = {
+            "slice": ident(k),
+            "status": "PASS" if outcome == "EXIT_OK" else "HOLD",
+            "reason": None
+            if outcome == "EXIT_OK"
+            else outcome.name
+            if type(outcome) is Failure
+            else "SUPERVISOR_TIMEOUT"
+            if outcome == "TIMEOUT_HOLD"
+            else "UNCLASSIFIED",
+        }
+        return result
+
+
+def worker(root, k, fd, admission, key_file, batch_size, progress_fd):
+    from src.modules.tender_operator_agent_demo.settings import (
+        get_zakupki_soap_settings,
+    )
+
+    admission_guard(root, k, fd, admission, full=True)
+    from src.modules.daily_tender_run.soap_discovery.streaming import StreamingTransport
+
+    checked_key(key_file, root)
+    q = GenerationQueue(root / "store")
+    directory(root / "scratch")
+    os.umask(0o077)
+    gets = 0
+    g = Path(admission[1])
+    parent = int(admission[2])
+
+    def progress():
+        if os.getppid() != parent:
+            raise ProgressStopped("parent_changed")
+        notify(progress_fd)
+
+    def ready():
+        if gets >= governor_limit(
+            read(g, 65536), datetime.now(UTC)
+        ) or not queue_disk_admitted(root):
+            return False
+        admission_guard(root, k, fd, admission, full=True, continuing=True)
+        return True
+
+    def admit_listing():
+        if not ready():
+            raise CollectionHold("governor_hold")
+
+    def admit_get():
+        nonlocal gets
+        admission_guard(root, k, fd, admission, full=True, continuing=True)
+        if gets >= governor_limit(read(g, 65536), datetime.now(UTC)):
+            raise CollectionHold("governor_hold")
+        gets += 1
+
+    try:
+        t = StreamingTransport(
+            get_zakupki_soap_settings(),
+            root / "scratch",
+            admit_listing=admit_listing,
+            space=lambda: queue_disk_admitted(root),
+            progress=progress,
+            admit=admit_get,
+        )
+    except Exception:  # noqa: BLE001 - private settings boundary
+        raise FailureHold(Failure.SETTINGS_REJECTED) from None
+    q.batch(
+        k,
+        t,
+        key_file=key_file,
+        clock=lambda: datetime.now(UTC),
+        batch_size=batch_size,
+        before_request=ready,
+        progress=progress,
+    )
+
+
+def main(args):
+    if len(args) != 16:
+        return 2
+    root, sub, region, day, typ, fd, *tail = args
+    try:
+        worker(
+            Path(root),
+            SliceKey(sub, region, date.fromisoformat(day), typ),
+            int(fd),
+            tail[:7],
+            Path(tail[7]),
+            int(tail[8]),
+            int(tail[9]),
+        )
+        return 0
+    except Exception as exc:  # noqa: BLE001 - fixed worker status only
+        return int(failure_code(exc))
+
+
+if __name__ == "__main__":
+    raise SystemExit(main(sys.argv[1:]))
