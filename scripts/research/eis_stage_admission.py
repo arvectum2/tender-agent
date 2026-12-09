@@ -160,3 +160,72 @@ def failure_policy(reason, attempts, now, provider_due):
         return None
     due = now + timedelta(seconds=60 * 2 ** (attempts - 1))
     return max(due, provider_due) if provider_due is not None else due
+
+
+def public_discovery_interruption(row, attempt, result):
+    """Validate exact public search scope, not arbitrary raw or completed results."""
+    from src.tender_research.providers.public_44fz_search import PublicSearchStatus
+    from src.tender_research.registry_discovery import (
+        DiscoveredRegistryNumber,
+        DiscoveryResult,
+    )
+
+    if (
+        row is None
+        or row["status"] != "running"
+        or row["attempt"] != attempt
+        or row["source"] != "eis"
+        or row["stage"] != "discover"
+        or row["namespace"] not in ("44fz", "223fz")
+        or row["access_channel"] != "public_http"
+        or row["access_stage"] != "search"
+    ):
+        raise ValueError("discovery interruption attempt mismatch")
+    namespace = row["namespace"]
+    source = "external_public_" + namespace
+    failures = (
+        PublicSearchStatus.BLOCKED,
+        PublicSearchStatus.TIMEOUT,
+        PublicSearchStatus.BAD_GATEWAY,
+        PublicSearchStatus.CAPTCHA,
+        PublicSearchStatus.PARSE_ERROR,
+        PublicSearchStatus.NETWORK_ERROR,
+        PublicSearchStatus.UNSUPPORTED_LAYOUT,
+        PublicSearchStatus.MANUAL_OPEN_REQUIRED,
+        PublicSearchStatus.CAPTCHA_OR_BLOCKED,
+        PublicSearchStatus.JS_HEAVY,
+    )
+    if (
+        type(result) is not DiscoveryResult
+        or result.coverage_incomplete is not True
+        or result.selected_source != source
+        or result.selected_source_type != source
+        or result.is_demo is not False
+        or result.network_status not in failures
+        or type(result.numbers) is not list
+        or type(result.discovered_count) is not int
+        or result.discovered_count != len(result.numbers)
+        or type(result.access_failures) is not list
+        or len(result.access_failures) > 1
+    ):
+        raise ValueError("invalid interrupted discovery result")
+    pattern = r"[0-9]{19}" if namespace == "44fz" else r"[0-9]{11}"
+    members = []
+    for item in result.numbers:
+        if (
+            type(item) is not DiscoveredRegistryNumber
+            or item.source != source
+            or item.source_type != source
+            or item.law_type != namespace
+            or item.is_demo is not False
+            or type(item.registry_number) is not str
+            or re.fullmatch(pattern, item.registry_number) is None
+        ):
+            raise ValueError("invalid pending discovery identity")
+        members.append(item.registry_number)
+    if len(set(members)) != len(members):
+        raise ValueError("duplicate pending discovery identity")
+    observation = result.access_failures[0] if result.access_failures else None
+    if result.access_failures and type(observation) is not dict:
+        raise ValueError("invalid discovery failure observation")
+    return result.network_status, sorted(members), observation

@@ -135,6 +135,10 @@ class QueueStore:
                 job_id TEXT NOT NULL REFERENCES jobs(job_id), attempt TEXT NOT NULL,
                 attempt_number INTEGER NOT NULL, observation TEXT NOT NULL,
                 failed_at TEXT NOT NULL, not_before TEXT, PRIMARY KEY(job_id,attempt))""")
+            db.execute("""CREATE TABLE IF NOT EXISTS eis_discovery_interruptions (
+                job_id TEXT NOT NULL REFERENCES jobs(job_id), attempt TEXT NOT NULL,
+                receipt_json TEXT NOT NULL, receipt_sha256 TEXT NOT NULL,
+                PRIMARY KEY(job_id,attempt))""")
             if db.execute(
                 "SELECT 1 FROM jobs WHERE source='eis' AND stage IN ('discover','detail','attachment') AND status IN ('running','review') AND access_channel IS NULL LIMIT 1"
             ).fetchone():
@@ -277,53 +281,140 @@ class QueueStore:
         """Record exact running attempt, never complete or authorize a different channel."""
         with self.transaction() as db:
             row = db.execute("SELECT * FROM jobs WHERE job_id=?", (job_id,)).fetchone()
-            if (
-                row is None
-                or row["status"] != "running"
-                or row["attempt"] != attempt
-                or row["source"] != "eis"
-                or row["stage"] not in access.NETWORK_STAGES
-                or row["access_channel"] not in access.CHANNELS
-            ):
-                raise ValueError("access attempt mismatch")
-            now, gate = access.tick(db)
-            reason, provider_due, raw = access.validate(observation, row, now)
-            due = access.failure_policy(
-                reason, row["access_attempts"], now, provider_due
-            )
-            if due is not None and gate["not_before"] is not None:
-                due = max(due, access.utc(gate["not_before"]))
+            return self._record_access_failure(db, row, job_id, attempt, observation)
+
+    @staticmethod
+    def _record_access_failure(db, row, job_id, attempt, observation):
+        if (
+            row is None
+            or row["status"] != "running"
+            or row["attempt"] != attempt
+            or row["source"] != "eis"
+            or row["stage"] not in access.NETWORK_STAGES
+            or row["access_channel"] not in access.CHANNELS
+        ):
+            raise ValueError("access attempt mismatch")
+        now, gate = access.tick(db)
+        reason, provider_due, raw = access.validate(observation, row, now)
+        due = access.failure_policy(
+            reason, row["access_attempts"], now, provider_due
+        )
+        if due is not None and gate["not_before"] is not None:
+            due = max(due, access.utc(gate["not_before"]))
+        db.execute(
+            "INSERT INTO eis_access_failures VALUES(?,?,?,?,?,?)",
+            (
+                job_id,
+                attempt,
+                row["access_attempts"],
+                raw,
+                now.isoformat(),
+                due.isoformat() if due is not None else None,
+            ),
+        )
+        if due is None:
+            access.stop(db)
             db.execute(
-                "INSERT INTO eis_access_failures VALUES(?,?,?,?,?,?)",
-                (
-                    job_id,
-                    attempt,
-                    row["access_attempts"],
-                    raw,
-                    now.isoformat(),
-                    due.isoformat() if due is not None else None,
-                ),
+                "UPDATE jobs SET status='review',review_code=?,finished_at=? WHERE job_id=?",
+                (reason.value, now.isoformat(), job_id),
             )
-            if due is None:
+        else:
+            db.execute(
+                "UPDATE eis_access_gate SET not_before=?,retry_job_id=? WHERE singleton=1",
+                (due.isoformat(), job_id),
+            )
+            db.execute(
+                "UPDATE jobs SET status='queued',finished_at=? WHERE job_id=?",
+                (now.isoformat(), job_id),
+            )
+        return {
+            "status": "review" if due is None else "queued",
+            "not_before": due.isoformat() if due is not None else None,
+            "reason": reason.value,
+        }
+
+    def record_discovery_interruption(self, job_id, attempt, result):
+        """Persist caller-attested partial discovery evidence, never a parent receipt.
+
+        No fetch or automatic admission. The caller binds the actual request
+        to the previously admitted job.
+        """
+        with self.transaction() as db:
+            row = db.execute("SELECT * FROM jobs WHERE job_id=?", (job_id,)).fetchone()
+            status, members, observation = access.public_discovery_interruption(row, attempt, result)
+            if observation is not None:
+                outcome = self._record_access_failure(db, row, job_id, attempt, observation)
+                failure = db.execute(
+                    "SELECT observation,failed_at FROM eis_access_failures WHERE job_id=? AND attempt=?",
+                    (job_id, attempt),
+                ).fetchone()
+                observed_sha = hashlib.sha256(failure["observation"].encode()).hexdigest()
+                recorded_at = failure["failed_at"]
+            else:
+                now, _gate = access.tick(db)
                 access.stop(db)
+                recorded_at = now.isoformat()
+                observed_sha = None
+                outcome = {"status": "review", "not_before": None, "reason": "discovery_interrupted_untyped"}
                 db.execute(
                     "UPDATE jobs SET status='review',review_code=?,finished_at=? WHERE job_id=?",
-                    (reason.value, now.isoformat(), job_id),
+                    (outcome["reason"], recorded_at, job_id),
                 )
-            else:
-                db.execute(
-                    "UPDATE eis_access_gate SET not_before=?,retry_job_id=? WHERE singleton=1",
-                    (due.isoformat(), job_id),
-                )
-                db.execute(
-                    "UPDATE jobs SET status='queued',finished_at=? WHERE job_id=?",
-                    (now.isoformat(), job_id),
-                )
-            return {
-                "status": "review" if due is None else "queued",
-                "not_before": due.isoformat() if due is not None else None,
-                "reason": reason.value,
+            receipt = {
+                "schema": 1,
+                "job_id": job_id,
+                "attempt": attempt,
+                "attempt_number": row["access_attempts"],
+                "namespace": row["namespace"],
+                "input_sha256": row["input_sha256"],
+                "unit_sha256": json.loads(row["spec"])["unit_sha256"],
+                "network_status": status,
+                "pending_members": members,
+                "coverage_incomplete": True,
+                "absence_proven": False,
+                "access_failure_sha256": observed_sha,
+                "recorded_at_utc": recorded_at,
+                "disposition": outcome["status"],
+                "not_before": outcome["not_before"],
             }
+            raw = json.dumps(receipt, sort_keys=True, separators=(",", ":"))
+            pin = hashlib.sha256(raw.encode()).hexdigest()
+            db.execute(
+                "INSERT INTO eis_discovery_interruptions VALUES(?,?,?,?)",
+                (job_id, attempt, raw, pin),
+            )
+            return {**outcome, "interruption_sha256": pin, "pending_count": len(members)}
+
+    def discovery_interruptions(self, job_id):
+        """Read local append-only evidence; never issue completion or admission."""
+        with self.transaction() as db:
+            records = []
+            for row in db.execute(
+                "SELECT * FROM eis_discovery_interruptions WHERE job_id=? ORDER BY rowid", (job_id,)
+            ):
+                raw = row["receipt_json"]
+                if hashlib.sha256(raw.encode()).hexdigest() != row["receipt_sha256"]:
+                    raise ValueError("interruption receipt hash mismatch")
+                value = json.loads(raw)
+                job = db.execute("SELECT * FROM jobs WHERE job_id=?", (job_id,)).fetchone()
+                if (job is None or value["job_id"] != job_id or value["attempt"] != row["attempt"]
+                        or value["namespace"] != job["namespace"] or value["input_sha256"] != job["input_sha256"]
+                        or value["unit_sha256"] != json.loads(job["spec"])["unit_sha256"]):
+                    raise ValueError("interruption receipt scope mismatch")
+                failure = db.execute(
+                    "SELECT observation,failed_at,not_before,attempt_number FROM eis_access_failures WHERE job_id=? AND attempt=?",
+                    (job_id, row["attempt"]),
+                ).fetchone()
+                if failure is None:
+                    if value["access_failure_sha256"] is not None:
+                        raise ValueError("interruption failure binding mismatch")
+                elif (value["access_failure_sha256"] != hashlib.sha256(failure["observation"].encode()).hexdigest()
+                        or value["recorded_at_utc"] != failure["failed_at"]
+                        or value["not_before"] != failure["not_before"]
+                        or value["attempt_number"] != failure["attempt_number"]):
+                    raise ValueError("interruption failure binding mismatch")
+                records.append({**value, "receipt_sha256": row["receipt_sha256"]})
+            return tuple(records)
 
     def access_status(self):
         """Observe the shared local EIS admission state without claiming work."""
