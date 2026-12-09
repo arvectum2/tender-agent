@@ -5,9 +5,12 @@ from __future__ import annotations
 import hashlib
 import io
 import os
+import re
 import stat
 import zipfile
+from datetime import datetime, timedelta
 from pathlib import Path
+from urllib.error import HTTPError
 from urllib.request import (
     HTTPRedirectHandler,
     HTTPSHandler,
@@ -17,6 +20,14 @@ from urllib.request import (
 )
 
 from src.shared.network.http_client import create_urllib_context
+from src.tender_research.eis_access import (
+    AccessFailure,
+    AccessReason,
+    attachment_reason,
+    exception_reason,
+    http_reason,
+    observe,
+)
 from src.tender_research.rag.missing_attachments import _official_url
 from src.tender_research.rag.signed_zip import MAX_ENVELOPE, unwrap_signed_office
 
@@ -69,24 +80,186 @@ class OfficialRedirect(HTTPRedirectHandler):
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
+def _attachment_failure(reason, *, status=None, body=None, retry_after=None):
+    return AccessFailure(
+        observe(
+            reason,
+            channel="public_http",
+            stage="attachment",
+            status=status,
+            body=body,
+            retry_after=retry_after,
+        )
+    )
+
+
+def _http_attachment_failure(status, headers):
+    if type(status) is not int or not 100 <= status <= 599 or status == 200:
+        return _attachment_failure(AccessReason.TRANSPORT)
+    retry = headers.get("Retry-After") if headers is not None else None
+    return _attachment_failure(
+        http_reason(status) or AccessReason.HTTP_OTHER, status=status, retry_after=retry
+    )
+
+
 def fetch_docx(url, config):
     if not _official_url(url):
         raise ValueError("unbound official document URL")
-    ssl_ctx, bypass = create_urllib_context(url)
-    handlers = [HTTPSHandler(context=ssl_ctx), OfficialRedirect()]
-    if bypass:
-        handlers.append(ProxyHandler({}))
     limit = min(MAX_ENVELOPE, config.document_download_max_size_mb * 1024**2)
-    with build_opener(*handlers).open(
-        Request(url, headers={"User-Agent": "ArvectumTenderResearch/0.1"}), timeout=30
-    ) as response:
-        if not _official_url(response.geturl()):
-            raise ValueError("unbound final document URL")
-        content = response.read(limit + 1)
-    if not 0 < len(content) <= limit:
-        raise ValueError("document download size limit exceeded")
-    validate_docx(content)
+    try:
+        ssl_ctx, bypass = create_urllib_context(url)
+        handlers = [HTTPSHandler(context=ssl_ctx), OfficialRedirect()]
+        if bypass:
+            handlers.append(ProxyHandler({}))
+        with build_opener(*handlers).open(
+            Request(url, headers={"User-Agent": "ArvectumTenderResearch/0.1"}),
+            timeout=30,
+        ) as response:
+            if not _official_url(response.geturl()):
+                raise ValueError("unbound final document URL")
+            status = getattr(response, "status", None)
+            if type(status) is not int or status != 200:
+                raise _http_attachment_failure(
+                    status, getattr(response, "headers", None)
+                )
+            mime = (
+                response.headers.get("Content-Type", "")
+                if response.headers is not None
+                else ""
+            )
+            content = response.read(limit + 1)
+    except AccessFailure:
+        raise
+    except HTTPError as exc:
+        raise _http_attachment_failure(exc.code, exc.headers) from None
+    except Exception as exc:  # noqa: BLE001 - finite diagnostic only, never raw exception
+        raise _attachment_failure(exception_reason(exc)) from None
+    if len(content) > limit:
+        raise _attachment_failure(AccessReason.UNVERIFIED_FORMAT, status=200)
+    reason = attachment_reason(
+        content, mime if isinstance(mime, str) else "", file_name="original.docx"
+    )
+    if reason is not None:
+        raise _attachment_failure(reason, status=200, body=content)
+    try:
+        validate_docx(content)
+    except (ValueError, RuntimeError, OSError):
+        raise _attachment_failure(
+            AccessReason.UNVERIFIED_FORMAT, status=200, body=content
+        ) from None
     return content
+
+
+def record_access_failure(record, callback, *args):
+    """Use existing recovery journal; a failure stays unverified and is never retried here."""
+    try:
+        return callback(*args)
+    except AccessFailure as exc:
+        try:
+            evidence = _safe_access_observation(exc.observation)
+        except (ValueError, TypeError, OverflowError):
+            raise ValueError("invalid source access evidence") from None
+        record("source_access_failure", evidence)
+        raise
+
+
+def _detail_failure(detail):
+    raw = detail.raw
+    if type(raw) is not dict:
+        return
+    pairs = [
+        (stage, raw[key])
+        for stage, key in (
+            ("card", "access_failure"),
+            ("inventory", "documents_access_failure"),
+        )
+        if key in raw
+    ]
+    if not pairs:
+        return
+    # The current in-process A01 producer owns the observation. Refuse ambiguous
+    # or untyped input before allowing it into the existing durable journal.
+    if len(pairs) != 1:
+        raise ValueError("ambiguous source access evidence")
+    stage, obs = pairs[0]
+    raise AccessFailure(_safe_access_observation(obs, expected_stage=stage))
+
+
+def _safe_access_observation(obs, *, expected_stage=None):
+    fields = {
+        "schema",
+        "reason",
+        "channel",
+        "stage",
+        "observed_at_utc",
+        "http_status",
+        "body_sha256",
+        "retry_not_before_utc",
+        "absence_proven",
+        "automatic_fallback_allowed",
+    }
+    if (
+        type(obs) is not dict
+        or set(obs) != fields
+        or type(obs["schema"]) is not int
+        or obs["schema"] != 1
+        or obs["channel"] != "public_http"
+        or type(obs["stage"]) is not str
+        or obs["stage"] not in ("card", "inventory", "attachment")
+        or (expected_stage is not None and obs["stage"] != expected_stage)
+        or obs["absence_proven"] is not False
+        or obs["automatic_fallback_allowed"] is not False
+    ):
+        raise ValueError("invalid source access evidence")
+    reason = obs["reason"]
+    status = obs["http_status"]
+    digest = obs["body_sha256"]
+    if (
+        type(reason) is not str
+        or reason not in {r.value for r in AccessReason}
+        or (
+            status is not None and (type(status) is not int or not 100 <= status <= 599)
+        )
+        or (
+            reason in ("http_403", "http_429", "http_503")
+            and status != int(reason[-3:])
+        )
+        or (reason == "http_other" and status in (None, 200, 403, 429, 503))
+        or (
+            reason in ("tls_error", "timeout", "transport_error") and status is not None
+        )
+        or (
+            status in (403, 429, 503)
+            and reason
+            not in (f"http_{status}", "anubis_challenge", "captcha_challenge")
+        )
+        or (
+            digest is not None
+            and (
+                type(digest) is not str or re.fullmatch(r"[0-9a-f]{64}", digest) is None
+            )
+        )
+    ):
+        raise ValueError("invalid source access evidence")
+
+    def utc(raw_value):
+        if type(raw_value) is not str:
+            raise ValueError("invalid source access clock")
+        try:
+            value = datetime.fromisoformat(raw_value)
+        except ValueError:
+            raise ValueError("invalid source access clock") from None
+        if value.utcoffset() != timedelta(0) or value.isoformat() != raw_value:
+            raise ValueError("invalid source access clock")
+        return value
+
+    at = utc(obs["observed_at_utc"])
+    if (
+        obs["retry_not_before_utc"] is not None
+        and utc(obs["retry_not_before_utc"]) < at
+    ):
+        raise ValueError("invalid source access clock")
+    return dict(obs)
 
 
 def _signed_extension(name):
@@ -152,6 +325,14 @@ def save_original(folder, document, content):
 
 
 def source_inventory(tender, detail):
+    if (
+        tender.source != "eis"
+        or tender.law_type != "44fz"
+        or detail.registry_number != tender.registry_number
+        or detail.law_type != "44fz"
+    ):
+        raise ValueError("active source revision not proven")
+    _detail_failure(detail)
     revision = detail.active_revision
     selection = detail.raw.get("document_revision_selection") or {}
     if (

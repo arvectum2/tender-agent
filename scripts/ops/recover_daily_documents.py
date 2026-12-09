@@ -89,6 +89,7 @@ def execute(args, release):
     from src.modules.daily_tender_run.document_recovery import (
         fetch_docx,
         next_document_stage,
+        record_access_failure,
         save_original,
         source_inventory,
     )
@@ -227,7 +228,7 @@ def execute(args, release):
                 {"plan": initial, "prewrite": receipt},
             ) as record
             ):
-                current = scope()
+                current = record_access_failure(record, scope)
                 if current.digest != initial["identity_sha256"]:
                     raise ValueError("document scope changed after admission")
                 record("step_started", result(current))
@@ -243,7 +244,7 @@ def execute(args, release):
                     session.commit()
                 elif current.stage == "download_document":
                     doc = current.doc
-                    content = fetch_docx(doc.file_url, config)
+                    content = record_access_failure(record, fetch_docx, doc.file_url, config)
                     path, sha = save_original(current.folder, doc, content)
                     record("original_persisted", {"id": str(doc.id), "sha256": sha})
                     doc.local_path = str(path)
@@ -275,7 +276,7 @@ def execute(args, release):
                     raise RuntimeError("unsupported document stage")
                 session.rollback()
                 session.execute(text("SET TRANSACTION READ ONLY"))
-                after = scope()
+                after = record_access_failure(record, scope)
                 final = result(after)
                 session.rollback()
                 if final["identity_sha256"] == initial["identity_sha256"]:
