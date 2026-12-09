@@ -104,6 +104,7 @@ class PublicProcurementSearchResponse(APIModel):
     eis_search_url: str | None = None
     error: str | None = None
     parser_status: str | None = None
+    access_failure: dict[str, Any] | None = None
     message: str
     warnings: list[str] = Field(default_factory=list)
 

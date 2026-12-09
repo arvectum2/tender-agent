@@ -1,8 +1,10 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import os
 import re
+import ssl
 import stat
 import tempfile
 import urllib.request
@@ -11,6 +13,14 @@ from urllib.request import HTTPSHandler, ProxyHandler, build_opener
 
 from src.shared.network.http_client import create_urllib_context, create_urllib_opener
 from src.tender_research.config import TenderResearchConfig
+from src.tender_research.eis_access import (
+    AccessFailure,
+    attachment_reason,
+    eis_url,
+    exception_reason,
+    http_reason,
+    observe,
+)
 from src.tender_research.models import ProcurementTender
 from src.tender_research.providers.public_223fz_search import (
     is_official_223_file_url,
@@ -102,16 +112,20 @@ def _public_223_provenance_problem(repo, tender, doc, data_dir: str | None) -> s
     return None
 
 
-def _read_public_223_original(doc, max_bytes: int, *, archive_review_only: bool = False) -> bytes:
+def _read_public_223_original(
+    doc, max_bytes: int, *, archive_review_only: bool = False
+) -> bytes:
     """Restricted public fallback: no redirects, no unverified HTML as original."""
     if not is_official_223_file_url(doc.file_url):
         raise ValueError("223-FZ public original URL rejected")
     # Conservative binary-only fallback. Text/unknown formats and archive
     # members without source-bound extraction stay in manual review.
     signatures = {
-        ".pdf": (b"%PDF-",), ".doc": (bytes.fromhex("d0cf11e0a1b11ae1"),),
+        ".pdf": (b"%PDF-",),
+        ".doc": (bytes.fromhex("d0cf11e0a1b11ae1"),),
         ".xls": (bytes.fromhex("d0cf11e0a1b11ae1"),),
-        ".docx": (b"PK\x03\x04",), ".xlsx": (b"PK\x03\x04",),
+        ".docx": (b"PK\x03\x04",),
+        ".xlsx": (b"PK\x03\x04",),
         ".zip": (b"PK\x03\x04",),
     }
     if archive_review_only:
@@ -119,18 +133,44 @@ def _read_public_223_original(doc, max_bytes: int, *, archive_review_only: bool 
     expected = signatures.get(Path(doc.file_name).suffix.lower())
     if not expected:
         raise ValueError("223-FZ public original format requires review")
-    req = urllib.request.Request(doc.file_url, headers={
-        "Accept": "*/*", "Accept-Encoding": "identity",
-        "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Safari/605.1.15",
-    })
-    opener = create_urllib_opener(doc.file_url, follow_redirects=False, source_direct_connection=True)
+    req = urllib.request.Request(
+        doc.file_url,
+        headers={
+            "Accept": "*/*",
+            "Accept-Encoding": "identity",
+            "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Safari/605.1.15",
+        },
+    )
+    opener = create_urllib_opener(
+        doc.file_url, follow_redirects=False, source_direct_connection=True
+    )
     with opener.open(req, timeout=30) as response:
         if response.status != 200:
+            reason = http_reason(response.status)
+            if reason:
+                raise AccessFailure(
+                    observe(
+                        reason,
+                        channel="public_http",
+                        stage="attachment",
+                        status=response.status,
+                        retry_after=response.headers.get("Retry-After"),
+                    )
+                )
             raise ValueError("223-FZ public original response rejected")
-        content_type = response.headers.get("Content-Type", "").split(";", 1)[0].strip().lower()
-        if content_type in {"text/html", "application/xhtml+xml"}:
-            raise ValueError("223-FZ public original HTML response rejected")
+        content_type = response.headers.get("Content-Type", "")
         content = response.read(max_bytes + 1)
+    reason = attachment_reason(content, content_type)
+    if reason:
+        raise AccessFailure(
+            observe(
+                reason,
+                channel="public_http",
+                stage="attachment",
+                status=200,
+                body=content,
+            )
+        )
     if not content or len(content) > max_bytes:
         raise ValueError("223-FZ public original size rejected")
     if not content.startswith(expected):
@@ -153,7 +193,9 @@ def download_tender_documents(
     failed = 0
     expanded = 0
     for doc in list(documents):
-        provenance_issue = _public_223_provenance_problem(repo, tender, doc, config.data_dir)
+        provenance_issue = _public_223_provenance_problem(
+            repo, tender, doc, config.data_dir
+        )
         if provenance_issue is not None:
             _block_unverified_original(repo, doc, provenance_issue)
             failed += 1
@@ -201,6 +243,28 @@ def download_tender_documents(
                 with opener.open(req, timeout=30) as resp:
                     # Reads at most the configured limit plus one byte.
                     content = resp.read(max_bytes + 1)
+                    if eis_url(doc.file_url):
+                        status = getattr(resp, "status", 200)
+                        reason = http_reason(status) or attachment_reason(
+                            content,
+                            getattr(resp, "headers", {}).get("Content-Type", ""),
+                            file_name=doc.file_name,
+                            pinned_sha256=doc.sha256,
+                        )
+                        if reason:
+                            raise AccessFailure(
+                                observe(
+                                    reason,
+                                    channel="public_http",
+                                    stage="attachment",
+                                    status=status,
+                                    body=content,
+                                    retry_after=getattr(resp, "headers", {}).get(
+                                        "Retry-After"
+                                    ),
+                                )
+                            )
+
             if len(content) > max_bytes:
                 doc.download_status = "skipped"
                 doc.error_message = f"File too large: >{max_bytes} bytes"
@@ -212,16 +276,22 @@ def download_tender_documents(
                 failed += 1
                 continue
             if doc.sha256 and hashlib.sha256(content).hexdigest() != doc.sha256:
-                _block_unverified_original(repo, doc, "download hash differs from pinned original")
+                _block_unverified_original(
+                    repo, doc, "download hash differs from pinned original"
+                )
                 failed += 1
                 continue
             if doc.size_bytes is not None and len(content) != doc.size_bytes:
-                _block_unverified_original(repo, doc, "download length differs from source metadata")
+                _block_unverified_original(
+                    repo, doc, "download length differs from source metadata"
+                )
                 failed += 1
                 continue
             # Publish completed bytes atomically and exclusively: crashes
             # leave no trusted partial original, races never clobber files.
-            with tempfile.NamedTemporaryFile(prefix=".source-", dir=doc_dir, delete=False) as tmp:
+            with tempfile.NamedTemporaryFile(
+                prefix=".source-", dir=doc_dir, delete=False
+            ) as tmp:
                 staged = Path(tmp.name)
                 try:
                     tmp.write(content)
@@ -238,6 +308,39 @@ def download_tender_documents(
             repo._session.flush()
             downloaded += 1
             expanded += _expand_source_bound_ri223_rar(repo, doc, doc_dir)
+        except AccessFailure as e:
+            doc.download_status = "failed"
+            doc.error_message = "EIS_ACCESS " + json.dumps(
+                e.observation, sort_keys=True
+            )
+            repo._session.flush()
+            failed += 1
+            # Do not repeatedly request the remaining attachments after a source refusal.
+            break
+        except (
+            urllib.error.HTTPError,
+            urllib.error.URLError,
+            TimeoutError,
+            ssl.SSLError,
+        ) as e:
+            doc.download_status = "failed"
+            if eis_url(doc.file_url):
+                code = e.code if isinstance(e, urllib.error.HTTPError) else None
+                headers = e.headers if isinstance(e, urllib.error.HTTPError) else None
+                evidence = observe(
+                    exception_reason(e),
+                    channel="public_http",
+                    stage="attachment",
+                    status=code,
+                    retry_after=headers.get("Retry-After") if headers else None,
+                )
+                doc.error_message = "EIS_ACCESS " + json.dumps(evidence, sort_keys=True)
+                repo._session.flush()
+                failed += 1
+                break
+            doc.error_message = str(e)
+            repo._session.flush()
+            failed += 1
         except Exception as e:  # noqa: BLE001 - isolated legacy downloader boundary
             doc.download_status = "failed"
             doc.error_message = str(e)

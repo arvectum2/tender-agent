@@ -1142,7 +1142,8 @@ def test_company_search_blank_response_is_not_proof_of_empty(monkeypatch):
 
     monkeypatch.setattr(discovery, "fetch_public_44fz_search_page", lambda _: {"status": "empty_results", "html": None})
     result = discovery.search_public_44fz(query="разработка", apply_supplier_relevance=False)
-    assert result["outcome"] == "success_empty"
+    assert result["outcome"] == "source_error"
+    assert result["status"] == "parse_error"
     assert result["source_coverage_complete"] is False
     monkeypatch.setattr(discovery, "fetch_public_44fz_search_page", lambda _: {"status": "empty_results", "html": None, "explicit_zero_count": True})
     assert discovery.search_public_44fz(query="разработка", apply_supplier_relevance=False)["source_coverage_complete"] is True

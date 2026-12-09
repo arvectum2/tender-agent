@@ -13,7 +13,7 @@ from src.shared.db.base import Base
 from src.tender_research import document_store
 from src.tender_research.repository import TenderRepository
 
-BODY = b"original-pdf-bytes\n"
+BODY = b"%PDF-1.7\nsynthetic-original-pdf-bytes\n"
 URL = "https://zakupki.gov.ru/public/synthetic.pdf"
 
 

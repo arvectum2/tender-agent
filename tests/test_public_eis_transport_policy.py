@@ -42,7 +42,11 @@ def test_public_eis_source_control_bypasses_environment_proxy_when_generic_polic
     result = provider._fetch_page(EIS_URL)
 
     assert result["status"] == public_search.PublicSearchStatus.NETWORK_ERROR
-    assert "stop after transport construction" in str(result["error"])
+    assert result["error"] == "transport_error"
+    assert result["access_failure"]["reason"] == "transport_error"
+    assert result["access_failure"]["absence_proven"] is False
+    assert result["access_failure"]["automatic_fallback_allowed"] is False
+    assert "stop after transport construction" not in str(result)
 
     proxy_handlers = [
         handler

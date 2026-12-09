@@ -44,8 +44,8 @@ class TestPublicSearchStatus:
 
 class TestClassifySearchHtml:
     def test_empty_html(self):
-        assert _classify_search_html("") == "empty_results"
-        assert _classify_search_html("   ") == "empty_results"
+        assert _classify_search_html("") == "unsupported_layout"
+        assert _classify_search_html("   ") == "unsupported_layout"
 
     def test_captcha_detected(self):
         html = "<html>recaptcha verification required</html>"

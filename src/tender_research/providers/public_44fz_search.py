@@ -4,17 +4,29 @@ import html
 import logging
 import os
 import re
-import ssl
+import ssl  # noqa: F401 - compatibility export
 import time
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta, timezone
 from decimal import Decimal
 from typing import Any
-from urllib.error import HTTPError, URLError
+from urllib.error import (
+    HTTPError,
+    URLError,  # noqa: F401 - compatibility export
+)
 from urllib.parse import parse_qs, urlencode, urljoin, urlparse
 from urllib.request import HTTPSHandler, ProxyHandler, Request, build_opener
 
 from src.shared.network.http_client import create_urllib_context, create_urllib_opener
+from src.tender_research.eis_access import (
+    AccessReason,
+    challenge_reason,
+    exception_reason,
+    explicit_zero_html,
+    http_reason,
+    observe,
+    page_stage,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -138,6 +150,7 @@ class PublicTenderSearchPage:
     raw_html_path: str | None = None
     status: str = PublicSearchStatus.SUCCESS
     error: str | None = None
+    access_failure: dict | None = None
 
 
 DEFAULT_NO_PROXY_DOMAINS = (
@@ -248,10 +261,14 @@ class Public44FzSearchProvider:
                 source_url=url,
                 status=status or PublicSearchStatus.NETWORK_ERROR,
                 error=fetch_result.get("error"),
+                access_failure=fetch_result.get("access_failure"),
             )
 
         cards = parse_44fz_search_results(fetch_result["html"])
         items = [self._card_to_item(c, search_url=url) for c in cards]
+        if not items and not explicit_zero_html(fetch_result["html"]):
+            failure = observe(AccessReason.UNVERIFIED_LAYOUT, channel="public_http", stage="search", body=fetch_result["html"].encode())
+            return PublicTenderSearchPage(page=page,page_size=page_size,source_url=url,status=PublicSearchStatus.PARSE_ERROR,error=failure["reason"],access_failure=failure)
         has_next = len(cards) >= page_size
 
         return PublicTenderSearchPage(
@@ -323,27 +340,86 @@ class Public44FzSearchProvider:
         parsed = urlparse(url)
         hostname = (parsed.hostname or "").lower()
         if not (hostname == EIS_44FZ_HOST or hostname.endswith(f".{EIS_44FZ_HOST}")):
-            return {"status": PublicSearchStatus.NETWORK_ERROR, "html": None, "error": f"Host {hostname} is not allowed"}
+            return {
+                "status": PublicSearchStatus.NETWORK_ERROR,
+                "html": None,
+                "error": f"Host {hostname} is not allowed",
+            }
         if parsed.scheme not in {"http", "https"}:
-            return {"status": PublicSearchStatus.NETWORK_ERROR, "html": None, "error": "Only http/https URLs"}
+            return {
+                "status": PublicSearchStatus.NETWORK_ERROR,
+                "html": None,
+                "error": "Only http/https URLs",
+            }
 
-        request = Request(url, headers={"User-Agent": USER_AGENT}, method="GET")
-        ssl_ctx, policy_bypass = create_urllib_context(url)
-        should_bypass = policy_bypass or (self._bypass_proxy and _hostname_matches_no_proxy(hostname, self._no_proxy_domains))
-        if not follow_redirects:
-            opener = create_urllib_opener(url, follow_redirects=False, source_direct_connection=should_bypass)
-        elif should_bypass:
-            opener = build_opener(HTTPSHandler(context=ssl_ctx), ProxyHandler({}))
-        else:
-            opener = build_opener(HTTPSHandler(context=ssl_ctx))
+        def failure(
+            reason, status, *, code=None, body=None, retry_after=None, error=None
+        ):
+            return {
+                "status": status,
+                "html": None,
+                "error": error or reason.value,
+                "access_failure": observe(
+                    reason,
+                    channel="public_http",
+                    stage=page_stage(url),
+                    status=code,
+                    body=body,
+                    retry_after=retry_after,
+                ),
+                "eis_cache_retries": edge_retries,
+            }
 
         edge_retries = 0
+        request = Request(url, headers={"User-Agent": USER_AGENT}, method="GET")
+        try:
+            ssl_ctx, policy_bypass = create_urllib_context(url)
+            should_bypass = policy_bypass or (
+                self._bypass_proxy
+                and _hostname_matches_no_proxy(hostname, self._no_proxy_domains)
+            )
+            if not follow_redirects:
+                opener = create_urllib_opener(
+                    url, follow_redirects=False, source_direct_connection=should_bypass
+                )
+            elif should_bypass:
+                opener = build_opener(HTTPSHandler(context=ssl_ctx), ProxyHandler({}))
+            else:
+                opener = build_opener(HTTPSHandler(context=ssl_ctx))
+        except Exception as exc:  # noqa: BLE001 - setup failure boundary
+            reason = exception_reason(exc)
+            return failure(
+                reason,
+                PublicSearchStatus.BLOCKED
+                if reason == AccessReason.TLS
+                else PublicSearchStatus.NETWORK_ERROR,
+            )
+
         for attempt in range(EIS_NOTICE_EDGE_404_RETRIES + 1):
             try:
                 with opener.open(request, timeout=self._timeout) as response:
+                    code = getattr(response, "status", None)
+                    reason = http_reason(code)
+                    if reason:
+                        return failure(
+                            reason,
+                            PublicSearchStatus.BLOCKED
+                            if code in (403, 429)
+                            else PublicSearchStatus.BAD_GATEWAY
+                            if code in (502, 503)
+                            else PublicSearchStatus.NETWORK_ERROR,
+                            code=code,
+                            retry_after=getattr(response, "headers", {}).get(
+                                "Retry-After"
+                            ),
+                        )
                     raw = response.read(MAX_RESPONSE_BYTES + 1)
                     if len(raw) > MAX_RESPONSE_BYTES:
-                        return {"status": PublicSearchStatus.NETWORK_ERROR, "html": None, "error": "Response too large"}
+                        return {
+                            "status": PublicSearchStatus.NETWORK_ERROR,
+                            "html": None,
+                            "error": "Response too large",
+                        }
                     html_content = raw.decode("utf-8", errors="replace")
                 break
             except HTTPError as exc:
@@ -353,42 +429,81 @@ class Public44FzSearchProvider:
                     time.sleep(EIS_NOTICE_EDGE_RETRY_BACKOFF_SECONDS * (attempt + 1))
                     continue
                 code = exc.code
-                if code in (502, 503):
-                    return {"status": PublicSearchStatus.BAD_GATEWAY, "html": None, "error": f"HTTP {code}"}
-                if code == 403:
-                    return {"status": PublicSearchStatus.BLOCKED, "html": None, "error": f"HTTP {code} Forbidden"}
-                return {
-                    "status": PublicSearchStatus.NETWORK_ERROR,
-                    "html": None,
-                    "error": f"HTTP {code}" + (" (intermittent EIS edge cache 404 persisted)" if intermittent_stub else ""),
-                    "eis_cache_retries": edge_retries,
-                }
-            except URLError as exc:
-                reason = str(exc.reason) if hasattr(exc, "reason") else str(exc)
-                reason_lower = reason.lower()
-                if "certificate_verify_failed" in reason_lower or "certificate verify failed" in reason_lower:
-                    return {"status": PublicSearchStatus.BLOCKED, "html": None, "error": "TLS verification failed"}
-                if "timed out" in reason_lower or "timeout" in reason_lower:
-                    return {"status": PublicSearchStatus.TIMEOUT, "html": None, "error": reason}
-                if "connection reset" in reason_lower:
-                    return {"status": PublicSearchStatus.BLOCKED, "html": None, "error": reason}
-                return {"status": PublicSearchStatus.NETWORK_ERROR, "html": None, "error": reason}
-            except ssl.SSLError:
-                return {"status": PublicSearchStatus.BLOCKED, "html": None, "error": "TLS verification failed"}
-            except Exception as exc:  # noqa: BLE001 - transport classification must fail closed
-                return {"status": PublicSearchStatus.NETWORK_ERROR, "html": None, "error": str(exc)}
+                status = (
+                    PublicSearchStatus.BLOCKED
+                    if code in (403, 429)
+                    else PublicSearchStatus.BAD_GATEWAY
+                    if code in (502, 503)
+                    else PublicSearchStatus.NETWORK_ERROR
+                )
+                return failure(
+                    http_reason(code) or AccessReason.TRANSPORT,
+                    status,
+                    code=code,
+                    retry_after=exc.headers.get("Retry-After") if exc.headers else None,
+                    error=f"HTTP {code}"
+                    + (
+                        " (intermittent EIS edge cache 404 persisted)"
+                        if intermittent_stub
+                        else ""
+                    ),
+                )
+            except Exception as exc:  # noqa: BLE001 - fixed private transport classification
+                reason = exception_reason(exc)
+                status = (
+                    PublicSearchStatus.BLOCKED
+                    if reason == AccessReason.TLS
+                    else PublicSearchStatus.TIMEOUT
+                    if reason == AccessReason.TIMEOUT
+                    else PublicSearchStatus.NETWORK_ERROR
+                )
+                return failure(reason, status)
 
+        reason = challenge_reason(html_content)
+        if reason:
+            return failure(reason, PublicSearchStatus.BLOCKED, code=code, body=raw)
+        if not html_content.strip():
+            return failure(
+                AccessReason.EMPTY_BODY,
+                PublicSearchStatus.PARSE_ERROR,
+                code=code,
+                body=raw,
+            )
         classification = _classify_search_html(html_content)
         if classification != "parsed":
             if classification == "captcha_or_blocked":
-                return {"status": PublicSearchStatus.BLOCKED, "html": None, "error": "Captcha or blocking detected"}
+                return failure(
+                    AccessReason.CAPTCHA,
+                    PublicSearchStatus.BLOCKED,
+                    code=code,
+                    body=raw,
+                )
             if classification == "empty_results":
-                return {"status": PublicSearchStatus.SUCCESS, "html": html_content, "error": None, "eis_cache_retries": edge_retries}
+                return {
+                    "status": PublicSearchStatus.SUCCESS,
+                    "html": html_content,
+                    "error": None,
+                    "eis_cache_retries": edge_retries,
+                }
             if classification == "unsupported_layout":
-                return {"status": PublicSearchStatus.PARSE_ERROR, "html": None, "error": f"Unsupported layout: {classification}"}
-            return {"status": PublicSearchStatus.PARSE_ERROR, "html": None, "error": f"Unclassified: {classification}"}
+                return failure(
+                    AccessReason.UNVERIFIED_LAYOUT,
+                    PublicSearchStatus.PARSE_ERROR,
+                    code=code,
+                    body=raw,
+                )
+            return {
+                "status": PublicSearchStatus.PARSE_ERROR,
+                "html": None,
+                "error": f"Unclassified: {classification}",
+            }
 
-        return {"status": PublicSearchStatus.SUCCESS, "html": html_content, "error": None, "eis_cache_retries": edge_retries}
+        return {
+            "status": PublicSearchStatus.SUCCESS,
+            "html": html_content,
+            "error": None,
+            "eis_cache_retries": edge_retries,
+        }
 
     def fetch_detail(
         self,
@@ -429,6 +544,8 @@ class Public44FzSearchProvider:
         detail.network_status = common_status
         if common_status != PublicSearchStatus.SUCCESS or not common_result.get("html"):
             detail.error_message = common_result.get("error")
+            if common_result.get("access_failure"):
+                detail.raw["access_failure"] = common_result["access_failure"]
             return detail
 
         common_html = common_result["html"]
@@ -461,6 +578,8 @@ class Public44FzSearchProvider:
                     detail.error_message = str(selection.get("reason") or "EIS revision binding requires review")
             else:
                 detail.raw["documents_fetch_error"] = docs_result.get("error")
+                if docs_result.get("access_failure"):
+                    detail.raw["documents_access_failure"] = docs_result["access_failure"]
 
         return detail
 
@@ -515,6 +634,10 @@ def _normalize_law(law: str | None) -> str:
 
 def _classify_search_html(html_content: str) -> str:
     if not html_content or not html_content.strip():
+        return "unsupported_layout"
+    if challenge_reason(html_content):
+        return "captcha_or_blocked"
+    if explicit_zero_html(html_content):
         return "empty_results"
     lower = html_content.lower()
     captcha_markers = ["captcha", "turnstile", "recaptcha"]
@@ -563,6 +686,8 @@ PROCEDURE_CODE_LABELS = {
 
 
 def parse_44fz_search_results(html_str: str) -> list[dict[str, Any]]:
+    if challenge_reason(html_str):
+        return []
     cards: list[dict[str, Any]] = []
     entries = _split_registry_entries(html_str)
     for entry_html in entries:

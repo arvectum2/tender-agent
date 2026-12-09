@@ -48,8 +48,8 @@ def test_classify_parsed_html():
 
 
 def test_classify_empty_page():
-    assert classify_public_search_response("") == Public44FzSearchStatus.EMPTY_RESULTS
-    assert classify_public_search_response("   ") == Public44FzSearchStatus.EMPTY_RESULTS
+    assert classify_public_search_response("") == Public44FzSearchStatus.UNSUPPORTED_LAYOUT
+    assert classify_public_search_response("   ") == Public44FzSearchStatus.UNSUPPORTED_LAYOUT
 
 
 def test_classify_captcha_page():
