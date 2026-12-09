@@ -185,7 +185,10 @@ def _detail_failure(detail):
     raise AccessFailure(_safe_access_observation(obs, expected_stage=stage))
 
 
-def _safe_access_observation(obs, *, expected_stage=None):
+def _safe_access_observation(
+    obs, *, expected_stage=None, allowed_channels=("public_http",),
+    allowed_stages=("card", "inventory", "attachment"),
+):
     fields = {
         "schema",
         "reason",
@@ -203,9 +206,10 @@ def _safe_access_observation(obs, *, expected_stage=None):
         or set(obs) != fields
         or type(obs["schema"]) is not int
         or obs["schema"] != 1
-        or obs["channel"] != "public_http"
+        or type(obs["channel"]) is not str
+        or obs["channel"] not in allowed_channels
         or type(obs["stage"]) is not str
-        or obs["stage"] not in ("card", "inventory", "attachment")
+        or obs["stage"] not in allowed_stages
         or (expected_stage is not None and obs["stage"] != expected_stage)
         or obs["absence_proven"] is not False
         or obs["automatic_fallback_allowed"] is not False
