@@ -154,7 +154,7 @@ def test_stock_fresh_generation(tmp_path):
     from src.modules.daily_tender_run.soap_discovery.queue_runner import closed_day
     from src.modules.daily_tender_run.soap_discovery.soap_catalog import SliceKey
 
-    from .test_admission_cli_chain import HOOK, SCRIPT, SOURCE
+    from .test_admission_cli_chain import HOOK, SCRIPT, SOURCE, write_fixture_hook
     from .test_runner import gov
 
     base = tmp_path.resolve()
@@ -224,11 +224,8 @@ def test_stock_fresh_generation(tmp_path):
     streaming.create_urllib_context=lambda url:(ssl.create_default_context(),None)
     streaming.build_opener=lambda *a,**kw:SimpleNamespace(open=open_fixture)
 """
-    put(
-        hook / "sitecustomize.py",
-        HOOK.replace(
-            "except BaseException:\n", extra + "except BaseException:\n", 1
-        ).encode(),
+    write_fixture_hook(
+        hook, HOOK.replace("except BaseException:\n", extra + "except BaseException:\n", 1)
     )
     for name in ("home", "tmp"):
         (base / name).mkdir(mode=0o700)
