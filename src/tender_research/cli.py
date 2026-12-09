@@ -29,6 +29,7 @@ from src.tender_research.registry_discovery import (
     DiscoveryResult,
     RegistryNumberDiscovery,
     SourceType,
+    public_page_outcome,
 )
 from src.tender_research.repository import TenderRepository
 from src.tender_research.models import ProcurementTenderDocument
@@ -524,6 +525,13 @@ def cmd_discover_registry_numbers(args: argparse.Namespace) -> None:
         page_size=args.page_size,
     )
     _print_discovery_result(result)
+    if result.coverage_incomplete:
+        print("Discovery incomplete; output not changed")
+        for failure in result.access_failures:
+            print(f"  access_failure: {json.dumps(failure, ensure_ascii=False)}")
+        for item in result.numbers:
+            print(f"  pending_registry_number: {item.registry_number}")
+        return
 
     if args.output and result.numbers:
         output_path = Path(args.output)
@@ -580,7 +588,6 @@ def cmd_collect_registry_numbers(args: argparse.Namespace) -> None:
         return
 
     output_path = Path(args.output)
-    output_path.parent.mkdir(parents=True, exist_ok=True)
 
     pages = provider.search_pages(
         query=None,
@@ -591,13 +598,20 @@ def cmd_collect_registry_numbers(args: argparse.Namespace) -> None:
         law_type=args.law_type or "44fz",
     )
 
-    first_status = pages[0].status if pages else PublicSearchStatus.EMPTY
-    if first_status not in (PublicSearchStatus.SUCCESS, PublicSearchStatus.EMPTY):
-        print(f"collect-registry-numbers failed: {first_status}")
-        if pages[0].error:
-            print(f"  error: {pages[0].error}")
+    status, incomplete, failures = public_page_outcome(pages)
+    if incomplete:
+        print(f"collect-registry-numbers incomplete: {status}; output not changed")
+        for failure in failures:
+            print(f"  access_failure: {json.dumps(failure, ensure_ascii=False)}")
+        for page in pages:
+            if page.status != PublicSearchStatus.SUCCESS or page.access_failure is not None:
+                break
+            for item in page.items:
+                if item.registry_number:
+                    print(f"  pending_registry_number: {item.registry_number}")
         return
 
+    output_path.parent.mkdir(parents=True, exist_ok=True)
     numbers = provider.extract_registry_numbers(pages)
     if args.limit:
         numbers = numbers[:args.limit]
@@ -655,7 +669,7 @@ def cmd_collect_registry_numbers(args: argparse.Namespace) -> None:
     if items:
         print("First 10 registry numbers:")
         for item in items[:10]:
-            print(f"  {item['registry_number']}  {item.get('title', '')[:60] or ''}")
+            print(f"  {item['registry_number']}  {(item.get('title') or '')[:60]}")
     if len(items) > 10:
         print(f"  ... and {len(items) - 10} more")
     for p in pages:
@@ -714,8 +728,9 @@ def cmd_research_discovered(args: argparse.Namespace) -> None:
     )
     ok = sum(1 for r in result if "error" not in r)
     failed = sum(1 for r in result if "error" in r)
-    print(f"Discovered batch complete: {ok} ok, {failed} failed")
     summary = pipeline.last_discovered_batch_summary or {}
+    state = "incomplete; requires review" if summary.get("coverage_incomplete") else "complete"
+    print(f"Discovered batch {state}: {ok} ok, {failed} failed")
     if summary:
         for key in (
             "requested_limit",
@@ -727,6 +742,10 @@ def cmd_research_discovered(args: argparse.Namespace) -> None:
             "source_url",
             "discovered_count",
             "selected_source",
+            "network_status",
+            "coverage_incomplete",
+            "access_failures",
+            "pending_registry_numbers",
             "pages_read",
             "items_raw_count",
             "items_with_registry_number",

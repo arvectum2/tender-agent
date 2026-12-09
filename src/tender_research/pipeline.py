@@ -271,6 +271,10 @@ class TenderResearchPipeline:
             seed_file=seed_file,
             page_size=page_size,
         )
+        if disc_result.coverage_incomplete:
+            logger.warning("Public discovery interrupted; pending identities retained, no ingest attempted")
+            self._last_discovered_batch_summary = self._build_discovered_batch_summary(disc_result)
+            return []
         if not disc_result.numbers:
             logger.warning("No registry numbers discovered, nothing to do")
             self._last_discovered_batch_summary = self._build_discovered_batch_summary(disc_result)
@@ -323,6 +327,10 @@ class TenderResearchPipeline:
             "source_url": disc_result.source_url,
             "discovered_count": disc_result.discovered_count or len(disc_result.numbers),
             "selected_source": disc_result.selected_source,
+            "network_status": disc_result.network_status,
+            "coverage_incomplete": disc_result.coverage_incomplete,
+            "access_failures": disc_result.access_failures,
+            "pending_registry_numbers": [item.registry_number for item in disc_result.numbers] if disc_result.coverage_incomplete else [],
             "pages_read": disc_result.pages_read,
             "items_raw_count": disc_result.items_raw_count,
             "items_with_registry_number": disc_result.items_with_registry_number,
@@ -349,7 +357,7 @@ class TenderResearchPipeline:
             "unsupported_documents": 0,
             "empty_text_documents": 0,
             "failed_document_downloads": 0,
-            "errors": [],
+            "errors": list(disc_result.errors),
         }
 
     def ingest_public_by_registry_number(

@@ -189,6 +189,12 @@ def fetch_public_44fz_search_page(url: str) -> dict:
     if not worker or not eligible or primary.get("access_failure"):
         return primary
     browser = fetch_eis_browser(url, worker)
+    if browser.get("access_failure"):
+        return {
+            **primary,
+            "fallback_access_failure": browser["access_failure"],
+            "fallback_status": "blocked",
+        }
     if browser.get("status") == "ok":
         fallback = _classify_fetched_html(browser.get("html"))
         if fallback.get("access_failure"):

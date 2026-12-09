@@ -135,3 +135,34 @@ def test_hostname_lookalike_rejected_before_request(monkeypatch):
     assert "not allowed" in out["error"]
     assert opener.calls == []
     assert waits == []
+
+
+@pytest.mark.parametrize('header', ['120','0','Wed, 09 Dec 2026 18:00:00 GMT','invalid',''])
+def test_provider_retry_instruction_precedes_cache_stub(monkeypatch, header):
+    error = _error()
+    error.headers['Retry-After'] = header
+    provider, opener, waits, _ = _prepare(monkeypatch, [error, _Page()])
+    result = provider._fetch_page(CZN_URL)
+    assert result['status'] == module.PublicSearchStatus.NETWORK_ERROR
+    assert result['html'] is None and result['eis_cache_retries'] == 0
+    assert len(opener.calls) == 1 and waits == []
+    evidence = result['access_failure']
+    assert evidence['reason'] == 'http_other' and evidence['http_status'] == 404
+    assert evidence['absence_proven'] is False and evidence['automatic_fallback_allowed'] is False
+    if header in ('120','0'):
+        from datetime import datetime, timedelta
+        assert datetime.fromisoformat(evidence['retry_not_before_utc']) - datetime.fromisoformat(evidence['observed_at_utc']) == timedelta(seconds=int(header))
+    elif header in ('invalid',''):
+        assert evidence['retry_not_before_utc'] is None
+    else:
+        assert evidence['retry_not_before_utc'] is not None
+
+
+def test_second_cache_error_with_provider_instruction_stops_burst(monkeypatch):
+    error = _error()
+    error.headers['Retry-After'] = '180'
+    provider, opener, waits, _ = _prepare(monkeypatch, [_error(), error, _Page()])
+    result = provider._fetch_page(CZN_URL)
+    assert result['status'] == module.PublicSearchStatus.NETWORK_ERROR
+    assert len(opener.calls) == 2 and waits == [module.EIS_NOTICE_EDGE_RETRY_BACKOFF_SECONDS]
+    assert result['eis_cache_retries'] == 1 and result['access_failure']['retry_not_before_utc']

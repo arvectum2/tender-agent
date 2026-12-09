@@ -83,6 +83,8 @@ class DiscoveryResult:
     network_status: str | None = None
     warnings: list[str] = field(default_factory=list)
     errors: list[str] = field(default_factory=list)
+    coverage_incomplete: bool = False
+    access_failures: list[dict] = field(default_factory=list)
 
 
 def _parse_registry_numbers_from_html(html: str) -> list[str]:
@@ -135,6 +137,17 @@ def _search_item_to_discovered(item: PublicTenderSearchItem) -> DiscoveredRegist
     )
 
 
+def public_page_outcome(pages: list[PublicTenderSearchPage]):
+    """Preserve interruption of a requested page sequence, not market completeness."""
+    for page in pages:
+        success = page.status in (PublicSearchStatus.SUCCESS, PublicSearchStatus.EMPTY)
+        if not success or page.access_failure is not None:
+            status = PublicSearchStatus.NETWORK_ERROR if success else page.status
+            failures = [dict(page.access_failure)] if isinstance(page.access_failure, dict) else []
+            return status, True, failures
+    return (pages[0].status, False, []) if pages else (PublicSearchStatus.NETWORK_ERROR, True, [])
+
+
 def _page_item_metrics(pages: list[PublicTenderSearchPage]) -> dict[str, int]:
     items_raw_count = 0
     items_with_registry_number = 0
@@ -142,6 +155,8 @@ def _page_item_metrics(pages: list[PublicTenderSearchPage]) -> dict[str, int]:
     deduped_numbers: set[str] = set()
     demo_filtered_numbers: set[str] = set()
     for page_obj in pages:
+        if page_obj.status != PublicSearchStatus.SUCCESS or page_obj.access_failure is not None:
+            break
         for item in page_obj.items:
             items_raw_count += 1
             if item.registry_number:
@@ -225,11 +240,10 @@ class RegistryNumberDiscovery:
         warnings: list[str] = []
 
         result = self._external_public_44fz(days_back=days_back, limit=limit, page_size=page_size)
-        if result.numbers and not result.is_demo:
-            result.warnings = warnings
+        if result.coverage_incomplete or (result.numbers and not result.is_demo):
+            # An interrupted source is not permission to substitute seed/demo data.
+            # Partial verified discoveries remain pending, with their failure.
             return result
-        if result.network_status in (PublicSearchStatus.BLOCKED, PublicSearchStatus.TIMEOUT, PublicSearchStatus.BAD_GATEWAY):
-            warnings.append(f"external_public_44fz is blocked in current network: {result.network_status}")
 
         result = self._seed_file(limit=limit, seed_file=seed_file)
         if result.numbers:
@@ -274,8 +288,8 @@ class RegistryNumberDiscovery:
         metrics = _page_item_metrics(pages)
         source_url = pages[0].source_url if pages else None
 
-        first_status = pages[0].status if pages else PublicSearchStatus.EMPTY
-        network_status = first_status
+        network_status, incomplete, failures = public_page_outcome(pages)
+        first_status = pages[0].status if pages else PublicSearchStatus.NETWORK_ERROR
         if first_status not in (PublicSearchStatus.SUCCESS, PublicSearchStatus.EMPTY):
             return DiscoveryResult(
                 numbers=[],
@@ -295,7 +309,9 @@ class RegistryNumberDiscovery:
                 skipped_without_registry_number=metrics["skipped_without_registry_number"],
                 items_after_dedupe=metrics["items_after_dedupe"],
                 items_after_demo_filter=metrics["items_after_demo_filter"],
-                network_status=first_status,
+                network_status=network_status,
+                coverage_incomplete=incomplete,
+                access_failures=failures,
                 errors=[pages[0].error or f"Network status: {first_status}"] if pages else [],
                 warnings=[f"external_public_44fz is {first_status}: {pages[0].error}" if pages else f"external_public_44fz is {first_status}"],
             )
@@ -324,7 +340,9 @@ class RegistryNumberDiscovery:
             items_after_dedupe=metrics["items_after_dedupe"],
             items_after_demo_filter=len(numbers),
             network_status=network_status,
-            errors=[],
+            coverage_incomplete=incomplete,
+            access_failures=failures,
+            errors=[f"Public discovery incomplete: {network_status}"] if incomplete else [],
             warnings=[f"external_public_44fz read {len(pages)} pages, found {len(numbers)} numbers, {len(pages) - successes} pages non-success"],
         )
 
@@ -351,8 +369,8 @@ class RegistryNumberDiscovery:
         metrics = _page_item_metrics(pages)
         source_url = pages[0].source_url if pages else None
 
-        first_status = pages[0].status if pages else PublicSearchStatus.EMPTY
-        network_status = first_status
+        network_status, incomplete, failures = public_page_outcome(pages)
+        first_status = pages[0].status if pages else PublicSearchStatus.NETWORK_ERROR
         if first_status not in (PublicSearchStatus.SUCCESS, PublicSearchStatus.EMPTY):
             return DiscoveryResult(
                 numbers=[],
@@ -372,7 +390,9 @@ class RegistryNumberDiscovery:
                 skipped_without_registry_number=metrics["skipped_without_registry_number"],
                 items_after_dedupe=metrics["items_after_dedupe"],
                 items_after_demo_filter=metrics["items_after_demo_filter"],
-                network_status=first_status,
+                network_status=network_status,
+                coverage_incomplete=incomplete,
+                access_failures=failures,
                 errors=[pages[0].error or f"Network status: {first_status}"] if pages else [],
                 warnings=[f"external_public_223fz is {first_status}: {pages[0].error}" if pages else f"external_public_223fz is {first_status}"],
             )
@@ -401,7 +421,9 @@ class RegistryNumberDiscovery:
             items_after_dedupe=metrics["items_after_dedupe"],
             items_after_demo_filter=len(numbers),
             network_status=network_status,
-            errors=[],
+            coverage_incomplete=incomplete,
+            access_failures=failures,
+            errors=[f"Public discovery incomplete: {network_status}"] if incomplete else [],
             warnings=[f"external_public_223fz read {len(pages)} pages, found {len(numbers)} numbers, {len(pages) - successes} pages non-success"],
         )
 
@@ -514,6 +536,8 @@ class RegistryNumberDiscovery:
         discovered: list[DiscoveredRegistryNumber] = []
         seen: set[str] = set()
         for page_obj in pages:
+            if page_obj.status != PublicSearchStatus.SUCCESS or page_obj.access_failure is not None:
+                break
             for item in page_obj.items:
                 discovered_item = _search_item_to_discovered(item)
                 if not discovered_item or discovered_item.registry_number in seen:

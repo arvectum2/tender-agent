@@ -198,6 +198,10 @@ def _intermittent_eis_notice_edge_404(url: str, exc: HTTPError) -> bool:
     """
     if exc.code != 404:
         return False
+    # The source's explicit retry instruction takes precedence over the legacy
+    # cache-stub recovery. Even a malformed header is not permission to retry.
+    if exc.headers is not None and exc.headers.get("Retry-After") is not None:
+        return False
     parsed = urlparse(url)
     if parsed.scheme != "https" or parsed.hostname != EIS_44FZ_HOST:
         return False

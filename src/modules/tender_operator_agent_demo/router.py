@@ -308,6 +308,59 @@ def operator_workspace_registry(
     return registry_records(query=query, limit=limit, offset=offset)
 
 
+@router.get(
+    "/api/demo/tender-agent/workspace/registry/verified-originals",
+    dependencies=[Depends(require_private_workspace)],
+    response_model=None,
+)
+def operator_workspace_verified_originals(
+    response: Response,
+    source: str = Query(max_length=64),
+    law: str = Query(max_length=32),
+    registry_number: str = Query(max_length=19),
+    document_id: str | None = Query(default=None, max_length=256),
+    edition_sha256: str | None = Query(default=None, max_length=64),
+    expected_sha256: str | None = Query(default=None, max_length=64),
+    download: bool = Query(default=False),
+    limit: int = Query(default=25, ge=1, le=50),
+    offset: int = Query(default=0, ge=0),
+) -> dict | Response:
+    from src.modules.tender_operator_agent_demo.workspace_original_reuse import (
+        lookup_originals,
+    )
+
+    # A private parent is insufficient if a specific child is configured public.
+    settings = get_settings()
+    if not _is_protected_path(
+        "/api/demo/tender-agent/workspace/registry/verified-originals",
+        tuple(settings.pilot_auth_protected_prefixes.split(",")),
+        tuple(settings.pilot_auth_public_paths.split(",")),
+    ):
+        raise HTTPException(status_code=503, detail="Private operator authentication must be configured")
+    response.headers["Cache-Control"] = "no-store"
+    try:
+        result = lookup_originals(
+            source=source, law=law, registry_number=registry_number,
+            document_id=document_id, edition_sha256=edition_sha256,
+            expected_sha256=expected_sha256, deliver=download,
+            limit=limit, offset=offset,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail="Invalid exact original lookup scope") from exc
+
+    if not download:
+        return result
+    if result["status"] != "VERIFIED_HISTORICAL_ORIGINAL" or not result["reuse_for_requested_edition"]:
+        raise HTTPException(status_code=409, detail=result["status"], headers={"Cache-Control": "no-store"})
+    # Send the same immutable bytes that were checked, not a reopened pathname.
+    return Response(
+        content=result["_snapshot"], media_type="application/octet-stream",
+        headers={"Cache-Control": "no-store", "Content-Disposition": 'attachment; filename="original.bin"',
+                 "X-Original-SHA256": result["sha256"], "X-Edition-SHA256": result["edition_sha256"],
+                 "X-Original-Freshness": "historical", "X-Content-Type-Options": "nosniff"},
+    )
+
+
 @router.get("/api/demo/tender-agent/workspace/registry/{tender_id}", dependencies=[Depends(require_private_workspace)])
 def operator_workspace_registry_detail(tender_id: str) -> dict:
     return registry_detail(tender_id)

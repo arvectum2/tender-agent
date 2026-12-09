@@ -90,7 +90,7 @@ class TestAutoFallback:
         result = discovery.discover(source="auto", days_back=3, limit=10)
         assert result.selected_source in ("auto", "external_public_44fz")
 
-    def test_auto_falls_back_to_seed_file(self, mock_provider):
+    def test_auto_does_not_substitute_seed_on_blocked_external(self, mock_provider):
         mock_provider.search_pages.return_value = [
             PublicTenderSearchPage(
                 page=1, page_size=30,
@@ -105,7 +105,9 @@ class TestAutoFallback:
             config = TenderResearchConfig(eis_seed_file=seed_path)
             discovery = RegistryNumberDiscovery(config=config)
             result = discovery.discover(source="auto", days_back=3, limit=10)
-            assert result.selected_source in ("auto", "seed_file")
+            assert result.selected_source == "external_public_44fz"
+            assert result.network_status == PublicSearchStatus.BLOCKED
+            assert result.coverage_incomplete is True and not result.numbers
         finally:
             Path(seed_path).unlink(missing_ok=True)
 
