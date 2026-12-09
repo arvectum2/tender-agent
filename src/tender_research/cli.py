@@ -669,7 +669,7 @@ def cmd_collect_registry_numbers(args: argparse.Namespace) -> None:
     if items:
         print("First 10 registry numbers:")
         for item in items[:10]:
-            print(f"  {item['registry_number']}  {item.get('title', '')[:60] or ''}")
+            print(f"  {item['registry_number']}  {(item.get('title') or '')[:60]}")
     if len(items) > 10:
         print(f"  ... and {len(items) - 10} more")
     for p in pages:
