@@ -61,6 +61,26 @@ _PROCESSABLE_STATUSES = {"SHORTLISTED", "PROCESSING"}
 _LOCAL_RUN_LOCK = Lock()
 _LOCAL_RUNNING: set[str] = set()
 
+# Existing run error storage is the same-run hold witness, not a retry grant.
+_DISCOVERY_ACCESS_HOLD = "eis_discovery_access_hold_v1:"
+
+
+def _discovery_access_held(run):
+    return isinstance(run.error_summary, str) and run.error_summary.startswith(_DISCOVERY_ACCESS_HOLD)
+
+
+def _discovery_access_evidence(value):
+    from src.modules.daily_tender_run.document_recovery import _safe_access_observation
+
+    try:
+        return _safe_access_observation(
+            value, expected_stage="search", allowed_channels=("public_http", "browser"),
+            allowed_stages=("search",),
+        )
+    except (ValueError, TypeError, OverflowError):
+        return None
+
+
 
 @contextmanager
 def _run_execution_guard(session: Session, run_id: str) -> Iterator[None]:
@@ -179,6 +199,7 @@ def _discover(
     date_to = today.isoformat()
     discovered: dict[str, dict[str, Any]] = {}
     query_errors: list[str] = []
+    access_hold = None
 
     for query in profile.queries:
         try:
@@ -198,6 +219,16 @@ def _discover(
         if not isinstance(payload, dict):
             query_errors.append(f"{query}: invalid_search_payload")
             continue
+        observation = payload.get("access_failure")
+        if observation is not None:
+            evidence = _discovery_access_evidence(observation)
+            access_hold = _DISCOVERY_ACCESS_HOLD + json.dumps(
+                {"observation": evidence, "requires_review": True},
+                sort_keys=True, separators=(",", ":"),
+            )
+            # Malformed evidence never permits trusting cards in this response.
+            if evidence is None or payload.get("outcome") != "success_with_results":
+                break
         outcome = payload.get("outcome")
         if not isinstance(outcome, str) or outcome not in {"success_with_results", "success_empty"}:
             query_errors.append(f"{query}: {outcome if isinstance(outcome, str) and outcome in {'source_unavailable', 'source_not_configured', 'source_error', 'unsupported_search_mode', 'validation_error'} else 'invalid_search_outcome'}")
@@ -205,6 +236,8 @@ def _discover(
         cards = payload.get("cards")
         if not isinstance(cards, list) or (outcome == "success_empty" and cards) or (outcome == "success_with_results" and not cards):
             query_errors.append(f"{query}: invalid_search_payload")
+            if access_hold is not None:
+                break
             continue
         for card in cards:
             if not isinstance(card, dict):
@@ -221,6 +254,8 @@ def _discover(
             current = bucket["card"]
             if not current.get("source_url") and card.get("source_url"):
                 bucket["card"] = dict(card)
+        if access_hold is not None:
+            break
 
     for registry, payload in discovered.items():
         existing = session.scalar(
@@ -281,8 +316,18 @@ def _discover(
         )
         session.add(item)
 
-    run.error_summary = "; ".join(query_errors[:10]) if query_errors else None
-    run.current_stage = "SCREEN"
+    if access_hold is not None:
+        run.error_summary = access_hold
+        run.current_stage = "DISCOVER"
+        run.status = "COMPLETED_WITH_ERRORS"
+        run.completed_at = utcnow()
+        session.flush()
+        items = list(session.scalars(select(DailyTenderRunItem).where(DailyTenderRunItem.run_id == run.run_id)))
+        run.counts_json = {**_counts(items), "discovery_incomplete": 1}
+        run.digest_json = _digest(run, items)
+    else:
+        run.error_summary = "; ".join(query_errors[:10]) if query_errors else None
+        run.current_stage = "SCREEN"
     run.updated_at = utcnow()
     session.add(run)
     session.commit()
@@ -720,6 +765,9 @@ def _execute_daily_tender_run(
     run = session.scalar(select(DailyTenderRun).where(DailyTenderRun.run_id == run_id).execution_options(populate_existing=True))
     if run is None:
         raise NotFoundError(f"Daily Tender Run '{run_id}' was not found")
+    if _discovery_access_held(run):
+        # Neither ordinary resume nor retry_failed grants source admission.
+        return run
     profile = DailyTenderProfile.model_validate(run.profile_snapshot_json)
     if run.status == "COMPLETED" and not retry_failed:
         return run
@@ -736,6 +784,8 @@ def _execute_daily_tender_run(
         session.add(run)
         session.commit()
         _discover(session, run, profile)
+        if _discovery_access_held(run):
+            return run
 
     _screen(session, run, profile)
 
