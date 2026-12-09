@@ -87,6 +87,60 @@ except BaseException:
 """
 
 
+# Python 3.15 runs sitecustomize before Py_IsInitialized() becomes true.
+# Keep network denial immediate, but defer imports of native extensions until
+# the actual stock parent script or worker module begins executing.
+FIXTURE_SETUP = "fixture_setup.py"
+STARTUP = """import os
+import socket
+import sys
+
+
+def blocked(*a, **kw):
+    raise AssertionError('network forbidden in CLI regression fixture')
+
+
+socket.socket.connect = blocked
+socket.socket.connect_ex = blocked
+socket.create_connection = blocked
+socket.getaddrinfo = blocked
+
+
+def setup_at_main(frame, event, arg):
+    if event != 'call' or frame.f_code.co_name != '<module>' or frame.f_globals.get('__name__') != '__main__':
+        return
+    sys.setprofile(None)
+    try:
+        if os.path.realpath(frame.f_code.co_filename) not in EXPECTED_MAINS:
+            raise AssertionError('unexpected synthetic CLI entrypoint')
+        filename = os.path.join(os.path.dirname(__file__), 'fixture_setup.py')
+        with open(filename, 'rb') as f:
+            code = compile(f.read(), filename, 'exec')
+        exec(code, {'__file__': filename, '__name__': 'soap_test_fixture'})
+    except BaseException:
+        os._exit(79)
+
+
+try:
+    sys.setprofile(setup_at_main)
+except BaseException:
+    os._exit(79)
+"""
+
+
+def write_fixture_hook(hook, source=HOOK):
+    worker = SOURCE / "src/modules/daily_tender_run/soap_discovery"
+    expected = tuple(
+        str(path.resolve())
+        for path in (SCRIPT, worker / "runner.py", worker / "queue_runner.py")
+    )
+    put(
+        hook / "sitecustomize.py",
+        STARTUP.replace("EXPECTED_MAINS", repr(expected)).encode(),
+    )
+    put(hook / FIXTURE_SETUP, source.encode())
+
+
 @pytest.fixture
 def offline_cli(tmp_path):
     base = tmp_path.resolve()
@@ -112,7 +166,7 @@ def offline_cli(tmp_path):
     put(g, gov(checked_at_utc=now.isoformat()))
     hook = base / "hooks"
     hook.mkdir(mode=0o700)
-    put(hook / "sitecustomize.py", HOOK.encode())
+    write_fixture_hook(hook)
     put(hook / "response.xml", response(URL))
     put(hook / "fixture.zip", archive([("notice.xml", xml44())]))
     for name in ("home", "tmp"):
@@ -242,7 +296,7 @@ def test_stock_cli_failure_reason_without_raw_diagnostics(
     offline_cli, scenario, reason
 ):
     root, _key, _g, invoke, calls = offline_cli
-    hook = root.parent / "hooks/sitecustomize.py"
+    hook = root.parent / "hooks" / FIXTURE_SETUP
     secret = "SYNTHETIC_DIAGNOSTIC_SECRET_8a70"
     source = hook.read_text()
     extra = """
@@ -367,3 +421,42 @@ def test_invalid_archive_stock_chain(offline_cli, payload):
     code, result, _pid = invoke()
     assert code == 20 and result["cycle"] is None and not result["next"]
     assert calls() == observed and files() == before
+
+
+def test_fixture_setup_runs_after_interpreter_initialization(offline_cli):
+    root, _key, _g, invoke, calls = offline_cli
+    fixture = root.parent / "hooks" / FIXTURE_SETUP
+    original = fixture.read_text()
+    marker = "    from pathlib import Path\n"
+    probe = """    import ctypes
+    assert ctypes.pythonapi.Py_IsInitialized() == 1
+    try:
+        socket.getaddrinfo('synthetic.invalid', 443)
+    except AssertionError:
+        pass
+    else:
+        raise AssertionError('network guard absent')
+    with open(os.path.join(os.path.dirname(__file__), 'initialized.jsonl'), 'a') as f:
+        f.write(str(os.getpid()) + chr(10))
+"""
+    assert original.count(marker) == 1
+    fixture.write_text(original.replace(marker, probe + marker))
+    code, _result, parent_pid = invoke()
+    assert code == 0
+    observed = calls()
+    worker_pid = observed[0]["pid"]
+    assert worker_pid != parent_pid
+    assert [
+        int(x) for x in (fixture.parent / "initialized.jsonl").read_text().splitlines()
+    ] == [parent_pid, worker_pid]
+    assert [x["kind"] for x in observed] == ["settings", "POST", "GET"]
+
+
+def test_invalid_fixture_setup_fails_closed(offline_cli):
+    root, _key, _g, invoke, calls = offline_cli
+    fixture = root.parent / "hooks" / FIXTURE_SETUP
+    fixture.write_text("raise RuntimeError('synthetic fixture failure')\n")
+    with pytest.raises(AssertionError, match="79"):
+        invoke()
+    assert calls() == []
+    assert not list((root / "store/cells").iterdir())

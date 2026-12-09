@@ -203,7 +203,7 @@ def test_stock_partial_archive_then_pending_archive_and_screen(tmp_path, retry):
     from src.modules.daily_tender_run.soap_discovery.queue_runner import closed_day
     from src.modules.daily_tender_run.soap_discovery.soap_catalog import SliceKey
 
-    from .test_admission_cli_chain import HOOK, SCRIPT, SOURCE
+    from .test_admission_cli_chain import HOOK, SCRIPT, SOURCE, write_fixture_hook
     from .test_runner import gov
 
     base = tmp_path.resolve()
@@ -293,11 +293,8 @@ def test_stock_partial_archive_then_pending_archive_and_screen(tmp_path, retry):
         return real_failure(path,expected,exc,now-shift,number)
     retry_journal.failure_record=aged_failure
 """
-    put(
-        hook / "sitecustomize.py",
-        HOOK.replace(
-            "except BaseException:\n", extra + "except BaseException:\n", 1
-        ).encode(),
+    write_fixture_hook(
+        hook, HOOK.replace("except BaseException:\n", extra + "except BaseException:\n", 1)
     )
     for name in ("home", "tmp"):
         (base / name).mkdir(mode=0o700)

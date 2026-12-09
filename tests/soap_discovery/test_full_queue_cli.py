@@ -12,7 +12,13 @@ from src.modules.daily_tender_run.soap_discovery.resumable import js, put
 from src.modules.daily_tender_run.soap_discovery.soap_catalog import SliceKey
 from src.modules.daily_tender_run.soap_discovery.soap_projection import digest
 
-from .test_admission_cli_chain import HOOK, SCRIPT, SOURCE
+from .test_admission_cli_chain import (
+    FIXTURE_SETUP,
+    HOOK,
+    SCRIPT,
+    SOURCE,
+    write_fixture_hook,
+)
 from .test_runner import gov
 from .test_soap_projection import archive, xml44
 
@@ -104,7 +110,7 @@ def test_actual_stock_batches_without_scope_cap(tmp_path):
 """
     h = HOOK.replace("except BaseException:\n", extra + "except BaseException:\n", 1)
     assert h != HOOK
-    put(hook / "sitecustomize.py", h.encode())
+    write_fixture_hook(hook, h)
     for name in ("home", "tmp"):
         (base / name).mkdir(mode=0o700)
     env = {
@@ -161,14 +167,14 @@ def test_actual_stock_batches_without_scope_cap(tmp_path):
     code, r, _pid = invoke()
     assert code == 20 and r["cycle"]["status"] == "PAUSED" and calls() == []
     # Q01: settings failure is safely classified before any source/intent.
-    original = (hook / "sitecustomize.py").read_bytes()
+    original = (hook / FIXTURE_SETUP).read_bytes()
     altered = original.replace(
         b"        return settings.ZakupkiSoapSettings(",
         b"        raise RuntimeError('SYNTHETIC_Q01_PRIVATE_MARKER')\n        return settings.ZakupkiSoapSettings(",
         1,
     )
     assert altered != original
-    (hook / "sitecustomize.py").write_bytes(altered)
+    (hook / FIXTURE_SETUP).write_bytes(altered)
     g.write_bytes(gov(checked_at_utc=datetime.now(UTC).isoformat()))
     code, r, _pid = invoke()
     assert (
@@ -180,7 +186,7 @@ def test_actual_stock_batches_without_scope_cap(tmp_path):
         q.store.cells.iterdir()
     )
     assert "SYNTHETIC_Q01_PRIVATE_MARKER" not in json.dumps(r)
-    (hook / "sitecustomize.py").write_bytes(original)
+    (hook / FIXTURE_SETUP).write_bytes(original)
     for i in range(9):
         g.write_bytes(gov(checked_at_utc=datetime.now(UTC).isoformat()))
         prior = len(calls())
