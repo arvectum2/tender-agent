@@ -51,6 +51,11 @@ def build_rows(groups, *, archive=False, archive_payload=None, originals=None):
         groups = verified["groups"]
     elif archive_payload is not None or originals is not None:
         raise ValueError("unexpected archive evidence")
+    return _build_verified_rows(groups, archive=archive)
+
+
+def _build_verified_rows(groups, *, archive=False):
+    """Shared domain projection; caller must verify source observations first."""
     rows = []
     seen = set()
     allowed = {

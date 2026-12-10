@@ -191,9 +191,9 @@ MAX_IMPORT_WIRE = 32 * 1024 * 1024
 def project_archive(originals):
     if not isinstance(originals, list) or not 1 <= len(originals) <= 25:
         raise ValueError("bounded archive page batch required")
-    groups = defaultdict(list)
+    observations = []
     evidence = []
-    older = total = 0
+    total = 0
     category = None
     previous = None
     for item in originals:
@@ -218,12 +218,20 @@ def project_archive(originals):
             raise ValueError("archive original batch bounds")
         parsed = verify_archive_original(receipt, raw, cat, page)
         evidence.append(receipt)
-        for row in parsed.records:
-            day = datetime.strptime(row["published_raw"], "%d.%m.%Y").date()
-            if day.isoformat() < "2024-01-01":
-                older += 1
-            else:
-                groups[row["external_id"]].append(row)
+        observations.extend(parsed.records)
+    return _group_archive_observations(observations, evidence)
+
+
+def _group_archive_observations(observations, evidence):
+    """Shared archive business selection after source verification."""
+    groups = defaultdict(list)
+    older = 0
+    for row in observations:
+        day = datetime.strptime(row["published_raw"], "%d.%m.%Y").date()
+        if day.isoformat() < "2024-01-01":
+            older += 1
+        else:
+            groups[row["external_id"]].append(row)
     accepted, review = [], []
     for key, obs in groups.items():
         if len({x["published_raw"] for x in obs}) != 1:
