@@ -52,3 +52,29 @@ reporting:
   update_same_comment_at_run_end: true
   exactly_one_comment_per_invocation: true
   mutation_requires_placeholder_or_explicit_read_only_failure_mode: true
+
+# R5B: proposed archive guard; not an admission or an activation receipt.
+archive_recovery:
+  proposal_sha256: 9407a7fda00a7406dcdb79308f2b2cb8a48cc15dd8b34bc18a60c19dfe87d25f
+  default_state: HOLD
+  canonical_checkpoint: pinned_cleanup_checkpoint_in_existing_watchdog
+  before_historical_ref_use: exact_current_task_and_checkpoint_kind_store_head
+  recovery_candidate: independent_CODE_GO_and_exact_manifest_in_cleanup_checkpoint
+  activation_requires:
+    - explicit_owner_activation_approval
+    - canonical_policy_and_saved_watchdog_guard_alignment
+    - exact_accepted_candidate_and_activation_receipt
+  default_mode: plan_only
+  recovery_destination: new_private_isolated_repository
+  changed_or_missing_checkpoint: HOLD
+  ambiguous_or_missing_archive: HOLD
+  incomplete_reachable_object_graph: HOLD
+  task_status_transition: prohibited_by_recovery
+  remote_restoration: separate_authorization_required
+  preserve_existing_admission_reporting_and_authority_gates: true
+  on_hold: continue_independent_admitted_work
+  retirement_requires:
+    - independent_INTEGRATION_GO
+    - bounded_actual_watchdog_witness_with_ordinary_gates
+    - separate_exact_retirement_executor_and_fresh_baseline
+  retirement_by_watchdog: prohibited
