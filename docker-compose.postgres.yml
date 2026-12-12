@@ -1,7 +1,8 @@
+# PostgreSQL 19 fresh development volume only; not an in-place upgrade of PG16/17.
 name: arvectum-postgres
 services:
   postgres:
-    image: pgvector/pgvector:pg17
+    image: pgvector/pgvector:0.8.7-pg19-bookworm
     container_name: arvectum-postgres
     env_file:
       - .env.local
@@ -12,7 +13,7 @@ services:
     ports:
       - "127.0.0.1:55432:5432"
     volumes:
-      - arvectum_postgres_data:/var/lib/postgresql/data
+      - arvectum_postgres19_data:/var/lib/postgresql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${ARVECTUM_POSTGRES_USER:-arvectum} -d ${ARVECTUM_POSTGRES_DB:-arvectum}"]
       interval: 10s
@@ -21,4 +22,4 @@ services:
     restart: unless-stopped
 
 volumes:
-  arvectum_postgres_data:
+  arvectum_postgres19_data:

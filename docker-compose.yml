@@ -1,6 +1,7 @@
+# PostgreSQL 19 fresh development volume only; not an in-place upgrade of PG16/17.
 services:
   postgres:
-    image: postgres:16-alpine
+    image: pgvector/pgvector:0.8.7-pg19-bookworm
     environment:
       POSTGRES_DB: ai_corporation
       POSTGRES_USER: ai_corporation
@@ -8,8 +9,8 @@ services:
     ports:
       - "5432:5432"
     volumes:
-      - postgres_data:/var/lib/postgresql/data
+      - postgres19_data:/var/lib/postgresql
 
 volumes:
-  postgres_data:
+  postgres19_data:
 
