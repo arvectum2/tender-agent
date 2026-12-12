@@ -34,7 +34,7 @@ def inspect_postgres(project: str) -> dict[str, Any]:
     cid = subprocess.run(compose + ["ps", "-aq", "postgres"], cwd=ROOT, text=True, capture_output=True, check=True).stdout.strip()
     raw = subprocess.run(["docker", "inspect", cid], text=True, capture_output=True, check=True).stdout
     item = json.loads(raw)[0]
-    mount = next(m for m in item["Mounts"] if m["Destination"] == "/var/lib/postgresql/data")
+    mount = next(m for m in item["Mounts"] if m["Destination"] == "/var/lib/postgresql")
     volume = json.loads(subprocess.run(["docker", "volume", "inspect", mount["Name"]], text=True, capture_output=True, check=True).stdout)[0]
     state = item["State"]
     return {"container_id": item["Id"], "container_name": item["Name"], "started_at": state.get("StartedAt"), "restart_count": state.get("RestartCount"), "running": state.get("Running"), "health": state.get("Health", {}).get("Status"), "compose_project": project, "service": "postgres", "volume_name": mount["Name"], "volume_mountpoint": volume["Mountpoint"], "volume_created_at": volume["CreatedAt"], "volume_labels": volume.get("Labels"), "mount_source": mount["Source"], "mount_destination": mount["Destination"]}

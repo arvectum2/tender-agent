@@ -355,7 +355,7 @@ def main() -> None:
                             "verified_tender_search_hits": len(hits),
                             "pending_search_blocked": True,
                             "ta_receipt_database_reopened": True,
-                            "ta_receipt_database": "independent disposable PostgreSQL17",
+                            "ta_receipt_database": "independent disposable PostgreSQL19",
                             "production_mutation": False,
                         },
                         ensure_ascii=False,

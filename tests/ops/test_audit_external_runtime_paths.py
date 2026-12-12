@@ -209,7 +209,7 @@ def test_container_classifier_ignores_incidental_words() -> None:
         for row in (
             {"Names": "worker", "Image": "example/worker:latest", "Command": "uses postgres and redis"},
             {"Names": "worker-two", "Image": "example/worker:latest", "Labels": "note=redis"},
-            {"Names": "db", "Image": "postgres:16", "Command": "irrelevant"},
+            {"Names": "db", "Image": "postgres:19", "Command": "irrelevant"},
             {"Names": "cache", "Image": "example/cache:latest", "Labels": "com.docker.compose.service=redis"},
         )
     )
@@ -220,8 +220,8 @@ def test_live_inventory_aggregates_postgres_across_contexts(monkeypatch) -> None
     calls: list[list[str]] = []
     context_rows = "default\tfalse\ncolima\ttrue\nother\tfalse\n"
     outputs = {
-        "default": json.dumps({"Names": "db-default", "Image": "postgres:16"}) + "\n",
-        "colima": json.dumps({"Names": "db-colima", "Image": "postgres:16"}) + "\n",
+        "default": json.dumps({"Names": "db-default", "Image": "postgres:19"}) + "\n",
+        "colima": json.dumps({"Names": "db-colima", "Image": "postgres:19"}) + "\n",
         "other": json.dumps({"Names": "worker", "Image": "example/worker", "Command": "redis"}) + "\n",
     }
 
@@ -271,7 +271,7 @@ def test_live_inventory_deduplicates_context_aliases_for_postgres(monkeypatch) -
             return json.dumps({"ID": "same-daemon"})
         assert command[2] == "colima"
         return json.dumps(
-            {"ID": "container-id", "Names": "db", "Image": "postgres:16"}
+            {"ID": "container-id", "Names": "db", "Image": "postgres:19"}
         ) + "\n"
 
     monkeypatch.setattr("scripts.ops.audit_external_runtime_paths._run_read_only", fake_run)
@@ -291,7 +291,7 @@ def test_live_inventory_counts_postgres_on_distinct_daemons_as_duplicate(monkeyp
             return "default\tfalse\ncolima\ttrue\n"
         if command[3] == "info":
             return json.dumps({"ID": f"daemon-{command[2]}"})
-        return json.dumps({"Names": f"db-{command[2]}", "Image": "postgres:16"}) + "\n"
+        return json.dumps({"Names": f"db-{command[2]}", "Image": "postgres:19"}) + "\n"
 
     monkeypatch.setattr("scripts.ops.audit_external_runtime_paths._run_read_only", fake_run)
     monkeypatch.setattr("scripts.ops.audit_external_runtime_paths._process_count", lambda _pattern: 0)
@@ -346,7 +346,7 @@ def test_live_inventory_allowlist_and_unavailable_context_are_sanitized(monkeypa
             raise RuntimeError
         if command[3] == "info":
             return json.dumps({"ID": "daemon-colima"})
-        return json.dumps({"Names": "db", "Image": "postgres:16"}) + "\n"
+        return json.dumps({"Names": "db", "Image": "postgres:19"}) + "\n"
 
     monkeypatch.setattr("scripts.ops.audit_external_runtime_paths._run_read_only", fake_run)
     monkeypatch.setattr("scripts.ops.audit_external_runtime_paths._process_count", lambda _pattern: 0)
@@ -377,7 +377,7 @@ def test_cli_unavailable_context_is_sanitized_without_traceback(tmp_path: Path) 
         "elif 'missing' in sys.argv:\n"
         "    raise SystemExit(1)\n"
         "else:\n"
-        "    print(json.dumps({'Names': 'db', 'Image': 'postgres:16'}))\n",
+        "    print(json.dumps({'Names': 'db', 'Image': 'postgres:19'}))\n",
         encoding="utf-8",
     )
     fake_docker.chmod(0o755)
@@ -406,7 +406,7 @@ def test_cli_live_output_hides_daemon_container_ids_and_endpoints(tmp_path: Path
         "elif sys.argv[3] == 'info':\n"
         "    print(json.dumps({'ID': 'daemon-secret', 'DockerRootDir': '/private/socket'}))\n"
         "else:\n"
-        "    print(json.dumps({'ID': 'container-secret', 'Names': 'db', 'Image': 'postgres:16'}))\n"
+        "    print(json.dumps({'ID': 'container-secret', 'Names': 'db', 'Image': 'postgres:19'}))\n"
         "    print(json.dumps({'ID': 'container-secret-redis', 'Names': 'cache', 'Image': 'redis:7'}))\n",
         encoding="utf-8",
     )

@@ -1,4 +1,4 @@
-"""Disposable Unix-socket PostgreSQL 16 migration/constraint/restore acceptance.
+"""Disposable Unix-socket PostgreSQL 19 migration/constraint/restore acceptance.
 
 Only synthetic schema prerequisites and rows; no deployment credentials,
 real documents, or service database. Also exercises concurrent ASGI requests.
@@ -39,8 +39,8 @@ ROOT = Path(__file__).resolve().parents[2]
 
 def main():
     bindir = Path(subprocess.check_output(['pg_config', '--bindir'], text=True).strip())
-    if 'PostgreSQL) 16.' not in subprocess.check_output([str(bindir/'postgres'), '--version'], text=True):
-        raise RuntimeError('PostgreSQL 16 binaries required')
+    if 'PostgreSQL) 19.' not in subprocess.check_output([str(bindir/'postgres'), '--version'], text=True):
+        raise RuntimeError('PostgreSQL 19 binaries required')
     env = {k: v for k, v in os.environ.items() if not k.startswith('PG')}
     env.update(LC_ALL='C', LANG='C')
     with tempfile.TemporaryDirectory(prefix='ta-apr04-review-pg-', dir='/tmp') as folder:
@@ -81,7 +81,7 @@ def main():
             command.upgrade(cfg, '124_original_form_review')
             command.downgrade(cfg, '123_application_review')
             command.upgrade(cfg, '124_original_form_review')
-            print('PG16_MIGRATION_124_EMPTY_ROUNDTRIP_PASS')
+            print('PG19_MIGRATION_124_EMPTY_ROUNDTRIP_PASS')
             raw = b'synthetic-test-document'
             sha = hashlib.sha256(raw).hexdigest()
             candidate_sql = text("""INSERT INTO original_form_review_candidates
@@ -113,7 +113,7 @@ def main():
 
             with ThreadPoolExecutor(max_workers=2) as pool:
                 assert sorted(pool.map(insert_receipt, range(2))) == ['duplicate','inserted']
-            print('PG16_DISTINCT_CREATOR_AND_UNIQUE_CONCURRENT_RECEIPT_PASS')
+            print('PG19_DISTINCT_CREATOR_AND_UNIQUE_CONCURRENT_RECEIPT_PASS')
             try:
                 command.downgrade(cfg, '123_application_review')
             except RuntimeError as exc:
@@ -125,7 +125,7 @@ def main():
                 receipt = conn.execute(text('SELECT * FROM original_form_review_receipts')).all()
                 assert len(expected) == len(receipt) == 1
                 assert conn.scalar(text('SELECT version_num FROM alembic_version')) == '124_original_form_review'
-            print('PG16_NONEMPTY_DOWNGRADE_REFUSED_PASS')
+            print('PG19_NONEMPTY_DOWNGRADE_REFUSED_PASS')
             dump = root/'fixture.dump'
             run('pg_dump', *db_args('postgres'), '-Fc', '-f', str(dump))
             run('createdb', '-h', str(sock), '-p', port, '-U', role, 'restored')
@@ -135,7 +135,7 @@ def main():
                 assert conn.execute(text('SELECT * FROM original_form_review_candidates')).all() == expected
                 assert conn.execute(text('SELECT * FROM original_form_review_receipts')).all() == receipt
                 assert conn.scalar(text('SELECT version_num FROM alembic_version')) == '124_original_form_review'
-            print('PG16_SYNTHETIC_BACKUP_RESTORE_EXACT_ROWS_PASS')
+            print('PG19_SYNTHETIC_BACKUP_RESTORE_EXACT_ROWS_PASS')
             command.upgrade(cfg, '125_private_review_retention')
             command.downgrade(cfg, '124_original_form_review')
             command.upgrade(cfg, '125_private_review_retention')
@@ -157,7 +157,7 @@ def main():
             with engine.connect() as conn:
                 assert conn.scalar(text('SELECT count(*) FROM private_review_retention_proposals')) == 1
                 assert conn.scalar(text('SELECT count(*) FROM original_form_review_candidates')) == 1
-            print('PG16_RETENTION_PROPOSAL_ROUNDTRIP_AND_GUARD_PASS')
+            print('PG19_RETENTION_PROPOSAL_ROUNDTRIP_AND_GUARD_PASS')
             command.upgrade(cfg, '127_private_review_link_corrections')
             command.downgrade(cfg, '125_private_review_retention')
             command.upgrade(cfg, '127_private_review_link_corrections')
@@ -194,7 +194,7 @@ def main():
                 raise AssertionError('Nonempty order link history discarded')
             with engine.connect() as conn:
                 assert conn.scalar(text('SELECT count(*) FROM private_review_order_links'))==1
-            print('PG16_DOCUMENT_ORDER_LINKS_AND_ACCOUNTING_PASS')
+            print('PG19_DOCUMENT_ORDER_LINKS_AND_ACCOUNTING_PASS')
             with Session(engine) as session:
                 link=session.scalar(select(PrivateReviewOrderLink))
                 original=link.proposal_id
@@ -230,7 +230,7 @@ def main():
             with engine.connect() as conn:
                 assert conn.scalar(text('SELECT count(*) FROM private_review_link_corrections'))==1
                 assert conn.scalar(text('SELECT count(*) FROM private_review_order_links'))==1
-            print('PG16_LINK_CORRECTION_SCOPE_AND_HISTORY_PASS')
+            print('PG19_LINK_CORRECTION_SCOPE_AND_HISTORY_PASS')
 
 
 
@@ -241,7 +241,7 @@ def main():
             subprocess.run([sys.executable, '-m', 'pytest', '-q',
                 'tests/test_original_form_review_pg_concurrency.py', '--run-postgres'],
                 cwd=ROOT, env=api_env, check=True, timeout=60)
-            print('PG16_CONCURRENT_AUTHENTICATED_ASGI_REVIEW_PASS')
+            print('PG19_CONCURRENT_AUTHENTICATED_ASGI_REVIEW_PASS')
 
         finally:
             if engine:

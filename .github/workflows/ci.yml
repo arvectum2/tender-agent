@@ -55,7 +55,7 @@ jobs:
           ARVECTUM_LANDING_PUBLIC_DIR="$PWD" docker compose -f docker-compose.site-pilot.yml config >/dev/null
 
   quality:
-    # Keep Ubuntu 24.04 to restore disposable PostgreSQL 16 with PG16 client.
+    # Keep the hosted runner distribution fixed; PostgreSQL tooling comes from PGDG.
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -67,17 +67,23 @@ jobs:
           rustup default 1.100.0
           rustc --version
       # PDF assertions use pdftotext; R9 recovery acceptance uses pg_dump/pg_restore.
-      # The disposable recovery target is PostgreSQL 16. Newer pg_restore
-      # emits SET transaction_timeout, unsupported by PG16.
-      - name: Install PDF utilities and PostgreSQL 16 recovery client
+      - name: Install PDF utilities and PostgreSQL 19 recovery client
         run: |
           sudo apt-get update
-          sudo apt-get install --yes poppler-utils postgresql-client-16
-          echo "/usr/lib/postgresql/16/bin" >> "$GITHUB_PATH"
+          if ! apt-cache show postgresql-client-19 >/dev/null 2>&1; then
+            sudo install -d -m 0755 /usr/share/postgresql-common/pgdg
+            curl --fail --silent --show-error --location https://www.postgresql.org/media/keys/ACCC4CF8.asc -o /tmp/arvectum-pgdg.asc
+            gpg --show-keys --with-colons /tmp/arvectum-pgdg.asc | grep -F 'B97B0AFCAA1A47F044F244A07FCC7D46ACCC4CF8'
+            sudo install -m 0644 /tmp/arvectum-pgdg.asc /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc
+            echo 'deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt noble-pgdg main' | sudo tee /etc/apt/sources.list.d/arvectum-pgdg.list >/dev/null
+            sudo apt-get update
+          fi
+          sudo apt-get install --yes poppler-utils postgresql-client-19
+          echo "/usr/lib/postgresql/19/bin" >> "$GITHUB_PATH"
       - name: Verify recovery client major version
         run: |
-          pg_dump --version | grep -E 'PostgreSQL\) 16\.'
-          pg_restore --version | grep -E 'PostgreSQL\) 16\.'
+          pg_dump --version | grep -E 'PostgreSQL\) 19\.'
+          pg_restore --version | grep -E 'PostgreSQL\) 19\.'
       - name: Install locked Python dependencies
         run: |
           python -m pip install 'pip==26.3'
@@ -182,7 +188,7 @@ jobs:
       - name: Pre-pull R8 database image (bounded registry retry)
         run: |
           for attempt in 1 2 3; do
-            if timeout 120 docker pull pgvector/pgvector:pg16; then
+            if timeout 120 docker pull pgvector/pgvector:0.8.7-pg19-bookworm; then
               exit 0
             fi
             if [ "$attempt" -lt 3 ]; then sleep "$((attempt * 10))"; fi
