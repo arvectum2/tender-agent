@@ -12,14 +12,23 @@ from src.modules.commercial_acceptance.acceptance import (
     _new_file,
     freeze_manifest,
     main,
-    score,
     thresholds_valid,
     validate_manifest,
+)
+from src.modules.commercial_acceptance.acceptance import (
+    score as score_current,
 )
 
 ROOT = Path(__file__).resolve().parents[1]
 POOL = ROOT / "docs/acceptance/apr06_candidate_pool_2026-10-09.json"
 THRESHOLDS = ROOT / "docs/acceptance/apr06_thresholds_proposed.json"
+
+
+def score(manifest, observations, thresholds):
+    result = score_current(manifest, observations, thresholds, historical=True)
+    assert result["status"] == "HISTORICAL_V1_UNATTESTED"
+    assert result["current_metrics_eligible_count"] == 0
+    return result
 
 
 def candidate_pool() -> dict:
@@ -154,7 +163,7 @@ def test_policy_requires_all_seven_metrics_and_explicit_real_approval():
 def test_complete_synthetic_unit_test_is_always_pending_owner_if_proposed():
     manifest = frozen_corpus()
     out = score(manifest, observations(manifest), policy())
-    assert out["status"] == "PENDING_OWNER_THRESHOLD_APPROVAL"
+    assert out["historical_calculation_status"] == "PENDING_OWNER_THRESHOLD_APPROVAL"
     assert out["eligible_count"] == out["corpus_size"] == 28
     assert out["operator_verified_cases"] == 28
     assert out["metrics"]["citation_coverage"] == 1.0
@@ -165,7 +174,7 @@ def test_complete_synthetic_unit_test_is_always_pending_owner_if_proposed():
 def test_self_attested_owner_policy_never_yields_commercial_acceptance():
     manifest = frozen_corpus()
     out = score(manifest, observations(manifest), approved(policy()))
-    assert out["status"] == "PENDING_EXTERNAL_SOURCE_AND_OWNER_ATTESTATION"
+    assert out["historical_calculation_status"] == "PENDING_EXTERNAL_SOURCE_AND_OWNER_ATTESTATION"
     assert all(out["threshold_checks"].values())
     assert out["owner_approval_authenticated"] is False
     assert out["independent_official_eis_provenance_verified"] is False
@@ -178,7 +187,7 @@ def test_missing_observation_must_not_be_counted_as_success():
     obs = observations(manifest)
     del obs[manifest["cases"][0]["reg_number"]]
     out = score(manifest, obs, approved(policy()))
-    assert out["status"] == "INSUFFICIENT_REVIEW_EVIDENCE"
+    assert out["historical_calculation_status"] == "INSUFFICIENT_REVIEW_EVIDENCE"
     assert out["eligible_count"] == 27
     assert len(out["unreviewed_or_invalid"]) == 1
 
@@ -188,7 +197,7 @@ def test_fake_review_ambiguous_time_or_missing_citation_fails_closed():
     obs = observations(manifest)
     reg = manifest["cases"][0]["reg_number"]
     obs[reg]["operator_review"]["reviewer_id"] = ""
-    assert score(manifest, obs, approved(policy()))["status"] == "INSUFFICIENT_REVIEW_EVIDENCE"
+    assert score(manifest, obs, approved(policy()))["historical_calculation_status"] == "INSUFFICIENT_REVIEW_EVIDENCE"
     obs[reg] = observation(manifest["cases"][0])
     obs[reg]["operator_review"]["decided_at"] = obs[reg]["started_at"]
     assert score(manifest, obs, approved(policy()))["eligible_count"] == 27
@@ -203,14 +212,14 @@ def test_human_confirmed_missed_blocker_requires_a_regression_record():
     obs = observations(manifest)
     obs[reg]["human_confirmed_blockers"] = ["fatal_license"]
     missing = score(manifest, obs, approved(policy()))
-    assert missing["status"] == "INSUFFICIENT_REVIEW_EVIDENCE"
+    assert missing["historical_calculation_status"] == "INSUFFICIENT_REVIEW_EVIDENCE"
     obs[reg]["confirmed_defects"] = [{
         "defect_id": "missed_blocker:fatal_license",
         "source_ref": "test-only:confirmed-requirement",
         "summary": "Test-only missed license blocker",
     }]
     failed = score(manifest, obs, approved(policy()))
-    assert failed["status"] == "FAILED_ACCEPTANCE"
+    assert failed["historical_calculation_status"] == "FAILED_ACCEPTANCE"
     assert failed["metrics"]["missed_blockers"] == 1
     assert failed["regressions_total"] == 1
 
@@ -224,7 +233,7 @@ def test_cross_corpus_run_id_and_source_snapshot_mismatch_fail_closed():
     obs[a["reg_number"]] = observation(a)
     obs[b["reg_number"]]["run_id"] = obs[a["reg_number"]]["run_id"]
     result = score(manifest, obs, approved(policy()))
-    assert result["status"] == "INSUFFICIENT_REVIEW_EVIDENCE"
+    assert result["historical_calculation_status"] == "INSUFFICIENT_REVIEW_EVIDENCE"
     assert result["eligible_count"] == 27
 
 
@@ -235,7 +244,7 @@ def test_unknown_metrics_do_not_pass_when_no_packages_reviewed():
         x["application_package"] = {"reviewed": False, "required_rework": False}
     report = score(manifest, obs, approved(policy()))
     assert report["metrics"]["application_package_rework"] is None
-    assert report["status"] == "INSUFFICIENT_REVIEW_EVIDENCE"
+    assert report["historical_calculation_status"] == "INSUFFICIENT_REVIEW_EVIDENCE"
 
 
 def test_no_overwrite_acceptance_artifacts(tmp_path: Path):
@@ -269,20 +278,20 @@ def test_false_go_no_go_and_corrections_must_be_regressions():
     reg = manifest["cases"][0]["reg_number"]
     obs[reg]["suggested_decision"] = "GO"
     obs[reg]["operator_review"]["decision"] = "NO_GO"
-    assert score(manifest, obs, approved(policy()))["status"] == "INSUFFICIENT_REVIEW_EVIDENCE"
+    assert score(manifest, obs, approved(policy()))["historical_calculation_status"] == "INSUFFICIENT_REVIEW_EVIDENCE"
     obs[reg]["confirmed_defects"] = [{
         "defect_id": "false_decision",
         "source_ref": "test-only:counterevidence",
         "summary": "Dangerous false-positive GO",
     }]
     report = score(manifest, obs, approved(policy()))
-    assert report["status"] == "FAILED_ACCEPTANCE"
+    assert report["historical_calculation_status"] == "FAILED_ACCEPTANCE"
     assert report["metrics"]["false_go_no_go"] > 0
     obs[reg]["suggested_decision"] = "NO_GO"
     obs[reg]["operator_review"]["decision"] = "NO_GO"
     obs[reg]["corrected_fields"] = 1
     obs[reg]["confirmed_defects"] = []
-    assert score(manifest, obs, approved(policy()))["status"] == "INSUFFICIENT_REVIEW_EVIDENCE"
+    assert score(manifest, obs, approved(policy()))["historical_calculation_status"] == "INSUFFICIENT_REVIEW_EVIDENCE"
 
 
 def test_one_unreviewed_application_package_blocks_full_corpus_acceptance():
@@ -294,7 +303,7 @@ def test_one_unreviewed_application_package_blocks_full_corpus_acceptance():
         "reviewed": False, "required_rework": False,
     }
     result = score(manifest, obs, approved(policy()))
-    assert result["status"] == "INSUFFICIENT_REVIEW_EVIDENCE"
+    assert result["historical_calculation_status"] == "INSUFFICIENT_REVIEW_EVIDENCE"
     assert result["eligible_count"] == 27
     assert any(
         x["reg_number"] == reg and "package" in x["reason"]
@@ -315,7 +324,7 @@ def test_duplicate_citation_claim_id_fails_closed():
          "source_ref": "test-only:source-1"},
     ]
     result = score(manifest, obs, approved(policy()))
-    assert result["status"] == "INSUFFICIENT_REVIEW_EVIDENCE"
+    assert result["historical_calculation_status"] == "INSUFFICIENT_REVIEW_EVIDENCE"
     assert result["eligible_count"] == 27
     assert any(
         "duplicate report claim" in x["reason"]
@@ -335,7 +344,7 @@ def test_distinct_citation_claim_ids_are_allowed_but_bad_metric_fails():
          "source_ref": "test-only:source-2"},
     ]
     result = score(manifest, obs, approved(policy()))
-    assert result["status"] == "FAILED_ACCEPTANCE"
+    assert result["historical_calculation_status"] == "FAILED_ACCEPTANCE"
     assert 0 < result["metrics"]["citation_coverage"] < 1
 
 
@@ -347,7 +356,7 @@ def test_unreviewed_package_with_rework_flag_is_not_a_review():
         "reviewed": False, "required_rework": True,
     }
     result = score(manifest, obs, approved(policy()))
-    assert result["status"] == "INSUFFICIENT_REVIEW_EVIDENCE"
+    assert result["historical_calculation_status"] == "INSUFFICIENT_REVIEW_EVIDENCE"
     assert result["eligible_count"] == 27
 
 
@@ -363,11 +372,11 @@ def test_cli_cannot_exit_success_on_invented_approved_review(tmp_path):
     for reg, item in observations(manifest).items():
         (review_dir / f"{reg}.json").write_text(json.dumps(item), encoding="utf-8")
     output = tmp_path / "score.json"
-    assert main(["score", "--manifest", str(manifest_path),
+    assert main(["archive-score", "--manifest", str(manifest_path),
                  "--thresholds", str(threshold_path),
                  "--observations", str(review_dir), "--output", str(output)]) == 2
     summary = json.loads(output.read_text(encoding="utf-8"))
-    assert summary["status"] == "PENDING_EXTERNAL_SOURCE_AND_OWNER_ATTESTATION"
+    assert summary["historical_calculation_status"] == "PENDING_EXTERNAL_SOURCE_AND_OWNER_ATTESTATION"
     assert summary["thresholds_approved"] is True
     assert summary["commercial_release_authorized"] is False
 
@@ -380,18 +389,18 @@ def test_deferred_human_decisions_never_dilute_false_decisive_rate():
     report = score(manifest, obs, approved(policy()))
     assert report['metrics']['false_go_no_go'] is None
     assert report['threshold_checks']['false_go_no_go'] is None
-    assert report['status'] == 'INSUFFICIENT_REVIEW_EVIDENCE'
+    assert report['historical_calculation_status'] == 'INSUFFICIENT_REVIEW_EVIDENCE'
     first = next(iter(obs.values()))
     first['operator_review']['decision'] = 'GO'
     first['confirmed_defects'] = [{'defect_id': 'false_decision', 'source_ref': 'test-only:source',
                                   'summary': 'Test-only false NO_GO'}]
     report = score(manifest, obs, approved(policy()))
     assert report['metrics']['false_go_no_go'] == 1.0
-    assert report['status'] == 'FAILED_ACCEPTANCE'
+    assert report['historical_calculation_status'] == 'FAILED_ACCEPTANCE'
 
 
 def test_empty_review_has_no_measured_commercial_kpi():
     result = score(frozen_corpus(), {}, approved(policy()))
     assert all(value is None for value in result['metrics'].values())
     assert all(value is None for value in result['threshold_checks'].values())
-    assert result['status'] == 'INSUFFICIENT_REVIEW_EVIDENCE'
+    assert result['historical_calculation_status'] == 'INSUFFICIENT_REVIEW_EVIDENCE'
