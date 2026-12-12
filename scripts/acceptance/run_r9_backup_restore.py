@@ -197,8 +197,8 @@ def main() -> int:
     try:
         compose = ["docker", "compose", "-p", compose_project, "-f", str(COMPOSE)]
         run(compose + ["up", "-d", "--wait"], env, commands)
-        # The disposable server is PG16. Use its native pg_dump/pg_restore
-        # instead of incompatible host binaries (e.g. Homebrew PG18). Do not
+        # The disposable server is PG19. Use its native pg_dump/pg_restore
+        # instead of unrelated host binaries. Do not
         # alter the production recovery implementation or test atomicity.
         result = subprocess.run(
             compose + ["ps", "-q", "postgres"], cwd=ROOT, env=env,
@@ -217,8 +217,8 @@ def main() -> int:
             ["docker", "exec", container_id, "pg_restore", "--version"],
             capture_output=True, text=True, check=True, timeout=12,
         ).stdout.strip()
-        if "PostgreSQL) 16." not in native_client:
-            raise RuntimeError("R9 acceptance requires matching PostgreSQL 16 clients")
+        if "PostgreSQL) 19." not in native_client:
+            raise RuntimeError("R9 acceptance requires matching PostgreSQL 19 clients")
         bin_dir = temp / "pg-client-bin"
         bin_dir.mkdir(mode=0o700)
         adapter = ROOT / "scripts" / "acceptance" / "r9_pg_container_client.py"

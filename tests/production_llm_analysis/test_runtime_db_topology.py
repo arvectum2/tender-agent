@@ -49,7 +49,7 @@ def _container(
             "Image": image,
             "Env": environment or [],
             "Labels": labels,
-            "ExposedPorts": {"5432/tcp": {}} if "postgres" in image else {},
+            "ExposedPorts": {"5432/tcp": {}} if "postgres" in image or image.startswith("pgvector/pgvector:") else {},
         },
         "State": state,
         "NetworkSettings": {"Ports": {"5432/tcp": bindings}},
@@ -75,7 +75,7 @@ def test_topology_identifies_different_container_owning_runtime_port(
 ) -> None:
     target = _container(
         name="arvectum-postgres",
-        image="postgres:16-alpine",
+        image="pgvector/pgvector:0.8.7-pg19-bookworm",
         bindings=None,
         environment=[
             "POSTGRES_USER=arvectum",
@@ -87,7 +87,7 @@ def test_topology_identifies_different_container_owning_runtime_port(
     )
     owner = _container(
         name="other-postgres",
-        image="postgres:16-alpine",
+        image="pgvector/pgvector:0.8.7-pg19-bookworm",
         bindings=[{"HostIp": "127.0.0.1", "HostPort": "55432"}],
         environment=[
             "POSTGRES_USER=other",
@@ -130,7 +130,7 @@ def test_network_only_target_with_open_unowned_listener_is_explicit(
 ) -> None:
     target = _container(
         name="arvectum-postgres",
-        image="postgres:16-alpine",
+        image="pgvector/pgvector:0.8.7-pg19-bookworm",
         bindings=None,
         environment=[
             "POSTGRES_USER=arvectum",
@@ -158,7 +158,7 @@ def test_network_only_target_with_open_unowned_listener_is_explicit(
 def test_target_container_published_endpoint_is_identified(tmp_path: Path) -> None:
     target = _container(
         name="arvectum-postgres",
-        image="postgres:16-alpine",
+        image="pgvector/pgvector:0.8.7-pg19-bookworm",
         bindings=[
             {"HostIp": "0.0.0.0", "HostPort": "55432"},
             {"HostIp": "::", "HostPort": "55432"},
@@ -189,7 +189,7 @@ def test_target_container_published_endpoint_is_identified(tmp_path: Path) -> No
 def test_closed_listener_wins_over_container_metadata(tmp_path: Path) -> None:
     target = _container(
         name="arvectum-postgres",
-        image="postgres:16-alpine",
+        image="pgvector/pgvector:0.8.7-pg19-bookworm",
         bindings=None,
     )
     runner, _ = _runner_for([target])
@@ -215,7 +215,7 @@ def test_closed_listener_wins_over_container_metadata(tmp_path: Path) -> None:
 def test_non_postgres_containers_are_not_reported_as_candidates(tmp_path: Path) -> None:
     target = _container(
         name="arvectum-postgres",
-        image="postgres:16-alpine",
+        image="pgvector/pgvector:0.8.7-pg19-bookworm",
         bindings=None,
     )
     web = _container(

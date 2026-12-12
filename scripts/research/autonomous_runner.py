@@ -218,7 +218,7 @@ class Runner:
             os.fsync(f.fileno())
         if not partial.stat().st_size:
             raise Blocked("empty backup")
-        subprocess.run(["/opt/homebrew/opt/postgresql@16/bin/pg_restore", "-l", str(partial)],
+        subprocess.run(["/opt/homebrew/opt/libpq/bin/pg_restore", "-l", str(partial)],
                        stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, timeout=40, check=True)
         partial.replace(name)
         with name.open("rb") as f:

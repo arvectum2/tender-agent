@@ -38,13 +38,13 @@ x-app: &app
   restart: unless-stopped
 services:
   db:
-    image: pgvector/pgvector:pg16
+    image: pgvector/pgvector:0.8.7-pg19-bookworm
     env_file: "${PROD_SECRET_ENV:?}"
     environment:
       POSTGRES_DB: "${PROD_DB_NAME:?}"
       POSTGRES_USER: "${PROD_DB_USER:?}"
       POSTGRES_PASSWORD: "${PROD_DB_PASSWORD:?}"
-    volumes: [db:/var/lib/postgresql/data]
+    volumes: [db:/var/lib/postgresql]
     networks: [private]
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]

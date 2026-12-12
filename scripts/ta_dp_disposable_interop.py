@@ -178,7 +178,7 @@ def main() -> None:
                 "1s",
                 "--health-retries",
                 "30",
-                "pgvector/pgvector:pg17",
+                "pgvector/pgvector:0.8.7-pg19-bookworm",
             )
             container_created = True
             for _ in range(80):
@@ -355,7 +355,7 @@ def main() -> None:
                             "verified_tender_search_hits": len(hits),
                             "pending_search_blocked": True,
                             "ta_receipt_database_reopened": True,
-                            "ta_receipt_database": "independent disposable PostgreSQL17",
+                            "ta_receipt_database": "independent disposable PostgreSQL19",
                             "production_mutation": False,
                         },
                         ensure_ascii=False,

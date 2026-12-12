@@ -216,3 +216,25 @@ def test_compare_fingerprints_detects_table_and_alembic_differences() -> None:
 
     diff_table = {**base, "tables": [{"schema": "public", "table": "items", "row_count": 99}]}
     assert runtime_backup.compare_fingerprints(base, diff_table) == ["tables"]
+
+
+@pytest.mark.parametrize("version, destination, expected", [
+    ("190000", "/var/lib/postgresql", True),
+    ("190007", "/var/lib/postgresql", True),
+    ("200000", "/var/lib/postgresql", False),
+    ("invalid", "/var/lib/postgresql", False),
+    ("190000", "/wrong-mount", False),
+])
+def test_require_pg19_source(monkeypatch, version, destination, expected):
+    from types import SimpleNamespace
+
+    spec = runtime_backup.PostgresSpec("synthetic", "synthetic-volume", "u", "db", "synthetic-image")
+    monkeypatch.setattr(runtime_backup, "postgres_text", lambda *a, **k: version)
+    client = SimpleNamespace(run=lambda *a, **k: SimpleNamespace(stdout=json.dumps([
+        {"Type": "volume", "Name": spec.volume, "Destination": destination},
+    ])))
+    if expected:
+        runtime_backup.require_pg19_source(client, spec)
+    else:
+        with pytest.raises(runtime_backup.BackupError):
+            runtime_backup.require_pg19_source(client, spec)

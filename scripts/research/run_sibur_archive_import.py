@@ -94,7 +94,7 @@ def backup_ta(root):
         os.fsync(f.fileno())
     if not tmp.stat().st_size:
         raise ValueError("empty TA backup")
-    command(["/opt/homebrew/opt/postgresql@16/bin/pg_restore","-l",str(tmp)],timeout=60)
+    command(["/opt/homebrew/opt/libpq/bin/pg_restore","-l",str(tmp)],timeout=60)
     tmp.replace(path)
     with path.open("rb") as f:
         return {"file":path.name,"sha256":hashlib.file_digest(f,"sha256").hexdigest()}

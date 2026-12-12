@@ -6,7 +6,7 @@ compose="$root/deploy/pilot/compose.yaml"
 dockerfile="$root/deploy/pilot/Dockerfile"
 
 # Keep deployment-only prerequisites detectable before an expensive staging start.
-rg -q 'image: pgvector/pgvector:pg16' "$compose"
+rg -q 'image: pgvector/pgvector:0.8.7-pg19-bookworm' "$compose"
 rg -q 'pilot-artifacts:/app/company_agent_runs' "$compose"
 rg -q 'networks: \[pilot-internal, pilot-egress\]' "$compose"
 rg -q 'networks: \[pilot-internal, pilot-ingress\]' "$compose"

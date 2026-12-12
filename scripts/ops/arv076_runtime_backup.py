@@ -357,6 +357,18 @@ def wait_pg_ready(
     raise BackupError(f"PostgreSQL did not become ready in {timeout_seconds}s: {last_error}")
 
 
+def require_pg19_source(client: DockerClient, spec: PostgresSpec) -> None:
+    version = postgres_text(client, spec, "SHOW server_version_num;")
+    if not version.isdecimal() or int(version) // 10000 != 19:
+        raise BackupError("PostgreSQL 19 source required")
+    mounts = json.loads(client.run("inspect", "--format", "{{json .Mounts}}", spec.container, text=True).stdout)
+    if not any(
+        m.get("Type") == "volume" and m.get("Name") == spec.volume
+        and m.get("Destination") == "/var/lib/postgresql" for m in mounts
+    ):
+        raise BackupError("PostgreSQL 19 named parent volume required")
+
+
 def postgres_text(
     client: DockerClient,
     spec: PostgresSpec,
@@ -1001,6 +1013,7 @@ def backup_command(args: argparse.Namespace) -> int:
         database=args.postgres_database,
         image=postgres_image,
     )
+    require_pg19_source(client, spec)
     volumes = list(dict.fromkeys([args.postgres_volume, *args.volume]))
     volume_container = parse_volume_container(args.volume_container)
     volume_container.setdefault(args.postgres_volume, args.postgres_container)
@@ -1243,7 +1256,7 @@ def run_postgres_container(
         "--name",
         name,
         "--mount",
-        f"type=volume,src={volume},dst=/var/lib/postgresql/data",
+        f"type=volume,src={volume},dst=/var/lib/postgresql",
     ]
     if publish_port:
         args.extend(["--publish", "127.0.0.1::5432"])
@@ -1279,6 +1292,8 @@ def restore_test_command(args: argparse.Namespace) -> int:
     backup_set = Path(args.backup_set).expanduser().resolve()
     verification = verify_backup_set(backup_set, require_complete=True)
     spec, expected_fingerprint, volume_records = find_postgres_metadata(backup_set)
+    if not str(expected_fingerprint.get("server_version", "")).startswith("19."):
+        raise BackupError("PostgreSQL 19 physical backup required; use the original archived recovery procedure for historical sets")
     volume_record = next(
         (item for item in volume_records if item.get("source_volume") == spec.volume),
         None,
@@ -1578,7 +1593,7 @@ def build_parser() -> argparse.ArgumentParser:
         default=[],
         help="repeatable VOLUME=CONTAINER; every cold volume must identify a container to stop",
     )
-    backup.add_argument("--helper-image", default="postgres:16-alpine")
+    backup.add_argument("--helper-image", default="pgvector/pgvector:0.8.7-pg19-bookworm")
     backup.add_argument("--save-running-images", action="store_true")
     backup.add_argument("--stop-timeout", type=int, default=60)
     backup.add_argument("--postgres-ready-timeout", type=int, default=90)

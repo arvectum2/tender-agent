@@ -1,5 +1,7 @@
 # ARV-076 — Backup/restore Docker runtime и Colima
 
+> Текущий формат этого вспомогательного сценария — PostgreSQL 19 с named volume в `/var/lib/postgresql`. Для действующих TA/DP кластеров каноническая процедура резервирования находится в `arvectum-infrastructure`; приведённый ниже холодный сценарий не является разрешением на остановку production. Исторические физические наборы восстанавливаются только по исходной версии процедуры.
+
 ## 1. Назначение
 
 Этот runbook описывает независимый backup/restore-контур локального runtime Арвектум на macOS:
@@ -196,10 +198,10 @@ python scripts/ops/arv076_runtime_backup.py backup \
   --colima-profile default \
   --colima-home /Volumes/ArvectumSSD/Docker/colima \
   --postgres-container arvectum-postgres \
-  --postgres-volume arvectum-postgres_arvectum_postgres_data \
-  --postgres-user ai_corporation \
-  --postgres-database ai_corporation \
-  --helper-image postgres:16-alpine \
+  --postgres-volume "$ARVECTUM_PG19_VOLUME" \
+  --postgres-user "$ARVECTUM_PG19_USER" \
+  --postgres-database "$ARVECTUM_PG19_DATABASE" \
+  --helper-image pgvector/pgvector:0.8.7-pg19-bookworm \
   --confirm-production-downtime
 ```
 

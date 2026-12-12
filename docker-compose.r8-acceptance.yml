@@ -1,5 +1,5 @@
 services:
   postgres:
-    image: pgvector/pgvector:pg16
+    image: pgvector/pgvector:0.8.7-pg19-bookworm
     ports:
       - "127.0.0.1:15432:5432"

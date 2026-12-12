@@ -2,13 +2,13 @@ name: arvectum-pilot
 services:
   pilot-db:
     # Migrations require the pgvector extension (migration 090).
-    image: pgvector/pgvector:pg16
+    image: pgvector/pgvector:0.8.7-pg19-bookworm
     env_file: ${PILOT_SECRET_ENV:?set PILOT_SECRET_ENV to an external 0600 file}
     environment:
       POSTGRES_DB: ${PILOT_DB_NAME:-arvectum_pilot}
       POSTGRES_USER: ${PILOT_DB_USER:-arvectum}
       POSTGRES_PASSWORD: ${PILOT_DB_PASSWORD:?set PILOT_DB_PASSWORD}
-    volumes: [pilot-db:/var/lib/postgresql/data]
+    volumes: [pilot-db:/var/lib/postgresql]
     networks: [pilot-internal]
     healthcheck: { test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"], interval: 10s, timeout: 5s, retries: 10 }
     restart: unless-stopped
