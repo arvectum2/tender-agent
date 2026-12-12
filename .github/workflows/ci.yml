@@ -12,7 +12,7 @@ jobs:
       - uses: actions/setup-python@v5
         with: {python-version: '3.11'}
       - name: Install pinned uv for lock verification
-        run: python -m pip install 'uv==0.13.9'
+        run: python -m pip install 'uv==0.13.13'
       - name: Verify hashed development and production locks
         run: |
           uv pip compile pyproject.toml --extra dev --python-version 3.11 --universal --generate-hashes --output-file requirements.lock
@@ -60,7 +60,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
-        with: {python-version: '3.15'}
+        with: {python-version: '3.15.3'}
       - name: Pin verified Rust toolchain for Python 3.15 pydantic-core build
         run: |
           rustup toolchain install 1.100.0 --profile minimal
