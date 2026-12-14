@@ -1,9 +1,9 @@
 # syntax=docker/dockerfile:1.7
-# Tender Agent Python 3.15.2 production candidate; release remains gated.
+# Tender Agent Python 3.15.3 production candidate; release remains gated.
 # Rust toolchain is present only in the builder, never in runtime.
 FROM rust:1.100-slim-trixie AS rust-toolchain
 
-FROM python:3.15.2-slim-trixie AS wheel-builder
+FROM python:3.15.3-slim-trixie AS wheel-builder
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     CARGO_HOME=/usr/local/cargo \
@@ -33,7 +33,7 @@ RUN python -m pip install --no-cache-dir setuptools wheel \
     && python -m pip check \
     && python -c "import fastapi,pydantic_core,sqlalchemy,redis;print('PY315_IMPORTS_OK')"
 
-FROM python:3.15.2-slim-trixie AS runtime
+FROM python:3.15.3-slim-trixie AS runtime
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PATH="/opt/venv/bin:/usr/local/bin:/usr/bin:/bin"
