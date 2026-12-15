@@ -114,3 +114,34 @@ def test_retention_correction_history_and_scope(client, session, review, monkeyp
     assert session.scalar(select(func.count(SaasAuditEvent.id)).where(
         SaasAuditEvent.event_type=='retention_link_corrected'))==1
     assert client.get(path+'/'+p['preview_id']+'/archive',headers=_auth(owner)).status_code==200
+
+
+def test_claimed_identity_never_becomes_verified_operator(client, session, review, monkeypatch):  # noqa: F811
+    _, owner, _, _, _, _, settings = review
+    p = create(client, review)
+    tenant = session.get(ApplicationReviewPreview, p['preview_id']).tenant_id
+    root = '/api/operator/saas/tenants/' + tenant + '/retention'
+    monkeypatch.setattr(router, 'get_settings', lambda: settings.model_copy(
+        update={'saas_retention_operator_enabled': True}))
+    claims = {'X-Operator-ID': 'claimed-operator', 'X-Forwarded-User': 'claimed-operator',
+              'X-Retention-Intent': 'proposal-only'}
+    assert client.get(root, headers=claims).status_code == 401
+    assert client.get(root, headers={**claims, **_auth(owner)}).status_code == 401
+    headers = {**claims, **_operator(client)}
+    result = client.get(root, headers=headers)
+    assert result.status_code == 200
+    assert result.json()['operator_identity_verified'] is False
+    body = {'expected_revision': 0, 'confirm_proposal_only': True,
+            'schedule': {'order_ref': 'fixture-order', 'policy_ref': 'fixture-policy',
+                         'working_days': 30, 'backup_days': 90}}
+    for extra in ({'operator_id': 'claimed-operator'}, {'approved': True},
+                  {'deletion_authorized': True}):
+        assert client.post(root + '/proposals', headers=headers, json={**body, **extra}).status_code == 422
+    assert session.scalar(select(func.count(PrivateReviewRetentionProposal.id))) == 0
+    response = client.post(root + '/proposals', headers=headers, json=body)
+    assert response.status_code == 201, response.text
+    assert response.json()['planning']['deletion_authorized'] is False
+    event = session.scalar(select(SaasAuditEvent).where(
+        SaasAuditEvent.event_type == 'retention_proposal_recorded'))
+    assert event.member_id is None
+    assert event.detail == response.json()['proposal_id']
