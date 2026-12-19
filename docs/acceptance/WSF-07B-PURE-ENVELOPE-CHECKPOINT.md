@@ -23,3 +23,14 @@ promote either implementation candidate.
 Next test: use the real production projection with a scripted read-only
 repository and invoke its existing response serializer without a route;
 validate the exact response bytes against the receiving boundary.
+
+## Separate standing-successor ASGI rehearsal
+
+A later, separately sealed socket-free test linked the real producer and AMC
+ASGI handlers with invented policies and an in-memory HTTP bridge. The matched
+request returned producer 200 / AMC 200 with one fixture read. The request with
+the missing successor header returned producer 403 / AMC 503 with no additional
+read. The earlier envelope test stays distinct. The joint test used a fictional
+projection behind the producer handler and the existing standing profile.
+It does not establish active permissions, an authenticated connection to an
+installed process, production transport, or a finite one-record pilot.

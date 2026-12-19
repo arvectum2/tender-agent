@@ -68,7 +68,8 @@ class ReferenceScope:
     database_binding: str
     deal_ids: frozenset[str]
     starts_at: datetime
-    expires_at: datetime
+    expires_at: datetime | None
+    admission_mode: str = "finite"
 
 
 def _check(expected, authorize, now):
@@ -78,9 +79,16 @@ def _check(expected, authorize, now):
     _ref(expected.database_binding)
     if not isinstance(expected.source_release, str) or not re.fullmatch(r"[a-f0-9]{40}", expected.source_release):
         raise ReferenceDenied("release pin required")
-    start, end = _utc(expected.starts_at), _utc(expected.expires_at)
-    if not start <= _utc(now) < end or end - start > timedelta(days=30):
-        raise ReferenceDenied("binding expired")
+    start = _utc(expected.starts_at)
+    if expected.admission_mode == "finite":
+        end = _utc(expected.expires_at)
+        if not start <= _utc(now) < end or end - start > timedelta(days=30):
+            raise ReferenceDenied("binding expired")
+    elif expected.admission_mode == "standing_revocable":
+        if expected.expires_at is not None or not start <= _utc(now):
+            raise ReferenceDenied("binding not effective")
+    else:
+        raise ReferenceDenied("unknown admission mode")
     if not isinstance(expected.deal_ids, frozenset) or not 1 <= len(expected.deal_ids) <= MAX_DEALS:
         raise ReferenceDenied("fixed deal scope required")
     for deal in expected.deal_ids:

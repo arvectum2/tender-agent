@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import importlib.util
 import json
 import os
 import pathlib
@@ -64,6 +65,81 @@ def anonymous_reference_status():
         return None
 
 
+def successor_state_matches(active, commit, exports):
+    """Check only selected immutable /2 documents; no bearer or live DB query."""
+    source = pathlib.Path(__file__).resolve().parents[2] / "src/modules/procurement_portfolio/workspace_successor.py"
+    spec = importlib.util.spec_from_file_location("wsf07b_successor", source)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    prefix = module.PREFIX
+    required = {prefix + k for k in module.SELECTION_NAMES} | {
+        prefix + "MANIFEST", prefix + "MANIFEST_SHA256", prefix + "SOURCE_RELEASE"}
+    if set(exports) != required or exports[prefix + "SOURCE_RELEASE"] != "$SHA":
+        return False
+    selected = module.selection(exports)
+    # A private pinned receipt is the selected authority; the marker must agree.
+    pins = {k: selected[k] for k in ("contract_blob", "receipt_sha256",
+                                     "legacy_manifest_sha256", "consumer_policy_sha256", "decision")}
+    pins["producer_policy_sha256"] = exports[prefix + "MANIFEST_SHA256"]
+    pins["producer_release"] = commit
+    if active.get("workspace_successor") != pins:
+        return False
+
+    def read(path):
+        path = pathlib.Path(path)
+        if not path.is_absolute() or path.resolve() != path:
+            raise ValueError("unsafe document path")
+        with os.fdopen(os.open(path, os.O_RDONLY | os.O_NOFOLLOW), "rb") as stream:
+            st = os.fstat(stream.fileno())
+            if (not stat.S_ISREG(st.st_mode) or st.st_uid != os.getuid()
+                    or st.st_mode & 0o077 or st.st_nlink != 1):
+                raise ValueError("unsafe document")
+            raw = stream.read(8193)
+        if len(raw) > 8192:
+            raise ValueError("document too large")
+        return raw
+
+    module.validate(read(exports[prefix + "MANIFEST"]), pins["producer_policy_sha256"],
+                    commit, selected, read, datetime.now(UTC))
+    return True
+
+
+def procurement_exports(launcher):
+    """Recognize only literal canonical procurement exports; never run shell code.
+
+    This is a bounded textual gate, not a general shell interpreter. Reject
+    alternate forms mentioning the namespace, expansions, escaped values,
+    duplicates and line continuations. Effective process environment evidence
+    remains a separate coordinated deployment prerequisite.
+    """
+    prefix = "ARVECTUM_WORKSPACE_PROCUREMENT_"
+    exports = {}
+    # LF only. Decode without universal newline translation; reject CRLF,
+    # bare CR and every noncanonical physical separator before tokenization.
+    if any(c in launcher for c in "\r\v\f\x1c\x1d\x1e\x85\u2028\u2029"):
+        raise ValueError("unsupported physical line separator")
+    for line in launcher.split("\n"):
+        if line.endswith(chr(92)):
+            raise ValueError("unsupported launcher continuation")
+        if prefix not in line:
+            continue
+        if line.lstrip().startswith("#"):
+            continue
+        match = re.fullmatch(r'export (ARVECTUM_WORKSPACE_PROCUREMENT_[A-Z0-9_]+)="([^"]*)"', line)
+        if not match:
+            raise ValueError("unsupported procurement export")
+        key, value = match.groups()
+        if key in exports:
+            raise ValueError("duplicate procurement export")
+        if key == prefix + "SOURCE_RELEASE":
+            if value != "$SHA":
+                raise ValueError("unsupported release expansion")
+        elif any(c in value for c in ("$", "`", chr(92), chr(0), chr(13), chr(10))):
+            raise ValueError("unsupported procurement expansion")
+        exports[key] = value
+    return exports
+
+
 def workspace_state_matches(active, commit):
     """Verify old owner grant and exact owner-approved immutable release rebind.
 
@@ -72,19 +148,20 @@ def workspace_state_matches(active, commit):
     This read-only check does not use bearer credentials or attest fresh EIS docs.
     """
     try:
-        launcher = pathlib.Path(RELEASE_LAUNCHER).read_text()
-        exports = {}
-        for line in launcher.splitlines():
-            match = re.fullmatch(r'export (ARVECTUM_WORKSPACE_PROCUREMENT_[A-Z0-9_]+)="([^"]*)"', line)
-            if match:
-                if match[1] in exports:
-                    return False
-                exports[match[1]] = match[2]
+        launcher = pathlib.Path(RELEASE_LAUNCHER).read_bytes().decode("utf-8", errors="strict")
+        exports = procurement_exports(launcher)
         mode = active.get("workspace_admitted")
         if mode is False:
-            return not exports and anonymous_reference_status() == 503
+            return not exports and "workspace_successor" not in active and anonymous_reference_status() == 503
         if mode is not True or anonymous_reference_status() != 403:
             return False
+        if "workspace_successor" in active or any(
+            key not in {"ARVECTUM_WORKSPACE_PROCUREMENT_MANIFEST",
+                        "ARVECTUM_WORKSPACE_PROCUREMENT_MANIFEST_SHA256",
+                        "ARVECTUM_WORKSPACE_PROCUREMENT_SOURCE_RELEASE"}
+            for key in exports
+        ):
+            return successor_state_matches(active, commit, exports)
         old_path = ADMISSION / "source-access.json"
         owner, _ = private_json(ADMISSION / "owner-admission.json")
         activation, _ = private_json(ADMISSION / "activation-evidence.json")
@@ -153,7 +230,7 @@ def workspace_state_matches(active, commit):
             and all(isinstance(x, str) and re.fullmatch(r"DL-[A-Za-z0-9-]{1,60}", x) for x in ids)
             and owner["excluded_count"] == activation["excluded_count"] == 9
         )
-    except (OSError, ValueError, TypeError, KeyError, AttributeError):
+    except (OSError, ValueError, TypeError, KeyError, AttributeError, ImportError, RecursionError, OverflowError):
         return False
 
 
