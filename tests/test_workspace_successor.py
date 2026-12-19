@@ -141,10 +141,10 @@ def test_legacy_finite_unchanged(fixture):
 
 
 def test_actual_os_projection(fixture):
-    from workspace_app.wsf_procurement_reference import validate_source, ProcurementStandingPin
+    from workspace_app.wsf_manual_context import ManualContextError
+    from workspace_app.wsf_procurement_reference import validate_source
     f=fixture
-    pin=ProcurementStandingPin("9"*40,f["receipt"]["decision"],"f"*64,
-                               f["new"]["source_release"],f["new"]["draft_blob"],f["pin"])
+    receipt=f["receipt"]
     policy=dict(f["new"],project_id="PRJ-synthetic")
     def read(engine,scope,authorize,clock):
         assert authorize()==scope
@@ -157,12 +157,18 @@ def test_actual_os_projection(fixture):
                                 updated_at=stamp,recorded_decision=None,recommendation=None,
                                 submission=None,outcome=None,current_legal_status="unknown")
                            for i in sorted(scope.deal_ids)])
-    handshake=":".join(("2",pin.producer_release,pin.producer_contract_blob,
-                        pin.producer_policy_sha256,pin.policy_sha256))
+    handshake = ":".join((
+        "2", receipt["producer_release"], receipt["producer_contract_blob"],
+        receipt["producer_policy_sha256"], receipt["consumer_policy_sha256"],
+    ))
     with f["client"](reader=read) as c:
         r=c.get(PATH,headers={"Authorization":"Bearer "+f["token"],s.HEADER:handshake})
         assert r.status_code==200 and r.headers[s.HEADER]==handshake
         result=validate_source(r.content,policy,f["now"],f["now"])
         assert len(result["items"])==12 and result["canonical_authority"] is False
+        mismatch = dict(policy, database_binding=s.digest(b"synthetic other database"))
+        with pytest.raises(ManualContextError, match="source result rejected") as rejected:
+            validate_source(r.content, mismatch, f["now"], f["now"])
+        assert str(rejected.value.__cause__) == "source identity mismatch"
         # Unmodified OS B-R1 fetch_source still sends only bearer.
         assert c.get(PATH,headers={"Authorization":"Bearer "+f["token"]}).status_code==403

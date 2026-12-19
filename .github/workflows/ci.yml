@@ -94,12 +94,24 @@ jobs:
         run: |
           node --version
           PYTHON="$(command -v python)" node tests/js/company_portfolio_flow.cjs
+      - name: Checkout pinned Arvectum OS for WSF-07B projection
+        uses: actions/checkout@v4
+        with:
+          repository: arvectum2/arvectum-os
+          ref: 5f7b04feebf6ce7675ccb58e18672fdbd4808715
+          path: .ci-deps/arvectum-os
+          sparse-checkout: reference/python
+          persist-credentials: false
       - name: Run make test
         shell: bash
         run: |
           mkdir -p output
           set -o pipefail
-          make test 2>&1 | tee output/pytest.log
+          os_checkout="$GITHUB_WORKSPACE/.ci-deps/arvectum-os"
+          test "$(git -C "$os_checkout" rev-parse HEAD)" = "5f7b04feebf6ce7675ccb58e18672fdbd4808715"
+          os_reference="$os_checkout/reference/python"
+          test -f "$os_reference/workspace_app/wsf_procurement_reference.py"
+          PYTHONPATH="$os_reference${PYTHONPATH:+:$PYTHONPATH}" make test 2>&1 | tee output/pytest.log
       - name: Run procurement domain regression registry
         run: make test-domain-regressions
       - uses: actions/upload-artifact@v4
