@@ -1,0 +1,187 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "WSF-07B product-owned procurement reference, version 1",
+  "description": "Shape of the bounded, non-authoritative wire document only. This schema does not confer read permission, freshness, completeness, or authority.",
+  "type": "object",
+  "required": [
+    "schema",
+    "binding_id",
+    "source_release",
+    "database_binding",
+    "observed_at",
+    "coverage",
+    "items",
+    "canonical_authority"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schema": {"type": "string", "const": "arvectum.tender.internal-procurement-reference/1"},
+    "binding_id": {"$ref": "#/$defs/reference"},
+    "source_release": {"type": "string", "maxLength": 40, "pattern": "^[a-f0-9]{40}(?![\\s\\S])"},
+    "database_binding": {"type": "string", "maxLength": 64, "pattern": "^[a-f0-9]{64}(?![\\s\\S])"},
+    "observed_at": {"$ref": "#/$defs/utc"},
+    "coverage": {"type": "string", "const": "admitted-identity-set-only"},
+    "items": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 21,
+      "items": {"$ref": "#/$defs/item"}
+    },
+    "canonical_authority": {"type": "boolean", "const": false}
+  },
+  "$defs": {
+    "reference": {"type": "string", "maxLength": 128, "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}(?![\\s\\S])"},
+    "utc": {
+      "type": "string",
+      "maxLength": 32,
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\\.[0-9]{1,6})?(?:Z|\\+00:00)(?![\\s\\S])",
+      "format": "date-time"
+    },
+    "bid": {
+      "type": "string",
+      "enum": ["GO", "NO_GO", "NEEDS_REVIEW", "DEFER", "GO_WITH_CONDITIONS", "UNKNOWN"]
+    },
+    "item": {
+      "type": "object",
+      "required": [
+        "deal_id",
+        "procurement_number",
+        "workflow_status",
+        "updated_at",
+        "recorded_decision",
+        "recommendation",
+        "submission",
+        "outcome",
+        "current_legal_status"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "deal_id": {"type": "string", "maxLength": 63, "pattern": "^DL-[A-Za-z0-9-]{1,60}(?![\\s\\S])"},
+        "procurement_number": {
+          "anyOf": [
+            {"type": "string", "maxLength": 19, "pattern": "^(?:[0-9]{11}|[0-9]{19})(?![\\s\\S])"},
+            {"type": "null"}
+          ]
+        },
+        "workflow_status": {
+          "type": "string",
+          "enum": [
+            "NEW",
+            "CANDIDATE",
+            "DOCS_ANALYSIS",
+            "SUPPLIER_SOURCING",
+            "ECONOMICS_REVIEW",
+            "WAITING_CEO_APPROVAL_TO_BID",
+            "BID_PREPARATION",
+            "PRE_SUBMISSION",
+            "SUBMISSION",
+            "POST_SUBMISSION",
+            "OUTCOME_CAPTURE",
+            "DECLINED_TO_BID",
+            "REJECTED_EARLY",
+            "UNKNOWN"
+          ]
+        },
+        "updated_at": {"$ref": "#/$defs/utc"},
+        "recorded_decision": {
+          "anyOf": [
+            {"$ref": "#/$defs/decision"},
+            {"type": "null"}
+          ]
+        },
+        "recommendation": {
+          "anyOf": [
+            {"$ref": "#/$defs/recommendation"},
+            {"type": "null"}
+          ]
+        },
+        "submission": {
+          "anyOf": [
+            {"$ref": "#/$defs/submission"},
+            {"type": "null"}
+          ]
+        },
+        "outcome": {
+          "anyOf": [
+            {"$ref": "#/$defs/outcome"},
+            {"type": "null"}
+          ]
+        },
+        "current_legal_status": {"type": "string", "const": "unknown"}
+      }
+    },
+    "decision": {
+      "type": "object",
+      "required": ["ref", "code", "value", "actor_type", "actor_reference_present", "at", "owner_approval_verified"],
+      "additionalProperties": false,
+      "properties": {
+        "ref": {"$ref": "#/$defs/reference"},
+        "code": {
+          "type": "string",
+          "enum": [
+            "PORTFOLIO_BID_DECISION",
+            "CEO_APPROVAL_DECISION",
+            "APPROVE_TO_BID",
+            "DECLINE_TO_BID",
+            "DEAL_MARKED_REJECTED_EARLY",
+            "OPERATOR_REJECTED_PREBID",
+            "OPERATOR_MARKED_NEEDS_MORE_REVIEW"
+          ]
+        },
+        "value": {"$ref": "#/$defs/bid"},
+        "actor_type": {
+          "type": "string",
+          "enum": ["HUMAN", "AGENT", "SYSTEM", "MODULE", "UNKNOWN"]
+        },
+        "actor_reference_present": {"type": "boolean"},
+        "at": {"$ref": "#/$defs/utc"},
+        "owner_approval_verified": {"type": "boolean", "const": false}
+      }
+    },
+    "recommendation": {
+      "type": "object",
+      "required": ["ref", "source", "value", "at"],
+      "additionalProperties": false,
+      "properties": {
+        "ref": {"$ref": "#/$defs/reference"},
+        "source": {"type": "string", "const": "AGENT_SCREENING"},
+        "value": {
+          "type": "string",
+          "enum": ["GO", "NO_GO", "NEEDS_REVIEW", "UNKNOWN"]
+        },
+        "at": {"$ref": "#/$defs/utc"}
+      }
+    },
+    "submission": {
+      "type": "object",
+      "required": ["ref", "source", "at", "external_submission_verified"],
+      "additionalProperties": false,
+      "properties": {
+        "ref": {"$ref": "#/$defs/reference"},
+        "source": {"type": "string", "const": "RECORDED_SUBMISSION_EVENT"},
+        "at": {"$ref": "#/$defs/utc"},
+        "external_submission_verified": {"type": "boolean", "const": false}
+      }
+    },
+    "outcome": {
+      "type": "object",
+      "required": ["ref", "code", "at", "artifact_ref", "external_outcome_verified"],
+      "additionalProperties": false,
+      "properties": {
+        "ref": {"$ref": "#/$defs/reference"},
+        "code": {
+          "type": "string",
+          "enum": ["WON", "LOST", "REJECTED", "CANCELLED", "UNKNOWN"]
+        },
+        "at": {"$ref": "#/$defs/utc"},
+        "artifact_ref": {
+          "anyOf": [
+            {"$ref": "#/$defs/reference"},
+            {"type": "null"}
+          ]
+        },
+        "external_outcome_verified": {"type": "boolean", "const": false}
+      }
+    }
+  }
+}
