@@ -19,6 +19,8 @@ from src.modules.daily_tender_run.eis_detail_deadline import (
 from src.modules.daily_tender_run.error_codes import (
     PreparationNotReady,
     public_discovery_error_summary,
+    discovery_category_summary,
+    discovery_exception_category,
     public_failure_code,
     public_post_decision_state,
 )
@@ -214,10 +216,10 @@ def _discover(
                 max_results=profile.max_results_per_query,
             )
         except Exception as exc:  # noqa: BLE001 - isolate one public-search failure
-            query_errors.append(f"{query}: {type(exc).__name__}")
+            query_errors.append(discovery_exception_category(exc))
             continue
         if not isinstance(payload, dict):
-            query_errors.append(f"{query}: invalid_search_payload")
+            query_errors.append("invalid_search_payload")
             continue
         observation = payload.get("access_failure")
         if observation is not None:
@@ -231,11 +233,11 @@ def _discover(
                 break
         outcome = payload.get("outcome")
         if not isinstance(outcome, str) or outcome not in {"success_with_results", "success_empty"}:
-            query_errors.append(f"{query}: {outcome if isinstance(outcome, str) and outcome in {'source_unavailable', 'source_not_configured', 'source_error', 'unsupported_search_mode', 'validation_error'} else 'invalid_search_outcome'}")
+            query_errors.append(outcome if isinstance(outcome, str) and outcome in {'source_unavailable', 'source_not_configured', 'source_error', 'unsupported_search_mode', 'validation_error'} else 'invalid_search_outcome')
             continue
         cards = payload.get("cards")
         if not isinstance(cards, list) or (outcome == "success_empty" and cards) or (outcome == "success_with_results" and not cards):
-            query_errors.append(f"{query}: invalid_search_payload")
+            query_errors.append("invalid_search_payload")
             if access_hold is not None:
                 break
             continue
@@ -326,7 +328,7 @@ def _discover(
         run.counts_json = {**_counts(items), "discovery_incomplete": 1}
         run.digest_json = _digest(run, items)
     else:
-        run.error_summary = "; ".join(query_errors[:10]) if query_errors else None
+        run.error_summary = discovery_category_summary(query_errors)
         run.current_stage = "SCREEN"
     run.updated_at = utcnow()
     session.add(run)
