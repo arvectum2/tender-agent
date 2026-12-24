@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-eEuMYAshyX5gw1xhm3YB8TepLvfMhhZ4vEtWo2FNRQo='; style-src 'sha256-fdUTdX9q3/8nuL1TIRTqtksziY2YsNIyh4jR4cNc/g8='; base-uri 'none'; form-action 'none'; connect-src 'none'; object-src 'none'">
+<title>Ежедневная подборка закупок — Арвектум</title><style>:root{color-scheme:dark;--bg:#07182d;--panel:#142a40;--ink:#e6f6ff;--muted:#a4b9c9;--mint:#30d4ae;--warn:#f8ce78;--bad:#ffaba4}
+*{box-sizing:border-box}body{background:linear-gradient(125deg,#08192e,#18182f);color:var(--ink);font:15px/1.5 Arial,sans-serif;margin:0}
+main{width:min(990px,calc(100% - 30px));margin:34px auto 90px}small,h3{color:var(--muted)}small{letter-spacing:.14em}h1{font-size:34px;margin:.2em 0}h2{font-size:19px;margin-top:0}h3{font-size:16px}
+section{background:var(--panel);border:1px solid #3b5067;border-radius:17px;padding:23px;margin:17px 0;min-width:0;overflow-wrap:anywhere}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.grid section{margin:0}
+p{color:var(--muted);margin:8px 0}a{color:var(--mint);overflow-wrap:anywhere}a:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
+.pill{display:inline-block;border:1px solid #496477;padding:4px 9px;border-radius:14px;font-weight:bold}.good{color:var(--mint)}.warn{color:var(--warn)}.bad{color:var(--bad)}.unknown{color:var(--muted)}
+.notice{background:#15233a;border:1px solid #72849b;border-radius:12px;padding:12px;color:var(--ink);margin:12px 0}.fixture{border-color:var(--warn);color:var(--warn)}
+ul.cards{padding:0;list-style:none;margin:0}.card{border-top:1px solid #3b5067;padding:12px 0}.card h4{font-size:15px;margin:0;color:var(--ink)}dl{display:grid;grid-template-columns:minmax(85px,auto) minmax(0,1fr);gap:4px 12px;margin:7px 0}dt{color:var(--muted)}dd{margin:0;min-width:0;overflow-wrap:anywhere}
+@media(max-width:670px){.grid{grid-template-columns:1fr}section{padding:17px}h1{font-size:27px}main{margin-top:20px}}
+</style></head>
+<body><main><header><small>АРВЕКТУМ · ТЕНДЕРНЫЙ АГЕНТ</small><h1>Ежедневная подборка закупок</h1><p>44-ФЗ и 223-ФЗ. Состояние запуска отдельно от последней завершённой подборки.</p></header>
+<label for="report-file">Открыть локальный JSON входа адаптера:</label> <input id="report-file" type="file" accept=".json,application/json"><p id="load-status" role="status">Автоматические сетевые запросы отключены.</p><div id="panel" aria-live="polite"><p>Нет подтверждённого отчёта.</p></div></main>
+<script>// Pure projection; caller supplies independently admitted sanitized receipts.
+// No authentication, network, source retrieval, or action grants.
+const KEYS=['discovered','duplicates','screened_out','deep_analyzed','failed','needs_manager','deferred','human_go','human_no_go','readiness_blocked','awaiting_submission','awaiting_outcome','outcome_recorded','agent_go','agent_no_go','agent_needs_review','discovery_incomplete'];
+const PROFILES=['arvectum-it','arvectum-it-223'];
+const exact=(x,k)=>x!==null&&typeof x==='object'&&Object.getPrototypeOf(x)===Object.prototype&&Reflect.ownKeys(x).length===k.length&&k.every(y=>Object.hasOwn(x,y)&&Object.hasOwn(Object.getOwnPropertyDescriptor(x,y),'value'));
+const bounded=(x,n)=>typeof x==='string'&&x.length>0&&x.length<=n&&!/[\x00-\x1f\x7f]/u.test(x);
+const int=x=>Number.isSafeInteger(x)&&x>=0;
+const check=x=>{if(!x)throw new TypeError('INVALID_DASHBOARD_INPUT')};
+function ts(x){
+ check(typeof x==='string'&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?Z$/.test(x));
+ const d=new Date(x);check(Number.isFinite(+d)&&d.toISOString().slice(0,19)===x.slice(0,19));
+ const [base,fraction='']=x.slice(0,-1).split('.');return base+'.'+fraction.padEnd(6,'0')+'Z';
+}
+function id(x){check(bounded(x,120));return x}
+function counts(c){check(exact(c,KEYS)&&KEYS.every(k=>c[k]===null||int(c[k]))&&(c.discovery_incomplete===null||c.discovery_incomplete<=1));return Object.fromEntries(KEYS.map(k=>[k,c[k]]))}
+function url(x){if(x===null)return null;check(bounded(x,2048));const u=new URL(x);check(x.startsWith('https://')&&u.protocol==='https:'&&u.hostname!==''&&!u.username&&!u.password&&u.hash===''&&u.href===x);return x}
+function card(x){
+ check(exact(x,['id','title','source_url','deadline','nmck','filter']));
+ check(bounded(x.title,500)&&(x.nmck===null||int(x.nmck))&&(x.filter===null||bounded(x.filter,100)));
+ return {id:id(x.id),title:x.title,source_url:url(x.source_url),deadline:x.deadline===null?null:ts(x.deadline),nmck:x.nmck,filter:x.filter};
+}
+function list(items){check(Array.isArray(items)&&items.length<=1000);const a=items.map(card);check(new Set(a.map(x=>x.id)).size===a.length);return a}
+function receipt(x,now,fixture){
+ check(exact(x,['status','profile_id','started_at','completed_at','counts','error_present','source_kind','observed_at']));
+ check(PROFILES.includes(x.profile_id)&&(x.error_present===null||typeof x.error_present==='boolean')&&bounded(x.status,80)&&x.source_kind===(fixture?'SYNTHETIC_FIXTURE':'ADMITTED_DTR_RECEIPT'));
+ const started=x.started_at===null?null:ts(x.started_at),completed=x.completed_at===null?null:ts(x.completed_at);
+ check((!started||started<=now)&&(!completed||completed<=now)&&(!completed||started&&started<=completed));
+ const observed=x.observed_at===null?null:ts(x.observed_at);check(!observed||observed<=now&&(!started||started<=observed)&&(!completed||completed<=observed));
+ const c=counts(x.counts);let state='UNKNOWN';
+ if(x.status==='COMPLETED_WITH_ERRORS')state='FAILED';
+ else if(x.status==='COMPLETED'){
+   if(!completed||x.error_present!==false||c.discovery_incomplete!==0||c.failed!==0||c.discovered===null)state='INCOMPLETE';
+   else if(c.discovered===0)state=KEYS.every(k=>c[k]===0)?'SUCCESS_EMPTY':'INCOMPLETE';
+   else state='SUCCESS_RESULTS';
+ } else if(['PENDING','RUNNING','WAITING_HUMAN','WAITING_READINESS','WAITING_SUBMISSION','WAITING_OUTCOME'].includes(x.status))state='INCOMPLETE';
+ return {state,started_at:started,completed_at:completed,error_present:x.error_present,counts:c,observed_at:observed};
+}
+function manual(x){
+ check(exact(x,['id','title','source_kind','source_url','url_status','deadline','nmck','filter','observed_at','customer','law','method','currency']));
+ check(x.source_kind==='USER_DOCUMENT_CANDIDATE'&&x.url_status==='NOT_VERIFIED'&&x.source_url===null);
+ const c=card({id:x.id,title:x.title,source_url:null,deadline:x.deadline,nmck:x.nmck,filter:x.filter});
+ check(bounded(x.customer,500)&&x.law==='44-FZ'&&bounded(x.method,100)&&x.currency==='RUB');
+ return {...c,source_kind:x.source_kind,url_status:x.url_status,observed_at:ts(x.observed_at),customer:x.customer,law:x.law,method:x.method,currency:x.currency,live_status:'LIVE_STATUS_UNKNOWN'};
+}
+function projectTenderDashboard(input){
+ check(exact(input,['schema','generated_at','fixture','profiles','manual_items']));
+ check(input.schema==='tender-dashboard-sanitized-input/1'&&typeof input.fixture==='boolean');
+ const now=ts(input.generated_at);check(Array.isArray(input.profiles)&&input.profiles.length===2);
+ const ids=new Set();
+ const profiles=input.profiles.map(x=>{
+  check(exact(x,['profile_id','latest','last_success'])&&PROFILES.includes(x.profile_id)&&!ids.has(x.profile_id));ids.add(x.profile_id);
+  check(x.latest===null||x.latest.profile_id===x.profile_id);
+  const latest=x.latest===null?null:receipt(x.latest,now,input.fixture);let last=null;
+  if(x.last_success!==null){
+   check(exact(x.last_success,['receipt','items','verified_list_count'])&&x.last_success.receipt.profile_id===x.profile_id);
+   const s=receipt(x.last_success.receipt,now,input.fixture);
+   check(s.state==='SUCCESS_EMPTY'||s.state==='SUCCESS_RESULTS');
+   check(latest!==null&&latest.started_at!==null&&(!latest.observed_at||s.completed_at<=latest.observed_at));
+   const sameRun=s.started_at===latest.started_at&&s.completed_at===latest.completed_at;
+   if(sameRun)check(s.state===latest.state&&s.error_present===latest.error_present&&JSON.stringify(s.counts)===JSON.stringify(latest.counts));
+   else check(s.completed_at<=latest.started_at);
+   const items=x.last_success.items===null?null:list(x.last_success.items);
+   if(items===null)check(x.last_success.verified_list_count===null);
+   else{check(int(x.last_success.verified_list_count)&&items.length===x.last_success.verified_list_count&&items.length<=s.counts.discovered);check(s.state!=='SUCCESS_EMPTY'||items.length===0);}
+   last={date:s.completed_at,items,items_state:items===null?'NOT_AVAILABLE':'VERIFIED_LIST'};
+  }
+  return {profile_id:x.profile_id,latest,last_success:last};
+ });
+ check(Array.isArray(input.manual_items)&&input.manual_items.length<=1000);
+ const manual_items=input.manual_items.map(manual).map(x=>({...x,document_status:x.deadline===null?'DOCUMENT_DEADLINE_UNKNOWN':x.deadline>now?'DOCUMENT_DEADLINE_FUTURE':'DOCUMENT_DEADLINE_PASSED'}));check(new Set(manual_items.map(x=>x.id)).size===manual_items.length&&manual_items.every(x=>x.observed_at<=now));
+ return {schema:'tender-dashboard-view/1',generated_at:now,fixture:input.fixture,profiles,manual_items};
+}
+
+globalThis.projectTenderDashboard=projectTenderDashboard;
+
+(function(root){
+'use strict';
+const labels={SUCCESS_EMPTY:['Успешно · новых нет','good'],SUCCESS_RESULTS:['Успешно · есть результаты','good'],FAILED:['Ошибка','bad'],INCOMPLETE:['Неполный запуск','warn'],UNKNOWN:['Нет подтверждённых данных','unknown']};
+const counts=[['discovered','Найдено'],['deep_analyzed','Проанализировано'],['agent_go','GO'],['needs_manager','Нужно решение'],['agent_no_go','NO GO'],['agent_needs_review','На проверке'],['duplicates','Дубли'],['screened_out','Отсеяно'],['deferred','Отложено'],['failed','Ошибки']];
+const asText=x=>typeof x==='string'&&x.trim()?x:typeof x==='number'&&Number.isFinite(x)?String(x):'Не подтверждено';
+function safeUrl(x){if(typeof x!=='string'||!x.length||x.length>2048||/[\x00-\x1f\x7f]/u.test(x))return null;try{const u=new URL(x);return x.startsWith('https://')&&u.protocol==='https:'&&u.hostname!==''&&!u.username&&!u.password&&u.hash===''&&u.href===x?x:null}catch{return null}}
+function date(x){if(typeof x!=='string'||!x.trim())return 'Не подтверждено';if(!/T.*(?:Z|[+-]\d{2}:\d{2})$/.test(x))return x;const d=new Date(x);if(!Number.isFinite(d.getTime()))return 'Не подтверждено';const m=new Intl.DateTimeFormat('ru-RU',{timeZone:'Europe/Moscow',dateStyle:'short',timeStyle:'medium'}).format(d);return m+' МСК · '+x}
+function state(latest){if(!latest||!Object.prototype.hasOwnProperty.call(labels,latest.state))return'UNKNOWN';if(latest.state.startsWith('SUCCESS_')&&(latest.error_present!==false||![0,false].includes(latest.counts?.discovery_incomplete)))return'UNKNOWN';return latest.state}
+function append(doc,parent,tag,text,klass){const e=doc.createElement(tag);if(text!==undefined)e.textContent=text;if(klass)e.className=klass;parent.appendChild(e);return e}
+function kv(doc,dl,key,value){append(doc,dl,'dt',key);append(doc,dl,'dd',asText(value))}
+function card(doc,ul,item,manual){
+ const li=append(doc,ul,'li',undefined,'card');append(doc,li,'h4',asText(item.title));
+ const dl=append(doc,li,'dl');kv(doc,dl,'Номер',item.id);kv(doc,dl,'Срок',date(item.deadline));kv(doc,dl,'НМЦК, ₽',item.nmck);kv(doc,dl,'Фильтр',item.filter);if(manual){kv(doc,dl,'Заказчик',item.customer);kv(doc,dl,'Закон',item.law);kv(doc,dl,'Способ',item.method);append(doc,dl,'dt','Статус на площадке');append(doc,dl,'dd','Не проверен');}
+ append(doc,dl,'dt','Источник');const dd=append(doc,dl,'dd');const u=manual?null:safeUrl(item.source_url);
+ if(u){const a=append(doc,dd,'a',u);a.href=u;a.target='_blank';a.rel='noopener noreferrer'}
+ else append(doc,dd,'span',manual?'Ручной кандидат · ссылка не проверена':'Ссылка не подтверждена');
+}
+function render(doc,target,view){
+ target.replaceChildren();
+ if(!view||view.schema!=='tender-dashboard-view/1'||!Array.isArray(view.profiles)){
+  append(doc,target,'p','Нет подтверждённого отчёта.','notice');return;
+ }
+ append(doc,target,'p',view.fixture===true?'УЧЕБНЫЙ СРЕЗ · не данные работающего контура':'ЛОКАЛЬНЫЙ ИСТОРИЧЕСКИЙ СРЕЗ · актуальность не подтверждена',view.fixture===true?'notice fixture':'notice');
+ append(doc,target,'p','Срез сформирован: '+date(view.generated_at)+' · время формирования не подтверждает свежесть источника.');
+ const grid=append(doc,target,'div',undefined,'grid');
+ for(const [id,profileId] of [['44','arvectum-it'],['223','arvectum-it-223']]){
+  const candidates=view.profiles.filter(p=>p&&p.profile_id===profileId);
+  const p=candidates.length===1?candidates[0]:null;
+  const s=append(doc,grid,'section');append(doc,s,'h2',id+'-ФЗ');
+  const latest=p?.latest;const st=state(latest),[label,cls]=labels[st];
+  append(doc,s,'span',label,'pill '+cls);
+  append(doc,s,'p','Последний запуск: '+date(latest?.started_at));
+  append(doc,s,'p','Завершён: '+date(latest?.completed_at));append(doc,s,'p','Наблюдение источника: '+date(latest?.observed_at));
+  if(latest?.error_present===true)append(doc,s,'p','Зафиксирована ошибка.','bad');
+  if(st==='FAILED'||st==='INCOMPLETE'||st==='UNKNOWN')append(doc,s,'p','Количество новых закупок не подтверждено.','warn');
+  append(doc,s,'p','Счётчики этой попытки, не итог полноты поиска.');const d=append(doc,s,'dl');
+  for(const [k,n] of counts){const v=latest?.counts?.[k];kv(doc,d,n,Number.isSafeInteger(v)&&v>=0?v:null)}
+  if(latest?.counts?.discovery_incomplete===1||latest?.counts?.discovery_incomplete===true)append(doc,s,'p','Поиск выполнен не полностью.','warn');
+  append(doc,s,'h3','Последняя подтверждённая подборка');
+  const last=p?.last_success;
+  if(!last){append(doc,s,'p','Подтверждённая завершённая подборка не предоставлена.');continue}
+  append(doc,s,'p','Дата: '+date(last.date)+(st==='SUCCESS_EMPTY'||st==='SUCCESS_RESULTS'?' · последний подтверждённый срез':' · исторический срез, не результат последней попытки.'));
+  if(last.items_state!=='VERIFIED_LIST'||!Array.isArray(last.items)){append(doc,s,'p','Список закупок не подтверждён.');continue}
+  if(last.items.length===0){append(doc,s,'p','В подтверждённом срезе новых закупок нет.');continue}
+  const ul=append(doc,s,'ul',undefined,'cards');for(const item of last.items)if(item&&typeof item==='object')card(doc,ul,item,false);
+ }
+ const manual=append(doc,target,'section');append(doc,manual,'h2','Ручные кандидаты');
+ append(doc,manual,'p','Отдельный список; не входит в результаты автоматического запуска.');
+ if(!Array.isArray(view.manual_items)||view.manual_items.length===0){append(doc,manual,'p','Ручные кандидаты не предоставлены.');return}
+ const ul=append(doc,manual,'ul',undefined,'cards');for(const item of view.manual_items)if(item?.source_kind==='USER_DOCUMENT_CANDIDATE')card(doc,ul,item,true);
+}
+const api={render,safeUrl,state};if(typeof module==='object'&&module.exports)module.exports=api;else root.DTRPanel=api;
+})(typeof globalThis==='object'?globalThis:this);
+
+globalThis.DTR_INPUT={"schema": "tender-dashboard-sanitized-input/1", "generated_at": "2020-01-01T00:02:00Z", "fixture": true, "profiles": [{"profile_id": "arvectum-it", "latest": {"status": "COMPLETED_WITH_ERRORS", "profile_id": "arvectum-it", "started_at": "2020-01-01T00:00:00Z", "completed_at": "2020-01-01T00:01:00Z", "counts": {"discovered": 0, "duplicates": 0, "screened_out": 0, "deep_analyzed": 0, "failed": 0, "needs_manager": 0, "deferred": 0, "human_go": 0, "human_no_go": 0, "readiness_blocked": 0, "awaiting_submission": 0, "awaiting_outcome": 0, "outcome_recorded": 0, "agent_go": 0, "agent_no_go": 0, "agent_needs_review": 0, "discovery_incomplete": 1}, "error_present": true, "source_kind": "SYNTHETIC_FIXTURE", "observed_at": null}, "last_success": null}, {"profile_id": "arvectum-it-223", "latest": null, "last_success": null}], "manual_items": []};
+
+'use strict';
+const target=document.getElementById('panel'),status=document.getElementById('load-status'),file=document.getElementById('report-file');
+DTRPanel.render(document,target,projectTenderDashboard(globalThis.DTR_INPUT));
+file.addEventListener('change',async()=>{
+ const selected=file.files?.[0];
+ if(!selected)return;
+ if(selected.size>262144){status.textContent='Файл слишком большой; отчёт не заменён.';return}
+ try{
+  const value=JSON.parse(await selected.text());
+  const projected=projectTenderDashboard(value);
+  DTRPanel.render(document,target,projected);status.textContent='Локальный срез открыт. Требуется проверенное происхождение; сетевой запрос не выполнялся.';
+ }catch{status.textContent='Не удалось открыть отчёт; прежний срез не подтверждён заново.'}
+});
+</script>
+</body></html>
