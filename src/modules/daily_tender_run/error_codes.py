@@ -125,6 +125,52 @@ def public_post_decision_state(value: object) -> dict:
     return result
 
 
+_DISCOVERY_CATEGORIES = frozenset({
+    "source_unavailable", "source_not_configured", "source_error",
+    "unsupported_search_mode", "validation_error", "invalid_search_outcome",
+    "invalid_search_payload", "search_timeout", "search_connection_unavailable",
+    "search_failure",
+})
+_DISCOVERY_PREFIX = "discovery_incomplete:v1:"
+
+
+def discovery_exception_category(exc: Exception) -> str:
+    name = type(exc).__name__
+    if isinstance(exc, TimeoutError) or name in _TIMEOUT_NAMES:
+        return "search_timeout"
+    if isinstance(exc, ConnectionError) or name in _CONNECTION_NAMES:
+        return "search_connection_unavailable"
+    return "search_failure"
+
+
+def discovery_category_summary(categories: list[str]) -> str | None:
+    counts: dict[str, int] = {}
+    for category in categories:
+        category = category if category in _DISCOVERY_CATEGORIES else "search_failure"
+        counts[category] = counts.get(category, 0) + 1
+    if not counts:
+        return None
+    return _DISCOVERY_PREFIX + ",".join(
+        f"{category}={counts[category]}" for category in sorted(counts)
+    )
+
+
 def public_discovery_error_summary(value: object) -> str | None:
-    """Old free-text discovery errors can expose search parameters; mask them."""
-    return "discovery_incomplete:details_redacted" if value else None
+    """Expose only canonical new aggregate codes; mask all legacy free text."""
+    if not value:
+        return None
+    if isinstance(value, str) and value.startswith(_DISCOVERY_PREFIX):
+        pairs = value[len(_DISCOVERY_PREFIX):].split(",")
+        seen: set[str] = set()
+        if 0 < len(pairs) <= len(_DISCOVERY_CATEGORIES):
+            for pair in pairs:
+                category, sep, count = pair.partition("=")
+                if (sep != "=" or category not in _DISCOVERY_CATEGORIES
+                    or category in seen or not count.isascii() or not count.isdecimal()
+                    or len(count) > 9 or count.startswith("0")):
+                    break
+                seen.add(category)
+            else:
+                if pairs == sorted(pairs):
+                    return value
+    return "discovery_incomplete:details_redacted"
