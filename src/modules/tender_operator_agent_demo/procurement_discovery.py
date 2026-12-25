@@ -710,6 +710,21 @@ def search_public_44fz(
 
         if len(page_cards) < physical_eis_page_size and not has_eis_total:
             eis_has_more = False
+        # A fresh, unfiltered first page that accounts for every distinct
+        # advertised record needs no extra request beyond the final page.
+        # Duplicates, missing numbers, cursors and partial counts cannot prove
+        # exhaustion; leave their existing bounded backfill behavior intact.
+        if (
+            pages_fetched == 1
+            and page_num == 1
+            and not cursor
+            and not seen_registry_numbers
+            and not has_non_native_filter
+            and total_filtered_count == 0
+            and parsed_total_count == len(page_cards) == len(seen)
+            and not fetch_result.get("fallback_access_failure")
+        ):
+            eis_has_more = False
 
     is_backfill = pages_fetched > 1
 
