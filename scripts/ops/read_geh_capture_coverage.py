@@ -38,13 +38,15 @@ def _read(path, bound):
     with os.fdopen(fd, "rb") as fp:
         s = os.fstat(fp.fileno())
         if (not stat.S_ISREG(s.st_mode) or s.st_uid != os.getuid()
-                or stat.S_IMODE(s.st_mode) != 0o600 or s.st_nlink != 1 or not 0 < s.st_size <= bound):
+                or stat.S_IMODE(s.st_mode) != 0o600 or s.st_nlink != 1 or not 0 < s.st_size <= bound
+                or not os.path.samestat(s, path.lstat())):
             raise ValueError("source file custody")
         raw = fp.read(bound + 1)
         t = os.fstat(fp.fileno())
-        if len(raw) != s.st_size or (s.st_size, s.st_mtime_ns, s.st_ctime_ns, s.st_nlink) != (
+        if (not os.path.samestat(t, path.lstat()) or path.resolve(strict=True) != path
+                or len(raw) != s.st_size or (s.st_size, s.st_mtime_ns, s.st_ctime_ns, s.st_nlink) != (
             t.st_size, t.st_mtime_ns, t.st_ctime_ns, t.st_nlink
-        ):
+        )):
             raise ValueError("changing source")
         return raw
 
@@ -122,7 +124,8 @@ def read_coverage(root: Path, *, now=None):
         for pg, evidence in enumerate(r, 1):
             if (evidence["name"] != f"geh_active_p{pg}" or type(evidence["current_page"]) is not int
                     or evidence["current_page"] != pg or type(evidence["rows"]) is not int
-                    or evidence["rows"] < 0 or evidence["advertised_last_page"] != n):
+                    or evidence["rows"] < 0 or type(evidence["advertised_last_page"]) is not int
+                    or evidence["advertised_last_page"] != n):
                 raise ValueError("source receipt page")
             obs = _stamp(evidence["observed_at"], now)
             # The deployed collector may complete pages out of order.

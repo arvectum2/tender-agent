@@ -110,3 +110,11 @@ class GehCoverage(unittest.TestCase):
         self.write("capture-status.json", self.capture)
         self.write("cycle-status.json", self.cycle | {"finished_at": "2026-11-04T05:00:06+00:00"})
         self.unavailable()
+
+    def test_receipt_page_denominator_requires_exact_integer(self):
+        self.receipts[0]["advertised_last_page"] = 2.0
+        self.write("gpb-geh-section-receipts.json", self.receipts)
+        self.unavailable()
+        self.receipts[0]["advertised_last_page"] = True
+        self.write("gpb-geh-section-receipts.json", self.receipts)
+        self.unavailable()
