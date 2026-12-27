@@ -7,7 +7,6 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import hashlib
-import importlib.util
 import json
 import os
 import re
@@ -45,10 +44,9 @@ def cmd(args,*,cwd=None,timeout=180,input=None):
  return p.stdout
 def ids():return dict(json.loads(cmd(['docker','exec',API,'python','-c',DB_CODE],timeout=50)))
 def locks():
- src=Path('/Users/master/ArvectumSafe/worktrees/ta-source-concurrency-20261120/scripts/research/source_write_locks.py')
- spec=importlib.util.spec_from_file_location('existing_source_write_locks',src)
- mod=importlib.util.module_from_spec(spec);spec.loader.exec_module(mod)
- return mod
+ # Keep the shared GPB/SIBUR lock contract in this release, not in a temporary worktree.
+ from scripts.research import source_write_locks
+ return source_write_locks
 
 def process(snapshot):
  from scripts.research.import_gpb_geh_snapshots import normalize, replay
@@ -84,8 +82,8 @@ def process(snapshot):
  def check_stop():
   if (RUN/'STOP').exists():raise OSError('operator STOP before write')
  save()
- lock=locks()
  try:
+  lock=locks()
   # Same source-scoped locks as the running SIBUR/GEH workers, no concurrent GPB writer.
   with lock.source_guard(RUN,'gpb',lambda:(RUN/'STOP').exists()):
    check_stop()
