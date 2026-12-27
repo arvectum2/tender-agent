@@ -3,8 +3,12 @@ from sqlalchemy.orm import Session
 
 from src.modules.deal_registry.models import Deal
 from src.modules.event_log.service import append_event_record
+from src.modules.owner_manual_register.legacy_scope import ensure_legacy_deal
 from src.modules.status_engine.models import DealStatusHistory, StatusTransitionRule
-from src.modules.status_engine.schemas import ApplyTransitionRequest, ValidateTransitionRequest
+from src.modules.status_engine.schemas import (
+    ApplyTransitionRequest,
+    ValidateTransitionRequest,
+)
 from src.shared.db.base import utcnow
 from src.shared.enums import ChangedByType, DealStatus, EventSeverity, TransitionType
 from src.shared.errors import NotFoundError, ValidationError
@@ -68,6 +72,7 @@ def seed_default_rules(session: Session) -> int:
 
 
 def _get_deal(session: Session, deal_id: str) -> Deal:
+    ensure_legacy_deal(session, deal_id)
     deal = session.scalar(select(Deal).where(Deal.deal_id == deal_id, Deal.is_deleted.is_(False)))
     if not deal:
         raise NotFoundError(f"Deal '{deal_id}' was not found")
