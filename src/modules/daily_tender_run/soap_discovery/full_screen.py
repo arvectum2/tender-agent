@@ -6,8 +6,9 @@ import hashlib
 import json
 import os
 import sqlite3
+from collections import defaultdict
 from dataclasses import asdict
-from datetime import datetime
+from datetime import UTC, datetime
 from decimal import Decimal
 from itertools import groupby
 from pathlib import Path
@@ -44,6 +45,38 @@ def unpack(raw):
     return Notice(**d)
 
 
+def dtr_profile_coverage(profiles, by_law, conflicts, rejections, counts, *, now):
+    """Sealed readback of configured cells; never treat an absent law as empty."""
+    result = {}
+    for profile in profiles:
+        law = profile.law
+        cells = by_law.get(law, ())
+        verified = sum(cell["status"] == "VERIFIED" for cell in cells)
+        revision_holds = conflicts.get(law, 0)
+        rejected = rejections.get(law, 0)
+        observed = bool(cells) and verified == len(cells) and not revision_holds and not rejected
+        result[profile.profile_id] = {
+            "law": law,
+            "state": (
+                "OBSERVED_SCOPE_ONLY" if observed else "INCOMPLETE_SCOPE" if cells else "UNOBSERVED"
+            ),
+            "planned_cells": len(cells),
+            "verified_cells": verified,
+            "revision_holds": revision_holds,
+            "rejected_members": rejected,
+            "scope_sha256": hashlib.sha256(js(list(cells))).hexdigest(),
+            "counts": counts[profile.profile_id] if observed else None,
+            "current_market_complete": False,
+            "cancellation_scope_verified": False,
+        }
+    return {
+        "schema": "tender.dtr-soap-profile-coverage/1",
+        "observed_at_utc": now.astimezone(UTC).isoformat(),
+        "current_market_complete": False,
+        "profiles": result,
+    }
+
+
 def export_screened(queue, keys, profile_ids, *, now, output):
     """Export every selected registry to every matching profile, not top N.
 
@@ -54,6 +87,7 @@ def export_screened(queue, keys, profile_ids, *, now, output):
     if (
         now.utcoffset() is None
         or not keys
+        or len(set(keys)) != len(keys)
         or not profile_ids
         or len(set(profile_ids)) != len(profile_ids)
     ):
@@ -67,6 +101,9 @@ def export_screened(queue, keys, profile_ids, *, now, output):
     directory(out)
     counts = {p.profile_id: {"screened": 0, "in": 0, "out": 0} for p in profiles}
     cells = []
+    by_law = defaultdict(list)
+    revision_holds_by_law = defaultdict(int)
+    rejected_by_law = defaultdict(int)
     documents = 0
     selected = 0
     conflicts = 0
@@ -85,12 +122,14 @@ def export_screened(queue, keys, profile_ids, *, now, output):
                     closed_day,
                 )
 
-                if k.day > closed_day(now):
+                future = k.day > closed_day(now)
+                if future:
                     s["status"] = "NOT_DUE" if s["status"] == "MISSING" else "REVIEW"
-                    cells.append({"slice": ident(k), **s})
-                    continue
-                cells.append({"slice": ident(k), **s})
                 slice_id = ident(k)
+                cells.append({"slice": slice_id, **s})
+                by_law[k.law].append({"slice": slice_id, "status": s["status"]})
+                if future:
+                    continue
 
                 def reject_member(e, slice_id=slice_id):
                     nonlocal rejected_members
@@ -104,7 +143,7 @@ def export_screened(queue, keys, profile_ids, *, now, output):
                 for n in queue.iter_documents(
                     k, allow_partial=True, on_reject=reject_member
                 ):
-                    if not isinstance(n, Notice):
+                    if not isinstance(n, Notice) or n.law != k.law:
                         raise CollectionHold("unsupported_screen_event")
                     db.execute(
                         "INSERT INTO notices VALUES (?,?,?)",
@@ -115,12 +154,14 @@ def export_screened(queue, keys, profile_ids, *, now, output):
                         ),
                     )
                     documents += 1
-                if rejected_members - before != s.get("rejected_members", 0):
+                rejected_this_cell = rejected_members - before
+                if rejected_this_cell != s.get("rejected_members", 0):
                     raise CollectionHold("member_review_binding")
+                rejected_by_law[k.law] += rejected_this_cell
                 db.commit()
             db.execute("CREATE INDEX group_index ON notices(law,registry)")
             db.commit()
-            coverage = all(c["status"] == "VERIFIED" for c in cells)
+            coverage = all(c["status"] == "VERIFIED" for c in cells) and not rejected_members
             fd = os.open(
                 out / "screened.jsonl",
                 os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW,
@@ -153,6 +194,7 @@ def export_screened(queue, keys, profile_ids, *, now, output):
                         rows = latest_observed(tuple(unpack(row[2]) for row in group))
                     except ProjectionError:
                         conflicts += 1
+                        revision_holds_by_law[law] += 1
                         emit(
                             {
                                 "kind": "revision_review",
@@ -197,6 +239,9 @@ def export_screened(queue, keys, profile_ids, *, now, output):
         "revision_holds": conflicts,
         "rejected_members": rejected_members,
         "profiles": counts,
+        "profile_coverage": dtr_profile_coverage(
+            profiles, by_law, revision_holds_by_law, rejected_by_law, counts, now=now
+        ),
         "screened_sha256": chain.hexdigest(),
     }
     put(out / "REPORT.json", js(report))
