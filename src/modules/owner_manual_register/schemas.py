@@ -1,8 +1,10 @@
 """Strict owner commands; neither organization nor authentication is a body field."""
 
+import re
 from datetime import UTC, date, datetime
 from typing import Annotated, Literal
-from urllib.parse import urlsplit
+from unicodedata import category
+from urllib.parse import parse_qsl, unquote, urlsplit
 
 from pydantic import (
     BaseModel,
@@ -60,6 +62,8 @@ class Facts(StrictModel):
     law: Literal["44", "223", "OTHER", "UNKNOWN"]
     source_url: Text | None = None
     reported_procedure_id: Key | None = None
+    reported_source: Key | None = None
+    reported_lot: Key | None = None
     service_kind: Service = "UNKNOWN"
     nmc_kopecks: Money | None = None
     offer_kopecks: Money | None = None
@@ -79,14 +83,28 @@ class Facts(StrictModel):
     def safe_locator(cls, value):
         if value is not None:
             parsed = urlsplit(value)
+            decoded = unquote(value, errors="strict")
             if (
                 parsed.scheme != "https"
                 or not parsed.hostname
                 or parsed.username
                 or parsed.password
-                or any(ord(c) < 32 or c == chr(92) for c in value)
+                or parsed.fragment
+                or any(
+                    c.isspace() or c == chr(92) or category(c).startswith("C")
+                    for c in decoded
+                )
             ):
-                raise ValueError("only HTTPS source locators without credentials")
+                raise ValueError(
+                    "only stable HTTPS source locators without credentials or controls"
+                )
+            for key, _value in parse_qsl(parsed.query, keep_blank_values=True):
+                if re.search(
+                    r"token|auth|signature|session|credential|secret|password|api.?key|access|^sig$|^key$",
+                    key,
+                    re.IGNORECASE,
+                ):
+                    raise ValueError("credential-like source locator query")
         return value
 
     @field_validator("submitted_at_utc", "outcome_at_utc")
@@ -148,6 +166,8 @@ class Edit(StrictModel):
     customer_name: Text | None = None
     source_url: Text | None = None
     reported_procedure_id: Key | None = None
+    reported_source: Key | None = None
+    reported_lot: Key | None = None
     service_kind: Service | None = None
     nmc_kopecks: Money | None = None
     complaint_status: Text | None = None
@@ -176,6 +196,7 @@ class Command(StrictModel):
         "CREATE",
         "EDIT",
         "RECORD_SUBMITTED",
+        "RETRACT_SUBMISSION",
         "RECORD_DECISION",
         "RECORD_OUTCOME",
         "ARCHIVE",

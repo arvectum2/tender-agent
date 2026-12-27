@@ -62,7 +62,7 @@ def _identity(facts):
     return _hash(
         {"manual_id": facts.identity.manual_id}
         if facts.identity.manual_id
-        else {"identity": facts.identity.model_dump(mode="json"), "law": facts.law}
+        else {"identity": facts.identity.model_dump(mode="json")}
     )
 
 
@@ -268,6 +268,16 @@ def _create(session, principal, command, now):
     return row, deal, facts
 
 
+def _precision_changes(model, prefix):
+    changes = model.model_dump(mode="json", exclude_unset=True)
+    instant, calendar = prefix + "_at_utc", prefix + "_date"
+    if changes.get(instant) is not None and calendar not in changes:
+        changes[calendar] = None
+    if changes.get(calendar) is not None and instant not in changes:
+        changes[instant] = None
+    return changes
+
+
 def _update(row, deal, command, now):
     if row.revision != command.expected_revision:
         raise RegisterConflict("stale revision")
@@ -295,14 +305,31 @@ def _update(row, deal, command, now):
     elif op == "RECORD_SUBMITTED":
         if facts.submitted and not command.correction_reason:
             raise RegisterConflict("submission correction requires reason")
-        raw.update(command.submit.model_dump(mode="json"))
+        raw.update(_precision_changes(command.submit, "submitted"))
         raw["submitted"] = True
+    elif op == "RETRACT_SUBMISSION":
+        if (
+            not facts.submitted
+            or facts.owner_outcome != "PENDING"
+            or not command.correction_reason
+        ):
+            raise RegisterConflict(
+                "retraction requires submitted fact, pending outcome and correction reason"
+            )
+        raw.update(
+            submitted=False,
+            submitted_at_utc=None,
+            submitted_date=None,
+            offer_kopecks=None,
+        )
     elif op == "RECORD_DECISION":
         raw.update(command.decision.model_dump(mode="json"))
     elif op == "RECORD_OUTCOME":
         if facts.owner_outcome != "PENDING" and not command.correction_reason:
             raise RegisterConflict("outcome correction requires reason")
-        raw.update(command.outcome.model_dump(mode="json"))
+        if command.outcome.owner_outcome != facts.owner_outcome:
+            raw.update(outcome_at_utc=None, outcome_date=None, award_kopecks=None)
+        raw.update(_precision_changes(command.outcome, "outcome"))
     elif op == "ARCHIVE":
         row.archived_at = now
     elif op == "RESTORE":
@@ -353,50 +380,65 @@ def _new_intent(row, deal, facts, event_id, kind, now):
         owner_outcome_revision=row.revision,
         contract_id=contract_id,
         event_kind=kind,
-        state="PENDING",
+        state=(
+            "REVIEW_REQUIRED"
+            if kind == "AWM_PREPARE"
+            and (
+                len(deal.title) > 1024
+                or (deal.customer_name is not None and len(deal.customer_name) > 1024)
+                or (facts.award_kopecks is not None and facts.award_kopecks > 10**12)
+            )
+            else "PENDING"
+        ),
         payload=payload,
         created_at=now,
     )
 
 
-def _update_intents(
-    row, deal, facts, previous, intents, event_id, now, *, create_prepare
-):
+def _update_intents(row, deal, facts, previous, intents, event_id, now, *, command):
     if row.organization_id != "arvectum" or facts.service_kind != "WEB_MAINTENANCE":
         return
-    old_won = previous is not None and previous.owner_outcome == "WON"
     new_won = facts.owner_outcome == "WON"
-    if new_won and not old_won and (previous is not None or create_prepare):
-        intents.append(_new_intent(row, deal, facts, event_id, "AWM_PREPARE", now))
-    elif old_won and not new_won:
+    old_won = previous is not None and previous.owner_outcome == "WON"
+    active = [
+        h
+        for h in intents
+        if h.event_kind == "AWM_PREPARE"
+        and h.state in {"PENDING", "ACKNOWLEDGED", "REVIEW_REQUIRED"}
+    ]
+    archive = command.operation == "ARCHIVE"
+    changed_seed = any(
+        h.payload["title"] != deal.title
+        or h.payload["customer_name"] != deal.customer_name
+        or h.payload["amount_kopecks"] != facts.award_kopecks
+        for h in active
+    )
+    if not new_won or archive or changed_seed:
         uncertain = False
-        for h in intents:
-            if h.event_kind != "AWM_PREPARE":
-                continue
+        for h in active:
             if h.state == "PENDING":
                 h.state = "REVOKED"
-            elif h.state in {"ACKNOWLEDGED", "REVIEW_REQUIRED"}:
+            elif not archive:
                 h.state = "REVIEW_REQUIRED"
                 uncertain = True
         if uncertain:
             intents.append(
                 _new_intent(row, deal, facts, event_id, "AWM_OUTCOME_CORRECTION", now)
             )
-    elif (
-        intents
-        and old_won
+            return
+        if archive or not new_won:
+            return
+        if active and changed_seed:
+            intents.append(_new_intent(row, deal, facts, event_id, "AWM_PREPARE", now))
+            return
+    explicit_initial = command.create is not None and command.create.request_awm_prepare
+    explicit_win = (
+        command.operation == "RECORD_OUTCOME"
         and new_won
-        and previous.award_kopecks != facts.award_kopecks
-    ):
-        # Correction is an audited review request, not a destructive draft overwrite.
-        for h in intents:
-            if h.event_kind == "AWM_PREPARE" and h.state == "PENDING":
-                h.state = "REVOKED"
-            elif h.event_kind == "AWM_PREPARE" and h.state == "ACKNOWLEDGED":
-                h.state = "REVIEW_REQUIRED"
-        intents.append(
-            _new_intent(row, deal, facts, event_id, "AWM_OUTCOME_CORRECTION", now)
-        )
+        and (not old_won or bool(command.correction_reason))
+    )
+    if new_won and not active and (explicit_initial or explicit_win):
+        intents.append(_new_intent(row, deal, facts, event_id, "AWM_PREPARE", now))
 
 
 def apply_owner_command(
@@ -435,7 +477,7 @@ def apply_owner_command(
         intents,
         event_id,
         now,
-        create_prepare=bool(command.create and command.create.request_awm_prepare),
+        command=command,
     )
     result = _view(row, deal, intents)
     event = OwnerManualTenderEvent(
@@ -457,3 +499,28 @@ def apply_owner_command(
         session.add(intent)
     session.flush()
     return result
+
+
+def list_owner_history(session: Session, principal: OwnerPrincipal, deal_id: str):
+    """Bounded owner audit metadata; no raw request/evidence payload or other tenants."""
+    _authorized(principal)
+    _row(session, principal.organization_id, deal_id)
+    events = session.scalars(
+        select(OwnerManualTenderEvent)
+        .where(
+            OwnerManualTenderEvent.organization_id == principal.organization_id,
+            OwnerManualTenderEvent.deal_id == deal_id,
+        )
+        .order_by(OwnerManualTenderEvent.revision.desc())
+        .limit(200)
+    )
+    return [
+        {
+            "revision": event.revision,
+            "operation": event.operation,
+            "created_at": event.created_at.isoformat(),
+            "source": "OWNER_REPORTED",
+            "correction_reason": event.request.get("correction_reason"),
+        }
+        for event in events
+    ]

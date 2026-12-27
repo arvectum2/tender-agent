@@ -58,3 +58,29 @@ Correction/review intents must never be sent through the ordinary create path.
 The owner UI must distinguish pending from actual draft and actual contract
 lifecycle. A separate private review must bind the authenticated owner principal,
 activate the migration and adapter and approve historical import mapping.
+
+## Required legacy boundary before activation
+The existing unscoped Deal GET/list/PATCH and procurement portfolio aggregation
+operate on all non-deleted canonical deals. They must not serve owner-private
+manual rows or bypass their revision/audit contract after import. A private
+owner audience alone does not solve the write bypass. Use a backwards-compatible
+owner-register exclusion on legacy generic read/query projections and reject
+legacy metadata writes on registered deals (redirect to scoped owner service).
+Keep existing non-registered discovery rows and their workflow unchanged.
+Explicitly review any legacy deal adoption/link before excluding that row from
+the old unscoped views. Audit the other direct Deal queries (workflow, dashboard,
+intake, commercial console and internal workspace) for private fields and
+automatic NEW-state dispatch. Scope authenticated organization server-side;
+do not introduce caller-controlled organization filters as authorization.
+No production API mount, import or migration before this integration decision.
+
+The separately callable handoff consumer uses current owner outcome, exact
+canonical owner event and payload, row locks in the same order as owner CRUD,
+one nested transaction/savepoint and typed domain acknowledgment. The optional
+psycopg3 bridge is injected from separately reviewed AWM source, checks the
+driver and active outer transaction, and does not commit or close the driver.
+Replay of already acknowledged exact preparation returns the persisted receipt.
+Pending preparation is revoked/reissued on material seed edit, revoked on
+archive, and never dispatched from an unresolved/review/correction state.
+A date-only owner fact keeps its literal calendar date; no timezone is inferred.
+Owner audit reads are scoped and bounded to metadata, not raw request/evidence.

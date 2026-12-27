@@ -1,13 +1,20 @@
-from datetime import UTC, datetime
+from dataclasses import replace
+from datetime import UTC, date, datetime
 from uuid import UUID, uuid5
 
 import pytest
 from pydantic import ValidationError
 from sqlalchemy import create_engine, event, func, select
+from sqlalchemy import text as sql_text
 from sqlalchemy.orm import Session
 
 from src.modules.deal_registry.models import Deal
 from src.modules.event_log.models import EventRecord
+from src.modules.owner_manual_register.handoff import (
+    ContractWriterPrincipal,
+    DraftReceipt,
+    consume_prepare,
+)
 from src.modules.owner_manual_register.models import (
     OwnerContractHandoff,
     OwnerManualTender,
@@ -18,6 +25,7 @@ from src.modules.owner_manual_register.service import (
     OwnerPrincipal,
     RegisterConflict,
     apply_owner_command,
+    list_owner_history,
     list_owner_tenders,
 )
 from src.modules.status_engine.models import DealStatusHistory
@@ -266,3 +274,212 @@ def test_rollback_after_bad_outcome(db):
     assert count(db, OwnerManualTenderEvent) == 1
     with db.begin():
         assert db.get(OwnerManualTender, first["deal_id"]).revision == 1
+
+
+def test_source_identity_law_is_not_duplicate_scope(db):
+    ident = {
+        "authority_id": "eis",
+        "namespace": "44-notice",
+        "native_id": "synthetic",
+        "lot_confirmed": True,
+    }
+    apply(db, create(identity=ident))
+    with pytest.raises(RegisterConflict, match="identity"):
+        apply(db, create(key="second", identity=ident, law="UNKNOWN"))
+    assert count(db, Deal) == 1
+
+
+def test_partial_fact_corrections_keep_precision(db):
+    first = apply(db, create())
+    first = apply(
+        db,
+        cmd(
+            first,
+            "RECORD_SUBMITTED",
+            "s",
+            submit={"submitted_date": date(2026, 12, 10), "offer_kopecks": 123},
+        ),
+    )
+    row = apply(
+        db,
+        cmd(
+            first,
+            "RECORD_SUBMITTED",
+            "s2",
+            correction_reason="price correction",
+            submit={"offer_kopecks": 234},
+        ),
+    )
+    assert row["submitted_date"] == "2026-12-10" and row["offer_kopecks"] == 234
+    row = apply(
+        db,
+        cmd(
+            row,
+            "RECORD_OUTCOME",
+            "w",
+            outcome={
+                "owner_outcome": "WON",
+                "outcome_date": date(2026, 12, 20),
+                "award_kopecks": 200,
+            },
+        ),
+    )
+    row = apply(
+        db,
+        cmd(
+            row,
+            "RECORD_OUTCOME",
+            "w2",
+            correction_reason="price",
+            outcome={"owner_outcome": "WON", "award_kopecks": 210},
+        ),
+    )
+    assert row["outcome_date"] == "2026-12-20"
+    assert row["handoffs"][0]["state"] == "REVOKED"
+    assert row["handoffs"][1]["state"] == "PENDING"
+    row = apply(
+        db,
+        cmd(
+            row,
+            "RECORD_OUTCOME",
+            "w3",
+            correction_reason="wrong result",
+            outcome={"owner_outcome": "PENDING"},
+        ),
+    )
+    assert row["outcome_date"] is None and row["award_kopecks"] is None
+    row = apply(
+        db,
+        cmd(row, "RETRACT_SUBMISSION", "s3", correction_reason="owner fact was wrong"),
+    )
+    assert not row["submitted"] and row["submitted_date"] is None
+    with db.begin():
+        history = list_owner_history(db, OWNER, row["deal_id"])
+        assert history[0]["operation"] == "RETRACT_SUBMISSION"
+        assert history[0]["correction_reason"] == "owner fact was wrong"
+        assert "request" not in history[0]
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://example.invalid/card?token=synthetic",
+        "https://example.invalid/card#opaque",
+        "https://example.invalid/%E2%80%AEcard",
+        "https://example.invalid/card?sessionId=synthetic",
+        "https://name:password@example.invalid/card",
+    ],
+)
+def test_unsafe_source_locator(url):
+    with pytest.raises(ValidationError):
+        create(source_url=url)
+
+
+def test_seed_edit_revokes_and_reissues_then_archive_revokes(db):
+    row = won(db)
+    old = row["handoffs"][0]
+    row = apply(db, cmd(row, "EDIT", "seed", edit={"title": "Corrected"}))
+    assert [h["state"] for h in row["handoffs"]] == ["REVOKED", "PENDING"]
+    assert row["handoffs"][1]["contract_id"] == old["contract_id"]
+    assert row["handoffs"][1]["owner_outcome_revision"] == row["revision"]
+    row = apply(db, cmd(row, "ARCHIVE", "arch"))
+    assert [h["state"] for h in row["handoffs"]] == ["REVOKED", "REVOKED"]
+    row = apply(db, cmd(row, "RESTORE", "restore"))
+    assert not row["archived"] and all(h["state"] == "REVOKED" for h in row["handoffs"])
+
+
+def draft_callback(session, payload, principal, at):
+    session.execute(
+        sql_text("INSERT INTO synthetic_awm(contract_id) VALUES (:cid)"),
+        {"cid": payload["contract_id"]},
+    )
+    return DraftReceipt(
+        **{
+            key: payload[key]
+            for key in (
+                "contract_id",
+                "organization_id",
+                "deal_id",
+                "handoff_event_id",
+                "owner_outcome_revision",
+            )
+        },
+        revision=1,
+        contract_state="DRAFT",
+        business_phase="PREPARATION",
+    )
+
+
+WRITER = ContractWriterPrincipal(
+    "arvectum", "fixture-contract-actor", "awm_contract_writer"
+)
+
+
+def test_consumption_exact_ack_and_no_duplicate(db):
+    row = won(db)
+    key = row["handoffs"][0]["handoff_event_id"]
+    with db.begin():
+        db.execute(
+            sql_text("CREATE TABLE synthetic_awm (contract_id TEXT PRIMARY KEY)")
+        )
+        receipt = consume_prepare(db, WRITER, key, draft_callback, clock=NOW)
+    with db.begin():
+        assert consume_prepare(db, WRITER, key, draft_callback, clock=NOW) == receipt
+        assert db.scalar(sql_text("SELECT count(*) FROM synthetic_awm")) == 1
+        assert db.scalar(select(OwnerContractHandoff)).state == "ACKNOWLEDGED"
+        assert (
+            list_owner_tenders(db, OWNER)[0]["handoffs"][0]["state"] == "ACKNOWLEDGED"
+        )
+
+
+def test_consumer_invalid_receipt_rollback_and_no_revoked_dispatch(db):
+    row = won(db)
+    key = row["handoffs"][0]["handoff_event_id"]
+
+    def wrong(session, payload, principal, at):
+        return replace(
+            draft_callback(session, payload, principal, at), organization_id="foreign"
+        )
+
+    with db.begin():
+        db.execute(
+            sql_text("CREATE TABLE synthetic_awm (contract_id TEXT PRIMARY KEY)")
+        )
+        with pytest.raises(RegisterConflict, match="identity mismatch"):
+            consume_prepare(db, WRITER, key, wrong, clock=NOW)
+        assert db.scalar(sql_text("SELECT count(*) FROM synthetic_awm")) == 0
+        assert db.scalar(select(OwnerContractHandoff)).state == "PENDING"
+    row = apply(
+        db,
+        cmd(
+            row,
+            "RECORD_OUTCOME",
+            "lose",
+            outcome={"owner_outcome": "LOST"},
+            correction_reason="owner correction",
+        ),
+    )
+    with db.begin(), pytest.raises(RegisterConflict, match="unavailable"):
+        consume_prepare(db, WRITER, key, draft_callback, clock=NOW)
+    with db.begin():
+        assert db.scalar(sql_text("SELECT count(*) FROM synthetic_awm")) == 0
+
+
+def test_consumer_reissued_edit_and_no_fake_monitor(db):
+    row = won(db)
+    row = apply(db, cmd(row, "EDIT", "seed", edit={"customer_name": "Updated"}))
+    with db.begin():
+        db.execute(
+            sql_text("CREATE TABLE synthetic_awm (contract_id TEXT PRIMARY KEY)")
+        )
+        receipt = consume_prepare(
+            db,
+            WRITER,
+            row["handoffs"][1]["handoff_event_id"],
+            draft_callback,
+            clock=NOW,
+        )
+        assert (
+            receipt.business_phase == "PREPARATION"
+            and receipt.contract_state == "DRAFT"
+        )

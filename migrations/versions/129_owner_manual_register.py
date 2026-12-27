@@ -76,6 +76,7 @@ def upgrade():
         sa.Column("event_kind", sa.String(32), nullable=False),
         sa.Column("state", sa.String(32), nullable=False),
         sa.Column("payload", sa.JSON(), nullable=False),
+        sa.Column("ack_receipt", sa.JSON(none_as_null=True), nullable=True),
         sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
         sa.ForeignKeyConstraint(
             ["organization_id", "deal_id"],
