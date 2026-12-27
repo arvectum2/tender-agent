@@ -25,3 +25,15 @@ Source-only reconciliation of existing evidence; not admission, a new collector,
 - Existing aggregate report seam: `scripts/ops/read_daily_tender_status.py::make_snapshot`; profile/status/time/count/error presence independent, no raw report fields. A dashboard may display admitted masked historical receipts and explicitly verified public cards; successful empty and incomplete/error are different. Historical/manual cards must not masquerade as current automated output.
 
 Re-use and update these references as new independently accepted receipts arrive. No scope, authorization, credentials, live collection, service, schedule, or production change is implied by this document.
+
+## Operator readback of typed discovery holds
+
+When the established public-search adapter records a valid typed search hold,
+DTR now gives its existing masked summary the form
+`discovery_incomplete:access_hold:v1:<channel>:<reason>`. Only the verified
+channel and an allowlisted category are visible, e.g. `public_http:http_429`.
+A malformed or legacy observation stays `discovery_incomplete:details_redacted`;
+no body fingerprint, time, URL, query, token, or raw exception is disclosed.
+This does not change fallback, retries, acquisition, or which results are
+actionable. Old installed releases without typed observations cannot recover a
+historical cause. A hold remains incomplete, not proof of zero procurements.
