@@ -57,13 +57,24 @@ class SourceIdentity(StrictModel):
         return self
 
 
+class LegacyOrigin(StrictModel):
+    snapshot_sha256: Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{64}$")]
+    sheet_key: Key
+    row_number: Annotated[StrictInt, Field(ge=1, le=1048576)]
+
+
 class Facts(StrictModel):
     identity: SourceIdentity
     law: Literal["44", "223", "OTHER", "UNKNOWN"]
+    legacy_origin: LegacyOrigin | None = None
     source_url: Text | None = None
+    reported_etp_url: Text | None = None
+    reported_eis_url: Text | None = None
     reported_procedure_id: Key | None = None
     reported_source: Key | None = None
     reported_lot: Key | None = None
+    reported_contract_state: Literal["SIGNED", "EXECUTION"] | None = None
+    reported_contract_kopecks: Money | None = None
     service_kind: Service = "UNKNOWN"
     nmc_kopecks: Money | None = None
     offer_kopecks: Money | None = None
@@ -78,7 +89,7 @@ class Facts(StrictModel):
     complaint_status: Text | None = None
     notes: Text | None = None
 
-    @field_validator("source_url")
+    @field_validator("source_url", "reported_etp_url", "reported_eis_url")
     @classmethod
     def safe_locator(cls, value):
         if value is not None:
@@ -87,8 +98,11 @@ class Facts(StrictModel):
             if (
                 parsed.scheme != "https"
                 or not parsed.hostname
-                or parsed.username
-                or parsed.password
+                or parsed.username is not None
+                or parsed.password is not None
+                or parsed.port not in {None, 443}
+                or "%" in decoded
+                or re.search(r"%(?![0-9a-fA-F]{2})", value)
                 or parsed.fragment
                 or any(
                     c.isspace() or c == chr(92) or category(c).startswith("C")
@@ -118,6 +132,18 @@ class Facts(StrictModel):
 
     @model_validator(mode="after")
     def chronology(self):
+        if self.identity.native_id:
+            ns = self.identity.namespace.lower()
+            regimes = [
+                law
+                for law in ("44", "223")
+                if re.search(r"(?:^|[-_:/\.])" + law + r"(?:fz|фз)?(?:$|[-_:/\.])", ns)
+            ]
+            if self.law in {"44", "223"} and regimes != [self.law]:
+                raise ValueError("confirmed source namespace must bind the exact law")
+            if len(regimes) > 1 or (self.law == "OTHER" and regimes):
+                raise ValueError("ambiguous source law namespace")
+
         if (self.submitted_at_utc or self.submitted_date) and not self.submitted:
             raise ValueError("date without submission")
         if (
@@ -165,9 +191,13 @@ class Edit(StrictModel):
     title: Text | None = None
     customer_name: Text | None = None
     source_url: Text | None = None
+    reported_etp_url: Text | None = None
+    reported_eis_url: Text | None = None
     reported_procedure_id: Key | None = None
     reported_source: Key | None = None
     reported_lot: Key | None = None
+    reported_contract_state: Literal["SIGNED", "EXECUTION"] | None = None
+    reported_contract_kopecks: Money | None = None
     service_kind: Service | None = None
     nmc_kopecks: Money | None = None
     complaint_status: Text | None = None
@@ -197,6 +227,7 @@ class Command(StrictModel):
         "EDIT",
         "RECORD_SUBMITTED",
         "RETRACT_SUBMISSION",
+        "REQUEST_AWM_PREPARE",
         "RECORD_DECISION",
         "RECORD_OUTCOME",
         "ARCHIVE",

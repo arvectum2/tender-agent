@@ -22,6 +22,7 @@ def upgrade():
         ),
         sa.Column("organization_id", sa.String(64), nullable=False),
         sa.Column("identity_sha256", sa.String(64), nullable=False),
+        sa.Column("legacy_origin_sha256", sa.String(64), nullable=True),
         sa.Column("revision", sa.Integer(), nullable=False),
         sa.Column("facts", sa.JSON(), nullable=False),
         sa.Column("archived_at", sa.DateTime(timezone=True)),
@@ -32,6 +33,11 @@ def upgrade():
         ),
         sa.UniqueConstraint(
             "organization_id", "deal_id", name="uq_owner_tender_org_deal"
+        ),
+        sa.UniqueConstraint(
+            "organization_id",
+            "legacy_origin_sha256",
+            name="uq_owner_tender_legacy_origin",
         ),
         sa.CheckConstraint("revision > 0", name="ck_owner_tender_revision"),
     )

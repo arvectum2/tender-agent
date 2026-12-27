@@ -24,6 +24,7 @@ class OwnerManualTender(Base):
     )
     organization_id: Mapped[str] = mapped_column(String(64), nullable=False)
     identity_sha256: Mapped[str] = mapped_column(String(64), nullable=False)
+    legacy_origin_sha256: Mapped[str | None] = mapped_column(String(64), nullable=True)
     revision: Mapped[int] = mapped_column(Integer, nullable=False)
     facts: Mapped[dict] = mapped_column(JSON, nullable=False)
     archived_at: Mapped[datetime | None] = mapped_column(
@@ -40,6 +41,11 @@ class OwnerManualTender(Base):
             "organization_id", "identity_sha256", name="uq_owner_tender_identity"
         ),
         UniqueConstraint("organization_id", "deal_id", name="uq_owner_tender_org_deal"),
+        UniqueConstraint(
+            "organization_id",
+            "legacy_origin_sha256",
+            name="uq_owner_tender_legacy_origin",
+        ),
         CheckConstraint("revision > 0", name="ck_owner_tender_revision"),
     )
 

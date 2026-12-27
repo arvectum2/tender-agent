@@ -4,6 +4,7 @@ from sqlalchemy.orm import Session
 from src.modules.archive_export.models import ArchiveExportSet
 from src.modules.dashboard_snapshots.models import DashboardMetricRecord, DashboardSnapshotRecord, DashboardSnapshotSet
 from src.modules.deal_registry.models import Deal
+from src.modules.owner_manual_register.legacy_scope import legacy_deal_visible
 from src.modules.event_log.service import append_event_record
 from src.modules.kpi_learning.models import KPILearningRecord, KPILearningSet
 from src.modules.learning_automation.models import (
@@ -157,7 +158,7 @@ def _latest_workflow_record(session: Session, workflow_run_set_id: str) -> Workf
 def _build_deal_optimization(
     session: Session, deal_id: str
 ) -> tuple[str, list[dict], list[dict], str | None]:
-    deal = session.scalar(select(Deal).where(Deal.deal_id == deal_id, Deal.is_deleted.is_(False)))
+    deal = session.scalar(select(Deal).where(Deal.deal_id == deal_id, Deal.is_deleted.is_(False), legacy_deal_visible()))
     if not deal:
         raise NotFoundError(f"Deal '{deal_id}' was not found")
 

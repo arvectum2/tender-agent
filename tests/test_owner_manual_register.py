@@ -106,7 +106,7 @@ def won(db):
     sub = apply(
         db, cmd(first, "RECORD_SUBMITTED", "s", submit={"offer_kopecks": 123456})
     )
-    return apply(
+    won_fact = apply(
         db,
         cmd(
             sub,
@@ -115,6 +115,8 @@ def won(db):
             outcome={"owner_outcome": "WON", "award_kopecks": 123000},
         ),
     )
+    assert not won_fact["handoffs"]
+    return apply(db, cmd(won_fact, "REQUEST_AWM_PREPARE", "prepare"))
 
 
 def test_end_to_end_and_exact_idempotency(db):
@@ -168,14 +170,13 @@ def test_win_durable_contract_intent_no_native_outcome(db):
             handoff.state == "PENDING" and handoff.payload["amount_kopecks"] == 123000
         )
         assert handoff.payload["source"] == "OWNER_REPORTED"
-        assert handoff.owner_outcome_revision == 3
+        assert handoff.owner_outcome_revision == 4
     exact = Command.model_validate(
         {
-            "operation": "RECORD_OUTCOME",
+            "operation": "REQUEST_AWM_PREPARE",
             "deal_id": result["deal_id"],
-            "expected_revision": 2,
-            "idempotency_key": "w",
-            "outcome": {"owner_outcome": "WON", "award_kopecks": 123000},
+            "expected_revision": 3,
+            "idempotency_key": "prepare",
         }
     )
     assert apply(db, exact) == result
@@ -203,7 +204,7 @@ def test_pending_correction_and_archive(db):
         assert list_owner_tenders(db, OWNER, include_archived=True)[0]["archived"]
     rest = apply(db, cmd(archived, "RESTORE", "restore"))
     assert not rest["archived"] and count(db, Deal) == 1
-    assert count(db, OwnerManualTenderEvent) == 6
+    assert count(db, OwnerManualTenderEvent) == 7
 
 
 def test_acknowledged_correction_only_review(db):
@@ -335,8 +336,7 @@ def test_partial_fact_corrections_keep_precision(db):
         ),
     )
     assert row["outcome_date"] == "2026-12-20"
-    assert row["handoffs"][0]["state"] == "REVOKED"
-    assert row["handoffs"][1]["state"] == "PENDING"
+    assert not row["handoffs"]
     row = apply(
         db,
         cmd(
@@ -379,6 +379,8 @@ def test_seed_edit_revokes_and_reissues_then_archive_revokes(db):
     row = won(db)
     old = row["handoffs"][0]
     row = apply(db, cmd(row, "EDIT", "seed", edit={"title": "Corrected"}))
+    assert [h["state"] for h in row["handoffs"]] == ["REVOKED"]
+    row = apply(db, cmd(row, "REQUEST_AWM_PREPARE", "new-prepare"))
     assert [h["state"] for h in row["handoffs"]] == ["REVOKED", "PENDING"]
     assert row["handoffs"][1]["contract_id"] == old["contract_id"]
     assert row["handoffs"][1]["owner_outcome_revision"] == row["revision"]
@@ -468,6 +470,7 @@ def test_consumer_invalid_receipt_rollback_and_no_revoked_dispatch(db):
 def test_consumer_reissued_edit_and_no_fake_monitor(db):
     row = won(db)
     row = apply(db, cmd(row, "EDIT", "seed", edit={"customer_name": "Updated"}))
+    row = apply(db, cmd(row, "REQUEST_AWM_PREPARE", "new-prepare"))
     with db.begin():
         db.execute(
             sql_text("CREATE TABLE synthetic_awm (contract_id TEXT PRIMARY KEY)")
@@ -483,3 +486,72 @@ def test_consumer_reissued_edit_and_no_fake_monitor(db):
             receipt.business_phase == "PREPARATION"
             and receipt.contract_state == "DRAFT"
         )
+
+
+@pytest.mark.parametrize("phase", ["SIGNED", "EXECUTION"])
+def test_historical_workbook_preserves_independent_contract_fact(db, phase):
+    origin = {
+        "snapshot_sha256": "a" * 64,
+        "sheet_key": "synthetic-sheet",
+        "row_number": 4,
+    }
+    row = apply(
+        db,
+        create(
+            reported_contract_state=phase,
+            reported_contract_kopecks=123000,
+            legacy_origin=origin,
+            reported_etp_url="https://etp.invalid/card",
+            reported_eis_url="https://eis.invalid/card?regNumber=synthetic",
+        ),
+    )
+    assert (
+        row["reported_contract_state"] == phase
+        and row["reported_contract_kopecks"] == 123000
+    )
+    assert (
+        not row["submitted"]
+        and row["owner_outcome"] == "PENDING"
+        and row["award_kopecks"] is None
+    )
+    assert not row["handoffs"] and row["legacy_origin"] == origin
+    assert row["reported_etp_url"] and row["reported_eis_url"]
+    with pytest.raises(RegisterConflict, match="source row"):
+        apply(db, create(key="different", manual="different", legacy_origin=origin))
+    with pytest.raises(RegisterConflict, match="requires"):
+        apply(db, cmd(row, "REQUEST_AWM_PREPARE", "bad-prepare"))
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://@example.invalid/card",
+        "https://example.invalid:invalid/card",
+        "https://example.invalid:8443/card",
+        "https://example.invalid/card?t%256fken=abc",
+        "https://example.invalid/%ZZ",
+    ],
+)
+def test_additional_unsafe_locator(url):
+    with pytest.raises(ValidationError):
+        create(source_url=url)
+
+
+def test_explicit_prepare_receipt_strict_boolean_and_duplicate(db):
+    row = won(db)
+    key = row["handoffs"][0]["handoff_event_id"]
+    with pytest.raises(RegisterConflict, match="already requested"):
+        apply(db, cmd(row, "REQUEST_AWM_PREPARE", "second-prepare"))
+
+    def wrong(session, payload, principal, at):
+        return replace(
+            draft_callback(session, payload, principal, at), owner_outcome_revision=True
+        )
+
+    with db.begin():
+        db.execute(
+            sql_text("CREATE TABLE synthetic_awm (contract_id TEXT PRIMARY KEY)")
+        )
+        with pytest.raises(RegisterConflict, match="identity mismatch"):
+            consume_prepare(db, WRITER, key, wrong, clock=NOW)
+        assert db.scalar(sql_text("SELECT count(*) FROM synthetic_awm")) == 0

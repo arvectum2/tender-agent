@@ -40,6 +40,7 @@ from src.modules.cost_model.models import CostModelSet
 from src.modules.cost_model.schemas import BuildCostModelRequest
 from src.modules.cost_model.service import build_cost_model, get_cost_model_set
 from src.modules.deal_registry.models import Deal
+from src.modules.owner_manual_register.legacy_scope import legacy_deal_visible
 from src.modules.document_ingestion.models import DocumentSet
 from src.modules.document_requirements.models import DocumentRequirementRow, DocumentRequirementSet
 from src.modules.document_store.schemas import CreateArtifactRequest
@@ -109,7 +110,7 @@ def _latest(session: Session, model, *conditions):
 
 
 def _load_deal(session: Session, deal_id: str) -> Deal:
-    deal = session.scalar(select(Deal).where(Deal.deal_id == deal_id, Deal.is_deleted.is_(False)))
+    deal = session.scalar(select(Deal).where(Deal.deal_id == deal_id, Deal.is_deleted.is_(False), legacy_deal_visible()))
     if not deal:
         raise NotFoundError(f"Deal '{deal_id}' was not found")
     return deal

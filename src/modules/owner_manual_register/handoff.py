@@ -1,8 +1,10 @@
 """Same-transaction, explicit AWM draft consumer; no mounted API or activation."""
 
+import json
 from collections.abc import Callable
 from dataclasses import asdict, dataclass
 from datetime import datetime
+from uuid import uuid5
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -12,6 +14,7 @@ from src.modules.owner_manual_register.models import (
     OwnerManualTenderEvent,
 )
 from src.modules.owner_manual_register.service import (
+    CONTRACT_NS,
     RegisterConflict,
     _hash,
     _row,
@@ -56,13 +59,27 @@ def _expected(handoff):
 
 
 def _verify_receipt(receipt, handoff):
-    if type(receipt) is not DraftReceipt or (
-        receipt.contract_id,
-        receipt.organization_id,
-        receipt.deal_id,
-        receipt.handoff_event_id,
-        receipt.owner_outcome_revision,
-    ) != _expected(handoff):
+    if (
+        type(receipt) is not DraftReceipt
+        or type(receipt.owner_outcome_revision) is not int
+        or not all(
+            type(getattr(receipt, field)) is str
+            for field in (
+                "contract_id",
+                "organization_id",
+                "deal_id",
+                "handoff_event_id",
+            )
+        )
+        or (
+            receipt.contract_id,
+            receipt.organization_id,
+            receipt.deal_id,
+            receipt.handoff_event_id,
+            receipt.owner_outcome_revision,
+        )
+        != _expected(handoff)
+    ):
         raise RegisterConflict("AWM acknowledgement identity mismatch")
     if (
         type(receipt.revision) is not int
@@ -97,7 +114,23 @@ def _exact_intent(handoff, owner_event):
     ]
     if (
         handoff.payload != expect
-        or owner_event.operation not in {"CREATE", "RECORD_OUTCOME", "EDIT"}
+        or handoff.contract_id
+        != str(
+            uuid5(
+                CONTRACT_NS,
+                json.dumps(
+                    [handoff.organization_id, handoff.deal_id],
+                    ensure_ascii=True,
+                    separators=(",", ":"),
+                ),
+            )
+        )
+        or owner_event.operation not in {"CREATE", "REQUEST_AWM_PREPARE"}
+        or (
+            owner_event.operation == "CREATE"
+            and owner_event.request.get("create", {}).get("request_awm_prepare")
+            is not True
+        )
         or owner_event.request.get("operation") != owner_event.operation
         or owner_event.request_sha256
         != _hash({"actor": owner_event.actor_id, "request": owner_event.request})
@@ -179,6 +212,7 @@ def consume_prepare(
         if (
             current.owner_outcome != "WON"
             or current.service_kind != "WEB_MAINTENANCE"
+            or current.reported_contract_state is not None
             or (current.award_kopecks != handoff.payload["amount_kopecks"])
         ):
             raise RegisterConflict(

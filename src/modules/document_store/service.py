@@ -2,6 +2,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from src.modules.deal_registry.models import Deal
+from src.modules.owner_manual_register.legacy_scope import legacy_deal_visible
 from src.modules.document_store.models import ArtifactLink, ArtifactVersion, DocumentArtifact
 from src.modules.document_store.schemas import AddArtifactVersionRequest, CreateArtifactRequest, LinkArtifactRequest
 from src.modules.event_log.service import append_event_record
@@ -15,7 +16,7 @@ from src.shared.validation import require_non_empty
 def _ensure_deal_exists(session: Session, deal_id: str | None) -> None:
     if not deal_id:
         return
-    deal = session.scalar(select(Deal).where(Deal.deal_id == deal_id, Deal.is_deleted.is_(False)))
+    deal = session.scalar(select(Deal).where(Deal.deal_id == deal_id, Deal.is_deleted.is_(False), legacy_deal_visible()))
     if not deal:
         raise NotFoundError(f"Deal '{deal_id}' was not found")
 

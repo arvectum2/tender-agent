@@ -97,6 +97,7 @@ def _find_duplicate_deal_id(
     source_procurement_number: str | None,
     payload_hash: str,
 ) -> tuple[str | None, bool]:
+    require_reported_number_reconciliation(session, source_procurement_number)
     if source_procurement_number:
         existing_intake = session.scalar(
             select(TenderIntakeRecord)
@@ -108,6 +109,7 @@ def _find_duplicate_deal_id(
             .limit(1)
         )
         if existing_intake:
+            require_legacy_intake_reconciliation(session, existing_intake.deal_id)
             return existing_intake.deal_id, True
 
     existing_payload = session.scalar(
@@ -121,6 +123,7 @@ def _find_duplicate_deal_id(
             select(TenderIntakeRecord).where(TenderIntakeRecord.intake_id == existing_payload.intake_id)
         )
         if existing_intake:
+            require_legacy_intake_reconciliation(session, existing_intake.deal_id)
             return existing_intake.deal_id, True
 
     if source_procurement_number:
@@ -131,6 +134,7 @@ def _find_duplicate_deal_id(
             .limit(1)
         )
         if existing_deal:
+            require_legacy_intake_reconciliation(session, existing_deal.deal_id)
             return existing_deal.deal_id, True
 
     return None, False

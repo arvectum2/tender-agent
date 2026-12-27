@@ -38,7 +38,8 @@ these files. The existing discovery/official workflow paths are unchanged.
   not latest state.
 
 ## AWM domain handoff
-New explicit owner-reported WON + Arvectum + WEB_MAINTENANCE creates a durable
+An owner-reported WON alone creates no intent. Explicit REQUEST_AWM_PREPARE
+(or explicit CREATE flag) for Arvectum WEB_MAINTENANCE creates a durable
 `AWM_PREPARE` intent. Historical CREATE defaults to no intent (including previously
 signed/executing contracts); deliberate new preparation during CREATE must be
 explicit. The UUIDv5 contract ID is a planned stable key from the agreed namespace
@@ -80,7 +81,15 @@ one nested transaction/savepoint and typed domain acknowledgment. The optional
 psycopg3 bridge is injected from separately reviewed AWM source, checks the
 driver and active outer transaction, and does not commit or close the driver.
 Replay of already acknowledged exact preparation returns the persisted receipt.
-Pending preparation is revoked/reissued on material seed edit, revoked on
-archive, and never dispatched from an unresolved/review/correction state.
+Pending preparation is revoked on material seed edit or archive; another
+explicit owner request is required before new preparation. It is never dispatched from an unresolved/review/correction state.
 A date-only owner fact keeps its literal calendar date; no timezone is inferred.
 Owner audit reads are scoped and bounded to metadata, not raw request/evidence.
+
+
+Historical workbook import preserves an immutable source snapshot/sheet/row
+anchor with unique organization scope, separate reported ETP and EIS locators,
+reported contract SIGNED/EXECUTION state and contract price. This is an owner
+assertion only: do not derive actual submission, WON, signed AWM contract or
+execution/monitoring from historical status. The exact historical workbook stays
+private, and actual import remains a separately reviewed owner action.

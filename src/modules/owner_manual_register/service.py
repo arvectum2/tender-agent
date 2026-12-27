@@ -99,6 +99,7 @@ def _row(session, org, deal_id):
             OwnerManualTender.deal_id == deal_id,
         )
         .with_for_update()
+        .execution_options(populate_existing=True)
     )
     if row is None:
         raise LookupError("owner tender not found")
@@ -106,6 +107,7 @@ def _row(session, org, deal_id):
         select(Deal)
         .where(Deal.deal_id == row.deal_id, Deal.is_deleted.is_(False))
         .with_for_update()
+        .execution_options(populate_existing=True)
     )
     if deal is None:
         raise RegisterConflict("canonical deal absent")
@@ -175,10 +177,23 @@ def _create(session, principal, command, now):
     creation = command.create
     facts = creation.facts
     _future(facts, now)
+    origin_sha = (
+        _hash(facts.legacy_origin.model_dump(mode="json"))
+        if facts.legacy_origin
+        else None
+    )
+    if origin_sha is not None and session.scalar(
+        select(OwnerManualTender.deal_id).where(
+            OwnerManualTender.organization_id == principal.organization_id,
+            OwnerManualTender.legacy_origin_sha256 == origin_sha,
+        )
+    ):
+        raise RegisterConflict("legacy source row already registered")
     if creation.request_awm_prepare and (
         principal.organization_id != "arvectum"
         or facts.service_kind != "WEB_MAINTENANCE"
         or facts.owner_outcome != "WON"
+        or facts.reported_contract_state is not None
     ):
         raise RegisterConflict("invalid AWM handoff request")
     if session.scalar(
@@ -258,6 +273,7 @@ def _create(session, principal, command, now):
         deal_id=deal.deal_id,
         organization_id=principal.organization_id,
         identity_sha256=_identity(facts),
+        legacy_origin_sha256=origin_sha,
         revision=1,
         facts=_fact_json(facts),
         created_at=now,
@@ -301,6 +317,16 @@ def _update(row, deal, command, now):
             raise RegisterConflict(
                 "won service correction requires explicit outcome correction"
             )
+        if (
+            any(
+                k in changes and changes[k] != raw[k]
+                for k in ("reported_contract_state", "reported_contract_kopecks")
+            )
+            and not command.correction_reason
+        ):
+            raise RegisterConflict(
+                "historical contract fact correction requires reason"
+            )
         raw.update(changes)
     elif op == "RECORD_SUBMITTED":
         if facts.submitted and not command.correction_reason:
@@ -330,6 +356,16 @@ def _update(row, deal, command, now):
         if command.outcome.owner_outcome != facts.owner_outcome:
             raw.update(outcome_at_utc=None, outcome_date=None, award_kopecks=None)
         raw.update(_precision_changes(command.outcome, "outcome"))
+    elif op == "REQUEST_AWM_PREPARE":
+        if (
+            row.organization_id != "arvectum"
+            or facts.owner_outcome != "WON"
+            or facts.service_kind != "WEB_MAINTENANCE"
+            or facts.reported_contract_state is not None
+        ):
+            raise RegisterConflict(
+                "explicit AWM prepare requires owner-attested web win and no historical signed/active status"
+            )
     elif op == "ARCHIVE":
         row.archived_at = now
     elif op == "RESTORE":
@@ -399,7 +435,6 @@ def _update_intents(row, deal, facts, previous, intents, event_id, now, *, comma
     if row.organization_id != "arvectum" or facts.service_kind != "WEB_MAINTENANCE":
         return
     new_won = facts.owner_outcome == "WON"
-    old_won = previous is not None and previous.owner_outcome == "WON"
     active = [
         h
         for h in intents
@@ -413,10 +448,17 @@ def _update_intents(row, deal, facts, previous, intents, event_id, now, *, comma
         or h.payload["amount_kopecks"] != facts.award_kopecks
         for h in active
     )
-    if not new_won or archive or changed_seed:
+    if (
+        not new_won
+        or archive
+        or changed_seed
+        or facts.reported_contract_state is not None
+    ):
         uncertain = False
         for h in active:
-            if h.state == "PENDING":
+            if h.state == "PENDING" or (
+                h.state == "REVIEW_REQUIRED" and h.ack_receipt is None
+            ):
                 h.state = "REVOKED"
             elif not archive:
                 h.state = "REVIEW_REQUIRED"
@@ -425,19 +467,15 @@ def _update_intents(row, deal, facts, previous, intents, event_id, now, *, comma
             intents.append(
                 _new_intent(row, deal, facts, event_id, "AWM_OUTCOME_CORRECTION", now)
             )
-            return
-        if archive or not new_won:
-            return
-        if active and changed_seed:
-            intents.append(_new_intent(row, deal, facts, event_id, "AWM_PREPARE", now))
-            return
+        # No automatic re-prepare after a change: owner must click again.
+        return
     explicit_initial = command.create is not None and command.create.request_awm_prepare
-    explicit_win = (
-        command.operation == "RECORD_OUTCOME"
-        and new_won
-        and (not old_won or bool(command.correction_reason))
-    )
-    if new_won and not active and (explicit_initial or explicit_win):
+    explicit_request = command.operation == "REQUEST_AWM_PREPARE"
+    if explicit_initial or explicit_request:
+        if active:
+            raise RegisterConflict(
+                "preparation already requested; refresh exact owner record"
+            )
         intents.append(_new_intent(row, deal, facts, event_id, "AWM_PREPARE", now))
 
 
