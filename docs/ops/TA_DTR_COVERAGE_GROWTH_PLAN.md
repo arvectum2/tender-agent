@@ -141,3 +141,13 @@ fresh 77/78 work, no overlapping collector; stop and show uncertainty
 on negative or ambiguous source outcomes. A validated historical plan
 does not make the current source catalog verified and does not
 constitute operational authorization.
+
+A distinct possible fresh-date extension is two EF2020 cells for the
+first newly closed day, using historical 44-only candidates 23 and 42.
+The existing approved 77/78 work has absolute priority; no additional
+dispatcher, no source request while existing due work is unresolved,
+and no higher traffic than the existing approved Governor and spare
+invocation capacity. The finite extension would need a separate
+scope/candidate approval and exact proof for each new selector.
+This is not authorization to run the historical control cells or to
+extend 223-FZ into those regions.
