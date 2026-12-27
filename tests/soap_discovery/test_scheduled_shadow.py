@@ -171,15 +171,40 @@ def test_journal_requires_exact_private_intent_report_and_rows(staged):
         "observed_at_utc": t,
         "publication_utc": t,
     }
-    assert not m.journal_complete(d, home / "reports")
+    assert not m.journal_complete(d, home / "reports", now=NOW)
     result = d / "result.json"
     put(result, js(proof))
-    assert m.journal_complete(d, home / "reports")
+    assert m.journal_complete(d, home / "reports", now=NOW)
     result.write_bytes(js(proof | {"plan_sha256": "b" * 64}))
-    assert not m.journal_complete(d, home / "reports")
+    assert not m.journal_complete(d, home / "reports", now=NOW)
     result.write_bytes(js(proof))
     (out / "active-shortlist.jsonl").write_bytes(b"tamper")
-    assert not m.journal_complete(d, home / "reports")
+    assert not m.journal_complete(d, home / "reports", now=NOW)
     result.unlink()
     result.symlink_to(out / "REPORT.json")
-    assert not m.journal_complete(d, home / "reports")
+    assert not m.journal_complete(d, home / "reports", now=NOW)
+
+
+def test_future_observation_blocks_before_mutation_or_dispatch(staged):
+    q, home, p, pin = staged
+    real_plan = (q / "plan.json").read_bytes()
+
+    def forbidden(*a, **kw):
+        raise AssertionError("clock regression reached worker")
+
+    for name, schema in (
+        ("attempt-status.json", "tender.dtr-soap-shadow-attempt/1"),
+        ("latest.json", "tender.dtr-soap-owner-latest/1"),
+    ):
+        t = "2026-12-29T09:00:00+00:00"
+        raw = js({"schema": schema, "observed_at_utc": t, "publication_utc": t})
+        put(home / name, raw)
+        stale = datetime(2026, 12, 28, 9, tzinfo=UTC)
+        assert (
+            m.run(p, pin, collect=True, now=stale, executor=forbidden)["status"]
+            == "HOLD_CLOCK_OR_RECEIPT"
+        )
+        assert (q / "plan.json").read_bytes() == real_plan and (
+            home / name
+        ).read_bytes() == raw
+        (home / name).unlink()

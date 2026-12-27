@@ -233,7 +233,9 @@ TERMINAL = {
 }
 
 
-def journal_complete(entry, reports):
+def journal_complete(entry, reports, *, now=None):
+    if now is None:
+        now = datetime.now(UTC)
     try:
         directory(entry)
         raw = read(entry / "intent.json", 65536)
@@ -272,7 +274,7 @@ def journal_complete(entry, reports):
         published = datetime.fromisoformat(result["publication_utc"])
         return (
             observed.utcoffset() == published.utcoffset() == timedelta(0)
-            and t <= observed <= published
+            and t <= observed <= published <= now
         )
     except (CollectionHold, OSError, ValueError, TypeError, KeyError, OverflowError):
         return False
@@ -297,6 +299,33 @@ def attempt_status(home, status, now):
     os.replace(tmp, path)
     syncdir(home)
     return json.loads(data)
+
+
+def preflight_publication_clock(home, now):
+    if now.utcoffset() != timedelta(0):
+        raise CollectionHold("clock_timezone")
+    for name, schema in (
+        ("attempt-status.json", "tender.dtr-soap-shadow-attempt/1"),
+        ("latest.json", "tender.dtr-soap-owner-latest/1"),
+    ):
+        path = home / name
+        if not os.path.lexists(path):
+            continue
+        old = json.loads(read(path, 65536))
+        if old["schema"] != schema:
+            raise CollectionHold("clock_receipt_schema")
+        obs = datetime.fromisoformat(old["observed_at_utc"])
+        pub = (
+            datetime.fromisoformat(old["publication_utc"])
+            if name == "latest.json"
+            else obs
+        )
+        if (
+            obs.utcoffset() != timedelta(0)
+            or pub.utcoffset() != timedelta(0)
+            or not obs <= pub <= now
+        ):
+            raise CollectionHold("clock_regressed")
 
 
 def summary(result):
@@ -334,6 +363,21 @@ def run(policy, pin, *, collect=False, now=None, executor=tick):
     for d in (root, home, journal, reports):
         directory(d)
     with pilot_lock(home):
+        if collect:
+            try:
+                preflight_publication_clock(home, now)
+            except (
+                CollectionHold,
+                OSError,
+                ValueError,
+                TypeError,
+                KeyError,
+                OverflowError,
+            ):
+                return {
+                    "status": "HOLD_CLOCK_OR_RECEIPT",
+                    "current_market_complete": False,
+                }
         if collect and (
             os.path.lexists(home / "STOP") or os.path.lexists(home / "HOLD")
         ):
@@ -341,7 +385,7 @@ def run(policy, pin, *, collect=False, now=None, executor=tick):
         if collect and now >= END_UTC:
             return attempt_status(home, "PILOT_EXPIRED", now)
         if collect and any(
-            not journal_complete(e, reports)
+            not journal_complete(e, reports, now=now)
             for e in journal.iterdir()
             if e.name.startswith("tick-")
         ):
