@@ -1,0 +1,364 @@
+#!/usr/bin/env python3
+"""Dedicated bounded daily SOAP shadow; default dry, never a DTR DB writer."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import sys
+from collections import Counter
+from contextlib import ExitStack
+from datetime import UTC, date, datetime, timedelta
+from hashlib import sha256
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from scripts.advance_soap_queue_daily_plan import extend
+from scripts.run_soap_full_queue_pilot import pilot_lock
+from src.modules.daily_tender_run.soap_discovery.backlog import load_plan
+from src.modules.daily_tender_run.soap_discovery.full_screen import export_screened
+from src.modules.daily_tender_run.soap_discovery.generations import GenerationQueue
+from src.modules.daily_tender_run.soap_discovery.queue_runner import (
+    closed_day,
+    inspect,
+    tick,
+)
+from src.modules.daily_tender_run.soap_discovery.resumable import (
+    CollectionHold,
+    Store,
+    directory,
+    ident,
+    js,
+    put,
+    read,
+    syncdir,
+)
+from src.modules.daily_tender_run.soap_discovery.runner import (
+    cycle_lock,
+    governor_limit,
+    queue_disk_admitted,
+)
+from src.modules.daily_tender_run.soap_discovery.soap_catalog import (
+    SliceKey,
+    scan_slice,
+)
+
+REGIONS = ("77", "78")
+DOCS = (
+    "epNotificationEF2020",
+    "epNotificationEZK2020",
+    "epNotificationEOK2020",
+    "purchaseNotice",
+)
+PROFILES = ("arvectum-it", "arvectum-it-223")
+START = date(2026, 12, 27)
+END = date(2026, 12, 29)
+END_UTC = datetime(2026, 12, 31, tzinfo=UTC)
+MAX_GETS = 16
+MAX_TICKS = 48
+
+
+def digest(raw):
+    return sha256(raw).hexdigest()
+
+
+def unsafe(c):
+    fields = (
+        "review",
+        "retry_waiting",
+        "retry_ready",
+        "retry_reasons",
+        "local_pending",
+        "expired_links",
+        "refresh_ready",
+        "generation_count",
+        "rate_limit_until_utc",
+    )
+    d = c.get("distinct", 0)
+    return (
+        c.get("status") == "REVIEW"
+        or any(c.get(f) for f in fields)
+        or (type(d) is int and d > MAX_GETS)
+    )
+
+
+def fresh_plan(root, now, *, mutate):
+    pin = digest(read(root / "plan.json", 16384))
+    old = load_plan(root, pin, full=True)
+    if (
+        old.first_day != START
+        or not START <= old.last_day <= END
+        or old.regions != REGIONS
+        or set(old.document_types) != set(DOCS)
+    ):
+        raise CollectionHold("shadow_scope_changed")
+    nextday = old.last_day + timedelta(days=1)
+    if nextday <= min(END, closed_day(now)):
+        a = extend(root, pin, nextday, now=now, apply=mutate)
+        return (a["next_sha256"] if mutate else pin), a
+    return pin, None
+
+
+def historical(root, key, item, now):
+    if item["format"] == "finite":
+        store = Store(root / "store")
+        d = store.cells / ident(key)
+        raw = read(d / "receipt.json", 65536)
+        if (
+            digest(raw) != item["receipt_pin"]
+            or digest(read(d / "commit.json", 65536)) != item["commit_pin"]
+        ):
+            raise CollectionHold("history_pin")
+        captured = datetime.fromisoformat(json.loads(raw)["attempt_utc"])
+        if captured.utcoffset() is None or captured > now:
+            raise CollectionHold("history_clock")
+        with store.locked():
+            e = store.existing(key, captured, timedelta(days=2))
+            if e is None:
+                raise CollectionHold("history_missing")
+            return tuple(n for b in e.archives for n in scan_slice(b, digest(b), key))
+    if item["format"] != "generation":
+        raise CollectionHold("history_format")
+    q = GenerationQueue(root / "store")
+    cell = q.root / "cells" / ident(key)
+    if (
+        digest(read(cell / "complete-v2.json", 65536)) != item["commit_pin"]
+        or digest(read(cell / "listing-v2.json", 65536)) != item["receipt_pin"]
+        or q.status(key, now=now)["status"] != "VERIFIED"
+    ):
+        raise CollectionHold("history_pin")
+    return q
+
+
+def history_export(root, pin, policy, *, now, destination=None):
+    with ExitStack() as locks:
+        locks.enter_context(cycle_lock(root))
+        plan = load_plan(root, pin, full=True)
+        q = GenerationQueue(root / "store")
+        known = {}
+        for item in policy["history"]:
+            r = Path(item["root"])
+            directory(r)
+            k = SliceKey(
+                item["subsystem"],
+                item["region"],
+                date.fromisoformat(item["day"]),
+                item["document_type"],
+            )
+            if k.day >= START or k in known:
+                raise CollectionHold("history_scope")
+            locks.enter_context(cycle_lock(r))
+            known[k] = historical(r, k, item, now)
+        planned = plan.keys()
+        newkeys = tuple(k for k in planned if k.day <= closed_day(now))
+        if set(known).intersection(newkeys):
+            raise CollectionHold("historical_overlap")
+        scopes = tuple(sorted((*known, *newkeys), key=ident))
+
+        class Combined:
+            def __init__(self):
+                self.root = root.parent
+
+            def status(self, k):
+                p = known.get(k)
+                if type(p) is tuple:
+                    return {"status": "VERIFIED", "documents": len(p)}
+                return (p or q).status(k, now=now)
+
+            def iter_documents(self, k, **kwargs):
+                p = known.get(k)
+                if type(p) is tuple:
+                    yield from p
+                else:
+                    yield from (p or q).iter_documents(k, **kwargs)
+
+        merged = Combined()
+        if destination is None:
+            return {
+                "historical_cells": len(known),
+                "new_due_cells": len(newkeys),
+                "historical_documents": sum(
+                    merged.status(k)["documents"] for k in known
+                ),
+            }
+        return export_screened(merged, scopes, PROFILES, now=now, output=destination)
+
+
+def atomic_latest(path, data):
+    if os.path.lexists(path):
+        read(path, 65536)
+    tmp = path.parent / (".latest-" + digest(data) + ".json")
+    put(tmp, data)
+    os.replace(tmp, path)
+    syncdir(path.parent)
+
+
+def summary(result):
+    c = result["cells"]
+    return {
+        "states": dict(Counter(x["status"] for x in c)),
+        "verified_archives": sum(x.get("verified", 0) for x in c),
+        "pending_archives": sum(x.get("pending", 0) for x in c),
+        "documents": sum(x.get("documents", 0) for x in c),
+        "review_cells": sum(unsafe(x) for x in c),
+        "rate_limit_until_utc": result.get("rate_limit_until_utc"),
+        "oldest_incomplete": min(
+            (
+                x["slice"].split("-", 1)[1]
+                for x in c
+                if x["status"] not in ("VERIFIED", "NOT_DUE")
+            ),
+            default=None,
+        ),
+        "cells": c,
+    }
+
+
+def run(policy, pin, *, collect=False, now=None, executor=tick):
+    raw = read(policy, 65536)
+    if digest(raw) != pin:
+        raise CollectionHold("policy_pin")
+    p = json.loads(raw)
+    now = datetime.now(UTC) if now is None else now
+    root = Path(p["queue_root"])
+    home = policy.parent
+    journal = home / "journal"
+    reports = Path(p["reports_root"])
+    governor = Path(p["governor"])
+    for d in (root, home, journal, reports):
+        directory(d)
+    with pilot_lock(home):
+        if collect and (
+            os.path.lexists(home / "STOP") or os.path.lexists(home / "HOLD")
+        ):
+            return {
+                "status": "STOPPED_OWNER_OR_REVIEW",
+                "current_market_complete": False,
+            }
+        if collect and now >= END_UTC:
+            return {"status": "PILOT_EXPIRED", "current_market_complete": False}
+        if collect and any(
+            not (e / "result.json").is_file()
+            for e in journal.iterdir()
+            if e.name.startswith("tick-")
+        ):
+            return {
+                "status": "HOLD_PREVIOUS_INCOMPLETE_TICK",
+                "current_market_complete": False,
+            }
+        queue_pin, roll = fresh_plan(root, now, mutate=collect)
+        with cycle_lock(root):
+            before, eligible = inspect(
+                root, queue_pin, GenerationQueue(root / "store"), now
+            )
+        proof = summary(before)
+        if not collect:
+            return {
+                "status": "DRY",
+                "plan_sha256": queue_pin,
+                "plan_roll": roll,
+                "history": history_export(root, queue_pin, p, now=now),
+                "coverage": proof,
+                "provider_calls": 0,
+                "current_market_complete": False,
+            }
+        count = sum(
+            e.name.startswith("tick-" + now.date().isoformat())
+            for e in journal.iterdir()
+        )
+        d = journal / (
+            "tick-" + now.isoformat(timespec="microseconds").replace(":", "")
+        )
+        d.mkdir(mode=0o700)
+        put(
+            d / "intent.json", js({"plan_sha256": queue_pin, "at_utc": now.isoformat()})
+        )
+        action = "NO_WORK"
+        maxcap = governor_limit(read(governor, 65536), datetime.now(UTC))
+        if count >= MAX_TICKS:
+            action = "DAILY_TICK_CAP"
+        elif not maxcap or not queue_disk_admitted(root):
+            action = "PAUSE_RESOURCE"
+        elif proof["review_cells"] or proof["rate_limit_until_utc"]:
+            action = "HOLD_SOURCE_REVIEW"
+        elif eligible:
+            original = {x["slice"]: x for x in before["cells"]}
+
+            def guard(fresh, k):
+                actual = {x["slice"]: x for x in fresh["cells"]}
+                if actual != original or any(unsafe(x) for x in actual.values()):
+                    return False
+                return actual[ident(k)]["status"] in ("MISSING", "PENDING", "READY")
+
+            before = executor(
+                root,
+                queue_pin,
+                key_file=Path(p["key"]),
+                governor_path=governor,
+                batch_size=min(2, maxcap),
+                collect=True,
+                before_dispatch=guard,
+            )
+            action = (before.get("cycle") or {}).get("status", "NO_WORK")
+        proof = summary(before)
+        if proof["review_cells"]:
+            action = "HOLD_SOURCE_REVIEW"
+        if action.startswith("HOLD") and not os.path.lexists(home / "HOLD"):
+            put(
+                home / "HOLD",
+                js(
+                    {
+                        "at_utc": now.isoformat(),
+                        "reason": "SOURCE_OR_DISPATCH_REVIEW_REQUIRED",
+                    }
+                ),
+            )
+        output = reports / ("report-" + d.name)
+        r = history_export(
+            root, queue_pin, p, now=datetime.now(UTC), destination=output
+        )
+        result = {
+            "status": action,
+            "closed_through": closed_day(now).isoformat(),
+            "plan_sha256": queue_pin,
+            "plan_roll": roll,
+            "coverage": proof,
+            "governor_cap": maxcap,
+            "daily_tick_used_utc": count + 1,
+            "daily_tick_cap": MAX_TICKS,
+            "per_cell_archive_cap": MAX_GETS,
+            "report_dir": str(output),
+            "report_sha256": digest(read(output / "REPORT.json", 4 * 1024 * 1024)),
+            "active_shortlist_sha256": r["active_shortlist"]["sha256"],
+            "current_market_complete": False,
+        }
+        put(d / "result.json", js(result))
+        atomic_latest(home / "latest.json", js(result))
+        return result
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--policy", type=Path, required=True)
+    p.add_argument("--policy-sha256", required=True)
+    p.add_argument("--owner-approved-scheduled-run", action="store_true")
+    a = p.parse_args()
+    try:
+        result = run(a.policy, a.policy_sha256, collect=a.owner_approved_scheduled_run)
+    except (CollectionHold, OSError, ValueError, TypeError, KeyError, OverflowError):
+        print(
+            json.dumps(
+                {"status": "HOLD_INPUT_OR_EVIDENCE", "current_market_complete": False}
+            )
+        )
+        return 20
+    print(json.dumps(result, sort_keys=True))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -1,0 +1,119 @@
+from datetime import UTC, datetime
+
+import pytest
+
+from scripts import run_dtr_soap_shadow as m
+from src.modules.daily_tender_run.soap_discovery.full_queue import FullQueue
+from src.modules.daily_tender_run.soap_discovery.resumable import (
+    CollectionHold,
+    js,
+    put,
+)
+
+from .test_runner import gov
+
+NOW = datetime(2026, 12, 27, 12, tzinfo=UTC)
+
+
+@pytest.fixture
+def staged(tmp_path):
+    p = tmp_path.resolve()
+    q = p / "queue"
+    q.mkdir(mode=0o700)
+    (q / "scratch").mkdir(mode=0o700)
+    FullQueue.create(q / "store")
+    put(q / "cycle.lock", b"")
+    home = p / "service"
+    home.mkdir(mode=0o700)
+    for name in ("journal", "reports"):
+        (home / name).mkdir(mode=0o700)
+    put(home / "pilot.lock", b"")
+    raw = js(
+        {
+            "schema": 2,
+            "first_day": "2026-12-27",
+            "last_day": "2026-12-27",
+            "regions": list(m.REGIONS),
+            "document_types": list(m.DOCS),
+        }
+    )
+    put(q / "plan.json", raw)
+    g = p / "gov"
+    put(g, gov(checked_at_utc=datetime.now(UTC).isoformat()))
+    policy = home / "policy.json"
+    data = js(
+        {
+            "queue_root": str(q),
+            "reports_root": str(home / "reports"),
+            "governor": str(g),
+            "key": str(p / "key"),
+            "history": [],
+        }
+    )
+    put(policy, data)
+    return q, home, policy, m.digest(data)
+
+
+def test_dry_before_after_close_without_calls(staged):
+    q, h, p, pin = staged
+
+    def forbidden(*a, **kw):
+        raise AssertionError("never uses worker")
+
+    a = m.run(p, pin, now=NOW, executor=forbidden)
+    assert a["coverage"]["states"] == {"NOT_DUE": 8}
+    b = m.run(p, pin, now=datetime(2026, 12, 28, 9, tzinfo=UTC), executor=forbidden)
+    assert b["coverage"]["states"] == {"MISSING": 8}
+    assert b["history"] == {
+        "historical_cells": 0,
+        "new_due_cells": 8,
+        "historical_documents": 0,
+    }
+    c = m.run(p, pin, now=datetime(2026, 12, 29, 9, tzinfo=UTC), executor=forbidden)
+    assert c["plan_roll"]["mode"] == "DRY_RUN" and c["plan_roll"]["added_cells"] == 8
+    assert not (q / "plan-history").exists() and not list((h / "journal").iterdir())
+    assert not list((q / "store/cells").iterdir())
+
+
+def test_unknown_previous_attempt_stops_before_any_network(staged):
+    _q, h, p, pin = staged
+    (h / "journal/tick-interrupted").mkdir(mode=0o700)
+
+    def forbidden(*a, **kw):
+        raise AssertionError("worker forbidden")
+
+    assert (
+        m.run(p, pin, collect=True, now=NOW, executor=forbidden)["status"]
+        == "HOLD_PREVIOUS_INCOMPLETE_TICK"
+    )
+    put(h / "STOP", b"")
+    assert (
+        m.run(p, pin, collect=True, now=NOW, executor=forbidden)["status"]
+        == "STOPPED_OWNER_OR_REVIEW"
+    )
+
+
+def test_scope_and_failure_denials(staged):
+    q, _h, p, pin = staged
+    for v in (
+        "retry_ready",
+        "retry_waiting",
+        "generation_count",
+        "expired_links",
+        "refresh_ready",
+        "local_pending",
+        "review",
+    ):
+        assert m.unsafe({"status": "PENDING", v: 1})
+    assert m.unsafe({"status": "PENDING", "distinct": 17})
+    assert not m.unsafe({"status": "PENDING", "distinct": 16})
+    with pytest.raises(CollectionHold):
+        m.run(p, "0" * 64, now=NOW)
+    plan = q / "plan.json"
+    import json
+
+    old = json.loads(plan.read_bytes())
+    old["regions"] = ["77", "42"]
+    plan.write_bytes(js(old))
+    with pytest.raises(CollectionHold):
+        m.run(p, pin, now=NOW)
