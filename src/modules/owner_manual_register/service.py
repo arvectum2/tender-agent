@@ -149,7 +149,7 @@ def _handoffs(session, row, *, lock=False):
         .order_by(OwnerContractHandoff.owner_outcome_revision)
     )
     if lock:
-        query = query.with_for_update()
+        query = query.with_for_update().execution_options(populate_existing=True)
     return list(session.scalars(query))
 
 
