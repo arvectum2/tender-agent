@@ -58,6 +58,8 @@ class Notice:
     source_status: str | None = None
     current_status: str = "UNKNOWN"
     document_type: str = ""
+    buyer: str | None = None
+    purchase_method: str | None = None
 
 
 def digest(raw: bytes) -> str:
@@ -167,6 +169,33 @@ def project(
     )
 
 
+def published_buyer(notice: ET.Element, law: str) -> str | None:
+    """Return a single published buyer, never the responsible organizer."""
+    try:
+        if law == "44fz":
+            info = path(notice, EP, "notificationInfo", "customerRequirementsInfo")
+            local = "customerRequirementInfo"
+            entries = [x for x in info if x.tag.rsplit("}", 1)[-1] == local]
+            if not entries or any(x.tag != f"{{{EP}}}{local}" for x in entries):
+                return None
+            names = {
+                value(path(x, EP, "customer"), BASE44, "fullName", optional=True)
+                for x in entries
+            }
+            if len(names) != 1:
+                return None
+            name = names.pop()
+        else:
+            customer = path(notice, NS223, "customer")
+            name = value(path(customer, TYPES223, "mainInfo"), TYPES223, "fullName")
+        if not name or len(name) > 512 or not name.isprintable():
+            return None
+        return name
+    except ProjectionError:
+        # Incomplete buyer metadata does not invalidate the rest of the notice.
+        return None
+
+
 def project_tree(root, xml_sha, law, archive_hash, member, document_type=None):
     expected_type = document_for(law, document_type)
     if law == "44fz":
@@ -195,6 +224,8 @@ def project_tree(root, xml_sha, law, archive_hash, member, document_type=None):
             if currency is not None
             else None,
         )
+        buyer = published_buyer(n, law)
+        method = None
         status = None
         digits = 19
     elif law == "223fz":
@@ -220,6 +251,13 @@ def project_tree(root, xml_sha, law, archive_hash, member, document_type=None):
                 if currency is not None
                 else None,
             )
+        buyer = published_buyer(c, law)
+        try:
+            method = value(c, NS223, "purchaseCodeName", optional=True)
+        except ProjectionError:
+            method = None
+        if method and (len(method) > 512 or not method.isprintable()):
+            method = None
         digits = 11
     else:
         raise ProjectionError("unsupported_law")
@@ -250,6 +288,8 @@ def project_tree(root, xml_sha, law, archive_hash, member, document_type=None):
         xml_sha,
         status,
         document_type=expected_type,
+        buyer=buyer,
+        purchase_method=method,
     )
 
 

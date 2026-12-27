@@ -7,6 +7,7 @@ import json
 import os
 import sqlite3
 from collections import defaultdict
+from contextlib import contextmanager
 from dataclasses import asdict
 from datetime import UTC, datetime
 from decimal import Decimal
@@ -16,6 +17,7 @@ from tempfile import TemporaryDirectory
 
 from src.modules.daily_tender_run.profiles import load_daily_tender_profile
 from src.modules.daily_tender_run.screening import _screen_card
+from src.modules.daily_tender_run.soap_discovery.active_shortlist import owner_candidate
 from src.modules.daily_tender_run.soap_discovery.profile_projection import (
     screen_snapshot,
 )
@@ -54,11 +56,20 @@ def dtr_profile_coverage(profiles, by_law, conflicts, rejections, counts, *, now
         verified = sum(cell["status"] == "VERIFIED" for cell in cells)
         revision_holds = conflicts.get(law, 0)
         rejected = rejections.get(law, 0)
-        observed = bool(cells) and verified == len(cells) and not revision_holds and not rejected
+        observed = (
+            bool(cells)
+            and verified == len(cells)
+            and not revision_holds
+            and not rejected
+        )
         result[profile.profile_id] = {
             "law": law,
             "state": (
-                "OBSERVED_SCOPE_ONLY" if observed else "INCOMPLETE_SCOPE" if cells else "UNOBSERVED"
+                "OBSERVED_SCOPE_ONLY"
+                if observed
+                else "INCOMPLETE_SCOPE"
+                if cells
+                else "UNOBSERVED"
             ),
             "planned_cells": len(cells),
             "verified_cells": verified,
@@ -75,6 +86,15 @@ def dtr_profile_coverage(profiles, by_law, conflicts, rejections, counts, *, now
         "current_market_complete": False,
         "profiles": result,
     }
+
+
+@contextmanager
+def private_writer(path):
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+    with os.fdopen(fd, "wb") as f:
+        yield f
+        f.flush()
+        os.fsync(f.fileno())
 
 
 def export_screened(queue, keys, profile_ids, *, now, output):
@@ -100,6 +120,7 @@ def export_screened(queue, keys, profile_ids, *, now, output):
     out.mkdir(mode=0o700)
     directory(out)
     counts = {p.profile_id: {"screened": 0, "in": 0, "out": 0} for p in profiles}
+    shortlisted = {p.profile_id: {"observed": 0, "needs_review": 0} for p in profiles}
     cells = []
     by_law = defaultdict(list)
     revision_holds_by_law = defaultdict(int)
@@ -109,6 +130,7 @@ def export_screened(queue, keys, profile_ids, *, now, output):
     conflicts = 0
     rejected_members = 0
     chain = hashlib.sha256()
+    shortlist_chain = hashlib.sha256()
     with TemporaryDirectory(dir=out) as tmp:
         db = sqlite3.connect(Path(tmp) / "index.sqlite3")
         try:
@@ -161,13 +183,13 @@ def export_screened(queue, keys, profile_ids, *, now, output):
                 db.commit()
             db.execute("CREATE INDEX group_index ON notices(law,registry)")
             db.commit()
-            coverage = all(c["status"] == "VERIFIED" for c in cells) and not rejected_members
-            fd = os.open(
-                out / "screened.jsonl",
-                os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW,
-                0o600,
+            coverage = (
+                all(c["status"] == "VERIFIED" for c in cells) and not rejected_members
             )
-            with os.fdopen(fd, "wb") as f:
+            with (
+                private_writer(out / "screened.jsonl") as f,
+                private_writer(out / "active-shortlist.jsonl") as active,
+            ):
 
                 def emit(obj):
                     b = js(obj)
@@ -213,6 +235,19 @@ def export_screened(queue, keys, profile_ids, *, now, output):
                             Snapshot((), rows, ()), p, _screen_card, now=now
                         )
                         for r in result.rows:
+                            candidate = owner_candidate(
+                                rows[0], r, profile_id=p.profile_id, now=now
+                            )
+                            if candidate is not None:
+                                b = js(candidate)
+                                active.write(b)
+                                shortlist_chain.update(b)
+                                bucket = (
+                                    "observed"
+                                    if candidate["state"] == "OBSERVED_CANDIDATE"
+                                    else "needs_review"
+                                )
+                                shortlisted[p.profile_id][bucket] += 1
                             counts[p.profile_id]["screened"] += 1
                             counts[p.profile_id][r.screening.lower()] += 1
                             emit(
@@ -223,8 +258,6 @@ def export_screened(queue, keys, profile_ids, *, now, output):
                                     **asdict(r),
                                 }
                             )
-                f.flush()
-                os.fsync(f.fileno())
         finally:
             db.close()
     report = {
@@ -243,6 +276,17 @@ def export_screened(queue, keys, profile_ids, *, now, output):
             profiles, by_law, revision_holds_by_law, rejected_by_law, counts, now=now
         ),
         "screened_sha256": chain.hexdigest(),
+        "active_shortlist": {
+            "schema": "tender.dtr-soap-active-shortlist/1",
+            "sha256": shortlist_chain.hexdigest(),
+            "observed_at_utc": now.astimezone(UTC).isoformat(),
+            "current_market_complete": False,
+            "eligibility_verified": False,
+            "live_status_verified": False,
+            "cancellation_scope_verified": False,
+            "retention": "SOURCE_HISTORICAL_CELLS_IN_SCOPE_UNTIL_DEADLINE",
+            "observed_counts": shortlisted,
+        },
     }
     put(out / "REPORT.json", js(report))
     syncdir(out.parent)
