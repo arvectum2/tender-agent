@@ -1,0 +1,300 @@
+{
+  "contextual_pq_seed": {
+    "ambiguous_aliases_require_context": [
+      "SVG",
+      "PQ",
+      "SVC",
+      "TSC",
+      "TCR",
+      "БСК",
+      "КРМ",
+      "УКМ",
+      "СТК"
+    ],
+    "positive_examples": [
+      "СТАТКОМ",
+      "STATCOM",
+      "УКРМ",
+      "конденсаторная батарея",
+      "тиристорный компенсатор",
+      "ТКРМ",
+      "фильтр гармоник",
+      "АФГ",
+      "АДФГ",
+      "качество электроэнергии"
+    ],
+    "source": {
+      "path": "data/market_intelligence/power_quality/ontology.v1.yaml",
+      "repository": "Tender Agent",
+      "symbol": "families"
+    },
+    "use": "OPT_IN_RESEARCH_ONLY_NOT_OWNER_PORTFOLIO"
+  },
+  "deployment_state": "SOURCE_ONLY_NOT_ADMITTED",
+  "keyword_evidence": [
+    {
+      "role": "LEGACY_COMMERCIAL_RELEVANCE_NOT_QUALIFICATION",
+      "rules": [
+        {
+          "legacy_relevance_score": 100,
+          "name": "АСУ ТП / автоматизация",
+          "regex": "асу\\s*тп|асутп|автоматизац|систем[аы] управления производством|диспетчер",
+          "regex_flags": [
+            "IGNORECASE"
+          ]
+        },
+        {
+          "legacy_relevance_score": 95,
+          "name": "ПНР / электромонтаж",
+          "regex": "пусконалад|\\bпнр\\b|\\bппнр\\b|электромонтаж",
+          "regex_flags": [
+            "IGNORECASE"
+          ]
+        },
+        {
+          "legacy_relevance_score": 90,
+          "name": "Электротехника / приводы",
+          "regex": "электродвигател|электропривод|электрооборудован|электротехнич|трансформатор|релейн|рза\\b|частотн|тиристор|\\bктп\\b|коммутац",
+          "regex_flags": [
+            "IGNORECASE"
+          ]
+        },
+        {
+          "legacy_relevance_score": 87,
+          "name": "КИПиА / измерение",
+          "regex": "\\bкип\\b|кипи[а-я]?|расходомер|датчик|сенсор|метролог|анализатор|вибропреобразоват",
+          "regex_flags": [
+            "IGNORECASE"
+          ]
+        },
+        {
+          "legacy_relevance_score": 68,
+          "name": "Инженерные работы",
+          "regex": "проектно.изыскательск|проектирован|техническ[а-я ]*перевооруж|модернизац",
+          "regex_flags": [
+            "IGNORECASE"
+          ]
+        }
+      ],
+      "source": {
+        "path": "scripts/research/commercial_watch.py",
+        "repository": "Tender Agent",
+        "symbol": "MATCHES"
+      }
+    },
+    {
+      "role": "RESEARCH_TOPIC_ONLY",
+      "rules": [
+        {
+          "name": "electrical",
+          "regex": "электрооборуд|электродвигател|электропривод|частотн|трансформатор|распределительн.*устройств|выключател|электротехник|\\bрза\\b|релейн.*защит|\\bчрп\\b|\\bибп\\b",
+          "regex_flags": [
+            "IGNORECASE"
+          ]
+        },
+        {
+          "name": "automation",
+          "regex": "\\bкип(?:иа|а)?\\b|асу[ -]?тп|автоматизац|контроллер|шкаф[ыа]? управлен|рсу|преобразовател|датчик|манометр|сенсор|измерительн",
+          "regex_flags": [
+            "IGNORECASE"
+          ]
+        }
+      ],
+      "source": {
+        "path": "src/snapshot_screen.py",
+        "repository": "Sionika Sales",
+        "symbol": "PATTERNS"
+      }
+    },
+    {
+      "role": "UNCONFIRMED_COMPETENCY_REVIEW_GROUPS",
+      "rules": [
+        {
+          "name": "Электрооборудование и распределение",
+          "regex": "электрооборуд|распределительн|токопровод|выключател|трансформатор|шавр|\\bкэаз\\b|кабель",
+          "regex_flags": [
+            "IGNORECASE"
+          ]
+        },
+        {
+          "name": "Электроприводы и ЧРП",
+          "regex": "электропривод|частотн|\\bчрп\\b|электродвигател|мотор",
+          "regex_flags": [
+            "IGNORECASE"
+          ]
+        },
+        {
+          "name": "КИП и метрология",
+          "regex": "\\bкип(?:иа|а)?\\b|манометр|расходомер|газоанализатор|датчик|контрольно.измерительн|метрологи|анализатор",
+          "regex_flags": [
+            "IGNORECASE"
+          ]
+        },
+        {
+          "name": "РЗА и E-SCADA",
+          "regex": "\\bрза\\b|релейн|e.scada|эскада",
+          "regex_flags": [
+            "IGNORECASE"
+          ]
+        },
+        {
+          "name": "АСУ ТП",
+          "regex": "асу[ -]?тп|автоматизац|контроллер|реинжиниринг|\\bлсу\\b|шкаф[ыа]? управлен",
+          "regex_flags": [
+            "IGNORECASE"
+          ]
+        },
+        {
+          "name": "СМР и ПНР",
+          "regex": "монтаж|пусконалад|\\bпнр\\b|\\bсмр\\b|строительн",
+          "regex_flags": [
+            "IGNORECASE"
+          ]
+        },
+        {
+          "name": "Ремонт электродвигателей",
+          "regex": "(?:ремонт|\\bкр\\b).{0,80}электродвигател",
+          "regex_flags": [
+            "IGNORECASE"
+          ]
+        },
+        {
+          "name": "Сервис приводов и компрессоров",
+          "regex": "(?:сервис|ремонт|обслуживан).{0,80}(?:привод|компрессор)",
+          "regex_flags": [
+            "IGNORECASE"
+          ]
+        },
+        {
+          "name": "ИБП и гарантированное питание",
+          "regex": "\\bибп\\b|бесперебойн|гарантированн.{0,20}питан",
+          "regex_flags": [
+            "IGNORECASE"
+          ]
+        },
+        {
+          "name": "Общезаводское и технологическое оборудование",
+          "regex": "насос|компрессор|технологическ.{0,20}оборудован",
+          "regex_flags": [
+            "IGNORECASE"
+          ]
+        }
+      ],
+      "source": {
+        "path": "src/qualification_worklist.py",
+        "repository": "Sionika Sales",
+        "symbol": "PATTERNS"
+      }
+    }
+  ],
+  "owner_policy": {
+    "additional_paid_budget_rub": 0,
+    "automatic_bid_enabled": false,
+    "competency_state": "OWNER_CONFIRMATION_REQUIRED",
+    "equipment_supply_direction": true,
+    "external_source_collection_enabled": false,
+    "inherit_arvectum_it_policy": false,
+    "maximum_tender_price_rub": null,
+    "model_execution_enabled": false,
+    "qualification_state": "UNVERIFIED"
+  },
+  "profile_id": "sionika-electrical",
+  "profile_revision": "candidate/1",
+  "published_category_hints": {
+    "category_only_requires_review": true,
+    "mapping": {
+      "Кабельно-проводниковая продукция": "electrical",
+      "Системы и средства автоматизации, метрологии и КИП": "automation",
+      "Электрооборудование": "electrical"
+    },
+    "source": {
+      "path": "src/snapshot_screen.py",
+      "repository": "Sionika Sales",
+      "symbol": "CATEGORY_MAP"
+    }
+  },
+  "published_code_policy": {
+    "accepted_mapping": [],
+    "internal_article_equivalence_requires_proof": true,
+    "mapping_status": "NO_APPROVED_OWNER_CODE_CATALOG",
+    "missing_code_requires_keyword_or_position_review": true,
+    "preserve_published_code_namespace_and_classifier_version": true
+  },
+  "purpose": "BUYER_ELECTRICAL_EQUIPMENT_DISCOVERY_ONLY",
+  "quality_boundary": {
+    "historical_lexical_controls": "owner-private evidence only; human labels title-stage not eligibility",
+    "runtime_effect": "NONE",
+    "validation": "schema and exact keyword evidence only; T04 classifier implementation and precision/recall not yet accepted"
+  },
+  "schema": "tender.sionika-electrical-discovery-profile-candidate/1",
+  "source_candidates": [
+    {
+      "admission": "NOT_ADMITTED_BY_THIS_PROFILE",
+      "id": "S01",
+      "name": "SIBUR_PUBLIC_LIST"
+    },
+    {
+      "admission": "NOT_ADMITTED_BY_THIS_PROFILE",
+      "id": "S02",
+      "name": "ETP_GPB_GEH_AND_BROADER"
+    },
+    {
+      "admission": "NOT_ADMITTED_BY_THIS_PROFILE",
+      "id": "S03",
+      "name": "SIBUR_SAP_SRM"
+    },
+    {
+      "admission": "NOT_ADMITTED_BY_THIS_PROFILE",
+      "id": "S04",
+      "name": "TEK_TORG"
+    },
+    {
+      "admission": "NOT_ADMITTED_BY_THIS_PROFILE",
+      "id": "S05",
+      "name": "RTS_TENDER"
+    },
+    {
+      "admission": "NOT_ADMITTED_BY_THIS_PROFILE",
+      "id": "S06",
+      "name": "ROSELTORG"
+    },
+    {
+      "admission": "NOT_ADMITTED_BY_THIS_PROFILE",
+      "id": "S07",
+      "name": "EIS_EPC_AND_OTHER_RESEARCH"
+    }
+  ],
+  "title_context_policy": {
+    "accessory_scope_requires_review": true,
+    "market_research_is_not_bid": true,
+    "mixed_scope_requires_positions_review": true,
+    "no_price_or_capability_inferred": true,
+    "positive_supply_cues": [
+      "поставка",
+      "закупка",
+      "приобретение"
+    ],
+    "source": "TA-014-FR07/FR08; initial hypothesis for T04, not implemented matcher",
+    "states": [
+      "SUPPLY_CANDIDATE",
+      "EQUIPMENT_LINES_REQUIRED",
+      "MIXED_OR_WORKS_REVIEW",
+      "ACCESSORY_SCOPE_REVIEW",
+      "WORKS_OR_SERVICE_REVIEW",
+      "OUT_OF_SCOPE"
+    ],
+    "work_marker_alone_is_not_hard_exclusion": true,
+    "work_markers": [
+      "строительство",
+      "СМР",
+      "капремонт",
+      "проектирование",
+      "монтаж",
+      "демонтаж",
+      "ПНР",
+      "ремонт",
+      "обслуживание",
+      "сервис"
+    ]
+  }
+}
