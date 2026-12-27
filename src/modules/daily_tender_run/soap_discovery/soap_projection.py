@@ -60,6 +60,7 @@ class Notice:
     document_type: str = ""
     buyer: str | None = None
     purchase_method: str | None = None
+    publication_clock_id: str | None = None
 
 
 def digest(raw: bytes) -> str:
@@ -196,6 +197,33 @@ def published_buyer(notice: ET.Element, law: str) -> str | None:
         return None
 
 
+def declared_buyer_clock_223(notice: ET.Element) -> str | None:
+    """Bind opaque local clock equality, not a UTC offset or a legal event."""
+    try:
+        org = path(path(notice, NS223, "customer"), TYPES223, "mainInfo")
+        inn = value(org, TYPES223, "inn", optional=True)
+        tz = path(org, TYPES223, "timeZone")
+        off = value(tz, TYPES223, "offset", optional=True)
+        label = value(tz, TYPES223, "name", optional=True)
+        if (
+            not inn
+            or re.fullmatch(r"(?:[0-9]{10}|[0-9]{12})", inn) is None
+            or not off
+            or re.fullmatch(r"(?:0|-?[1-9]|1[0-4]|-1[0-2])", off) is None
+            or not label
+            or len(label) > 256
+            or not label.isprintable()
+        ):
+            return None
+        # No raw buyer identifier leaves the source parser; a domain-separated
+        # fingerprint makes change of party or declared clock fail closed.
+        return digest(
+            f"soap-ri223-customer-clock-v1\x00{inn}\x00{off}\x00{label}".encode()
+        )
+    except ProjectionError:
+        return None
+
+
 def project_tree(root, xml_sha, law, archive_hash, member, document_type=None):
     expected_type = document_for(law, document_type)
     if law == "44fz":
@@ -225,6 +253,7 @@ def project_tree(root, xml_sha, law, archive_hash, member, document_type=None):
             else None,
         )
         buyer = published_buyer(n, law)
+        buyer_clock = None
         method = None
         status = None
         digits = 19
@@ -252,6 +281,7 @@ def project_tree(root, xml_sha, law, archive_hash, member, document_type=None):
                 else None,
             )
         buyer = published_buyer(c, law)
+        buyer_clock = declared_buyer_clock_223(c)
         try:
             method = value(c, NS223, "purchaseCodeName", optional=True)
         except ProjectionError:
@@ -290,6 +320,7 @@ def project_tree(root, xml_sha, law, archive_hash, member, document_type=None):
         document_type=expected_type,
         buyer=buyer,
         purchase_method=method,
+        publication_clock_id=buyer_clock,
     )
 
 
@@ -437,6 +468,37 @@ def iter_zip_documents(
         raise ProjectionError("archive_unreadable") from exc
 
 
+_NAIVE_ISO = re.compile(
+    r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]{1,6})?"
+)
+
+
+def publication_precedes(a: Notice, b: Notice) -> bool:
+    if a.published_utc is not None and b.published_utc is not None:
+        return a.published_utc < b.published_utc
+    if (
+        a.law != "223fz"
+        or b.law != "223fz"
+        or a.published_utc is not None
+        or b.published_utc is not None
+        or a.buyer is None
+        or a.buyer != b.buyer
+        or a.publication_clock_id is None
+        or a.publication_clock_id != b.publication_clock_id
+        or _NAIVE_ISO.fullmatch(a.published_raw) is None
+        or _NAIVE_ISO.fullmatch(b.published_raw) is None
+    ):
+        return False
+    try:
+        # Relative comparison of two timestamps on the same observed declared
+        # local clock. Their absolute UTC publication times remain unknown.
+        return datetime.fromisoformat(a.published_raw) < datetime.fromisoformat(
+            b.published_raw
+        )
+    except (ValueError, OverflowError):
+        return False
+
+
 def latest_observed(rows: tuple[Notice, ...]) -> tuple[Notice, ...]:
     """Dedup identical bytes, reject conflicting editions and contradictory chronology."""
     grouped: dict[tuple[str, str], dict[int, Notice]] = {}
@@ -456,11 +518,7 @@ def latest_observed(rows: tuple[Notice, ...]) -> tuple[Notice, ...]:
         if len({n.document_type for n in ordered}) != 1:
             raise ProjectionError("procedure_type_conflict")
         for a, b in pairwise(ordered):
-            if (
-                a.published_utc is None
-                or b.published_utc is None
-                or a.published_utc >= b.published_utc
-            ):
+            if not publication_precedes(a, b):
                 raise ProjectionError("revision_chronology_unknown")
         selected.append(ordered[-1])
     return tuple(selected)
