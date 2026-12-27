@@ -17,7 +17,10 @@ from tempfile import TemporaryDirectory
 
 from src.modules.daily_tender_run.profiles import load_daily_tender_profile
 from src.modules.daily_tender_run.screening import _screen_card
-from src.modules.daily_tender_run.soap_discovery.active_shortlist import owner_candidate
+from src.modules.daily_tender_run.soap_discovery.active_shortlist import (
+    ARVECTUM_PRICE_CEILINGS_RUB,
+    owner_candidate,
+)
 from src.modules.daily_tender_run.soap_discovery.profile_projection import (
     screen_snapshot,
 )
@@ -286,6 +289,14 @@ def export_screened(queue, keys, profile_ids, *, now, output):
             "cancellation_scope_verified": False,
             "retention": "SOURCE_HISTORICAL_CELLS_IN_SCOPE_UNTIL_DEADLINE",
             "observed_counts": shortlisted,
+            "max_price_rub_by_profile": {
+                profile.profile_id: (
+                    str(ARVECTUM_PRICE_CEILINGS_RUB[profile.profile_id])
+                    if profile.profile_id in ARVECTUM_PRICE_CEILINGS_RUB
+                    else None
+                )
+                for profile in profiles
+            },
         },
     }
     put(out / "REPORT.json", js(report))

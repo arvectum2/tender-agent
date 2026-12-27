@@ -214,3 +214,19 @@ def test_owner_timeline_scalar_and_established_223_locator():
         "/223/purchase/public/purchase/info/common-info.html?regNumber=32612345678"
         in registry_url(n223)
     )
+
+
+def test_arvectum_owner_ceiling_applies_to_each_law_and_uses_exact_decimal():
+    a44 = run(buyer44(xml44(), "Buyer 44"))
+    a223 = run(buyer223(xml223()), "223fz")
+    for n, profile in ((a44, "arvectum-it"), (a223, "arvectum-it-223")):
+        edge = replace(n, price_rub=Decimal("2000000.00"))
+        above = replace(n, price_rub=Decimal("2000000.01"))
+        missing = replace(n, price_rub=None)
+        assert owner_candidate(edge, approved_row(), profile_id=profile, now=NOW)
+        assert (
+            owner_candidate(above, approved_row(), profile_id=profile, now=NOW) is None
+        )
+        item = owner_candidate(missing, approved_row(), profile_id=profile, now=NOW)
+        assert item["state"] == "NEEDS_REVIEW" and item["price_rub"] is None
+        assert "PRICE_UNCONFIRMED" in item["review_reasons"]

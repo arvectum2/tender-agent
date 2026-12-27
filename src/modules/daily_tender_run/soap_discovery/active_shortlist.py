@@ -4,6 +4,11 @@ import re
 from datetime import UTC
 from decimal import Decimal
 
+ARVECTUM_PRICE_CEILINGS_RUB = {
+    "arvectum-it": Decimal(2_000_000),
+    "arvectum-it-223": Decimal(2_000_000),
+}
+
 _ROUTES = {
     ("44fz", "epNotificationEF2020"): "/epz/order/notice/ea20/view/common-info.html",
     ("44fz", "epNotificationEZK2020"): "/epz/order/notice/zk20/view/common-info.html",
@@ -59,10 +64,12 @@ def owner_candidate(notice, row, *, profile_id, now):
         if notice.price_rub is not None and notice.price_rub > Decimal(0)
         else None
     )
+    price_ceiling = ARVECTUM_PRICE_CEILINGS_RUB.get(profile_id)
     method = method_state(notice)
     if (
         row.screening != "IN"
         or method == "EXCLUDED"
+        or (price_ceiling is not None and price is not None and price > price_ceiling)
         or not title.strip()
         or not title.isprintable()
         or len(title.encode("utf8")) > 2048
