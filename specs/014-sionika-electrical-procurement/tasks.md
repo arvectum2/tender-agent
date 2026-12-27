@@ -7,7 +7,7 @@ AC, dependency, measurable output и отдельный scope admission. Раб�
 
 ## A. Baseline и shared foundation
 
-- [ ] TA-014-T01 (TA-014-AC01/TA-014-AC02, A50): Pin source/receipt/runtime SIBUR+GEH,
+- [x] TA-014-T01 (TA-014-AC01/TA-014-AC02, A50): Pin source/receipt/runtime SIBUR+GEH,
   ownership, existing V3 contract, map S01–S07, paid/access UNKNOWN.
   Evidence matrix and exact old baseline. No network. Depends existing
   SS-002, TA-007/008, TA-004 runtime boundary.
