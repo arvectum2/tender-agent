@@ -96,3 +96,32 @@ not actionable tender cards. Published values are not independent legal checks.
 No provider request, DB access, application, market completeness, actual current
 card status or eligibility verification is performed. Keep the private original
 source data and generated shortlist out of source control.
+
+### Optional SIBUR procedure-number lookup
+
+`python -B -m scripts.ops.read_sibur_lookup_shortlist --root <physical-watch-root> --sibur-root <physical-SIBUR-root> --older-watch <private-comparison-file>`
+
+The optional `tender.sibur-private-shortlist/3` output preserves the existing
+V2 registry URLs, published organizer context, unknown price and buyer and
+source scope. Each row also includes the literal published procedure number
+from the reverified original registry page, and an optional generic SRM portal
+shortcut. The procedure-number anchor is matched to the original row and
+expected exact public source, never treated as a direct procedure card.
+An absent, different or ambiguous href supplies no portal shortcut. Stale
+or unavailable source supplies no current rows. Existing V1 and V2 are unchanged.
+
+The 27 December 2026 capture (receipt SHA-256
+`9320dd620fbdca22029f968cfdcd54e2b75676a064b6c185268eadc67a68585d`)
+was independently inspected: all 246 procedure-number anchors across 21
+verified pages link to the identical `https://srm.sibur.ru/` portal root,
+without a procedure ID in the URL path, query or fragment. All 14 shortlisted
+rows have that same generic portal link, not 14 direct card links. Ten
+shortlisted rows also contain 23 document attachment links, which are not
+procedure card locators and were not followed. No procurement source was
+queried to produce this readback.
+
+Present the registry page as a registry page and the SRM shortcut as
+“Открыть портал СИБУР”, with the number available to copy for a manual lookup.
+Do not claim that the portal opens the selected procedure, that a current
+card is accessible, or that login/participation is granted. Do not infer a
+URL by inserting a procedure number into an undocumented template.
