@@ -37,3 +37,16 @@ no body fingerprint, time, URL, query, token, or raw exception is disclosed.
 This does not change fallback, retries, acquisition, or which results are
 actionable. Old installed releases without typed observations cannot recover a
 historical cause. A hold remains incomplete, not proof of zero procurements.
+
+## Scoped DTR profile readback from verified SOAP evidence
+
+Use the existing bounded runner in read-only mode:
+`python scripts/run_soap_discovery_preview.py --store-root ROOT --plan-sha256 SHA --screen-plan`.
+This projects the pinned finite source plan through the existing DTR profile
+screeners, independently for 44-FZ and 223-FZ. It records receipt identities,
+does not disclose rows, and does not start DTR, request SOAP, mutate a database
+or accept an acquisition flag. Observed counts refer only to fully verified
+planned cells for that profile. If the profile is not covered, incomplete,
+unresolved, or awaits a closed day, counts remain absent (JSON null). Even an
+observed profile scope is not all-market coverage, provisional eligibility,
+or proof all cancellation events were seen.

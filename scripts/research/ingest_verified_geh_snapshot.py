@@ -18,7 +18,7 @@ ROOT = Path('/Users/master/ArvectumSafe/runtime/ta-source-discovery-20261114')
 RUN = ROOT / 'autonomous-runner'
 GPB = Path('/Users/master/ArvectumSafe/worktrees/ta-gpb-discovery-20261114')
 MI = Path('/Users/master/ArvectumSafe/worktrees/tender-agent-mi')
-VENV_PY = '/Users/master/ArvectumSafe/.venvs/tender-agent-mi/bin/python'
+VENV_PY = '/opt/homebrew/bin/python3.15'
 API = 'arvectum-local-e2e-api-1'
 DB_CODE = '''import json,os
 from sqlalchemy import create_engine,text

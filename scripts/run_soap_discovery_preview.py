@@ -19,7 +19,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from src.modules.daily_tender_run.profiles import load_daily_tender_profile
-from src.modules.daily_tender_run.soap_discovery.backlog import tick
+from src.modules.daily_tender_run.soap_discovery.backlog import load_plan, tick
 from src.modules.daily_tender_run.soap_discovery.cancellation import (
     APPLICATION,
     PURCHASE,
@@ -158,6 +158,69 @@ def report(root, keys, profiles, *, now, cycle=None):
     }
 
 
+
+def screen_pinned_plan(root, pin, *, now):
+    """DTR profile projection of verified SOAP cells; no collection or run writes."""
+    if now.utcoffset() is None:
+        raise ValueError("clock")
+    root = Path(root)
+    plan = load_plan(root, pin)
+    latest = min(
+        now.astimezone(UTC).date(), now.astimezone(ZoneInfo("Europe/Moscow")).date()
+    ) - timedelta(days=1)
+    outputs = []
+    for profile, subsystem, law in (
+        ("arvectum-it", "PRIZ", "44fz"),
+        ("arvectum-it-223", "RI223", "223fz"),
+    ):
+        if load_daily_tender_profile(profile).law != law:
+            raise ValueError("profile_law")
+        selected = tuple(key for key in plan.keys() if key.subsystem == subsystem)
+        out = {
+            "profile_id": profile, "law": law, "state": "UNOBSERVED",
+            "planned_cells": [ident(key) for key in selected], "verified_cells": [],
+            "counts": None, "current_market_complete": False,
+        }
+        if selected and any(key.day > latest for key in selected):
+            out["state"] = "WAITING_CLOSED_SCOPE"
+        elif selected:
+            evidence = report(root, selected, (profile,), now=now)
+            out["verified_cells"] = [
+                {"slice": cell["slice"], "receipt_sha256": cell["receipt_sha256"]}
+                for cell in evidence.get("cells", [])
+                if cell["status"] == "VERIFIED_SLICE"
+            ]
+            out["state"] = "INCOMPLETE_SCOPE"
+            if (
+                evidence["status"] == "OBSERVED_SCOPE_VERIFIED"
+                and evidence["revision_holds"] == 0
+                and len(out["verified_cells"]) == len(selected)
+            ):
+                row, = evidence["profiles"]
+                out["state"] = "OBSERVED_SCOPE_ONLY"
+                out["counts"] = {
+                    "screened": row["screened"], "matched": row["in"],
+                    "review_queue": row["review_queue"],
+                    "cancellation_review": row["cancellation_review"],
+                    "cancellation_scope_verified": row["cancellation_scope_verified"],
+                    "deferred": row["deferred"],
+                }
+        outputs.append(out)
+    load_plan(root, pin)
+    return {
+        "schema": "tender.dtr-soap-scope/1",
+        "status": (
+            "OBSERVED_PROFILE_SCOPE"
+            if any(row["state"] == "OBSERVED_SCOPE_ONLY" for row in outputs)
+            else "HOLD"
+        ),
+        "evaluated_at_utc": now.astimezone(UTC).isoformat(),
+        "plan_sha256": plan.sha256,
+        "current_market_complete": False,
+        "profiles": outputs,
+    }
+
+
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--store-root", required=True, type=Path)
@@ -165,6 +228,10 @@ def main(argv=None):
     p.add_argument(
         "--plan-sha256",
         help="Pinned finite plan.json in the store root; coverage-only mode",
+    )
+    p.add_argument(
+        "--screen-plan", action="store_true",
+        help="Read-only DTR profile counters from a pinned finite plan; never collects",
     )
     p.add_argument("--date", type=date.fromisoformat)
     p.add_argument("--document-type", action="append")
@@ -188,6 +255,22 @@ def main(argv=None):
     a = p.parse_args(argv)
     profiles = tuple(a.profile or ("arvectum-it", "arvectum-it-223"))
     now = datetime.now(UTC)
+    if a.screen_plan:
+        if (
+            not a.plan_sha256 or a.collect or a.full_queue or a.queue_key_file
+            or a.screen_output or a.region or a.date or a.document_type or a.include_events
+            or a.profile or a.governor or a.budget != 1 or a.archive_batch != 2
+        ):
+            p.error("--screen-plan requires only a finite plan pin and read-only scope")
+        try:
+            result = screen_pinned_plan(a.store_root, a.plan_sha256, now=now)
+        except HOLD_ERRORS:
+            result = {
+                "schema": "tender.dtr-soap-scope/1", "status": "HOLD",
+                "reason": "INPUT_OR_EVIDENCE_REVIEW", "current_market_complete": False,
+            }
+        print(json.dumps(result, ensure_ascii=False, separators=(",", ":")))
+        return 0 if result["status"] == "OBSERVED_PROFILE_SCOPE" else 20
     if a.full_queue:
         from src.modules.daily_tender_run.soap_discovery.queue_runner import (
             tick as queue_tick,
