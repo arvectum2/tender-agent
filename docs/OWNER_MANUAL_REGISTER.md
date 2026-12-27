@@ -92,3 +92,31 @@ reported contract SIGNED/EXECUTION state and contract price. This is an owner
 assertion only: do not derive actual submission, WON, signed AWM contract or
 execution/monitoring from historical status. The exact historical workbook stays
 private, and actual import remains a separately reviewed owner action.
+
+## Exact one-time adoption of a legacy row
+
+The ordinary mounted owner principal remains unable to attach old deals.
+An individually owner-attested reconciliation constructs a separate trusted
+`LegacyAttachProof` from the privately retained original workbook command,
+exact canonical Deal preimage and a fresh full dependency census. Its digest
+binds the source snapshot, sheet/row, original typed facts and idempotency key.
+Only canonical title/buyer replace historical text; the actual old record and
+all original source facts/bytes remain unchanged. A number match alone is never
+an attachment approval. Any nonzero unreviewed linked relation blocks adoption.
+The trusted one-shot importer must verify census completeness and exact current
+owner approval under coordinated maintenance before constructing the proof;
+this pure source contract does not itself attest database custody or authorize
+production adoption. No permission should be added to the general portal.
+
+For the reviewed DTR child family, legacy lists and stored actionable digest
+exclude owner-managed canonical IDs without destroying original observations or
+rewriting historical counts during reads; an explicit omitted-item count is
+returned. Existing operational loops and targeted recovery omit those items;
+a matching prior attached DTR identity (same registry, law, source and profile)
+cannot create another automatic intake; unverified reported numbers or another
+organization/law/source/profile remain independently evaluated. Retained rows still consume already-used
+historical analysis budget, so moving a deal to the owner register does not
+increase the old run's vendor allowance. Other legacy observations stay visible.
+A native runtime backport, actual restricted-role importer and complete fresh
+relation census/guard review must precede any such one-time attachment. New
+ordinary manual records do not require a legacy attach proof.

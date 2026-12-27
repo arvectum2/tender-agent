@@ -13,6 +13,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from src.modules.daily_tender_run.models import DailyTenderRun, DailyTenderRunItem
+from src.modules.daily_tender_run.owner_scope import visible_item
 from src.modules.deal_registry.models import Deal
 from src.modules.owner_manual_register.legacy_scope import legacy_deal_visible
 from src.tender_research.models import (
@@ -42,7 +43,7 @@ class RecoveryTarget:
 
 def plan_target(session: Session, target: RecoveryTarget) -> dict:
     q = (
-        select(DailyTenderRunItem, DailyTenderRun)
+        select(DailyTenderRunItem, DailyTenderRun).where(visible_item())
         .join(DailyTenderRun, DailyTenderRunItem.run_id == DailyTenderRun.run_id)
         .where(DailyTenderRunItem.registry_number == target.registry_number)
     )

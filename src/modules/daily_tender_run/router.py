@@ -1,5 +1,6 @@
 from fastapi import APIRouter, Query, status
 
+from src.modules.daily_tender_run.owner_scope import legacy_digest
 from src.modules.daily_tender_run.schemas import (
     DailyTenderRunResponse,
     StartDailyTenderRunRequest,
@@ -52,4 +53,4 @@ def resume_daily_tender_run(
 @router.get("/{run_id}/digest")
 def read_daily_tender_digest(run_id: str, session: DBSession) -> dict:
     run = get_daily_tender_run(session, run_id)
-    return dict(run.digest_json or {})
+    return legacy_digest(session, run) or {}
