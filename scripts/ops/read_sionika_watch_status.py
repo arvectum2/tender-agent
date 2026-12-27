@@ -47,11 +47,12 @@ def _read(root_fd, name, *, optional=False):
             raise ValueError("invalid receipt custody")
         raw = stream.read(MAX_RECEIPT + 1)
         after = os.fstat(stream.fileno())
-        if (
-            len(raw) != meta.st_size
-            or (after.st_size, after.st_mtime_ns, after.st_ctime_ns, after.st_nlink)
-            != (meta.st_size, meta.st_mtime_ns, meta.st_ctime_ns, meta.st_nlink)
-        ):
+        if len(raw) != meta.st_size or (
+            after.st_size,
+            after.st_mtime_ns,
+            after.st_ctime_ns,
+            after.st_nlink,
+        ) != (meta.st_size, meta.st_mtime_ns, meta.st_ctime_ns, meta.st_nlink):
             raise ValueError("receipt changed during read")
         return raw
 
@@ -78,7 +79,10 @@ def _pointer(raw, now, *, success=False):
     run = datetime.strptime(rid, "%Y%m%dT%H%M%S%fZ").replace(tzinfo=UTC)
     result = {"source_schema": "UNVERSIONED_RECEIPT", "status": status, "run_id": rid}
     if status == "completed":
-        if value.get("production_database_modified") is not False or value.get("external_submissions_sent") is not False:
+        if (
+            value.get("production_database_modified") is not False
+            or value.get("external_submissions_sent") is not False
+        ):
             raise ValueError("invalid receipt scope")
         keys = ("completed_at",)
         for key in ("sibur_relevant", "geh_relevant"):
@@ -115,7 +119,10 @@ def read_status(root: Path, *, now: datetime | None = None):
             raise ValueError("invalid private receipt directory")
         attempt_raw = _read(fd, ATTEMPT)
         success_raw = _read(fd, SUCCESS, optional=True)
-        if (attempt_raw, success_raw) != (_read(fd, ATTEMPT), _read(fd, SUCCESS, optional=True)):
+        if (attempt_raw, success_raw) != (
+            _read(fd, ATTEMPT),
+            _read(fd, SUCCESS, optional=True),
+        ):
             raise ValueError("inconsistent receipt snapshot")
     finally:
         os.close(fd)
@@ -125,7 +132,10 @@ def read_status(root: Path, *, now: datetime | None = None):
         past, past_at = _pointer(success_raw, now, success=True)
         if past_at > at or (
             attempt["status"] != "completed"
-            and (past["run_id"] == attempt["run_id"] or past_at > _stamp(attempt["started_at"], now))
+            and (
+                past["run_id"] == attempt["run_id"]
+                or past_at > _stamp(attempt["started_at"], now)
+            )
         ):
             raise ValueError("inconsistent receipt lineage")
         payload["last_success"] = past

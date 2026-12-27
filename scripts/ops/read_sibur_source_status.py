@@ -30,7 +30,11 @@ def _dir(path):
     if not path.is_absolute() or path.resolve(strict=True) != path:
         raise ValueError("invalid evidence directory")
     s = path.stat()
-    if not stat.S_ISDIR(s.st_mode) or s.st_uid != os.getuid() or stat.S_IMODE(s.st_mode) != 0o700:
+    if (
+        not stat.S_ISDIR(s.st_mode)
+        or s.st_uid != os.getuid()
+        or stat.S_IMODE(s.st_mode) != 0o700
+    ):
         raise ValueError("invalid evidence custody")
 
 
@@ -49,9 +53,12 @@ def _blob(path, bound=MAX_INPUT_BYTES, *, curated=False):
             raise ValueError("invalid evidence file")
         raw = fp.read(bound + 1)
         t = os.fstat(fp.fileno())
-        if len(raw) != s.st_size or (s.st_mtime_ns, s.st_ctime_ns, s.st_nlink, s.st_size) != (
-            t.st_mtime_ns, t.st_ctime_ns, t.st_nlink, t.st_size
-        ):
+        if len(raw) != s.st_size or (
+            s.st_mtime_ns,
+            s.st_ctime_ns,
+            s.st_nlink,
+            s.st_size,
+        ) != (t.st_mtime_ns, t.st_ctime_ns, t.st_nlink, t.st_size):
             raise ValueError("changing evidence file")
         return raw
 
@@ -61,8 +68,13 @@ def _sha(raw):
 
 
 def _status(now):
-    return {"schema": SCHEMA, "source": SOURCE, "source_only": True,
-            "evaluated_at_utc": now.isoformat(), "state": "UNAVAILABLE"}
+    return {
+        "schema": SCHEMA,
+        "source": SOURCE,
+        "source_only": True,
+        "evaluated_at_utc": now.isoformat(),
+        "state": "UNAVAILABLE",
+    }
 
 
 def _evaluate(watch_root: Path, sibur_root: Path, older_watch: Path, *, now=None):
@@ -101,12 +113,17 @@ def _evaluate(watch_root: Path, sibur_root: Path, older_watch: Path, *, now=None
         normalized_raw = pin(snapshot / "normalized.json")
         receipt = json.loads(receipt_raw, object_pairs_hook=_pairs)
         count = receipt.get("announced_pages")
-        if any(type(receipt.get(name)) is not int for name in (
-            "validated_pages", "raw_rows", "unique_ids", "repeated_ids"
-        )):
+        if any(
+            type(receipt.get(name)) is not int
+            for name in ("validated_pages", "raw_rows", "unique_ids", "repeated_ids")
+        ):
             raise ValueError("invalid receipt counts")
-        if (type(count) is not int or not 1 <= count <= 40 or
-                type(receipt.get("pages")) is not list or len(receipt["pages"]) != count):
+        if (
+            type(count) is not int
+            or not 1 <= count <= 40
+            or type(receipt.get("pages")) is not list
+            or len(receipt["pages"]) != count
+        ):
             raise ValueError("invalid source pagination")
         expected_files = {"receipts.json", "normalized.json"} | {
             f"page-{i:03d}.json" for i in range(1, count + 1)
@@ -117,8 +134,13 @@ def _evaluate(watch_root: Path, sibur_root: Path, older_watch: Path, *, now=None
         observed = []
         for i, page in enumerate(receipt["pages"], 1):
             at = _stamp(page.get("observed_at"), now)
-            if (any(type(page.get(name)) is not int for name in ("page", "last_page", "rows", "bytes"))
-                    or page["page"] != i):
+            if (
+                any(
+                    type(page.get(name)) is not int
+                    for name in ("page", "last_page", "rows", "bytes")
+                )
+                or page["page"] != i
+            ):
                 raise ValueError("page identity mismatch")
             if not started <= at <= finished or (observed and at < observed[-1]):
                 raise ValueError("page clock outside receipt")
@@ -134,15 +156,21 @@ def _evaluate(watch_root: Path, sibur_root: Path, older_watch: Path, *, now=None
                 raise ValueError("original page mismatch")
             for row in parsed.records:
                 grouped[row["external_id"]].append(row)
-        replay = [{"external_id": key, "observations": rows} for key, rows in grouped.items()]
+        replay = [
+            {"external_id": key, "observations": rows} for key, rows in grouped.items()
+        ]
         if replay != json.loads(normalized_raw, object_pairs_hook=_pairs):
             raise ValueError("normalized records do not match original pages")
         valid_until = min(observed) + MAX_FRESH_SNAPSHOT_AGE
         stale = now > valid_until
         # Verify historical coverage at the capture cutoff for a stale slice,
         # but never emit its historical counts as current.
-        candidates, summary = _sibur_current(snapshot, max(observed) if stale else now, older_watch)
-        if summary["pages_sha_verified"] != count or summary["unexpired_relevant"] != len(candidates):
+        candidates, summary = _sibur_current(
+            snapshot, max(observed) if stale else now, older_watch
+        )
+        if summary["pages_sha_verified"] != count or summary[
+            "unexpired_relevant"
+        ] != len(candidates):
             raise ValueError("source summary mismatch")
         for path, (expected_sha, bound, curated) in files.items():
             if _sha(_blob(path, bound, curated=curated)) != expected_sha:
@@ -170,7 +198,15 @@ def _evaluate(watch_root: Path, sibur_root: Path, older_watch: Path, *, now=None
                 shortlist=min(14, len(candidates)),
             )
         return result, None if stale else candidates
-    except (OSError, ValueError, TypeError, KeyError, AttributeError, RecursionError, OverflowError):
+    except (
+        OSError,
+        ValueError,
+        TypeError,
+        KeyError,
+        AttributeError,
+        RecursionError,
+        OverflowError,
+    ):
         return _status(now), None
 
 
@@ -189,8 +225,11 @@ def _project_items(scope, candidates, *, with_context=False):
     newest = _stamp(scope["observed_at_utc"], now)
 
     def order(c):
-        return (-c["priority_score"], c["deadline_utc"] or "9999-12-31T00:00:00+00:00",
-                c["external_id"])
+        return (
+            -c["priority_score"],
+            c["deadline_utc"] or "9999-12-31T00:00:00+00:00",
+            c["external_id"],
+        )
 
     items = []
     for c in sorted(candidates, key=order)[:14]:
@@ -200,18 +239,25 @@ def _project_items(scope, candidates, *, with_context=False):
         precision = c["deadline_precision"]
         seen = _stamp(c["observed_at_utc"], now)
         if (
-            not isinstance(title, str) or not title.strip()
-            or len(title.encode("utf-8")) > 2048 or not title.isprintable()
-            or url not in urls or not oldest <= seen <= newest
+            not isinstance(title, str)
+            or not title.strip()
+            or len(title.encode("utf-8")) > 2048
+            or not title.isprintable()
+            or url not in urls
+            or not oldest <= seen <= newest
             or precision not in {"date_only", "exact_time"}
-            or not isinstance(deadline, str) or len(deadline) > 24
+            or not isinstance(deadline, str)
+            or len(deadline) > 24
         ):
             raise ValueError("invalid shortlist projection")
         fmt = "%d.%m.%Y" if precision == "date_only" else "%d.%m.%Y %H:%M:%S"
         datetime.strptime(deadline, fmt)
         item = {
-            "title": title, "url": url, "deadline": deadline,
-            "deadline_precision": precision, "source_time_utc": c["observed_at_utc"],
+            "title": title,
+            "url": url,
+            "deadline": deadline,
+            "deadline_precision": precision,
+            "source_time_utc": c["observed_at_utc"],
         }
         if with_context:
             organizer = c.get("organizer_as_published")
@@ -219,23 +265,39 @@ def _project_items(scope, candidates, *, with_context=False):
             # a declared price. Keep the latter unknown even if another source
             # (such as GEH) includes them in a shared candidate type.
             if not (
-                isinstance(organizer, str) and organizer.strip() and organizer.isprintable()
+                isinstance(organizer, str)
+                and organizer.strip()
+                and organizer.isprintable()
                 and len(organizer.encode("utf-8")) <= 2048
             ):
                 organizer = None
-            item.update(organizer_as_published=organizer, buyer_as_published=None, price_as_published=None)
+            item.update(
+                organizer_as_published=organizer,
+                buyer_as_published=None,
+                price_as_published=None,
+            )
         items.append(item)
     if len(items) != scope["shortlist"]:
         raise ValueError("shortlist cardinality mismatch")
     return items
 
 
-def read_sibur_shortlist(watch_root: Path, sibur_root: Path, older_watch: Path, *, now=None, with_context=False):
+def read_sibur_shortlist(
+    watch_root: Path,
+    sibur_root: Path,
+    older_watch: Path,
+    *,
+    now=None,
+    with_context=False,
+):
     """Separate private list: official registry pages, never direct-card claims."""
     scope, candidates = _evaluate(watch_root, sibur_root, older_watch, now=now)
     result = {
-        "schema": CONTEXT_SCHEMA if with_context else SHORTLIST_SCHEMA, "state": "UNAVAILABLE",
-        "scope": scope, "link_kind": "OFFICIAL_REGISTRY_PAGE", "items": None,
+        "schema": CONTEXT_SCHEMA if with_context else SHORTLIST_SCHEMA,
+        "state": "UNAVAILABLE",
+        "scope": scope,
+        "link_kind": "OFFICIAL_REGISTRY_PAGE",
+        "items": None,
     }
     if with_context:
         result["context_kind"] = "ORGANIZER_AS_PUBLISHED_NOT_BUYER"
@@ -243,7 +305,9 @@ def read_sibur_shortlist(watch_root: Path, sibur_root: Path, older_watch: Path, 
         result["state"] = "STALE"
     elif scope["state"] == "VERIFIED_PUBLIC_SNAPSHOT" and candidates is not None:
         try:
-            result["items"] = _project_items(scope, candidates, with_context=with_context)
+            result["items"] = _project_items(
+                scope, candidates, with_context=with_context
+            )
             result["state"] = "VERIFIED_PUBLIC_SHORTLIST"
         except (ValueError, TypeError, KeyError, OverflowError, AttributeError):
             # Keep independently verified source coverage but never expose an
@@ -258,12 +322,24 @@ def main(argv=None):
     parser.add_argument("--sibur-root", required=True, type=Path)
     parser.add_argument("--older-watch", required=True, type=Path)
     selection = parser.add_mutually_exclusive_group()
-    selection.add_argument("--shortlist", action="store_true", help="Private bounded official registry shortlist")
-    selection.add_argument("--shortlist-context", action="store_true", help="Shortlist with published organizer context")
+    selection.add_argument(
+        "--shortlist",
+        action="store_true",
+        help="Private bounded official registry shortlist",
+    )
+    selection.add_argument(
+        "--shortlist-context",
+        action="store_true",
+        help="Shortlist with published organizer context",
+    )
     args = parser.parse_args(argv)
     if args.shortlist or args.shortlist_context:
-        result = read_sibur_shortlist(args.root, args.sibur_root, args.older_watch,
-                                      with_context=args.shortlist_context)
+        result = read_sibur_shortlist(
+            args.root,
+            args.sibur_root,
+            args.older_watch,
+            with_context=args.shortlist_context,
+        )
     else:
         result = read_sibur(args.root, args.sibur_root, args.older_watch)
     print(json.dumps(result, sort_keys=True, separators=(",", ":")))

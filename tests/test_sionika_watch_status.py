@@ -87,7 +87,9 @@ class SionikaWatchStatus(unittest.TestCase):
                     self.read()
 
     def test_unexpected_private_success_count_is_not_coerced(self):
-        self.write(reader.SUCCESS, self.SUCCESS | {"sibur_relevant": True, "geh_relevant": -1})
+        self.write(
+            reader.SUCCESS, self.SUCCESS | {"sibur_relevant": True, "geh_relevant": -1}
+        )
         past = self.read()["sionika"]["last_success"]
         self.assertNotIn("sibur_relevant", past)
         self.assertNotIn("geh_relevant", past)
@@ -95,9 +97,13 @@ class SionikaWatchStatus(unittest.TestCase):
     def test_inconsistent_receipt_replacement_fails_closed(self):
         attempt = json.dumps(self.ATTEMPT).encode()
         success = json.dumps(self.SUCCESS).encode()
-        next_attempt = json.dumps(self.ATTEMPT | {"finished_at": "2026-11-04T03:20:41+00:00"}).encode()
+        next_attempt = json.dumps(
+            self.ATTEMPT | {"finished_at": "2026-11-04T03:20:41+00:00"}
+        ).encode()
         with (
-            patch.object(reader, "_read", side_effect=[attempt, success, next_attempt, success]),
+            patch.object(
+                reader, "_read", side_effect=[attempt, success, next_attempt, success]
+            ),
             self.assertRaisesRegex(ValueError, "inconsistent receipt snapshot"),
         ):
             self.read()
@@ -142,7 +148,10 @@ class SionikaWatchStatus(unittest.TestCase):
         err = io.StringIO()
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
             rc = reader.main(["--root", str(self.root)])
-        self.assertEqual((rc, out.getvalue(), err.getvalue()), (2, "", "SIONIKA_STATUS_UNAVAILABLE\n"))
+        self.assertEqual(
+            (rc, out.getvalue(), err.getvalue()),
+            (2, "", "SIONIKA_STATUS_UNAVAILABLE\n"),
+        )
 
 
 if __name__ == "__main__":
