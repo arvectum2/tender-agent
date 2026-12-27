@@ -90,3 +90,21 @@ No new provider request or live observer authorization is implied by
 this plan. Public first-party documents or an original supplied by
 the owner may resolve the catalog definition before any authenticated
 query is needed.
+
+## Implemented offline boundary
+
+The pure modules `soap_discovery/nsi_descriptor.py` and
+`soap_discovery/nsi_descriptor_receipt.py` validate an exact template
+request in memory and return canonical immutable intent metadata
+(request hash, endpoint, method, selection, UUID, UTC and one/zero/zero
+caps). The raw secret-bearing request is not persisted by these helpers.
+The pure response review binds the intent digest, response bytes/hash,
+HTTP outcome and observation clock, reports only descriptor status/count,
+and denies catalog, market, auto-GET, live-transport and approval claims.
+The tests use synthetic bytes and exercise wrong method, selector,
+endpoint, request mutations, foreign XML namespace, response/link identity,
+HTTP failure, clock regressions and receipt integrity. No live dispatcher
+is installed by these modules; the separately authorized transport and
+private evidence journal must preserve the verified intent before any
+real request and must not interpret a synthetic or unattested receipt
+as a completed provider call.
