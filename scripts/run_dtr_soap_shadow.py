@@ -379,7 +379,20 @@ def run(policy, pin, *, collect=False, now=None, executor=tick):
             "current_market_complete": False,
         }
         put(d / "result.json", js(result))
-        atomic_latest(home / "latest.json", js(result))
+        try:
+            atomic_latest(home / "latest.json", js(result))
+        except (CollectionHold, OSError, ValueError, TypeError, KeyError):
+            if not os.path.lexists(home / "HOLD"):
+                put(
+                    home / "HOLD",
+                    js(
+                        {
+                            "at_utc": datetime.now(UTC).isoformat(),
+                            "reason": "PUBLICATION_REVIEW_REQUIRED",
+                        }
+                    ),
+                )
+            raise
         return result
 
 
