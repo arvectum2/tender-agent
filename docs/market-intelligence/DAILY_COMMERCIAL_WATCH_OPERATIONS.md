@@ -76,3 +76,23 @@ Buyer and price stay null: the public SIBUR parser does not establish either
 field. This does not transfer any supplier-specific qualification, nor infer
 buyer identity from organizer text. Existing V1 and default metadata contracts
 remain unchanged. No new collection or deployment is implied.
+
+### Optional private GEH procedure-card shortlist
+
+`python -B -m scripts.ops.read_geh_private_shortlist --root <physical-private-GEH-root>`
+
+This read-only adapter is separate from the existing watch and coverage receipt.
+The newest GEH source capture must pass original-page replay, recorded cycle and
+terminal ingest proof (including immutable-history and replay counts) before
+procedure-card rows may appear. An incomplete, blocked or stale capture emits
+`items: null`, not an empty successful market. Verified scoped absence emits
+an empty array. A previous successful snapshot is never selected as a fallback.
+
+The `tender.geh-private-shortlist/1` envelope contains at most fourteen
+public-list procedure-card titles, canonical GPB URLs, recorded UTC deadlines,
+source observation clocks and optional buyer, organizer and price text explicitly
+as published. Price requests are counted separately as market research and are
+not actionable tender cards. Published values are not independent legal checks.
+No provider request, DB access, application, market completeness, actual current
+card status or eligibility verification is performed. Keep the private original
+source data and generated shortlist out of source control.
