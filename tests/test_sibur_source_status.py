@@ -191,3 +191,30 @@ class SiburSourceStatus(unittest.TestCase):
                 self.assertEqual(result["state"], "UNAVAILABLE")
                 self.assertIsNone(result["items"])
                 self.assertEqual(result["scope"], status)
+
+    def test_optional_organizer_context_does_not_invent_buyer_or_price(self):
+        plain = self.shortlist()
+        rich = reader.read_sibur_shortlist(self.watch, self.sibur, self.prior, now=self.now, with_context=True)
+        self.assertEqual(rich["schema"], "tender.sibur-private-shortlist/2")
+        self.assertEqual(rich["context_kind"], "ORGANIZER_AS_PUBLISHED_NOT_BUYER")
+        self.assertEqual(rich["scope"], plain["scope"])
+        row, = rich["items"]
+        self.assertEqual(row["organizer_as_published"], "Тест")
+        self.assertIsNone(row["buyer_as_published"])
+        self.assertIsNone(row["price_as_published"])
+        self.assertEqual({k: row[k] for k in plain["items"][0]}, plain["items"][0])
+
+    def test_context_untrusted_or_absent_organizer_stays_null(self):
+        scope = self.read()
+        candidate = {
+            "title": "Synthetic", "first_party_source_url": reader.page_url(1),
+            "deadline_as_published": "04.11.2026", "deadline_precision": "date_only",
+            "observed_at_utc": scope["observed_at_utc"], "priority_score": 1,
+            "external_id": "private", "deadline_utc": None,
+            "buyer_as_published": "Unverified", "price_as_published": "Unverified",
+        }
+        for organizer in (None, "", 42, "a\nb", "x" * 2049):
+            item, = reader._project_items(scope, [candidate | {"organizer_as_published": organizer}], with_context=True)
+            self.assertIsNone(item["organizer_as_published"])
+            self.assertIsNone(item["buyer_as_published"])
+            self.assertIsNone(item["price_as_published"])

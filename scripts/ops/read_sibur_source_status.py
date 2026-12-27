@@ -23,6 +23,7 @@ from src.modules.tender_connectors.sibur.parser import page_url, parse_page
 SCHEMA = "tender.sibur-private-source-slice/2"
 SOURCE = "SIBUR_PUBLIC_LIST"
 SHORTLIST_SCHEMA = "tender.sibur-private-shortlist/1"
+CONTEXT_SCHEMA = "tender.sibur-private-shortlist/2"
 
 
 def _dir(path):
@@ -179,7 +180,7 @@ def read_sibur(watch_root: Path, sibur_root: Path, older_watch: Path, *, now=Non
     return status
 
 
-def _project_items(scope, candidates):
+def _project_items(scope, candidates, *, with_context=False):
     if len(candidates) != scope["relevant_unexpired"]:
         raise ValueError("shortlist count mismatch")
     urls = {page_url(page) for page in range(1, scope["pages_verified"] + 1)}
@@ -208,27 +209,41 @@ def _project_items(scope, candidates):
             raise ValueError("invalid shortlist projection")
         fmt = "%d.%m.%Y" if precision == "date_only" else "%d.%m.%Y %H:%M:%S"
         datetime.strptime(deadline, fmt)
-        items.append({
+        item = {
             "title": title, "url": url, "deadline": deadline,
             "deadline_precision": precision, "source_time_utc": c["observed_at_utc"],
-        })
+        }
+        if with_context:
+            organizer = c.get("organizer_as_published")
+            # The public SIBUR list reports organizer text, not legal buyer or
+            # a declared price. Keep the latter unknown even if another source
+            # (such as GEH) includes them in a shared candidate type.
+            if not (
+                isinstance(organizer, str) and organizer.strip() and organizer.isprintable()
+                and len(organizer.encode("utf-8")) <= 2048
+            ):
+                organizer = None
+            item.update(organizer_as_published=organizer, buyer_as_published=None, price_as_published=None)
+        items.append(item)
     if len(items) != scope["shortlist"]:
         raise ValueError("shortlist cardinality mismatch")
     return items
 
 
-def read_sibur_shortlist(watch_root: Path, sibur_root: Path, older_watch: Path, *, now=None):
+def read_sibur_shortlist(watch_root: Path, sibur_root: Path, older_watch: Path, *, now=None, with_context=False):
     """Separate private list: official registry pages, never direct-card claims."""
     scope, candidates = _evaluate(watch_root, sibur_root, older_watch, now=now)
     result = {
-        "schema": SHORTLIST_SCHEMA, "state": "UNAVAILABLE",
+        "schema": CONTEXT_SCHEMA if with_context else SHORTLIST_SCHEMA, "state": "UNAVAILABLE",
         "scope": scope, "link_kind": "OFFICIAL_REGISTRY_PAGE", "items": None,
     }
+    if with_context:
+        result["context_kind"] = "ORGANIZER_AS_PUBLISHED_NOT_BUYER"
     if scope["state"] == "STALE":
         result["state"] = "STALE"
     elif scope["state"] == "VERIFIED_PUBLIC_SNAPSHOT" and candidates is not None:
         try:
-            result["items"] = _project_items(scope, candidates)
+            result["items"] = _project_items(scope, candidates, with_context=with_context)
             result["state"] = "VERIFIED_PUBLIC_SHORTLIST"
         except (ValueError, TypeError, KeyError, OverflowError, AttributeError):
             # Keep independently verified source coverage but never expose an
@@ -242,10 +257,15 @@ def main(argv=None):
     parser.add_argument("--root", required=True, type=Path)
     parser.add_argument("--sibur-root", required=True, type=Path)
     parser.add_argument("--older-watch", required=True, type=Path)
-    parser.add_argument("--shortlist", action="store_true", help="Private bounded official registry shortlist")
+    selection = parser.add_mutually_exclusive_group()
+    selection.add_argument("--shortlist", action="store_true", help="Private bounded official registry shortlist")
+    selection.add_argument("--shortlist-context", action="store_true", help="Shortlist with published organizer context")
     args = parser.parse_args(argv)
-    reader = read_sibur_shortlist if args.shortlist else read_sibur
-    result = reader(args.root, args.sibur_root, args.older_watch)
+    if args.shortlist or args.shortlist_context:
+        result = read_sibur_shortlist(args.root, args.sibur_root, args.older_watch,
+                                      with_context=args.shortlist_context)
+    else:
+        result = read_sibur(args.root, args.sibur_root, args.older_watch)
     print(json.dumps(result, sort_keys=True, separators=(",", ":")))
     return 2 if result["state"] == "UNAVAILABLE" else 0
 

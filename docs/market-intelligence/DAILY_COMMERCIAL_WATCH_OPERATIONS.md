@@ -68,3 +68,11 @@ source and transport freshness. Date-only deadlines carry no inferred time.
 evaluation time. An observed count is not valid indefinitely: recompute deadlines
 regularly and never substitute a stale cached list. This source change grants no
 public endpoint, access policy or production activation.
+
+The optional `--shortlist-context` emits `tender.sibur-private-shortlist/2`
+instead of V1. It adds bounded organizer text exactly as published in the
+same verified registry page, labeled `ORGANIZER_AS_PUBLISHED_NOT_BUYER`.
+Buyer and price stay null: the public SIBUR parser does not establish either
+field. This does not transfer any supplier-specific qualification, nor infer
+buyer identity from organizer text. Existing V1 and default metadata contracts
+remain unchanged. No new collection or deployment is implied.
