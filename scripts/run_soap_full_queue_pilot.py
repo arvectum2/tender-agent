@@ -185,14 +185,17 @@ def run(
         (after,) = result["cells"]
         if after["slice"] != exact_cell:
             raise CollectionHold("pilot_report_binding")
+        cycle = result.get("cycle") or {}
+        if cycle.get("reason") == "CALLER_STATE_CHANGED":
+            final_action = "STOP_STATE_CHANGED"
+        elif cycle.get("status") == "PAUSED":
+            final_action = "PAUSE_RESOURCE_OR_PROVIDER"
+        else:
+            final_action = cell_action(
+                after, already_started=os.path.lexists(history), total_cap=total_cap
+            )
         return proof | {
-            "action": (
-                "STOP_STATE_CHANGED"
-                if (result.get("cycle") or {}).get("reason") == "CALLER_STATE_CHANGED"
-                else cell_action(
-                    after, already_started=os.path.lexists(history), total_cap=total_cap
-                )
-            ),
+            "action": final_action,
             "state": after,
             "cycle": result["cycle"],
         }
