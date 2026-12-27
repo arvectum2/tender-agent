@@ -555,3 +555,10 @@ def test_explicit_prepare_receipt_strict_boolean_and_duplicate(db):
         with pytest.raises(RegisterConflict, match="identity mismatch"):
             consume_prepare(db, WRITER, key, wrong, clock=NOW)
         assert db.scalar(sql_text("SELECT count(*) FROM synthetic_awm")) == 0
+
+
+def test_create_cannot_request_preparation():
+    raw = create(submitted=True, owner_outcome="WON").model_dump()
+    raw["create"]["request_awm_prepare"] = True
+    with pytest.raises(ValidationError):
+        Command.model_validate(raw)

@@ -189,13 +189,6 @@ def _create(session, principal, command, now):
         )
     ):
         raise RegisterConflict("legacy source row already registered")
-    if creation.request_awm_prepare and (
-        principal.organization_id != "arvectum"
-        or facts.service_kind != "WEB_MAINTENANCE"
-        or facts.owner_outcome != "WON"
-        or facts.reported_contract_state is not None
-    ):
-        raise RegisterConflict("invalid AWM handoff request")
     if session.scalar(
         select(OwnerManualTender.deal_id).where(
             OwnerManualTender.organization_id == principal.organization_id,
@@ -469,9 +462,8 @@ def _update_intents(row, deal, facts, previous, intents, event_id, now, *, comma
             )
         # No automatic re-prepare after a change: owner must click again.
         return
-    explicit_initial = command.create is not None and command.create.request_awm_prepare
     explicit_request = command.operation == "REQUEST_AWM_PREPARE"
-    if explicit_initial or explicit_request:
+    if explicit_request:
         if active:
             raise RegisterConflict(
                 "preparation already requested; refresh exact owner record"

@@ -38,11 +38,10 @@ these files. The existing discovery/official workflow paths are unchanged.
   not latest state.
 
 ## AWM domain handoff
-An owner-reported WON alone creates no intent. Explicit REQUEST_AWM_PREPARE
-(or explicit CREATE flag) for Arvectum WEB_MAINTENANCE creates a durable
-`AWM_PREPARE` intent. Historical CREATE defaults to no intent (including previously
-signed/executing contracts); deliberate new preparation during CREATE must be
-explicit. The UUIDv5 contract ID is a planned stable key from the agreed namespace
+An owner-reported WON alone creates no intent. Only a separate explicit
+REQUEST_AWM_PREPARE for Arvectum WEB_MAINTENANCE creates a durable
+`AWM_PREPARE` intent. CREATE always creates no intent (including previously signed/executing
+contracts); the deprecated request_awm_prepare field accepts only false. The UUIDv5 contract ID is a planned stable key from the agreed namespace
 and compact JSON [organization,deal], not evidence of a created contract. The
 payload carries exact owner event revision, owner provenance, title and buyer,
 and contract price only when explicitly supplied (never inferred from offer).

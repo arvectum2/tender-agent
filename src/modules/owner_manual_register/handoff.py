@@ -125,12 +125,7 @@ def _exact_intent(handoff, owner_event):
                 ),
             )
         )
-        or owner_event.operation not in {"CREATE", "REQUEST_AWM_PREPARE"}
-        or (
-            owner_event.operation == "CREATE"
-            and owner_event.request.get("create", {}).get("request_awm_prepare")
-            is not True
-        )
+        or owner_event.operation != "REQUEST_AWM_PREPARE"
         or owner_event.request.get("operation") != owner_event.operation
         or owner_event.request_sha256
         != _hash({"actor": owner_event.actor_id, "request": owner_event.request})

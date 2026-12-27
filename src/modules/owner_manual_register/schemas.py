@@ -184,7 +184,7 @@ class Create(StrictModel):
     customer_name: Text | None = None
     facts: Facts
     attach_deal_id: Key | None = None
-    request_awm_prepare: StrictBool = False
+    request_awm_prepare: Literal[False] = False
 
 
 class Edit(StrictModel):
