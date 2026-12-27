@@ -1,6 +1,9 @@
 """Safe, stable DTR failure codes for persistent and API-visible diagnostics."""
 from __future__ import annotations
 
+import json
+from collections.abc import Callable
+
 _FAILURE_PHASES = {
     "ACQUIRE_DOCS": "source_acquisition_failed",
     "INDEX_DATA_PLATFORM": "source_or_index_not_ready",
@@ -132,6 +135,14 @@ _DISCOVERY_CATEGORIES = frozenset({
     "search_failure",
 })
 _DISCOVERY_PREFIX = "discovery_incomplete:v1:"
+DISCOVERY_ACCESS_HOLD_PREFIX = "eis_discovery_access_hold_v1:"
+# Public output is separately allowlisted; a newly added internal reason must
+# not escape implicitly. Values are verified against AccessReason by tests.
+_DISCOVERY_ACCESS_REASONS = frozenset({
+    "anubis_challenge", "captcha_challenge", "http_403", "http_429", "http_503",
+    "http_other", "tls_error", "timeout", "transport_error", "empty_body",
+    "unexpected_html", "unverified_layout", "unverified_format",
+})
 
 
 def discovery_exception_category(exc: Exception) -> str:
@@ -155,8 +166,45 @@ def discovery_category_summary(categories: list[str]) -> str | None:
     )
 
 
-def public_discovery_error_summary(value: object) -> str | None:
-    """Expose only canonical new aggregate codes; mask all legacy free text."""
+def public_discovery_error_summary(
+    value: object,
+    *,
+    validate_access_observation: Callable[[object], dict | None] | None = None,
+) -> str | None:
+    """Expose only canonical aggregate or validated search-hold codes."""
+    if (
+        validate_access_observation is not None
+        and isinstance(value, str)
+        and len(value) <= 2048
+        and value.startswith(DISCOVERY_ACCESS_HOLD_PREFIX)
+    ):
+        raw = value.removeprefix(DISCOVERY_ACCESS_HOLD_PREFIX)
+        try:
+            hold = json.loads(raw)
+        except (ValueError, RecursionError):
+            hold = None
+        if (
+            type(hold) is dict
+            and set(hold) == {"observation", "requires_review"}
+            and hold["requires_review"] is True
+        ):
+            observation = validate_access_observation(hold["observation"])
+            if (
+                observation is not None
+                and json.dumps(
+                    {"observation": observation, "requires_review": True},
+                    sort_keys=True, separators=(",", ":"),
+                ) == raw
+            ):
+                channel = observation.get("channel")
+                reason = observation.get("reason")
+                if (
+                    type(channel) is str
+                    and channel in {"public_http", "browser"}
+                    and type(reason) is str
+                    and reason in _DISCOVERY_ACCESS_REASONS
+                ):
+                    return f"discovery_incomplete:access_hold:v1:{channel}:{reason}"
     if not value:
         return None
     if isinstance(value, str) and value.startswith(_DISCOVERY_PREFIX):
