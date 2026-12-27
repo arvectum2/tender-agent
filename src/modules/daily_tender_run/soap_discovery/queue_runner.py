@@ -8,7 +8,9 @@ from __future__ import annotations
 import os
 import sys
 import time
+from collections import defaultdict
 from datetime import UTC, date, datetime, timedelta
+from fractions import Fraction
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -51,10 +53,49 @@ def closed_day(now):
     ) - timedelta(days=1)
 
 
+def fair_closed_order(eligible, states, region_order):
+    """Prioritize oldest days, then least-served law/type lanes and resume.
+
+    Existing eligibility and admission are not changed. Region order breaks
+    ties inside a lane; an archive continuation does not consume a new
+    listing slot merely because another region was added.
+    """
+    counts = defaultdict(lambda: [0, 0, 0])
+    for key, state in states.items():
+        if state["status"] == "NOT_DUE":
+            continue
+        lane = (key.day, key.subsystem, key.document_type)
+        counts[lane][0] += 1
+        counts[lane][1] += state["status"] == "VERIFIED"
+        counts[lane][2] += state["status"] != "MISSING"
+        for key_name in ("verified", "review"):
+            count = state.get(key_name, 0)
+            if type(count) is not int or count < 0:
+                raise CollectionHold("fair_progress_shape")
+            counts[lane][2] += count
+    positions = {region: i for i, region in enumerate(region_order)}
+
+    def priority(key):
+        total, complete, served = counts[(key.day, key.subsystem, key.document_type)]
+        status = states[key]["status"]
+        return (
+            key.day,
+            Fraction(served, total),
+            Fraction(complete, total),
+            0 if status in {"READY", "PENDING"} else 1 if status == "MISSING" else 2,
+            positions[key.region],
+            key.subsystem,
+            key.document_type,
+        )
+
+    return sorted(eligible, key=priority)
+
+
 def inspect(root, pin, queue, now):
     plan = load_plan(root, pin, full=True)
     latest = closed_day(now)
     cells = []
+    states = {}
     eligible = []
     future_conflict = False
     planned = plan.keys()
@@ -91,11 +132,14 @@ def inspect(root, pin, queue, now):
         ):
             eligible.append(k)
         cells.append({"slice": ident(k), **s})
+        states[k] = s
     rate_limits = [
         c["rate_limit_until_utc"] for c in cells if c.get("rate_limit_until_utc")
     ]
     if future_conflict or rate_limits:
         eligible = []
+    else:
+        eligible = fair_closed_order(eligible, states, plan.regions)
     return {
         "status": "OBSERVED_SLICES_VERIFIED"
         if all(c["status"] == "VERIFIED" for c in cells)
@@ -109,7 +153,16 @@ def inspect(root, pin, queue, now):
     }, eligible
 
 
-def tick(root, pin, *, key_file=None, governor_path=None, batch_size=2, collect=False):
+def tick(
+    root,
+    pin,
+    *,
+    key_file=None,
+    governor_path=None,
+    batch_size=2,
+    collect=False,
+    before_dispatch=None,
+):
     root = Path(root)
     directory(root)
     directory(root / "scratch")
@@ -131,6 +184,11 @@ def tick(root, pin, *, key_file=None, governor_path=None, batch_size=2, collect=
             result["cycle"] = {"status": "PAUSED", "reason": "RESOURCE_HOLD"}
             return result
         k = eligible[0]
+        # An optional source-defined guard runs after fresh classification and
+        # resource admission, under the very lock inherited by the real worker.
+        if before_dispatch is not None and not before_dispatch(result, k):
+            result["cycle"] = {"status": "HOLD", "reason": "CALLER_STATE_CHANGED"}
+            return result
         dev, ino = marker_identity(root)
         deadline = time.monotonic() + 30
         argv = [

@@ -219,3 +219,55 @@ def test_223_ambiguous_deadline_still_rejected():
     )
     with pytest.raises(ProjectionError):
         run(raw, "223fz")
+
+
+def xml223_revision_on_local_clock(
+    version, published, *, inn="1234567890", off="2", label="Test UTC label"
+):
+    raw = xml223()
+    customer = (
+        f'<customer><mainInfo xmlns="{TYPES223}"><fullName>Buyer</fullName>'
+        f"<inn>{inn}</inn><timeZone><offset>{off}</offset><name>{label}</name></timeZone>"
+        "</mainInfo></customer>"
+    )
+    return (
+        raw.replace(b"<name>", customer.encode() + b"<name>")
+        .replace(b"<version>1</version>", f"<version>{version}</version>".encode())
+        .replace(b"2026-12-06T09:00:00", published.encode())
+    )
+
+
+def test_relative_223_revision_order_never_supplies_absolute_time():
+    a = run(xml223_revision_on_local_clock(1, "2026-12-06T09:00:00"), "223fz")
+    b = run(xml223_revision_on_local_clock(2, "2026-12-06T10:00:00"), "223fz")
+    assert (
+        a.publication_clock_id == b.publication_clock_id
+        and a.publication_clock_id is not None
+    )
+    assert latest_observed((b, a)) == (b,)
+    assert b.published_utc is None and b.deadline_utc is None
+
+
+@pytest.mark.parametrize(
+    "mutation",
+    [
+        {"published": "2026-12-06T09:00:00"},
+        {"published": "2026-12-06T08:00:00"},
+        {"published": "2026-12-06T10:00:00+05:00"},
+        {"published": "2026-2-06T10:00:00"},
+        {"inn": "1234567891"},
+        {"inn": ""},
+        {"off": "3"},
+        {"label": "Different declared timezone"},
+    ],
+)
+def test_relative_223_order_requires_same_party_clock_and_strict_local_data(mutation):
+    a = run(xml223_revision_on_local_clock(1, "2026-12-06T09:00:00"), "223fz")
+    b = run(
+        xml223_revision_on_local_clock(
+            2, **({"published": "2026-12-06T10:00:00"} | mutation)
+        ),
+        "223fz",
+    )
+    with pytest.raises(ProjectionError, match="revision_chronology_unknown"):
+        latest_observed((a, b))

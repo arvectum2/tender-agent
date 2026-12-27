@@ -175,7 +175,8 @@ def screen_pinned_plan(root, pin, *, now):
     ):
         if load_daily_tender_profile(profile).law != law:
             raise ValueError("profile_law")
-        selected = tuple(key for key in plan.keys() if key.subsystem == subsystem)
+        plan_cells = plan.keys()
+        selected = tuple(key for key in plan_cells if key.subsystem == subsystem)
         out = {
             "profile_id": profile, "law": law, "state": "UNOBSERVED",
             "planned_cells": [ident(key) for key in selected], "verified_cells": [],
@@ -233,6 +234,7 @@ def main(argv=None):
         "--screen-plan", action="store_true",
         help="Read-only DTR profile counters from a pinned finite plan; never collects",
     )
+    p.add_argument("--dtr-plan", action="store_true", help="Show closed-day recovery gaps with --screen-plan")
     p.add_argument("--date", type=date.fromisoformat)
     p.add_argument("--document-type", action="append")
     p.add_argument("--include-events", action="store_true")
@@ -253,6 +255,8 @@ def main(argv=None):
         help="Exclusive private full-queue screening export directory",
     )
     a = p.parse_args(argv)
+    if a.dtr_plan and not a.screen_plan:
+        p.error("--dtr-plan requires --screen-plan")
     profiles = tuple(a.profile or ("arvectum-it", "arvectum-it-223"))
     now = datetime.now(UTC)
     if a.screen_plan:
@@ -264,6 +268,13 @@ def main(argv=None):
             p.error("--screen-plan requires only a finite plan pin and read-only scope")
         try:
             result = screen_pinned_plan(a.store_root, a.plan_sha256, now=now)
+            if a.dtr_plan:
+                from src.modules.daily_tender_run.soap_discovery.dtr_planner import (
+                    recovery_plan,
+                )
+
+                plan = load_plan(a.store_root, a.plan_sha256)
+                result["dtr_recovery_plan"] = recovery_plan(plan, result, now=now)
         except HOLD_ERRORS:
             result = {
                 "schema": "tender.dtr-soap-scope/1", "status": "HOLD",
@@ -286,9 +297,6 @@ def main(argv=None):
             ):
                 raise ValueError("full_queue_scope")
             if a.screen_output is not None:
-                from src.modules.daily_tender_run.soap_discovery.backlog import (
-                    load_plan,
-                )
                 from src.modules.daily_tender_run.soap_discovery.full_screen import (
                     export_screened,
                 )
