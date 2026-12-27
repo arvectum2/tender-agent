@@ -1,7 +1,8 @@
 import hashlib
 import json
 from dataclasses import replace
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
+from decimal import Decimal
 from types import SimpleNamespace
 
 from src.modules.daily_tender_run.soap_discovery.active_shortlist import (
@@ -65,7 +66,11 @@ def test_naive_223_remains_a_candidate_for_review():
     r = owner_candidate(n, approved_row(), profile_id="arvectum-it-223", now=NOW)
     assert r["state"] == "NEEDS_REVIEW"
     assert r["deadline_utc"] is None
-    assert r["review_reasons"] == ["METHOD_UNCONFIRMED", "DEADLINE_UNCONFIRMED"]
+    assert r["review_reasons"] == [
+        "METHOD_UNCONFIRMED",
+        "PUBLICATION_UNCONFIRMED",
+        "DEADLINE_UNCONFIRMED",
+    ]
     assert r["official_url"].endswith("regNumber=32612345678")
     assert r["official_live_status"] == r["eligibility"] == "UNVERIFIED"
 
@@ -182,4 +187,30 @@ def test_223_procurement_method_is_not_guessed_from_title():
         documented, approved_row(), profile_id="arvectum-it-223", now=NOW
     )
     assert r["procedure_type_state"] == "COMPETITIVE"
-    assert r["review_reasons"] == ["DEADLINE_UNCONFIRMED"]
+    assert r["review_reasons"] == ["PUBLICATION_UNCONFIRMED", "DEADLINE_UNCONFIRMED"]
+
+
+def test_owner_timeline_scalar_and_established_223_locator():
+    n = run(buyer44(xml44(), "Buyer"))
+
+    def view(q):
+        return owner_candidate(q, approved_row(), profile_id=PROFILE, now=NOW)
+
+    assert view(replace(n, published_utc=NOW + timedelta(seconds=1))) is None
+    assert view(replace(n, title="x\u202e")) is None
+    assert view(replace(n, title="Ж" * 1025)) is None
+    assert view(replace(n, title="Ж" * 1024))["title"] == "Ж" * 1024
+    missing = view(replace(n, published_utc=None, price_rub=Decimal(0)))
+    assert missing["state"] == "NEEDS_REVIEW" and missing["price_rub"] is None
+    assert missing["review_reasons"] == ["PUBLICATION_UNCONFIRMED", "PRICE_UNCONFIRMED"]
+    later = view(replace(n, published_utc=NOW, deadline_utc=NOW + timedelta(seconds=1)))
+    assert later["state"] == "OBSERVED_CANDIDATE"
+    invalid = view(
+        replace(n, published_utc=NOW, deadline_utc=NOW - timedelta(seconds=1))
+    )
+    assert invalid is None
+    n223 = run(buyer223(xml223()), "223fz")
+    assert (
+        "/223/purchase/public/purchase/info/common-info.html?regNumber=32612345678"
+        in registry_url(n223)
+    )

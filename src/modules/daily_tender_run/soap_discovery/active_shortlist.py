@@ -8,7 +8,7 @@ _ROUTES = {
     ("44fz", "epNotificationEF2020"): "/epz/order/notice/ea20/view/common-info.html",
     ("44fz", "epNotificationEZK2020"): "/epz/order/notice/zk20/view/common-info.html",
     ("44fz", "epNotificationEOK2020"): "/epz/order/notice/ok20/view/common-info.html",
-    ("223fz", "purchaseNotice"): "/epz/order/notice/notice223/common-info.html",
+    ("223fz", "purchaseNotice"): "/223/purchase/public/purchase/info/common-info.html",
 }
 
 
@@ -52,10 +52,21 @@ def method_state(notice):
 def owner_candidate(notice, row, *, profile_id, now):
     """Keep old observed revisions until actual deadline; never fake a timezone."""
     deadline = notice.deadline_utc
+    published = notice.published_utc
+    title = notice.title
+    price = (
+        notice.price_rub
+        if notice.price_rub is not None and notice.price_rub > Decimal(0)
+        else None
+    )
     method = method_state(notice)
     if (
         row.screening != "IN"
         or method == "EXCLUDED"
+        or not title.strip()
+        or not title.isprintable()
+        or len(title.encode("utf8")) > 2048
+        or (published is not None and published > now)
         or row.cancellation_evidence
         or (deadline is not None and deadline <= now)
     ):
@@ -63,11 +74,16 @@ def owner_candidate(notice, row, *, profile_id, now):
     issues = []
     if method == "UNVERIFIED":
         issues.append("METHOD_UNCONFIRMED")
+    if published is None:
+        issues.append("PUBLICATION_UNCONFIRMED")
     if not notice.buyer:
         issues.append("BUYER_UNCONFIRMED")
     if deadline is None:
         issues.append("DEADLINE_UNCONFIRMED")
-    if notice.price_rub is None or notice.price_rub <= Decimal(0):
+    if published is not None and deadline is not None and deadline <= published:
+        issues.append("DEADLINE_CHRONOLOGY_UNCONFIRMED")
+        deadline = None
+    if price is None:
         issues.append("PRICE_UNCONFIRMED")
     url = registry_url(notice)
     if url is None:
@@ -77,15 +93,13 @@ def owner_candidate(notice, row, *, profile_id, now):
         "profile": profile_id,
         "law": notice.law,
         "registry_number": notice.registry,
-        "title": notice.title,
+        "title": title,
         "buyer": notice.buyer,
         "published_utc": (
-            notice.published_utc.astimezone(UTC).isoformat()
-            if notice.published_utc is not None
-            else None
+            published.astimezone(UTC).isoformat() if published is not None else None
         ),
         "deadline_utc": deadline.astimezone(UTC).isoformat() if deadline else None,
-        "price_rub": str(notice.price_rub) if notice.price_rub is not None else None,
+        "price_rub": str(price) if price is not None else None,
         "official_url": url,
         "official_live_status": "UNVERIFIED",
         "eligibility": "UNVERIFIED",
