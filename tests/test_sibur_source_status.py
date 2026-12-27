@@ -140,3 +140,54 @@ class SiburSourceStatus(unittest.TestCase):
 
         with patch.object(reader, "_blob", side_effect=racing):
             self.unavailable()
+
+    def shortlist(self, now=None):
+        return reader.read_sibur_shortlist(self.watch, self.sibur, self.prior, now=now or self.now)
+
+    def test_shortlist_uses_exact_same_scope_as_summary(self):
+        report = self.shortlist()
+        self.assertEqual(report["scope"], self.read())
+        self.assertEqual(report["state"], "VERIFIED_PUBLIC_SHORTLIST")
+        self.assertEqual(report["link_kind"], "OFFICIAL_REGISTRY_PAGE")
+        self.assertEqual(len(report["items"]), report["scope"]["shortlist"])
+        item, = report["items"]
+        self.assertEqual(set(item), {"title", "url", "deadline", "deadline_precision", "source_time_utc"})
+        self.assertEqual(item["url"], reader.page_url(1))
+        self.assertEqual(item["deadline"], "04.11.2026 11:00:00")
+        self.assertEqual(item["deadline_precision"], "exact_time")
+        self.assertNotIn("documentation", json.dumps(report))
+        self.assertNotIn("1234567/1", json.dumps(report))
+
+    def test_shortlist_verified_expired_zero_not_stale_or_missing(self):
+        zero = self.shortlist(datetime(2026, 11, 4, 8, 1, tzinfo=UTC))
+        self.assertEqual((zero["state"], zero["items"]), ("VERIFIED_PUBLIC_SHORTLIST", []))
+        stale = self.shortlist(datetime(2026, 11, 5, 17, 1, tzinfo=UTC))
+        self.assertEqual((stale["state"], stale["items"]), ("STALE", None))
+        (self.snapshot / "page-001.json").unlink()
+        missing = self.shortlist()
+        self.assertEqual((missing["state"], missing["items"]), ("UNAVAILABLE", None))
+
+    def test_link_and_title_scope_reject_unsafe_item_without_raw_output(self):
+        status = self.read()
+        c = {
+            "title": "Synthetic <item>", "first_party_source_url": reader.page_url(1),
+            "deadline_as_published": "04.11.2026", "deadline_precision": "date_only",
+            "observed_at_utc": status["observed_at_utc"], "priority_score": 1,
+            "external_id": "private-id", "deadline_utc": None,
+        }
+        item, = reader._project_items(status, [c])
+        self.assertEqual(item["deadline"], "04.11.2026")
+        self.assertEqual(item["deadline_precision"], "date_only")
+        self.assertNotIn("private-id", json.dumps(item))
+        for bad in (
+            {"first_party_source_url": "javascript:alert(1)"},
+            {"first_party_source_url": "https://www.sibur.ru/ru/procurement/buy/?PAGEN_1=1&evil=true"},
+            {"first_party_source_url": reader.page_url(2)},
+            {"observed_at_utc": "2026-11-04T05:00:29+00:00"},
+            {"title": "x" * 2049},
+        ):
+            with self.subTest(bad=next(iter(bad))), patch.object(reader, "_evaluate", return_value=(status, [c | bad])):
+                result = self.shortlist()
+                self.assertEqual(result["state"], "UNAVAILABLE")
+                self.assertIsNone(result["items"])
+                self.assertEqual(result["scope"], status)

@@ -18,10 +18,11 @@ from scripts.research.commercial_watch import (
     MAX_PAGE_BYTES,
     _sibur_current,
 )
-from src.modules.tender_connectors.sibur.parser import parse_page
+from src.modules.tender_connectors.sibur.parser import page_url, parse_page
 
 SCHEMA = "tender.sibur-private-source-slice/2"
 SOURCE = "SIBUR_PUBLIC_LIST"
+SHORTLIST_SCHEMA = "tender.sibur-private-shortlist/1"
 
 
 def _dir(path):
@@ -63,7 +64,7 @@ def _status(now):
             "evaluated_at_utc": now.isoformat(), "state": "UNAVAILABLE"}
 
 
-def read_sibur(watch_root: Path, sibur_root: Path, older_watch: Path, *, now=None):
+def _evaluate(watch_root: Path, sibur_root: Path, older_watch: Path, *, now=None):
     """Project only validated source metadata. Never substitute a prior capture."""
     now = datetime.now(UTC) if now is None else now
     if now.utcoffset() is None:
@@ -79,7 +80,7 @@ def read_sibur(watch_root: Path, sibur_root: Path, older_watch: Path, *, now=Non
         watch = read_status(watch_root, now=now)
         attempt = watch["sionika"]["last_attempt"]
         if attempt["status"] not in {"blocked", "completed"}:
-            return result
+            return result, None
         run_id = attempt["run_id"]
         started = datetime.strptime(run_id, "%Y%m%dT%H%M%S%fZ").replace(tzinfo=UTC)
         finished = _stamp(attempt.get("finished_at", attempt.get("completed_at")), now)
@@ -167,9 +168,73 @@ def read_sibur(watch_root: Path, sibur_root: Path, older_watch: Path, *, now=Non
                 relevant_unexpired=len(candidates),
                 shortlist=min(14, len(candidates)),
             )
-        return result
+        return result, None if stale else candidates
     except (OSError, ValueError, TypeError, KeyError, AttributeError, RecursionError, OverflowError):
-        return _status(now)
+        return _status(now), None
+
+
+def read_sibur(watch_root: Path, sibur_root: Path, older_watch: Path, *, now=None):
+    """Return the existing minimal V2 metadata only."""
+    status, _ = _evaluate(watch_root, sibur_root, older_watch, now=now)
+    return status
+
+
+def _project_items(scope, candidates):
+    if len(candidates) != scope["relevant_unexpired"]:
+        raise ValueError("shortlist count mismatch")
+    urls = {page_url(page) for page in range(1, scope["pages_verified"] + 1)}
+    now = datetime.fromisoformat(scope["evaluated_at_utc"])
+    oldest = _stamp(scope["oldest_observed_at_utc"], now)
+    newest = _stamp(scope["observed_at_utc"], now)
+
+    def order(c):
+        return (-c["priority_score"], c["deadline_utc"] or "9999-12-31T00:00:00+00:00",
+                c["external_id"])
+
+    items = []
+    for c in sorted(candidates, key=order)[:14]:
+        title = c["title"]
+        url = c["first_party_source_url"]
+        deadline = c["deadline_as_published"]
+        precision = c["deadline_precision"]
+        seen = _stamp(c["observed_at_utc"], now)
+        if (
+            not isinstance(title, str) or not title.strip()
+            or len(title.encode("utf-8")) > 2048 or not title.isprintable()
+            or url not in urls or not oldest <= seen <= newest
+            or precision not in {"date_only", "exact_time"}
+            or not isinstance(deadline, str) or len(deadline) > 24
+        ):
+            raise ValueError("invalid shortlist projection")
+        fmt = "%d.%m.%Y" if precision == "date_only" else "%d.%m.%Y %H:%M:%S"
+        datetime.strptime(deadline, fmt)
+        items.append({
+            "title": title, "url": url, "deadline": deadline,
+            "deadline_precision": precision, "source_time_utc": c["observed_at_utc"],
+        })
+    if len(items) != scope["shortlist"]:
+        raise ValueError("shortlist cardinality mismatch")
+    return items
+
+
+def read_sibur_shortlist(watch_root: Path, sibur_root: Path, older_watch: Path, *, now=None):
+    """Separate private list: official registry pages, never direct-card claims."""
+    scope, candidates = _evaluate(watch_root, sibur_root, older_watch, now=now)
+    result = {
+        "schema": SHORTLIST_SCHEMA, "state": "UNAVAILABLE",
+        "scope": scope, "link_kind": "OFFICIAL_REGISTRY_PAGE", "items": None,
+    }
+    if scope["state"] == "STALE":
+        result["state"] = "STALE"
+    elif scope["state"] == "VERIFIED_PUBLIC_SNAPSHOT" and candidates is not None:
+        try:
+            result["items"] = _project_items(scope, candidates)
+            result["state"] = "VERIFIED_PUBLIC_SHORTLIST"
+        except (ValueError, TypeError, KeyError, OverflowError, AttributeError):
+            # Keep independently verified source coverage but never expose an
+            # invalid candidate as a link, or substitute stale historical rows.
+            pass
+    return result
 
 
 def main(argv=None):
@@ -177,8 +242,10 @@ def main(argv=None):
     parser.add_argument("--root", required=True, type=Path)
     parser.add_argument("--sibur-root", required=True, type=Path)
     parser.add_argument("--older-watch", required=True, type=Path)
+    parser.add_argument("--shortlist", action="store_true", help="Private bounded official registry shortlist")
     args = parser.parse_args(argv)
-    result = read_sibur(args.root, args.sibur_root, args.older_watch)
+    reader = read_sibur_shortlist if args.shortlist else read_sibur
+    result = reader(args.root, args.sibur_root, args.older_watch)
     print(json.dumps(result, sort_keys=True, separators=(",", ":")))
     return 2 if result["state"] == "UNAVAILABLE" else 0
 
