@@ -135,3 +135,20 @@ def test_http_failure_never_promotes_valid_xml_bytes():
     assert v["descriptor_state"] == "REVIEW"
     assert v["link_count"] is None and not v["request_ref_equal"]
     assert not v["catalog_verified"] and not v["automatic_get_allowed"]
+
+
+def test_reject_request_mixed_content_and_foreign_attributes():
+    for changed in (
+        REQUEST.replace(b"<s:Envelope ", b'<s:Envelope synthetic="x" '),
+        REQUEST.replace(b"<s:Body>", b'<s:Body synthetic="x">'),
+        REQUEST.replace(b"<index>", b"<index>unexpected"),
+        REQUEST.replace(b"</id>", b"</id>unexpected"),
+        REQUEST.replace(b"<selectionParams>", b"<selectionParams>unexpected"),
+        REQUEST.replace(b"</nsiKind>", b"</nsiKind>unexpected"),
+    ):
+        with pytest.raises(ValueError, match="mixed content or attributes"):
+            intent(changed)
+    assert (
+        json.loads(intent(REQUEST.replace(b"<index>", b"<index>  ")))["request_id"]
+        == RID
+    )

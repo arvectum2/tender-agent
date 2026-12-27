@@ -75,6 +75,13 @@ def make_intent(request_xml, *, endpoint, sealed_at_utc):
     if not text.startswith('<?xml version="1.0" encoding="UTF-8"?>'):
         raise ValueError("request encoding")
     root = ET.fromstring(text)
+    if any(
+        node.attrib
+        or (len(node) and node.text and node.text.strip())
+        or (node.tail and node.tail.strip())
+        for node in root.iter()
+    ):
+        raise ValueError("request mixed content or attributes")
     if root.tag != f"{{{SOAP_NS}}}Envelope" or [e.tag for e in root] != [
         f"{{{SOAP_NS}}}Header",
         f"{{{SOAP_NS}}}Body",
