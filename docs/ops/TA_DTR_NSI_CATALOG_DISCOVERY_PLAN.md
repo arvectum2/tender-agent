@@ -138,3 +138,40 @@ region codes or legal coverage, and none triggers an archive download.
 The live path must not execute until this exact source and stage have
 independent acceptance and the owner grants consent for one POST and
 the conditional shared interlock. No approval is implied by this document.
+
+## Observed official outcome and next boundary (27 December 2026)
+
+The separately approved exact descriptor POST and exact named archive GET
+each completed once. The response was one official HTTPS archive link;
+the ZIP contained a single expected XML member, SHA/CRC and strict XML
+checked, 249 descriptor records. No region values were returned. No
+additional provider query occurred. Current shadow scope is unchanged.
+
+The official XML `nsiAllList` row is described as the list of EIS
+dictionaries available through delivery services. Its `isActual`,
+`isAvailableForServices`, `dsAllUnloading`, `dsIncUnloading` are true,
+consistent with the actual descriptor retrieval. The relevant
+`nsiCustomerRegions` row is named "Регионы заказчиков 44ФЗ" and is
+actual, but all four observed delivery availability flags
+(`isAvailableForServices`, `dsAllUnloading`, `dsIncUnloading`,
+`as2Unloading`) are false. `nsiSubjectRF` and `nsiKLADRShort` have
+full/incremental DS flags true but service availability false; their
+names refer to general territory/address dictionaries, not proven
+buyer-region selector semantics. `nsiKLADR` has all delivery flags
+false. `nsiEMInfo` is an available list of regional information
+systems, not a buyer-region code catalog.
+
+The typed offline reader `soap_discovery/nsi_availability.py`
+preserves these exact boolean fields and uses a conservative all-true
+condition only as a candidate for further review, not proof of
+normative TFF semantics, current code values or allowed live requests.
+The current official instruction and XSD were not available to the
+public research client; no archived repository source defines those
+flag meanings. Therefore do not blindly call nsiCustomerRegions or
+substitute a general territory dictionary as authoritative. The
+previous 99-code historical July 44 operational measurement remains
+historical evidence only, not a current enumeration or 223 authority.
+
+See the scope growth plan for the finite historical selector rollout.
+One approved descriptor retrieval does not authorize broader provider
+collection or automatic region expansion.

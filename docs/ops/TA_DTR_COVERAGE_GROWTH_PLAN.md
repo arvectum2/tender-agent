@@ -113,3 +113,41 @@ shadow unnecessarily.
 
 This plan authorizes no provider operation, production source, schedule,
 data, database or portal change.
+
+## Proposed next finite coverage pilot (not authorized)
+
+Once the existing shadow's approved window is complete, or under a
+separate coordinated scope release, use four exact closed-date source
+cells as a bounded functional control and small geographic expansion:
+- PRIZ EOK2020, historical selector 42, 16 December (an owner's earlier
+  relevant control notice, exact archive membership not guaranteed).
+- RI223 purchaseNotice, proven selector 77, 24 December (earlier
+  publication control, current revision not guaranteed).
+- PRIZ EF2020, historical selector 23, 25 December (existing business
+  reference region, Krasnodar).
+- PRIZ EF2020, historical selector 42, 25 December (Kuzbass recent
+  relevance scope distinct from the older control).
+
+No inference that a historical selector is currently valid or that a
+buyer must belong to the selected archive. Only actual verified receipt
+and XML scope will establish successful observation. The 23 and 42
+candidates are 44-FZ only; do not add them to RI223 without evidence.
+At most four distinct listing POSTs, 16 distinct archive GETs per cell,
+64 total maximum, at most two GETs per stock invocation, existing
+Governor, existing rate-limit and unknown-state holds, no automatic
+retry or re-list. That is a finite upper bound, not a target traffic
+volume. One shared dispatcher and spare capacity after preserving
+fresh 77/78 work, no overlapping collector; stop and show uncertainty
+on negative or ambiguous source outcomes. A validated historical plan
+does not make the current source catalog verified and does not
+constitute operational authorization.
+
+A distinct possible fresh-date extension is two EF2020 cells for the
+first newly closed day, using historical 44-only candidates 23 and 42.
+The existing approved 77/78 work has absolute priority; no additional
+dispatcher, no source request while existing due work is unresolved,
+and no higher traffic than the existing approved Governor and spare
+invocation capacity. The finite extension would need a separate
+scope/candidate approval and exact proof for each new selector.
+This is not authorization to run the historical control cells or to
+extend 223-FZ into those regions.
