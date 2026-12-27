@@ -108,3 +108,33 @@ is installed by these modules; the separately authorized transport and
 private evidence journal must preserve the verified intent before any
 real request and must not interpret a synthetic or unattested receipt
 as a completed provider call.
+
+## One-shot native launcher, source-only
+
+`scripts/run_eis_nsi_descriptor_once.py` now prepares the exact existing
+getNsiRequest template and uses the stock bounded official transport only
+when invoked with the explicit owner-approved one-descriptor flag. Default
+dry mode uses a dummy token, loads no real settings, and never dispatches.
+Policy pins the current shadow policy, endpoint, fixed selector, one POST,
+zero GET, zero retries and 2 MiB XML cap. The staged dry wrapper additionally
+denies socket use. No scheduler or database change.
+
+The one-shot runner holds the same shadow pilot lock and queue cycle lock
+during validation and dispatch. It refuses the call on eligible archive
+work, due plan roll, hold/retry state, incomplete shadow journal, stale
+Governor, changed policy or prior local attempt. It seals private intent,
+a provisional existing shadow HOLD interlock and dispatch marker before
+the one request. Owner must explicitly approve that bounded interlock
+effect together with the request: a 429, invalid response, clock regression,
+loss of the transport or interrupted process leaves the HOLD in place so
+future shadow collection cannot proceed against unresolved provider state.
+Only a known descriptor response writes the exact receipt, release intent,
+then removes its own byte/identity-matched provisional marker and records
+confirmed absence. A foreign HOLD is never removed. No automatic retry.
+Owner review is required to reconcile an unresolved marker; do not blindly
+remove it or repeat the call. No descriptor response proves current
+region codes or legal coverage, and none triggers an archive download.
+
+The live path must not execute until this exact source and stage have
+independent acceptance and the owner grants consent for one POST and
+the conditional shared interlock. No approval is implied by this document.
