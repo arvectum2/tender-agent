@@ -1,0 +1,196 @@
+"""Strict owner commands; neither organization nor authentication is a body field."""
+
+from datetime import UTC, datetime
+from typing import Annotated, Literal
+from urllib.parse import urlsplit
+
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    StrictBool,
+    StrictInt,
+    StringConstraints,
+    field_validator,
+    model_validator,
+)
+
+Key = Annotated[
+    str, StringConstraints(min_length=1, max_length=128, strip_whitespace=True)
+]
+Text = Annotated[
+    str, StringConstraints(min_length=1, max_length=2048, strip_whitespace=True)
+]
+Money = Annotated[StrictInt, Field(ge=1, le=10**15)]
+Revision = Annotated[StrictInt, Field(ge=0)]
+Decision = Literal["UNDECIDED", "GO", "NO_GO", "DEFER"]
+Outcome = Literal[
+    "PENDING", "WON", "LOST", "SECOND_PLACE", "REJECTED", "CANCELLED", "WITHDRAWN"
+]
+Service = Literal["WEB_MAINTENANCE", "OTHER", "UNKNOWN"]
+
+
+class StrictModel(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+
+class SourceIdentity(StrictModel):
+    authority_id: Key | None = None
+    namespace: Key | None = None
+    native_id: Key | None = None
+    lot_id: Key | None = None
+    lot_confirmed: StrictBool = False
+    manual_id: Key | None = None
+
+    @model_validator(mode="after")
+    def exclusive_identity(self):
+        source = (self.authority_id, self.namespace, self.native_id)
+        if self.manual_id:
+            if any(source) or self.lot_id or self.lot_confirmed:
+                raise ValueError("manual identity cannot assert source identity")
+        elif not all(source) or not self.lot_confirmed:
+            raise ValueError(
+                "source identity needs authority, namespace, ID and confirmed lot/no-lot"
+            )
+        return self
+
+
+class Facts(StrictModel):
+    identity: SourceIdentity
+    law: Literal["44", "223", "OTHER", "UNKNOWN"]
+    source_url: Text | None = None
+    reported_procedure_id: Key | None = None
+    service_kind: Service = "UNKNOWN"
+    nmc_kopecks: Money | None = None
+    offer_kopecks: Money | None = None
+    award_kopecks: Money | None = None
+    submitted: StrictBool = False
+    submitted_at_utc: datetime | None = None
+    owner_decision: Decision = "UNDECIDED"
+    owner_outcome: Outcome = "PENDING"
+    outcome_at_utc: datetime | None = None
+    complaint_status: Text | None = None
+    notes: Text | None = None
+
+    @field_validator("source_url")
+    @classmethod
+    def safe_locator(cls, value):
+        if value is not None:
+            parsed = urlsplit(value)
+            if (
+                parsed.scheme != "https"
+                or not parsed.hostname
+                or parsed.username
+                or parsed.password
+                or any(ord(c) < 32 or c == chr(92) for c in value)
+            ):
+                raise ValueError("only HTTPS source locators without credentials")
+        return value
+
+    @field_validator("submitted_at_utc", "outcome_at_utc")
+    @classmethod
+    def utc(cls, value):
+        if value is not None:
+            if value.utcoffset() is None:
+                raise ValueError("timestamp must include offset")
+            return value.astimezone(UTC)
+        return value
+
+    @model_validator(mode="after")
+    def chronology(self):
+        if self.submitted_at_utc and not self.submitted:
+            raise ValueError("date without submission")
+        if (
+            self.owner_outcome in {"WON", "LOST", "SECOND_PLACE", "REJECTED"}
+            and not self.submitted
+        ):
+            raise ValueError("outcome requires owner-attested submission")
+        if self.outcome_at_utc and self.owner_outcome == "PENDING":
+            raise ValueError("date without outcome")
+        if (
+            self.submitted_at_utc
+            and self.outcome_at_utc
+            and self.outcome_at_utc < self.submitted_at_utc
+        ):
+            raise ValueError("outcome before submission")
+        if self.award_kopecks is not None and self.owner_outcome != "WON":
+            raise ValueError("award amount requires won outcome")
+        return self
+
+
+class Create(StrictModel):
+    title: Text
+    customer_name: Text | None = None
+    facts: Facts
+    attach_deal_id: Key | None = None
+    request_awm_prepare: StrictBool = False
+
+
+class Edit(StrictModel):
+    title: Text | None = None
+    customer_name: Text | None = None
+    source_url: Text | None = None
+    reported_procedure_id: Key | None = None
+    service_kind: Service | None = None
+    nmc_kopecks: Money | None = None
+    complaint_status: Text | None = None
+    notes: Text | None = None
+
+
+class Submit(StrictModel):
+    submitted_at_utc: datetime | None = None
+    offer_kopecks: Money | None = None
+
+
+class RecordOutcome(StrictModel):
+    owner_outcome: Outcome
+    outcome_at_utc: datetime | None = None
+    award_kopecks: Money | None = None
+
+
+class RecordDecision(StrictModel):
+    owner_decision: Decision
+
+
+class Command(StrictModel):
+    operation: Literal[
+        "CREATE",
+        "EDIT",
+        "RECORD_SUBMITTED",
+        "RECORD_DECISION",
+        "RECORD_OUTCOME",
+        "ARCHIVE",
+        "RESTORE",
+    ]
+    deal_id: Key | None = None
+    expected_revision: Revision
+    idempotency_key: Key
+    correction_reason: Text | None = None
+    evidence_ref: Key | None = None
+    create: Create | None = None
+    edit: Edit | None = None
+    submit: Submit | None = None
+    decision: RecordDecision | None = None
+    outcome: RecordOutcome | None = None
+
+    @model_validator(mode="after")
+    def exact_payload(self):
+        fields = {
+            "CREATE": "create",
+            "EDIT": "edit",
+            "RECORD_SUBMITTED": "submit",
+            "RECORD_DECISION": "decision",
+            "RECORD_OUTCOME": "outcome",
+        }
+        expected = fields.get(self.operation)
+        actual = {
+            field for field in fields.values() if getattr(self, field) is not None
+        }
+        if actual != ({expected} if expected else set()):
+            raise ValueError("wrong operation payload")
+        if self.operation == "CREATE":
+            if self.deal_id is not None or self.expected_revision != 0:
+                raise ValueError("CREATE starts revision zero")
+        elif not self.deal_id or self.expected_revision == 0:
+            raise ValueError("existing deal and revision required")
+        return self

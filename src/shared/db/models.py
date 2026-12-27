@@ -587,3 +587,5 @@ __all__ = [
 ]
 
 from src.modules.procurement_monitoring.models import ProcurementWatch, ProcurementWatchEvent, ProcurementWatchSnapshot  # noqa: F401
+
+from src.modules.owner_manual_register.models import OwnerManualTender, OwnerManualTenderEvent, OwnerContractHandoff
