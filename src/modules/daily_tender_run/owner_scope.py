@@ -1,8 +1,8 @@
 """Legacy DTR scope: preserve immutable source rows, exclude owner-managed deals."""
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import func, select
 
-from src.modules.daily_tender_run.models import DailyTenderRunItem
+from src.modules.daily_tender_run.models import DailyTenderRun, DailyTenderRunItem
 from src.modules.deal_registry.models import Deal
 from src.modules.owner_manual_register.legacy_scope import legacy_deal_ref_visible
 from src.modules.owner_manual_register.models import OwnerManualTender
@@ -24,19 +24,27 @@ def owner_managed(session, deal_id):
     )
 
 
-def owner_number_managed(session, registry_number):
-    if not registry_number:
-        return False
+def owner_discovery_managed(session, *, registry_number, law, source, profile_id):
+    """Only an exact historical DTR identity already attached by an owner.
+
+    An unresolved reported number is not evidence and never suppresses discovery.
+    This legacy DTR profile contour is Arvectum-only; cross-law/source/profile
+    or another organization must not inherit the owner adoption disposition.
+    """
     return (
         session.scalar(
             select(OwnerManualTender.deal_id)
             .join(Deal, Deal.deal_id == OwnerManualTender.deal_id)
+            .join(DailyTenderRunItem, DailyTenderRunItem.deal_id == Deal.deal_id)
+            .join(DailyTenderRun, DailyTenderRun.run_id == DailyTenderRunItem.run_id)
             .where(
-                or_(
-                    Deal.procurement_number == registry_number,
-                    OwnerManualTender.facts["reported_procedure_id"].as_string()
-                    == registry_number,
-                )
+                OwnerManualTender.organization_id == "arvectum",
+                OwnerManualTender.legacy_origin_sha256.is_not(None),
+                Deal.procurement_number == registry_number,
+                DailyTenderRunItem.registry_number == registry_number,
+                DailyTenderRunItem.law == law,
+                DailyTenderRunItem.source == source,
+                DailyTenderRun.profile_id == profile_id,
             )
             .limit(1)
         )

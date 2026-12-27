@@ -112,8 +112,9 @@ For the reviewed DTR child family, legacy lists and stored actionable digest
 exclude owner-managed canonical IDs without destroying original observations or
 rewriting historical counts during reads; an explicit omitted-item count is
 returned. Existing operational loops and targeted recovery omit those items;
-a new discovery observation of the registered exact procurement number cannot
-create another automatic intake. Retained rows still consume already-used
+a matching prior attached DTR identity (same registry, law, source and profile)
+cannot create another automatic intake; unverified reported numbers or another
+organization/law/source/profile remain independently evaluated. Retained rows still consume already-used
 historical analysis budget, so moving a deal to the owner register does not
 increase the old run's vendor allowance. Other legacy observations stay visible.
 A native runtime backport, actual restricted-role importer and complete fresh

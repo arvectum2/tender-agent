@@ -34,7 +34,7 @@ from src.modules.daily_tender_run.manager_synthesis import (
     synthesize_manager_brief,
 )
 from src.modules.daily_tender_run.models import DailyTenderRun, DailyTenderRunItem
-from src.modules.daily_tender_run.owner_scope import legacy_digest, omitted_items, owner_managed, owner_number_managed, visible_item
+from src.modules.daily_tender_run.owner_scope import legacy_digest, omitted_items, owner_managed, owner_discovery_managed, visible_item
 from src.modules.daily_tender_run.post_go import advance_post_decision_items
 from src.modules.daily_tender_run.profiles import load_daily_tender_profile
 from src.modules.daily_tender_run.schemas import (
@@ -262,7 +262,9 @@ def _discover(
             break
 
     for registry, payload in discovered.items():
-        if owner_number_managed(session, registry):
+        card = payload["card"]
+        source = str(card.get("source") or ("public_eis_html_223fz" if profile.law == "223fz" else "public_eis_html_44fz"))
+        if owner_discovery_managed(session, registry_number=registry, law=profile.law, source=source, profile_id=profile.profile_id):
             continue
         existing = session.scalar(
             select(DailyTenderRunItem).where(
@@ -282,7 +284,6 @@ def _discover(
             session.add(existing)
             continue
 
-        card = payload["card"]
         fingerprint = _fingerprint(card)
         previous = _previous_item(
             session,
@@ -305,7 +306,7 @@ def _discover(
             run_id=run.run_id,
             registry_number=registry,
             law=profile.law,
-            source=str(card.get("source") or ("public_eis_html_223fz" if profile.law == "223fz" else "public_eis_html_44fz")),
+            source=source,
             source_url=str(card.get("source_url") or "") or None,
             title=str(card.get("title") or f"Закупка {registry}"),
             customer_name=str(card.get("customer_name") or "") or None,

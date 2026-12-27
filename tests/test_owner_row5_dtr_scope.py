@@ -10,7 +10,7 @@ from src.modules.daily_tender_run.models import DailyTenderRun, DailyTenderRunIt
 from src.modules.daily_tender_run.owner_scope import (
     legacy_digest,
     omitted_items,
-    owner_number_managed,
+    owner_discovery_managed,
 )
 from src.modules.daily_tender_run.post_go import advance_post_decision_items
 from src.modules.daily_tender_run.service import (
@@ -47,6 +47,7 @@ def db():
                 deal_id="attached",
                 organization_id="arvectum",
                 identity_sha256="a" * 64,
+                legacy_origin_sha256="b" * 64,
                 revision=1,
                 facts={"reported_procedure_id": "reported-only"},
                 created_at=t,
@@ -124,9 +125,29 @@ def test_prevent_old_action_and_rediscovery(db, monkeypatch):
     monkeypatch.setattr(worker, "_ACTIVE_STATUSES", {"MANAGER_READY"})
     advance_post_decision_items(db, db.scalar(select(DailyTenderRun)))
     assert seen == ["other"]
-    assert owner_number_managed(db, "attached")
-    assert owner_number_managed(db, "reported-only")
-    assert not owner_number_managed(db, "other")
+    scope = {
+        "registry_number": "attached",
+        "law": "44fz",
+        "source": "synthetic",
+        "profile_id": "p",
+    }
+    assert owner_discovery_managed(db, **scope)
+    for change in (
+        {"registry_number": "reported-only"},
+        {"registry_number": "other"},
+        {"law": "223fz"},
+        {"source": "other"},
+        {"profile_id": "another"},
+    ):
+        assert not owner_discovery_managed(db, **{**scope, **change})
+    prior = db.get(OwnerManualTender, "attached")
+    prior.organization_id = "sionika"
+    db.flush()
+    assert not owner_discovery_managed(db, **scope)
+    prior.organization_id = "arvectum"
+    prior.legacy_origin_sha256 = None
+    db.flush()
+    assert not owner_discovery_managed(db, **scope)
     assert (
         db.scalar(
             select(DailyTenderRunItem.status).where(
