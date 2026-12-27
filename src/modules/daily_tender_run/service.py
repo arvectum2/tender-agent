@@ -34,6 +34,7 @@ from src.modules.daily_tender_run.manager_synthesis import (
     synthesize_manager_brief,
 )
 from src.modules.daily_tender_run.models import DailyTenderRun, DailyTenderRunItem
+from src.modules.daily_tender_run.owner_scope import legacy_digest, omitted_items, owner_managed, owner_number_managed, visible_item
 from src.modules.daily_tender_run.post_go import advance_post_decision_items
 from src.modules.daily_tender_run.profiles import load_daily_tender_profile
 from src.modules.daily_tender_run.schemas import (
@@ -180,7 +181,7 @@ def _previous_item(
     registry_number: str,
 ) -> DailyTenderRunItem | None:
     return session.scalar(
-        select(DailyTenderRunItem)
+        select(DailyTenderRunItem).where(visible_item())
         .join(DailyTenderRun, DailyTenderRun.run_id == DailyTenderRunItem.run_id)
         .where(
             DailyTenderRun.profile_id == profile_id,
@@ -261,6 +262,8 @@ def _discover(
             break
 
     for registry, payload in discovered.items():
+        if owner_number_managed(session, registry):
+            continue
         existing = session.scalar(
             select(DailyTenderRunItem).where(
                 DailyTenderRunItem.run_id == run.run_id,
@@ -268,6 +271,8 @@ def _discover(
             )
         )
         if existing:
+            if owner_managed(session, existing.deal_id):
+                continue
             merged = list(existing.query_hits_json or [])
             for query in payload["queries"]:
                 if query not in merged:
@@ -325,8 +330,10 @@ def _discover(
         run.status = "COMPLETED_WITH_ERRORS"
         run.completed_at = utcnow()
         session.flush()
-        items = list(session.scalars(select(DailyTenderRunItem).where(DailyTenderRunItem.run_id == run.run_id)))
+        items = list(session.scalars(select(DailyTenderRunItem).where(visible_item()).where(DailyTenderRunItem.run_id == run.run_id)))
         run.counts_json = {**_counts(items), "discovery_incomplete": 1}
+        if omitted := omitted_items(session, run.run_id):
+            run.counts_json["owner_scoped_items_omitted"] = omitted
         run.digest_json = _digest(run, items)
     else:
         run.error_summary = discovery_category_summary(query_errors)
@@ -340,7 +347,7 @@ def _discover(
 def _screen(session: Session, run: DailyTenderRun, profile: DailyTenderProfile) -> None:
     items = list(
         session.scalars(
-            select(DailyTenderRunItem)
+            select(DailyTenderRunItem).where(visible_item())
             .where(
                 DailyTenderRunItem.run_id == run.run_id,
                 DailyTenderRunItem.status == "DISCOVERED",
@@ -388,7 +395,7 @@ def _screen(session: Session, run: DailyTenderRun, profile: DailyTenderProfile) 
     )
     shortlisted = list(
         session.scalars(
-            select(DailyTenderRunItem)
+            select(DailyTenderRunItem).where(visible_item())
             .where(
                 DailyTenderRunItem.run_id == run.run_id,
                 DailyTenderRunItem.status == "SHORTLISTED",
@@ -447,7 +454,7 @@ def _screen(session: Session, run: DailyTenderRun, profile: DailyTenderProfile) 
     session.flush()
     shortlisted = list(
         session.scalars(
-            select(DailyTenderRunItem)
+            select(DailyTenderRunItem).where(visible_item())
             .where(
                 DailyTenderRunItem.run_id == run.run_id,
                 DailyTenderRunItem.status == "SHORTLISTED",
@@ -795,7 +802,7 @@ def _execute_daily_tender_run(
     if retry_failed:
         failed = list(
             session.scalars(
-                select(DailyTenderRunItem).where(
+                select(DailyTenderRunItem).where(visible_item()).where(
                     DailyTenderRunItem.run_id == run.run_id,
                     DailyTenderRunItem.status == "FAILED",
                 )
@@ -811,7 +818,7 @@ def _execute_daily_tender_run(
 
     candidates = list(
         session.scalars(
-            select(DailyTenderRunItem)
+            select(DailyTenderRunItem).where(visible_item())
             .where(
                 DailyTenderRunItem.run_id == run.run_id,
                 DailyTenderRunItem.status.in_(tuple(_PROCESSABLE_STATUSES)),
@@ -823,12 +830,14 @@ def _execute_daily_tender_run(
         )
     )
     for item in candidates:
+        if owner_managed(session, item.deal_id):
+            continue
         try:
             _process_item(session, run=run, item=item, profile=profile)
         except Exception as exc:  # noqa: BLE001 - isolate one procurement failure
             session.rollback()
             failed_item = session.get(DailyTenderRunItem, item.id)
-            if failed_item is not None:
+            if failed_item is not None and not owner_managed(session, failed_item.deal_id):
                 failure_stage = failed_item.stage
                 failed_item.status = "FAILED"
                 failed_item.stage = "FAILED"
@@ -841,7 +850,7 @@ def _execute_daily_tender_run(
 
     items = list(
         session.scalars(
-            select(DailyTenderRunItem)
+            select(DailyTenderRunItem).where(visible_item())
             .where(DailyTenderRunItem.run_id == run.run_id)
             .order_by(DailyTenderRunItem.created_at.asc(), DailyTenderRunItem.id.asc())
         )
@@ -850,6 +859,8 @@ def _execute_daily_tender_run(
     if run is None:
         raise NotFoundError(f"Daily Tender Run '{run_id}' was not found")
     run.counts_json = {**_counts(items), "discovery_incomplete": int(bool(run.error_summary))}
+    if omitted := omitted_items(session, run.run_id):
+        run.counts_json["owner_scoped_items_omitted"] = omitted
     run.digest_json = _digest(run, items)
     if run.counts_json["needs_manager"] or run.counts_json["deferred"]:
         run.current_stage = "WAIT_HUMAN"
@@ -985,7 +996,7 @@ def list_daily_tender_run_items(
 ) -> list[DailyTenderRunItem]:
     return list(
         session.scalars(
-            select(DailyTenderRunItem)
+            select(DailyTenderRunItem).where(visible_item())
             .where(DailyTenderRunItem.run_id == run_id)
             .order_by(
                 DailyTenderRunItem.screening_score.desc(),
@@ -1004,7 +1015,7 @@ def to_run_response(session: Session, run: DailyTenderRun) -> DailyTenderRunResp
         status=run.status,
         current_stage=run.current_stage,
         counts=dict(run.counts_json or {}),
-        digest=run.digest_json,
+        digest=legacy_digest(session, run),
         error_summary=public_discovery_error_summary(
             run.error_summary, validate_access_observation=_discovery_access_evidence
         ),

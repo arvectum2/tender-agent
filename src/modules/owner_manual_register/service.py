@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 
 from src.modules.deal_registry.models import Deal
 from src.modules.event_log.models import EventRecord
+from src.modules.owner_manual_register.legacy_attach import LegacyAttachProof, verify_attach
 from src.modules.owner_manual_register.models import (
     OwnerContractHandoff,
     OwnerManualTender,
@@ -36,6 +37,7 @@ class OwnerPrincipal:
     actor_id: str
     role: str
     allowed_legacy_deal_ids: frozenset[str] = field(default_factory=frozenset)
+    legacy_attach_proof: LegacyAttachProof | None = None
 
 
 def _authorized(principal):
@@ -203,12 +205,14 @@ def _create(session, principal, command, now):
             select(Deal)
             .where(Deal.deal_id == creation.attach_deal_id, Deal.is_deleted.is_(False))
             .with_for_update()
+            .execution_options(populate_existing=True)
         )
         if (
             deal is None
             or session.get(OwnerManualTender, creation.attach_deal_id) is not None
         ):
             raise RegisterConflict("legacy deal unavailable")
+        verify_attach(principal.legacy_attach_proof, org=principal.organization_id, deal=deal, command=command)
         if (
             facts.identity.native_id
             and deal.procurement_number != facts.identity.native_id

@@ -11,6 +11,7 @@ from src.modules.bid_packages.models import BidPackageSet
 from src.modules.ceo_approval.models import CEOApprovalSet
 from src.modules.daily_tender_run.error_codes import safe_processing_error
 from src.modules.daily_tender_run.models import DailyTenderRun, DailyTenderRunItem
+from src.modules.daily_tender_run.owner_scope import owner_managed, visible_item
 from src.modules.event_log.models import DecisionRecord
 from src.modules.finance_memo.models import FinanceMemoSet
 from src.modules.integrated_risk_memo.models import IntegratedRiskMemoSet
@@ -621,7 +622,7 @@ def advance_post_decision_items(
 ) -> None:
     items = list(
         session.scalars(
-            select(DailyTenderRunItem)
+            select(DailyTenderRunItem).where(visible_item())
             .where(
                 DailyTenderRunItem.run_id == run.run_id,
                 DailyTenderRunItem.status.in_(tuple(_ACTIVE_STATUSES)),
@@ -633,12 +634,14 @@ def advance_post_decision_items(
         )
     )
     for item in items:
+        if owner_managed(session, item.deal_id):
+            continue
         try:
             _advance_item(session, item)
         except Exception as exc:  # noqa: BLE001 - one case must not stop the run
             session.rollback()
             fresh = session.get(DailyTenderRunItem, item.id)
-            if fresh is None:
+            if fresh is None or owner_managed(session, fresh.deal_id):
                 continue
             code = safe_processing_error("POST_DECISION", exc)
             state = _item_state(fresh)

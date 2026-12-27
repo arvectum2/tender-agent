@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 
 from src.modules.daily_tender_run.manager_synthesis import ManagerSynthesis
 from src.modules.daily_tender_run.models import DailyTenderRun, DailyTenderRunItem
+from src.modules.daily_tender_run.owner_scope import omitted_items, visible_item
 from src.modules.daily_tender_run.recovery_plan import RecoveryTarget, plan_target
 from src.modules.daily_tender_run.schemas import DailyTenderProfile
 from src.modules.daily_tender_run.service import _counts, _digest
@@ -57,7 +58,7 @@ def complete_indexed_analysis(
         .with_for_update()
     ).one()
     item = session.scalars(
-        select(DailyTenderRunItem)
+        select(DailyTenderRunItem).where(visible_item())
         .where(
             DailyTenderRunItem.run_id == target.run_id,
             DailyTenderRunItem.registry_number == target.registry_number,
@@ -147,7 +148,7 @@ def complete_indexed_analysis(
     session.flush()
     items = list(
         session.scalars(
-            select(DailyTenderRunItem).where(DailyTenderRunItem.run_id == run.run_id)
+            select(DailyTenderRunItem).where(visible_item()).where(DailyTenderRunItem.run_id == run.run_id)
         )
     )
     run.counts_json = _counts(items)
@@ -155,6 +156,8 @@ def complete_indexed_analysis(
         **run.counts_json,
         "discovery_incomplete": int(bool(run.error_summary)),
     }
+    if omitted := omitted_items(session, run.run_id):
+        run.counts_json["owner_scoped_items_omitted"] = omitted
     run.digest_json = _digest(run, items)
     run.current_stage = "WAIT_HUMAN"
     run.status = "WAITING_HUMAN"
