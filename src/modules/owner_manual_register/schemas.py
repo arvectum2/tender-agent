@@ -1,6 +1,6 @@
 """Strict owner commands; neither organization nor authentication is a body field."""
 
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from typing import Annotated, Literal
 from urllib.parse import urlsplit
 
@@ -66,9 +66,11 @@ class Facts(StrictModel):
     award_kopecks: Money | None = None
     submitted: StrictBool = False
     submitted_at_utc: datetime | None = None
+    submitted_date: date | None = None
     owner_decision: Decision = "UNDECIDED"
     owner_outcome: Outcome = "PENDING"
     outcome_at_utc: datetime | None = None
+    outcome_date: date | None = None
     complaint_status: Text | None = None
     notes: Text | None = None
 
@@ -98,19 +100,34 @@ class Facts(StrictModel):
 
     @model_validator(mode="after")
     def chronology(self):
-        if self.submitted_at_utc and not self.submitted:
+        if (self.submitted_at_utc or self.submitted_date) and not self.submitted:
             raise ValueError("date without submission")
         if (
             self.owner_outcome in {"WON", "LOST", "SECOND_PLACE", "REJECTED"}
             and not self.submitted
         ):
             raise ValueError("outcome requires owner-attested submission")
-        if self.outcome_at_utc and self.owner_outcome == "PENDING":
+        if (
+            self.outcome_at_utc or self.outcome_date
+        ) and self.owner_outcome == "PENDING":
             raise ValueError("date without outcome")
         if (
             self.submitted_at_utc
             and self.outcome_at_utc
             and self.outcome_at_utc < self.submitted_at_utc
+        ):
+            raise ValueError("outcome before submission")
+        if (
+            self.submitted_at_utc
+            and self.submitted_date
+            or self.outcome_at_utc
+            and self.outcome_date
+        ):
+            raise ValueError("choose exact UTC instant or owner date-only, not both")
+        if (
+            self.submitted_date
+            and self.outcome_date
+            and self.outcome_date < self.submitted_date
         ):
             raise ValueError("outcome before submission")
         if self.award_kopecks is not None and self.owner_outcome != "WON":
@@ -139,12 +156,14 @@ class Edit(StrictModel):
 
 class Submit(StrictModel):
     submitted_at_utc: datetime | None = None
+    submitted_date: date | None = None
     offer_kopecks: Money | None = None
 
 
 class RecordOutcome(StrictModel):
     owner_outcome: Outcome
     outcome_at_utc: datetime | None = None
+    outcome_date: date | None = None
     award_kopecks: Money | None = None
 
 

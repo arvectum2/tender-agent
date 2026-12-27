@@ -4,7 +4,7 @@ import base64
 import hashlib
 import json
 from dataclasses import dataclass, field
-from datetime import UTC
+from datetime import UTC, timedelta
 from uuid import UUID, uuid4, uuid5
 
 from sqlalchemy import select
@@ -76,6 +76,11 @@ def _future(facts, now):
     for value in (facts.submitted_at_utc, facts.outcome_at_utc):
         if value and value > now:
             raise RegisterConflict("owner fact date in future")
+    # Calendar dates are owner-reported without an assumed timezone. A date
+    # beyond tomorrow anywhere on Earth is impossible, but do not impute UTC.
+    for value in (facts.submitted_date, facts.outcome_date):
+        if value and value > (now + timedelta(hours=14)).date():
+            raise RegisterConflict("owner calendar date in future")
 
 
 def _fact_json(facts):

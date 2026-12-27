@@ -1,5 +1,5 @@
 # Owner manual tender register (source contract)
- 
+
 This additive source candidate uses the existing canonical `deals.deal_id`.
 It does not create a second deal registry, a SaaS case, an execution receipt, an
 official outcome, or a signed contract. It is not mounted or deployed by adding
