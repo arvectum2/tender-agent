@@ -47,8 +47,11 @@ cancellations, clarifications and protocols are separate missing evidence.
 | Illustrative 89 codes per subsystem (not verified) | 267 | 89 | 356 | 712 |
 
 One logical new cell is one listing POST, then the provider-announced
-bounded archive GET work. The two observed cells were one GET each; do
-not extrapolate that ratio or a quota. Schema-2 queue admits one eligible
+bounded archive GET work. Two 26 Dec observed cells were one GET each. Later exact closed-day cells
+in both regimes yielded valid listings over the previous two-link cap.
+The retired finite helper dropped the listing before committing it and
+did not fetch any archive. That is an incomplete source, not a zero
+result. Do not extrapolate a request-to-archive ratio or a quota. Schema-2 queue admits one eligible
 cell per stock invocation, with an existing resource governor typically
 allowing up to 2 archive GETs in normal mode, 1 in reduced, and 0 when
 paused/stale; exact stock guards, locks, Retry-After and reconciliation
@@ -63,15 +66,23 @@ raise that rate.
 
 ## Rollout, queue and cutover
 
-1. **Request the next bounded pilot packet:** authorise only the six
-   remaining cells in the exact 77/25–26 Dec closed-window evidence plan:
-   three PRIZ notice types on 25 Dec, PRIZ quote and open-contest types on
-   26 Dec, and RI223 purchaseNotice on 25 Dec. Each bounded finite-plan run
-   keeps the existing budget1, exact fresh governor, direct verified TLS
-   and normal archive validation. Established completed inputs can be
-   reused in a verified readback store; do not replay the already committed
-   26 Dec EF or RI223 cells. Unconfirmed or held cells stay visible, never
-   force completed. This packet is proposed, not standing authorisation.
+1. **Recover the exact controlled cells with the durable queue:** Use
+   `scripts/run_soap_full_queue_pilot.py` for a separate pinned schema-2
+   single-cell plan per source witness. Preview is offline by default.
+   One newly authorized listing POST per affected cell is necessary
+   because the old helper preserved only the attempt record, not usable
+   links. Keep historical failed receipts. The pilot seals every listing
+   occurrence and its distinct task list before any archive GET.
+   One invocation permits at most 2 GETs and always obeys the live
+   governor. A bounded pilot permits up to 16 distinct archive GETs
+   per cell; if the listing exceeds that, it is retained and the pilot
+   stops rather than silently truncating it. Cooperative pilot lock,
+   exact plan hash, exclusive attempt marker, and existing stock per-call
+   admission are mandatory. Stop on retry or expiry evidence, foreign
+   state, uncertain results, and observer/approval limits. Re-running
+   the same cell continues only from its persisted authenticated
+   listing; it never automatically re-lists, changes credentials,
+   or retries an archive request. No database or bidding actions.
 2. **Measure a wider shadow pilot:** approve an exact region77+78 finite
    plan and the corresponding fresh-day schema-2 writer. Single native
    collector, existing governor, separate secure queue-key custody and
@@ -92,6 +103,21 @@ raise that rate.
    remain distinguishable from an empty observed scope. REPORT.json
    legacy counters are counts of rows actually screened, not source
    completeness. Consume the explicit profile coverage ledger.
+   Retain earlier verified cells when adding fresh days:
+   `scripts/advance_soap_queue_daily_plan.py` defaults to dry run;
+   separately authorized apply archives the exact prior plan and appends
+   only the immediately next closed day without touching archives or
+   contacting the provider. Run under the same cycle lock and retain
+   the old first day so that active older notices remain visible until
+   their deadlines. A filtered owner list, `active-shortlist.jsonl`, is
+   issued next to `REPORT.json` (hash is pinned by the report) and is not
+   a bid action or proof of external legal status. Distinguish
+   `OBSERVED_CANDIDATE` from `NEEDS_REVIEW`. Never invent a UTC
+   offset, legal buyer, or price. Current 223 archive date fields may
+   contain a naive local time; in the absence of explicit source
+   semantics or independent verified timing keep the deadline unknown.
+   A missing recent cell never proves that a retained candidate vanished
+   or that there are no tenders.
 4. **Switch daily DTR separately:** bridge admitted, revision-bound
    SOAP evidence into the existing profile screens under an explicit
    source selection release; preserve last good and present incomplete
