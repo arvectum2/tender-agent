@@ -62,6 +62,7 @@ FILES = (
     "receipt.json",
     "shadow-interlock.json",
     "shadow-interlock-release.json",
+    "shadow-interlock-release-confirmed.json",
 )
 SAFE_ERRORS = {
     "http_auth",
@@ -218,6 +219,9 @@ def release_interlock(home, work, marker, identity, receipt, now):
     target = home / "HOLD"
     # Never clear another operator's or observer's marker. Retain the
     # exact released content and receipt pins locally, before unlink.
+    observed = datetime.fromisoformat(json.loads(receipt)["review"]["observed_at_utc"])
+    if now < observed:
+        raise CollectionHold("release_clock_regressed")
     current = target.lstat()
     if (
         not stat.S_ISREG(current.st_mode)
@@ -235,7 +239,8 @@ def release_interlock(home, work, marker, identity, receipt, now):
                 "schema": "tender.eis-nsi-shared-interlock-release/1",
                 "interlock_sha256": digest(marker),
                 "receipt_sha256": digest(receipt),
-                "released_utc": now.isoformat(),
+                "status": "RELEASE_INTENT",
+                "release_intent_utc": now.isoformat(),
             }
         ),
     )
@@ -243,6 +248,19 @@ def release_interlock(home, work, marker, identity, receipt, now):
         raise CollectionHold("interlock_changed")
     target.unlink()
     syncdir(home)
+    if os.path.lexists(target):
+        raise CollectionHold("interlock_replaced")
+    put(
+        work / "shadow-interlock-release-confirmed.json",
+        js(
+            {
+                "schema": "tender.eis-nsi-shared-interlock-release-confirmed/1",
+                "interlock_sha256": digest(marker),
+                "receipt_sha256": digest(receipt),
+                "status": "OWN_INTERLOCK_ABSENT_AFTER_RELEASE",
+            }
+        ),
+    )
 
 
 def run_once(

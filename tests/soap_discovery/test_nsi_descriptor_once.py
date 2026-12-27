@@ -106,6 +106,7 @@ def test_exact_fake_post_marker_first_one_call_no_repeat(fixture):
     stored = json.loads((p.parent / "receipt.json").read_bytes())
     assert stored["interlock_release_pending"] and result["shadow_interlock_released"]
     assert stored["review"] == result["review"]
+    assert (p.parent / "shadow-interlock-release-confirmed.json").exists()
     assert (p.parent / "shadow-interlock-release.json").exists() and not (
         h / "HOLD"
     ).exists()
@@ -232,3 +233,32 @@ def test_does_not_remove_foreign_replaced_hold(fixture):
     assert r["status"] == "HOLD_INTERLOCK_UNRESOLVED"
     assert (h / "HOLD").read_bytes() == b"FOREIGN_HOLD"
     assert not r["shadow_interlock_released"]
+
+
+def test_release_clock_regressed_never_clears_interlock(fixture):
+    _, h, p, pin = fixture
+    clocks = iter(
+        [
+            NOW,
+            NOW,
+            NOW + timedelta(seconds=1),
+            NOW + timedelta(seconds=2),
+            NOW + timedelta(seconds=3),
+            NOW + timedelta(seconds=2),
+        ]
+    )
+
+    def transport(endpoint, headers, payload, cap):
+        return response(payload)
+
+    r = m.run_once(
+        p,
+        pin,
+        execute=True,
+        request=transport,
+        settings_factory=settings,
+        clock=lambda: next(clocks),
+    )
+    assert r["status"] == "HOLD_INTERLOCK_UNRESOLVED"
+    assert (h / "HOLD").exists()
+    assert not (p.parent / "shadow-interlock-release-confirmed.json").exists()
