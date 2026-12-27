@@ -175,7 +175,8 @@ def screen_pinned_plan(root, pin, *, now):
     ):
         if load_daily_tender_profile(profile).law != law:
             raise ValueError("profile_law")
-        selected = tuple(key for key in plan.keys() if key.subsystem == subsystem)
+        plan_cells = plan.keys()
+        selected = tuple(key for key in plan_cells if key.subsystem == subsystem)
         out = {
             "profile_id": profile, "law": law, "state": "UNOBSERVED",
             "planned_cells": [ident(key) for key in selected], "verified_cells": [],
@@ -268,7 +269,9 @@ def main(argv=None):
         try:
             result = screen_pinned_plan(a.store_root, a.plan_sha256, now=now)
             if a.dtr_plan:
-                from src.modules.daily_tender_run.soap_discovery.dtr_planner import recovery_plan
+                from src.modules.daily_tender_run.soap_discovery.dtr_planner import (
+                    recovery_plan,
+                )
 
                 plan = load_plan(a.store_root, a.plan_sha256)
                 result["dtr_recovery_plan"] = recovery_plan(plan, result, now=now)

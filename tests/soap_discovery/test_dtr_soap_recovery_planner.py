@@ -14,13 +14,14 @@ PIN = "a" * 64
 
 
 def preview(plan, *, state="OBSERVED_SCOPE_ONLY"):
+    plan_cells = plan.keys()
     return {
         "schema": "tender.dtr-soap-scope/1", "plan_sha256": PIN,
         "current_market_complete": False,
         "profiles": [
             {"profile_id": f"arvectum-it{suffix}", "law": law, "state": state,
              "verified_cells": [{"slice": ident(k), "receipt_sha256": "b" * 64}
-                                for k in plan.keys() if k.law == law]}
+                                for k in plan_cells if k.law == law]}
             for law, suffix in (("44fz", ""), ("223fz", "-223"))
         ],
     }

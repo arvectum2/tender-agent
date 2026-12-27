@@ -31,7 +31,8 @@ def recovery_plan(plan, view, *, now):
     ):
         raise ValueError("scope_identity")
     closed_through = min(now.astimezone(UTC).date(), now.astimezone(ZoneInfo("Europe/Moscow")).date()) - timedelta(days=1)
-    planned = {ident(key): key for key in plan.keys()}
+    plan_cells = plan.keys()
+    planned = {ident(key): key for key in plan_cells}
     observed = view["profiles"]
     rows = {row["profile_id"]: row for row in observed}
     if len(observed) != len(DEFINITIONS) or set(rows) != {row[0] for row in DEFINITIONS}:
