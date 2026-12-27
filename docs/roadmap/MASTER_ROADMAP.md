@@ -2,13 +2,6 @@
 
 > Canonical scope/history source for `arvectum2/tender-agent`. The executor queue is only a filtered executable projection and is **not** the complete roadmap.
 
-## 27.12.2026 — Owner P0: Arvectum and Sionika zero-paid-access procurement discovery
-
-- [Dual discovery roadmap and dependency overlay](DUAL_PROCUREMENT_DISCOVERY_2026-12-27.md): one common source/lot/revision/document/evidence foundation, two distinct profile routes, finite verified source coverage → complete/explicitly partial AI packages → separate AMC owner read-side and independent real acceptance.
-- [Spec Kit 013 — Arvectum nationwide web/IT and ZMO](../../specs/013-arvectum-multisource-procurement/spec.md): preserve existing 44/223 EIS SOAP-first DTR and incrementally qualify regional small-procurement sources with OKPD2/keyword filters.
-- [Spec Kit 014 — Sionika electrical procurement](../../specs/014-sionika-electrical-procurement/spec.md): qualify TEK-Torg, ETP GPB, SIBUR SRM, RTS-Tender and Roseltorg by source/section and product-position evidence; existing SIBUR/GEH/Power Quality tracks retained.
-- All new phases planned, not implemented or operationally accepted. Zero incremental paid source access, no anti-bot/auth bypass, no inferred nationwide market coverage, no new executor/schedule/queue admission. Existing source and human decision gates unchanged. Machine-readable overlay: owner_dual_discovery_2026_12_27.
-
 ## 17.11.2026 — PRICE-01 integrated; APR-05 release rehearsal
 
 - PRICE-01 engineering integration **completed**: Owner-approved PR #603 merged as `b843f92ca129dcf9a57bd7935fb53ec31c1372dc`; exact candidate CI 19/19, both quality jobs 5987 passed / 288 skipped / 0 failed. Local HTTPS Web/Swift/iOS Simulator acceptance and offline local image registry loader verified. This supersedes earlier draft-only statements in historical snapshots below.
