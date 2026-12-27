@@ -46,6 +46,7 @@ from src.modules.daily_tender_run.soap_discovery.soap_catalog import (
     SliceKey,
     scan_slice,
 )
+from src.modules.daily_tender_run.soap_discovery.streaming import hash_stream, open_blob
 
 REGIONS = ("77", "78")
 DOCS = (
@@ -221,6 +222,83 @@ def atomic_latest(path, data):
     syncdir(path.parent)
 
 
+TERMINAL = {
+    "PASS",
+    "NO_WORK",
+    "DAILY_TICK_CAP",
+    "PAUSE_RESOURCE",
+    "PAUSED",
+    "HOLD",
+    "HOLD_SOURCE_REVIEW",
+}
+
+
+def journal_complete(entry, reports):
+    try:
+        directory(entry)
+        raw = read(entry / "intent.json", 65536)
+        intent = json.loads(raw)
+        result = json.loads(read(entry / "result.json", 65536))
+        if (
+            set(intent) != {"plan_sha256", "at_utc"}
+            or result["schema"] != "tender.dtr-soap-owner-latest/1"
+            or result["status"] not in TERMINAL
+            or result["tick_intent_sha256"] != digest(raw)
+            or result["plan_sha256"] != intent["plan_sha256"]
+            or result["tick_at_utc"] != intent["at_utc"]
+        ):
+            return False
+        t = datetime.fromisoformat(intent["at_utc"])
+        if t.utcoffset() != timedelta(0) or entry.name != "tick-" + t.isoformat(
+            timespec="microseconds"
+        ).replace(":", ""):
+            return False
+        output = reports / ("report-" + entry.name)
+        directory(output)
+        if Path(result["report_dir"]) != output:
+            return False
+        report = read(output / "REPORT.json", 4 * 1024 * 1024)
+        data = json.loads(report)
+        if (
+            digest(report) != result["report_sha256"]
+            or data["active_shortlist"]["sha256"] != result["active_shortlist_sha256"]
+            or data["active_shortlist"]["observed_at_utc"] != result["observed_at_utc"]
+        ):
+            return False
+        with open_blob(output / "active-shortlist.jsonl") as row_file:
+            if hash_stream(row_file) != result["active_shortlist_sha256"]:
+                return False
+        observed = datetime.fromisoformat(result["observed_at_utc"])
+        published = datetime.fromisoformat(result["publication_utc"])
+        return (
+            observed.utcoffset() == published.utcoffset() == timedelta(0)
+            and t <= observed <= published
+        )
+    except (CollectionHold, OSError, ValueError, TypeError, KeyError, OverflowError):
+        return False
+
+
+def attempt_status(home, status, now):
+    data = js(
+        {
+            "schema": "tender.dtr-soap-shadow-attempt/1",
+            "observed_at_utc": now.isoformat(),
+            "status": status,
+            "current_market_complete": False,
+        }
+    )
+    path = home / "attempt-status.json"
+    if os.path.lexists(path):
+        old = json.loads(read(path, 65536))
+        if datetime.fromisoformat(old["observed_at_utc"]) > now:
+            raise CollectionHold("attempt_clock_regression")
+    tmp = home / (".attempt-" + digest(data) + ".json")
+    put(tmp, data)
+    os.replace(tmp, path)
+    syncdir(home)
+    return json.loads(data)
+
+
 def summary(result):
     c = result["cells"]
     return {
@@ -259,21 +337,15 @@ def run(policy, pin, *, collect=False, now=None, executor=tick):
         if collect and (
             os.path.lexists(home / "STOP") or os.path.lexists(home / "HOLD")
         ):
-            return {
-                "status": "STOPPED_OWNER_OR_REVIEW",
-                "current_market_complete": False,
-            }
+            return attempt_status(home, "STOPPED_OWNER_OR_REVIEW", now)
         if collect and now >= END_UTC:
-            return {"status": "PILOT_EXPIRED", "current_market_complete": False}
+            return attempt_status(home, "PILOT_EXPIRED", now)
         if collect and any(
-            not (e / "result.json").is_file()
+            not journal_complete(e, reports)
             for e in journal.iterdir()
             if e.name.startswith("tick-")
         ):
-            return {
-                "status": "HOLD_PREVIOUS_INCOMPLETE_TICK",
-                "current_market_complete": False,
-            }
+            return attempt_status(home, "HOLD_PREVIOUS_INCOMPLETE_TICK", now)
         queue_pin, roll = fresh_plan(root, now, mutate=collect)
         with cycle_lock(root):
             before, eligible = inspect(
@@ -298,9 +370,8 @@ def run(policy, pin, *, collect=False, now=None, executor=tick):
             "tick-" + now.isoformat(timespec="microseconds").replace(":", "")
         )
         d.mkdir(mode=0o700)
-        put(
-            d / "intent.json", js({"plan_sha256": queue_pin, "at_utc": now.isoformat()})
-        )
+        intent = js({"plan_sha256": queue_pin, "at_utc": now.isoformat()})
+        put(d / "intent.json", intent)
         action = "NO_WORK"
         maxcap = governor_limit(read(governor, 65536), datetime.now(UTC))
         if count >= MAX_TICKS:
@@ -352,6 +423,8 @@ def run(policy, pin, *, collect=False, now=None, executor=tick):
         )
         result = {
             "schema": "tender.dtr-soap-owner-latest/1",
+            "tick_intent_sha256": digest(intent),
+            "tick_at_utc": now.isoformat(),
             "publication_utc": datetime.now(UTC).isoformat(),
             "observed_at_utc": r["active_shortlist"]["observed_at_utc"],
             "scope": {
@@ -381,6 +454,7 @@ def run(policy, pin, *, collect=False, now=None, executor=tick):
         put(d / "result.json", js(result))
         try:
             atomic_latest(home / "latest.json", js(result))
+            attempt_status(home, action, datetime.now(UTC))
         except (CollectionHold, OSError, ValueError, TypeError, KeyError):
             if not os.path.lexists(home / "HOLD"):
                 put(
@@ -405,6 +479,22 @@ def main():
     try:
         result = run(a.policy, a.policy_sha256, collect=a.owner_approved_scheduled_run)
     except (CollectionHold, OSError, ValueError, TypeError, KeyError, OverflowError):
+        if a.owner_approved_scheduled_run:
+            try:
+                if digest(read(a.policy, 65536)) == a.policy_sha256:
+                    with pilot_lock(a.policy.parent):
+                        attempt_status(
+                            a.policy.parent, "HOLD_INPUT_OR_EVIDENCE", datetime.now(UTC)
+                        )
+            except (
+                CollectionHold,
+                OSError,
+                ValueError,
+                TypeError,
+                KeyError,
+                OverflowError,
+            ):
+                pass
         print(
             json.dumps(
                 {"status": "HOLD_INPUT_OR_EVIDENCE", "current_market_complete": False}
@@ -412,7 +502,7 @@ def main():
         )
         return 20
     print(json.dumps(result, sort_keys=True))
-    return 0
+    return 20 if result["status"].startswith(("HOLD", "STOPPED")) else 0
 
 
 if __name__ == "__main__":

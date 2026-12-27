@@ -144,3 +144,42 @@ def test_atomic_pointer_rejects_old_or_same_time_different_bytes(staged):
         m.atomic_latest(path, pointer(t1, t0))
     m.atomic_latest(path, pointer(t1, t2))
     assert path.read_bytes() == pointer(t1, t2)
+
+
+def test_journal_requires_exact_private_intent_report_and_rows(staged):
+    _, home, _, _ = staged
+    t = "2026-12-27T12:00:00+00:00"
+    name = "tick-2026-12-27T120000.000000+0000"
+    d = home / "journal" / name
+    d.mkdir(mode=0o700)
+    out = home / "reports" / ("report-" + name)
+    out.mkdir(mode=0o700)
+    intent = js({"plan_sha256": "a" * 64, "at_utc": t})
+    put(d / "intent.json", intent)
+    report = js({"active_shortlist": {"sha256": m.digest(b""), "observed_at_utc": t}})
+    put(out / "REPORT.json", report)
+    put(out / "active-shortlist.jsonl", b"")
+    proof = {
+        "schema": "tender.dtr-soap-owner-latest/1",
+        "status": "NO_WORK",
+        "tick_intent_sha256": m.digest(intent),
+        "plan_sha256": "a" * 64,
+        "tick_at_utc": t,
+        "report_dir": str(out),
+        "report_sha256": m.digest(report),
+        "active_shortlist_sha256": m.digest(b""),
+        "observed_at_utc": t,
+        "publication_utc": t,
+    }
+    assert not m.journal_complete(d, home / "reports")
+    result = d / "result.json"
+    put(result, js(proof))
+    assert m.journal_complete(d, home / "reports")
+    result.write_bytes(js(proof | {"plan_sha256": "b" * 64}))
+    assert not m.journal_complete(d, home / "reports")
+    result.write_bytes(js(proof))
+    (out / "active-shortlist.jsonl").write_bytes(b"tamper")
+    assert not m.journal_complete(d, home / "reports")
+    result.unlink()
+    result.symlink_to(out / "REPORT.json")
+    assert not m.journal_complete(d, home / "reports")
