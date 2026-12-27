@@ -47,3 +47,52 @@ Source-run backup and rollback assets live privately at `/Users/master/ArvectumS
 **Outstanding acceptance:** the *scheduled* source jobs at 05:15/06:20 and delivery at 07:00 have not yet occurred on 24-Nov. Keep [issue #719](https://github.com/arvectum2/tender-agent/issues/719) open for first scheduled 24-Nov proof, missed-run/fail-closed checks and longer-term retention policy. Avoid equating a successful manual canary with verified future delivery.
 
 **Fail closed:** if GEH latest capture is incomplete, SIBUR public page count drifts, original SHA differs, source time is stale, source lock already held, disk space insufficient or prior report tampered, `last_attempt.status=blocked`; historical `last_success` is **not** today's delivery. No silent fallback or unsupported availability claims.
+
+## Optional private SIBUR shortlist readback
+
+The V2 source-only status reader retains its existing default metadata contract.
+An explicitly requested `--shortlist` adds a **separate** envelope
+`tender.sibur-private-shortlist/1`, carrying the same verified V2 scope, state,
+`link_kind=OFFICIAL_REGISTRY_PAGE`, and up to 14 items. The exact latest terminal
+watch attempt pins original page bytes, replayed normalized data, source time, and
+as-of deadline computation. Nothing is fetched from providers or written to a DB.
+The combined SIBUR/GEH status remains independent.
+
+Each item contains only title, deadline as published, deadline precision, source
+time and a canonical HTTPS SIBUR registry **page** link. It is not a direct card or
+a proof of SAP SRM eligibility. The title is plain text: the consuming owner-only
+HTML must escape it, independently verify the canonical URL, and enforce current
+source and transport freshness. Date-only deadlines carry no inferred time.
+`items=null` means stale/unavailable, including projection rejection;
+`items=[]` means an independently verified source-scope zero at the displayed
+evaluation time. An observed count is not valid indefinitely: recompute deadlines
+regularly and never substitute a stale cached list. This source change grants no
+public endpoint, access policy or production activation.
+
+The optional `--shortlist-context` emits `tender.sibur-private-shortlist/2`
+instead of V1. It adds bounded organizer text exactly as published in the
+same verified registry page, labeled `ORGANIZER_AS_PUBLISHED_NOT_BUYER`.
+Buyer and price stay null: the public SIBUR parser does not establish either
+field. This does not transfer any supplier-specific qualification, nor infer
+buyer identity from organizer text. Existing V1 and default metadata contracts
+remain unchanged. No new collection or deployment is implied.
+
+### Optional private GEH procedure-card shortlist
+
+`python -B -m scripts.ops.read_geh_private_shortlist --root <physical-private-GEH-root>`
+
+This read-only adapter is separate from the existing watch and coverage receipt.
+The newest GEH source capture must pass original-page replay, recorded cycle and
+terminal ingest proof (including immutable-history and replay counts) before
+procedure-card rows may appear. An incomplete, blocked or stale capture emits
+`items: null`, not an empty successful market. Verified scoped absence emits
+an empty array. A previous successful snapshot is never selected as a fallback.
+
+The `tender.geh-private-shortlist/1` envelope contains at most fourteen
+public-list procedure-card titles, canonical GPB URLs, recorded UTC deadlines,
+source observation clocks and optional buyer, organizer and price text explicitly
+as published. Price requests are counted separately as market research and are
+not actionable tender cards. Published values are not independent legal checks.
+No provider request, DB access, application, market completeness, actual current
+card status or eligibility verification is performed. Keep the private original
+source data and generated shortlist out of source control.
