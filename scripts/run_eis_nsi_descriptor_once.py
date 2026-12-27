@@ -4,6 +4,7 @@
 import argparse
 import json
 import os
+import stat
 import sys
 from datetime import UTC, datetime
 from hashlib import sha256
@@ -41,6 +42,7 @@ from src.modules.daily_tender_run.soap_discovery.resumable import (
     js,
     put,
     read,
+    syncdir,
 )
 from src.modules.daily_tender_run.soap_discovery.runner import (
     cycle_lock,
@@ -53,7 +55,14 @@ from src.modules.tender_operator_agent_demo.zakupki_soap_templates import (
 )
 
 SCHEMA = "tender.eis-nsi-descriptor-one-post-policy/1"
-FILES = ("intent.json", "dispatch.json", "response.xml", "receipt.json")
+FILES = (
+    "intent.json",
+    "dispatch.json",
+    "response.xml",
+    "receipt.json",
+    "shadow-interlock.json",
+    "shadow-interlock-release.json",
+)
 SAFE_ERRORS = {
     "http_auth",
     "http_rate_limit",
@@ -64,6 +73,8 @@ SAFE_ERRORS = {
     "redirect_rejected",
     "size_cap",
     "size_cap_or_truncation",
+    "capture_clock_regressed",
+    "response_media",
 }
 
 
@@ -90,8 +101,10 @@ def load_policy(path, pin):
             "max_response_bytes",
             "shadow_policy",
             "shadow_policy_sha256",
+            "shared_hold_on_unknown",
         }
         or d["schema"] != SCHEMA
+        or d["shared_hold_on_unknown"] is not True
         or d["endpoint"] != ENDPOINT
         or d["selection"] != {"nsiCode44": "nsiAllList", "nsiKind": "all"}
         or any(
@@ -180,6 +193,58 @@ def admit_queue(root, pin, policy, now):
     return gov
 
 
+def interlock_before_dispatch(home, work, intent, now):
+    # Existing shadow honors HOLD. Same owner-approved operation covers
+    # this provisional marker; a failure/crash must retain it, not let a
+    # later worker continue against an unknown provider rate-limit.
+    marker = js(
+        {
+            "schema": "tender.eis-nsi-shared-interlock/1",
+            "intent_sha256": digest(intent),
+            "created_utc": now.isoformat(),
+            "reason": "NSI_ONE_DESCRIPTOR_IN_FLIGHT_OR_REVIEW_REQUIRED",
+        }
+    )
+    put(work / "shadow-interlock.json", marker)
+    target = home / "HOLD"
+    put(target, marker)
+    identity = target.lstat()
+    if read(target, 65536) != marker:
+        raise CollectionHold("interlock_changed")
+    return marker, identity
+
+
+def release_interlock(home, work, marker, identity, receipt, now):
+    target = home / "HOLD"
+    # Never clear another operator's or observer's marker. Retain the
+    # exact released content and receipt pins locally, before unlink.
+    current = target.lstat()
+    if (
+        not stat.S_ISREG(current.st_mode)
+        or not os.path.samestat(identity, current)
+        or read(target, 65536) != marker
+        or (identity.st_mtime_ns, identity.st_ctime_ns)
+        != (current.st_mtime_ns, current.st_ctime_ns)
+        or not os.path.samestat(identity, target.lstat())
+    ):
+        raise CollectionHold("interlock_changed")
+    put(
+        work / "shadow-interlock-release.json",
+        js(
+            {
+                "schema": "tender.eis-nsi-shared-interlock-release/1",
+                "interlock_sha256": digest(marker),
+                "receipt_sha256": digest(receipt),
+                "released_utc": now.isoformat(),
+            }
+        ),
+    )
+    if not os.path.samestat(identity, target.lstat()) or read(target, 65536) != marker:
+        raise CollectionHold("interlock_changed")
+    target.unlink()
+    syncdir(home)
+
+
 def run_once(
     path,
     pin,
@@ -240,6 +305,7 @@ def run_once(
             if load_policy(path, pin) != (shadow, policy):
                 raise CollectionHold("policy_changed")
             admit_queue(root, queue_pin, policy, now)
+            marker, marker_identity = interlock_before_dispatch(home, work, intent, now)
             put(
                 work / "dispatch.json",
                 js(
@@ -271,13 +337,16 @@ def run_once(
                     "application/soap+xml",
                 ):
                     raise CollectionHold("response_media")
+                observed = clock()
+                if observed < now:
+                    raise CollectionHold("capture_clock_regressed")
                 reviewed = review_receipt(
                     intent,
                     digest(intent),
                     raw,
                     endpoint=ENDPOINT,
                     http_status=200,
-                    observed_at_utc=clock().isoformat(),
+                    observed_at_utc=observed.isoformat(),
                     evidence_kind="RETAINED_UNATTESTED",
                 )
                 result = {
@@ -309,8 +378,27 @@ def run_once(
                     "automatic_get_allowed": False,
                     "catalog_verified": False,
                 }
-            put(work / "receipt.json", js(result))
-            return result
+            receipt = js(
+                result
+                | {
+                    "interlock_release_pending": result["status"]
+                    == "DESCRIPTOR_LINKS_OBSERVED"
+                }
+            )
+            put(work / "receipt.json", receipt)
+            if result["status"] == "DESCRIPTOR_LINKS_OBSERVED":
+                try:
+                    release_interlock(
+                        home, work, marker, marker_identity, receipt, clock()
+                    )
+                except (OSError, CollectionHold):
+                    return result | {
+                        "status": "HOLD_INTERLOCK_UNRESOLVED",
+                        "needs_operator_review_before_next_source_tick": True,
+                        "shadow_interlock_released": False,
+                    }
+                return result | {"shadow_interlock_released": True}
+            return result | {"shadow_interlock_released": False}
 
 
 def main(argv=None):

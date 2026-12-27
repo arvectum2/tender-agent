@@ -46,6 +46,7 @@ def fixture(staged, monkeypatch):  # noqa: F811
             "max_response_bytes": m.MAX_RESPONSE_BYTES,
             "shadow_policy": str(shadow),
             "shadow_policy_sha256": pin,
+            "shared_hold_on_unknown": True,
         }
     )
     put(p, data)
@@ -102,7 +103,12 @@ def test_exact_fake_post_marker_first_one_call_no_repeat(fixture):
     assert result["status"] == "DESCRIPTOR_LINKS_OBSERVED"
     assert result["post_dispatch_count"] == 1 and result["archive_get_count"] == 0
     assert "PRIVATE_FIXTURE" not in str(result) and TOKEN not in str(result)
-    assert json.loads((p.parent / "receipt.json").read_bytes()) == result
+    stored = json.loads((p.parent / "receipt.json").read_bytes())
+    assert stored["interlock_release_pending"] and result["shadow_interlock_released"]
+    assert stored["review"] == result["review"]
+    assert (p.parent / "shadow-interlock-release.json").exists() and not (
+        h / "HOLD"
+    ).exists()
     assert not result["catalog_verified"] and not result["automatic_get_allowed"]
     with pytest.raises(CollectionHold, match="prior_attempt"):
         m.run_once(p, pin, execute=True, request=transport, **args())
@@ -120,7 +126,10 @@ def test_rate_limit_unknown_no_retry_or_shadow_write(fixture):
     r = m.run_once(p, pin, execute=True, request=rate, **args())
     assert r["status"] == "HOLD" and r["reason"] == "http_rate_limit"
     assert r["needs_operator_review_before_next_source_tick"]
-    assert not (h / "HOLD").exists()
+    assert (h / "HOLD").read_bytes() == (
+        p.parent / "shadow-interlock.json"
+    ).read_bytes()
+    assert not r["shadow_interlock_released"]
     with pytest.raises(CollectionHold, match="prior_attempt"):
         m.run_once(p, pin, execute=True, request=rate, **args())
     assert calls == [1]
@@ -166,3 +175,60 @@ def test_stale_governor_and_tampered_policy_never_dispatch(fixture):
     with pytest.raises(CollectionHold, match="policy_pin"):
         m.run_once(p, "0" * 64, execute=True, request=deny, **args())
     assert not (p.parent / "intent.json").exists()
+
+
+def test_interrupt_and_response_clock_keep_shared_hold(fixture):
+    _, h, p, pin = fixture
+
+    def interrupted(*a):
+        raise KeyboardInterrupt()
+
+    with pytest.raises(KeyboardInterrupt):
+        m.run_once(p, pin, execute=True, request=interrupted, **args())
+    assert (h / "HOLD").read_bytes() == (
+        p.parent / "shadow-interlock.json"
+    ).read_bytes()
+    assert (p.parent / "dispatch.json").exists() and not (
+        p.parent / "receipt.json"
+    ).exists()
+
+
+def test_response_observed_not_before_dispatch(fixture):
+    _, h, p, pin = fixture
+    clocks = iter(
+        [
+            NOW,
+            NOW,
+            NOW + timedelta(seconds=1),
+            NOW + timedelta(seconds=3),
+            NOW + timedelta(seconds=2),
+        ]
+    )
+
+    def transport(endpoint, headers, payload, cap):
+        return response(payload)
+
+    r = m.run_once(
+        p,
+        pin,
+        execute=True,
+        request=transport,
+        settings_factory=settings,
+        clock=lambda: next(clocks),
+    )
+    assert r["status"] == "HOLD" and r["reason"] == "capture_clock_regressed"
+    assert (h / "HOLD").exists()
+
+
+def test_does_not_remove_foreign_replaced_hold(fixture):
+    _, h, p, pin = fixture
+
+    def transport(endpoint, headers, payload, cap):
+        (h / "HOLD").unlink()
+        put(h / "HOLD", b"FOREIGN_HOLD")
+        return response(payload)
+
+    r = m.run_once(p, pin, execute=True, request=transport, **args())
+    assert r["status"] == "HOLD_INTERLOCK_UNRESOLVED"
+    assert (h / "HOLD").read_bytes() == b"FOREIGN_HOLD"
+    assert not r["shadow_interlock_released"]
