@@ -1,5 +1,7 @@
 # Tender Agent — Current Roadmap
 
+> **27.12.2026 — новый P0 owner-overlay DTR:** [канонический master roadmap](../roadmap/MASTER_ROADMAP.md) / [две линии и зависимости](../roadmap/DUAL_PROCUREMENT_DISCOVERY_2026-12-27.md). Прежние разделы и завершённые этапы сохранены; это план, не новое operational GO.
+
 > **Актуальная полная дорожная карта на 23.11.2026:** [PRODUCT_STATUS_2026-11-23](../roadmap/PRODUCT_STATUS_2026-11-23.md). Разделы ниже — историческая диагностика сентября, не текущий live-статус.
 
 Updated: 2026-09-10

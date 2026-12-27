@@ -4109,3 +4109,58 @@ eis_access_01_2026_12_08:
   implementation_authorized_by_this_overlay: false
   external_actions_authorized: false
   operational: NO_GO
+
+owner_dual_discovery_2026_12_27:
+  role: owner_scope_overlay_not_execution_admission
+  owner_decision_date: '2026-12-27'
+  priority: P0
+  state: planned
+  document: docs/roadmap/DUAL_PROCUREMENT_DISCOVERY_2026-12-27.md
+  base_main: d20258d2038920858ba8fe6b504b12550c0f39cd
+  source_budget_rub: 0
+  paid_sources_allowed: false
+  access_bypass_allowed: false
+  preserve_existing_tracks: [TA-004, TA-006, TA-007, TA-008, TA-010, TA-011, EIS-ACCESS-01, TA-SIBUR-INTELLIGENCE, TA-GEH-INTELLIGENCE, TA-AI-TRADING]
+  shared_foundation:
+    owner_spec: specs/013-arvectum-multisource-procurement/spec.md
+    shared_requirements: FR-010 through FR-019
+    contracts: [versioned_source_access_registry, procedure_lot_revision_identity, dedup_provenance, exact_attachment_inventory, immutable_originals_and_classified_derivatives, bounded_extraction_and_OCR, separate_phase_coverage_receipts, profile_isolation]
+  profiles:
+    - id: arvectum_web_it
+      spec: specs/013-arvectum-multisource-procurement/spec.md
+      scope: [EIS_44, EIS_223, regional_small_procurement]
+      filters: [owner_OKPD2_62_subcodes, owner_keywords, comparable_price_ceiling_2000000_RUB]
+      source_candidates: [EAT_Berezka, Moscow_Supplier_Portal, RTS_Market, OTC_Market]
+      existing_eis_baseline: finite_77_78_cells_not_nationwide
+      zmo_polling_target_minutes: [15, 30]
+    - id: sionika_electrical_supply
+      spec: specs/014-sionika-electrical-procurement/spec.md
+      scope: [corporate_platforms, electrical_keywords_and_positions]
+      source_candidates: [TEK_Torg, ETP_GPB, SIBUR_SRM, RTS_Tender, Roseltorg]
+      existing_sibur_geh_evidence: bounded_separate_not_market_coverage
+  phases:
+    - {id: DUAL-00, state: planned, depends_on: [], outcome: shared_source_document_evidence_contract_with_independent_review}
+    - {id: DUAL-01A, state: planned, depends_on: [DUAL-00], outcome: finite_arvectum_pilot_source_qualification}
+    - {id: DUAL-01S, state: planned, depends_on: [DUAL-00], outcome: finite_sionika_pilot_source_qualification}
+    - {id: DUAL-02A, state: planned, depends_on: [DUAL-01A], outcome: measured_arvectum_source_region_coverage}
+    - {id: DUAL-02S, state: planned, depends_on: [DUAL-01S], outcome: measured_sionika_section_position_coverage}
+    - {id: DUAL-03A, state: planned, depends_on: [DUAL-00, DUAL-02A], outcome: source_bound_arvectum_AI_document_package}
+    - {id: DUAL-03S, state: planned, depends_on: [DUAL-00, DUAL-02S], outcome: source_bound_sionika_AI_document_package}
+    - {id: DUAL-04A, state: planned, depends_on: [DUAL-03A], outcome: separate_AMC_arvectum_read_side}
+    - {id: DUAL-04S, state: planned, depends_on: [DUAL-03S], outcome: separate_AMC_sionika_read_side}
+    - {id: DUAL-05A, state: planned, depends_on: [DUAL-04A], outcome: independently_accepted_arvectum_normal_operation}
+    - {id: DUAL-05S, state: planned, depends_on: [DUAL-04S], outcome: independently_accepted_sionika_normal_operation}
+  shared_gates:
+    - provider_access_terms_and_free_eligibility_before_actual_requests
+    - explicit_unknown_or_blocked_for_auth_CAPTCHA_WAF_or_paid_refusal
+    - exact_source_url_time_revision_hash_and_coverage_denominator
+    - document_inventory_complete_or_explicitly_partial_no_silent_drops
+    - no_unverified_legal_claim_or_automatic_participation_decision
+    - existing_source_attempt_and_manual_controls_kept_distinct
+    - natural_scheduled_operational_evidence_and_independent_acceptance
+  historical_criteria_unchanged: true
+  execution_queue_unchanged: true
+  single_watchdog_unchanged: true
+  implementation_authorized_by_this_overlay: false
+  external_actions_authorized: false
+  operational: NOT_ASSESSED
