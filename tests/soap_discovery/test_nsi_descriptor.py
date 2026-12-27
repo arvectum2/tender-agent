@@ -88,3 +88,28 @@ def test_malformed_forbidden_no_ref_or_link_is_review():
         b"x" * (2 * 1024 * 1024 + 1),
     ):
         assert inspect_descriptor(raw, RID)["state"] == "REVIEW"
+
+
+def test_foreign_namespace_and_envelope_order_rejected():
+    raw = envelope(response())
+    for altered in (
+        raw.replace(b"<refId>", b'<evil:refId xmlns:evil="urn:foreign">').replace(
+            b"</refId>", b"</evil:refId>"
+        ),
+        raw.replace(
+            b"<archiveUrl>", b'<evil:archiveUrl xmlns:evil="urn:foreign">'
+        ).replace(b"</archiveUrl>", b"</evil:archiveUrl>"),
+        raw.replace(b"</s:Body>", b'</s:Body><evil:Body xmlns:evil="urn:foreign"/>'),
+        envelope(
+            response(extra='<evil:noData xmlns:evil="urn:foreign">false</evil:noData>')
+        ),
+        raw.replace(b"</s:Body>", b"</s:Body><s:Header/>"),
+    ):
+        assert inspect_descriptor(altered, RID)["state"] == "REVIEW"
+    qualified = raw.replace(b"<refId>", b"<e:refId>").replace(
+        b"</refId>", b"</e:refId>"
+    )
+    qualified = qualified.replace(b"<archiveUrl>", b"<e:archiveUrl>").replace(
+        b"</archiveUrl>", b"</e:archiveUrl>"
+    )
+    assert inspect_descriptor(qualified, RID)["state"] == "DESCRIPTOR_LINKS_OBSERVED"

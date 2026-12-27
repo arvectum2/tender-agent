@@ -19,6 +19,10 @@ def _name(e):
     return e.tag.rsplit("}", 1)[-1]
 
 
+def _nsi_field(e):
+    return e.tag in {_name(e), f"{{{NSI_NS}}}{_name(e)}"}
+
+
 def _link(value):
     if (
         not value
@@ -86,7 +90,10 @@ def inspect_descriptor(raw: bytes, expected_ref: str) -> dict:
         if root.tag != f"{{{SOAP_NS}}}Envelope":
             return review("INVALID_SOAP_ENVELOPE")
         bodies = [e for e in root if e.tag == f"{{{SOAP_NS}}}Body"]
-        if len(bodies) != 1:
+        if len(bodies) != 1 or [e.tag for e in root] not in (
+            [f"{{{SOAP_NS}}}Body"],
+            [f"{{{SOAP_NS}}}Header", f"{{{SOAP_NS}}}Body"],
+        ):
             return review("INVALID_SOAP_BODY")
         if any(_name(e) == "Fault" for e in root.iter()):
             return review("SOAP_FAULT")
@@ -105,6 +112,7 @@ def inspect_descriptor(raw: bytes, expected_ref: str) -> dict:
         refs = [e for e in response.iter() if _name(e) in {"refId", "refID"}]
         if (
             len(refs) != 1
+            or not _nsi_field(refs[0])
             or len(refs[0])
             or refs[0].text != expected_ref
             or refs != [e for e in root.iter() if _name(e) in {"refId", "refID"}]
@@ -115,6 +123,7 @@ def inspect_descriptor(raw: bytes, expected_ref: str) -> dict:
         if nd and (
             len(nd) != 1
             or nd[0] not in list(response.iter())
+            or not _nsi_field(nd[0])
             or len(nd[0])
             or nd[0].text != "false"
         ):
@@ -128,7 +137,8 @@ def inspect_descriptor(raw: bytes, expected_ref: str) -> dict:
         if not values:
             return review("NO_DESCRIPTOR_LINKS")
         if len(set(values)) != len(values) or any(
-            len(e) or not _link(v) for e, v in zip(links, values, strict=True)
+            len(e) or not _nsi_field(e) or not _link(v)
+            for e, v in zip(links, values, strict=True)
         ):
             return review("LINK_IDENTITY")
         return result | {
