@@ -117,3 +117,30 @@ def test_scope_and_failure_denials(staged):
     plan.write_bytes(js(old))
     with pytest.raises(CollectionHold):
         m.run(p, pin, now=NOW)
+
+
+def test_atomic_pointer_rejects_old_or_same_time_different_bytes(staged):
+    _, home, _, _ = staged
+
+    def pointer(obs, pub, report_hash="a" * 64):
+        return js(
+            {
+                "schema": "tender.dtr-soap-owner-latest/1",
+                "observed_at_utc": obs,
+                "publication_utc": pub,
+                "report_sha256": report_hash,
+                "active_shortlist_sha256": "b" * 64,
+            }
+        )
+
+    path = home / "latest.json"
+    t0 = "2026-12-27T10:00:00+00:00"
+    t1 = "2026-12-27T10:01:00+00:00"
+    t2 = "2026-12-27T10:02:00+00:00"
+    m.atomic_latest(path, pointer(t0, t1))
+    with pytest.raises(CollectionHold):
+        m.atomic_latest(path, pointer(t0, t2, "c" * 64))
+    with pytest.raises(CollectionHold):
+        m.atomic_latest(path, pointer(t1, t0))
+    m.atomic_latest(path, pointer(t1, t2))
+    assert path.read_bytes() == pointer(t1, t2)

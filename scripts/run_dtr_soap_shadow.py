@@ -189,8 +189,32 @@ def history_export(root, pin, policy, *, now, destination=None):
 
 
 def atomic_latest(path, data):
+    new = json.loads(data)
+    publication = datetime.fromisoformat(new["publication_utc"])
+    observed = datetime.fromisoformat(new["observed_at_utc"])
+    if (
+        publication.utcoffset() != timedelta(0)
+        or observed.utcoffset() != timedelta(0)
+        or publication < observed
+    ):
+        raise CollectionHold("publication_clock")
     if os.path.lexists(path):
-        read(path, 65536)
+        previous = json.loads(read(path, 65536))
+        old_observed = datetime.fromisoformat(previous["observed_at_utc"])
+        old_publication = datetime.fromisoformat(previous["publication_utc"])
+        if (
+            publication < old_publication
+            or observed < old_observed
+            or (
+                observed == old_observed
+                and (
+                    new["report_sha256"] != previous["report_sha256"]
+                    or new["active_shortlist_sha256"]
+                    != previous["active_shortlist_sha256"]
+                )
+            )
+        ):
+            raise CollectionHold("publication_regression")
     tmp = path.parent / (".latest-" + digest(data) + ".json")
     put(tmp, data)
     os.replace(tmp, path)
@@ -321,7 +345,25 @@ def run(policy, pin, *, collect=False, now=None, executor=tick):
         r = history_export(
             root, queue_pin, p, now=datetime.now(UTC), destination=output
         )
+        started_by_day = Counter(
+            c["slice"].split("-", 1)[1][:10]
+            for c in proof["cells"]
+            if c["status"] not in {"MISSING", "NOT_DUE"}
+        )
         result = {
+            "schema": "tender.dtr-soap-owner-latest/1",
+            "publication_utc": datetime.now(UTC).isoformat(),
+            "observed_at_utc": r["active_shortlist"]["observed_at_utc"],
+            "scope": {
+                "regions": list(REGIONS),
+                "document_types": list(DOCS),
+                "first_day": START.isoformat(),
+                "last_allowed_day": END.isoformat(),
+                "vendor_cutoff_utc": END_UTC.isoformat(),
+                "planned_cells_per_day": 8,
+                "max_listing_cells": 24,
+            },
+            "started_cells_not_exact_post_counts": dict(started_by_day),
             "status": action,
             "closed_through": closed_day(now).isoformat(),
             "plan_sha256": queue_pin,
