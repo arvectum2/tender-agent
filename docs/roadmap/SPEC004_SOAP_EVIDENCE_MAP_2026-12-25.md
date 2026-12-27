@@ -25,3 +25,16 @@ Source-only reconciliation of existing evidence; not admission, a new collector,
 - Existing aggregate report seam: `scripts/ops/read_daily_tender_status.py::make_snapshot`; profile/status/time/count/error presence independent, no raw report fields. A dashboard may display admitted masked historical receipts and explicitly verified public cards; successful empty and incomplete/error are different. Historical/manual cards must not masquerade as current automated output.
 
 Re-use and update these references as new independently accepted receipts arrive. No scope, authorization, credentials, live collection, service, schedule, or production change is implied by this document.
+
+## Scoped DTR profile readback from verified SOAP evidence
+
+Use the existing bounded runner in read-only mode:
+`python scripts/run_soap_discovery_preview.py --store-root ROOT --plan-sha256 SHA --screen-plan`.
+This projects the pinned finite source plan through the existing DTR profile
+screeners, independently for 44-FZ and 223-FZ. It records receipt identities,
+does not disclose rows, and does not start DTR, request SOAP, mutate a database
+or accept an acquisition flag. Observed counts refer only to fully verified
+planned cells for that profile. If the profile is not covered, incomplete,
+unresolved, or awaits a closed day, counts remain absent (JSON null). Even an
+observed profile scope is not all-market coverage, provisional eligibility,
+or proof all cancellation events were seen.
