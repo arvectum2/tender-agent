@@ -1,6 +1,6 @@
 # DTR / Tender Agent — two zero-paid-access procurement discovery tracks
 
-**Owner scope 27.12.2026; P0 product direction; planned, not production readiness or queue admission.** Canonical source: [master roadmap](MASTER_ROADMAP.md) and its [machine-readable overlay](master-roadmap.yaml). Existing checkpoints, APR ordering, statutory evidence boundaries and the one Tender Agent executor/Watchdog are unchanged. This is not a third product or a second collector.
+**Owner scope 27.12.2026; P0 product direction; planned, not production readiness or queue admission.** Canonical new scope: [machine-readable overlay](master-roadmap.yaml), key owner_dual_discovery_2026_12_27. The pinned historical [master roadmap](MASTER_ROADMAP.md) remains unchanged. Existing checkpoints, APR ordering, statutory evidence boundaries and the one Tender Agent executor/Watchdog are unchanged. This is not a third product or a second collector.
 
 ## Outcome and product boundaries
 
