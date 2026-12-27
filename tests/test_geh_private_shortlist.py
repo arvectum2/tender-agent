@@ -157,6 +157,8 @@ def test_unconfirmed_stale_and_forged_ingest_not_promoted(verified):
     write("guarded-ingest/state.json", state)
     write("cycle-status.json", cycle | {"database_after": 11})
     assert m.read_shortlist(root, now=NOW)["items"] is None
+    write("cycle-status.json", cycle | {"stage": "capture"})
+    assert m.read_shortlist(root, now=NOW)["items"] is None
     write("cycle-status.json", cycle)
     assert (
         m.read_shortlist(root, now=datetime(2026, 12, 29, tzinfo=UTC))["state"]
@@ -182,6 +184,9 @@ def test_public_card_binding_and_public_context(verified, monkeypatch):
     rows, summary = real_geh(root / "geh-active-refresh-20261227T050000Z", NOW)
     for patch in (
         {"first_party_source_url": "https://etpgpb.ru/procedures/etp/9-syn/"},
+        {"first_party_source_url": " https://etpgpb.ru/procedures/etp/1-syn/"},
+        {"first_party_source_url": "https://etpgpb.ru/procedures/etp/1-syn /"},
+        {"first_party_source_url": "https://etpgpb.ru/procedures/etp/1-syn/ "},
         {"first_party_source_url": "https://etpgpb.ru/procedures/etp/1-syn/?x=token"},
         {"first_party_source_url": "https://etpgpb.ru.evil/procedures/etp/1-syn/"},
         {"title": "synthetic\u202e"},

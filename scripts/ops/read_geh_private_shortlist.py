@@ -67,6 +67,8 @@ def _project(candidates, summary, coverage, *, now):
         if (
             u.scheme != "https"
             or u.netloc != "etpgpb.ru"
+            or url != f"https://etpgpb.ru{u.path}"
+            or any(ch.isspace() for ch in url)
             or u.query
             or u.fragment
             or not m
@@ -172,6 +174,8 @@ def read_shortlist(root: Path, *, now=None):
 
         state = pin("guarded-ingest/state.json")
         cycle = pin("cycle-status.json")
+        if cycle.get("stage") != "verified":
+            raise ValueError("cycle terminal stage")
         if state.get("stage") == "verified":
             pin("guarded-ingest/new-only.json")
         else:
