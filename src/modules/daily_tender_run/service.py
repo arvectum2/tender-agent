@@ -17,6 +17,7 @@ from src.modules.daily_tender_run.eis_detail_deadline import (
     verify_official_eis_deadline,
 )
 from src.modules.daily_tender_run.error_codes import (
+    DISCOVERY_ACCESS_HOLD_PREFIX,
     PreparationNotReady,
     public_discovery_error_summary,
     discovery_category_summary,
@@ -64,7 +65,7 @@ _LOCAL_RUN_LOCK = Lock()
 _LOCAL_RUNNING: set[str] = set()
 
 # Existing run error storage is the same-run hold witness, not a retry grant.
-_DISCOVERY_ACCESS_HOLD = "eis_discovery_access_hold_v1:"
+_DISCOVERY_ACCESS_HOLD = DISCOVERY_ACCESS_HOLD_PREFIX
 
 
 def _discovery_access_held(run):
@@ -1004,7 +1005,9 @@ def to_run_response(session: Session, run: DailyTenderRun) -> DailyTenderRunResp
         current_stage=run.current_stage,
         counts=dict(run.counts_json or {}),
         digest=run.digest_json,
-        error_summary=public_discovery_error_summary(run.error_summary),
+        error_summary=public_discovery_error_summary(
+            run.error_summary, validate_access_observation=_discovery_access_evidence
+        ),
         started_at=run.started_at,
         completed_at=run.completed_at,
         created_at=run.created_at,

@@ -7,10 +7,15 @@ import pytest
 from sqlalchemy import select
 from test_daily_tender_run import _search_card
 
-from src.modules.daily_tender_run import service
+from src.modules.daily_tender_run import error_codes, service
 from src.modules.daily_tender_run.models import DailyTenderRun, DailyTenderRunItem
 from src.modules.daily_tender_run.profiles import load_daily_tender_profile
 from src.tender_research.eis_access import AccessReason, observe
+
+
+
+def test_public_access_reason_allowlist_matches_reviewed_discovery_contract():
+    assert error_codes._DISCOVERY_ACCESS_REASONS == {reason.value for reason in AccessReason}
 
 
 @pytest.mark.parametrize("law", ["44fz", "223fz"])
@@ -91,7 +96,16 @@ def test_real_dtr_persists_partial_and_stops_same_run(
         created["digest"]["discovery_incomplete"]
         and not created["digest"]["actionable"]
     )
-    assert created["error_summary"] == "discovery_incomplete:details_redacted"
+    reason = {
+        "429_partial": "public_http:http_429",
+        "403_block": "public_http:http_403",
+        "browser_challenge": "browser:captcha_challenge",
+    }.get(kind)
+    assert created["error_summary"] == (
+        f"discovery_incomplete:access_hold:v1:{reason}"
+        if reason else "discovery_incomplete:details_redacted"
+    )
+    assert secret not in created["error_summary"]
     session.expire_all()
     run = session.scalar(select(DailyTenderRun).where(DailyTenderRun.run_id == rid))
     assert (
@@ -148,5 +162,8 @@ def test_first_interruption_zero_is_not_absence(client, monkeypatch):
     )
     assert (
         result["counts"]["discovered"] == 0 and result["digest"]["discovery_incomplete"]
+    )
+    assert result["error_summary"] == (
+        "discovery_incomplete:access_hold:v1:public_http:timeout"
     )
     search.assert_called_once()
