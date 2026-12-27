@@ -18,6 +18,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from src.modules.deal_registry.models import Deal
+from src.modules.owner_manual_register.legacy_scope import legacy_deal_visible
 from src.modules.event_log.models import DecisionRecord
 from src.shared.config.settings import Settings, get_settings
 from src.shared.db.base import utcnow
@@ -314,7 +315,7 @@ def dispatch_due_deferred_notifications(
     deals = {
         deal.deal_id: deal
         for deal in session.scalars(
-            select(Deal).where(Deal.deal_id.in_(list(latest_by_deal)))
+            select(Deal).where(Deal.deal_id.in_(list(latest_by_deal)), legacy_deal_visible())
         )
     } if latest_by_deal else {}
 
@@ -375,7 +376,7 @@ def safely_dispatch_procurement_changed(
     """Resolve a canonical deal and emit a change notification without affecting monitoring."""
     try:
         deal = session.scalar(
-            select(Deal).where(Deal.procurement_number == procurement_number)
+            select(Deal).where(Deal.procurement_number == procurement_number, legacy_deal_visible())
         )
         if deal is None:
             return None

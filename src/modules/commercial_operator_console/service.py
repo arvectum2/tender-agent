@@ -26,6 +26,7 @@ from src.modules.initial_tech_risks.models import (
     InitialTechRiskFlag,
     InitialTechRiskFlagSet,
 )
+from src.modules.owner_manual_register.legacy_scope import legacy_deal_visible
 from src.modules.procurement_portfolio.service import build_procurement_portfolio
 from src.modules.prompt_schema_library.models import PromptSchemaRecord
 from src.modules.requirement_extraction.models import (
@@ -79,7 +80,7 @@ def _latest(session: Session, model, *conditions):
 
 
 def _load_deal(session: Session, deal_id: str) -> Deal:
-    deal = session.scalar(select(Deal).where(Deal.deal_id == deal_id, Deal.is_deleted.is_(False)))
+    deal = session.scalar(select(Deal).where(Deal.deal_id == deal_id, Deal.is_deleted.is_(False), legacy_deal_visible()))
     if not deal:
         raise NotFoundError(f"Deal '{deal_id}' was not found")
     return deal
@@ -189,7 +190,7 @@ def _layout(title: str, body: str) -> str:
 
 
 def render_dashboard_html(session: Session) -> str:
-    deals = list(session.scalars(select(Deal).where(Deal.is_deleted.is_(False)).order_by(Deal.created_at.desc(), Deal.id.desc()).limit(20)))
+    deals = list(session.scalars(select(Deal).where(Deal.is_deleted.is_(False), legacy_deal_visible()).order_by(Deal.created_at.desc(), Deal.id.desc()).limit(20)))
     rows = "".join(
         f"<li><a href='/commercial-console/deals/{html.escape(deal.deal_id)}'>{html.escape(deal.title)}</a> "
         f"({html.escape(deal.deal_id)} / {html.escape(str(deal.current_status))})</li>"
@@ -322,6 +323,7 @@ def _kanban_deals(
     query = select(Deal).where(
         Deal.is_deleted.is_(False),
         Deal.archived_at.is_(None),
+        legacy_deal_visible(),
     )
     if status_filter is not None:
         query = query.where(Deal.current_status == status_filter)

@@ -12,6 +12,7 @@ from src.modules.dashboard_snapshots.models import (
 from src.modules.dashboard_snapshots.schemas import BuildDashboardSnapshotRequest
 from src.modules.deal_closure.models import DealClosureSet
 from src.modules.deal_registry.models import Deal
+from src.modules.owner_manual_register.legacy_scope import legacy_deal_visible
 from src.modules.event_log.service import append_event_record
 from src.modules.execution_command.models import (
     ExecutionCommandRecord,
@@ -81,7 +82,7 @@ def _metric(metric_code: str, numeric: float | int | None = None, text: str | No
 
 
 def _deal_metrics(session: Session, deal_id: str) -> tuple[str, list[dict]]:
-    deal = session.scalar(select(Deal).where(Deal.deal_id == deal_id))
+    deal = session.scalar(select(Deal).where(Deal.deal_id == deal_id, legacy_deal_visible()))
     if not deal:
         raise NotFoundError(f"Deal '{deal_id}' was not found")
     latest_execution = session.scalar(

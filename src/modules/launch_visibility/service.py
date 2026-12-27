@@ -8,6 +8,7 @@ from src.modules.action_queue.models import ActionQueueRecord, ActionQueueSet
 from src.modules.claim_triggers.models import ClaimTriggerFlag, ClaimTriggerRecord, ClaimTriggerSet
 from src.modules.contract_risks.models import ContractRiskFlag, ContractRiskRecord, ContractRiskSet
 from src.modules.deal_registry.models import Deal
+from src.modules.owner_manual_register.legacy_scope import legacy_deal_visible
 from src.modules.event_log.service import append_event_record
 from src.modules.incident_register.models import IncidentRegisterFlag, IncidentRegisterRecord, IncidentRegisterSet
 from src.modules.initial_tech_risks.models import InitialTechRiskFlag, InitialTechRiskFlagSet
@@ -141,7 +142,7 @@ def _contains_blocker(items: Iterable[dict]) -> bool:
 
 
 def _collect_deal_items(session: Session, deal_id: str) -> list[dict]:
-    deal = session.scalar(select(Deal).where(Deal.deal_id == deal_id))
+    deal = session.scalar(select(Deal).where(Deal.deal_id == deal_id, legacy_deal_visible()))
     if not deal:
         raise NotFoundError(f"Deal '{deal_id}' was not found")
 
@@ -648,7 +649,7 @@ def _build_deal_scope(session: Session, deal_id: str) -> tuple[str, list[dict], 
 def _build_pilot_scope(session: Session) -> tuple[str, list[dict], dict]:
     deal_ids = list(
         session.scalars(
-            select(Deal.deal_id).order_by(Deal.created_at.asc(), Deal.id.asc())
+            select(Deal.deal_id).where(legacy_deal_visible()).order_by(Deal.created_at.asc(), Deal.id.asc())
         )
     )
     aggregated_items: list[dict] = []
@@ -670,7 +671,7 @@ def _build_pilot_scope(session: Session) -> tuple[str, list[dict], dict]:
 def build_launch_visibility(session: Session, scope_type: LaunchVisibilityScopeType, scope_ref: str) -> LaunchVisibilitySet:
     scope_ref = require_non_empty(scope_ref, "scope_ref")
     if scope_type == LaunchVisibilityScopeType.DEAL:
-        deal = session.scalar(select(Deal).where(Deal.deal_id == scope_ref))
+        deal = session.scalar(select(Deal).where(Deal.deal_id == scope_ref, legacy_deal_visible()))
         if not deal:
             raise NotFoundError(f"Deal '{scope_ref}' was not found")
 

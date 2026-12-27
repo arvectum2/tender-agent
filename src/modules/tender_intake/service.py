@@ -1,15 +1,25 @@
-from datetime import datetime
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from src.modules.deal_registry.models import Deal, DealExternalRef
 from src.modules.event_log.service import append_event_record
+from src.modules.owner_manual_register.legacy_scope import (
+    legacy_deal_ref_visible,
+    require_legacy_intake_reconciliation,
+    require_reported_number_reconciliation,
+)
 from src.modules.status_engine.service import append_initial_status_history
 from src.modules.tender_intake.models import TenderIntakeRecord, TenderSourcePayload
 from src.modules.tender_intake.schemas import CreateTenderIntakeRequest
 from src.shared.db.base import utcnow
-from src.shared.enums import DealStatus, EventSeverity, IntakeStatus, ProcurementChannel, TenderSourceType
+from src.shared.enums import (
+    DealStatus,
+    EventSeverity,
+    IntakeStatus,
+    ProcurementChannel,
+    TenderSourceType,
+)
 from src.shared.errors import NotFoundError
 from src.shared.ids import next_deal_id, next_intake_id
 from src.shared.validation import compute_payload_hash, require_non_empty
@@ -87,6 +97,7 @@ def _find_duplicate_deal_id(
     source_procurement_number: str | None,
     payload_hash: str,
 ) -> tuple[str | None, bool]:
+    require_reported_number_reconciliation(session, source_procurement_number)
     if source_procurement_number:
         existing_intake = session.scalar(
             select(TenderIntakeRecord)
@@ -98,6 +109,7 @@ def _find_duplicate_deal_id(
             .limit(1)
         )
         if existing_intake:
+            require_legacy_intake_reconciliation(session, existing_intake.deal_id)
             return existing_intake.deal_id, True
 
     existing_payload = session.scalar(
@@ -111,6 +123,7 @@ def _find_duplicate_deal_id(
             select(TenderIntakeRecord).where(TenderIntakeRecord.intake_id == existing_payload.intake_id)
         )
         if existing_intake:
+            require_legacy_intake_reconciliation(session, existing_intake.deal_id)
             return existing_intake.deal_id, True
 
     if source_procurement_number:
@@ -121,6 +134,7 @@ def _find_duplicate_deal_id(
             .limit(1)
         )
         if existing_deal:
+            require_legacy_intake_reconciliation(session, existing_deal.deal_id)
             return existing_deal.deal_id, True
 
     return None, False
@@ -158,6 +172,7 @@ def _get_payload(session: Session, intake_id: str) -> TenderSourcePayload:
 
 
 def create_tender_intake(session: Session, payload: CreateTenderIntakeRequest) -> tuple[TenderIntakeRecord, TenderSourcePayload]:
+    require_reported_number_reconciliation(session, payload.source_procurement_number)
     payload_hash = compute_payload_hash(payload.payload_json)
     existing_deal_id, duplicate_hint = _find_duplicate_deal_id(
         session,
@@ -165,6 +180,8 @@ def create_tender_intake(session: Session, payload: CreateTenderIntakeRequest) -
         source_procurement_number=payload.source_procurement_number,
         payload_hash=payload_hash,
     )
+    if existing_deal_id:
+        require_legacy_intake_reconciliation(session, existing_deal_id)
     deal = (
         session.scalar(select(Deal).where(Deal.deal_id == existing_deal_id, Deal.is_deleted.is_(False)))
         if existing_deal_id
@@ -259,11 +276,12 @@ def get_tender_intake(session: Session, intake_id: str) -> tuple[TenderIntakeRec
     intake = session.scalar(select(TenderIntakeRecord).where(TenderIntakeRecord.intake_id == intake_id))
     if not intake:
         raise NotFoundError(f"Tender intake '{intake_id}' was not found")
+    require_legacy_intake_reconciliation(session, intake.deal_id)
     return intake, _get_payload(session, intake_id)
 
 
 def list_tender_intakes(session: Session, *, deal_id: str | None = None) -> list[tuple[TenderIntakeRecord, TenderSourcePayload]]:
-    query = select(TenderIntakeRecord).order_by(TenderIntakeRecord.created_at.desc())
+    query = select(TenderIntakeRecord).where(legacy_deal_ref_visible(TenderIntakeRecord.deal_id)).order_by(TenderIntakeRecord.created_at.desc())
     if deal_id:
         query = query.where(TenderIntakeRecord.deal_id == deal_id)
     records = list(session.scalars(query))

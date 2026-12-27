@@ -26,6 +26,7 @@ from src.modules.deal_closure_reports.models import (
     DealClosureReportSet,
 )
 from src.modules.deal_registry.models import Deal, DealExternalRef
+from src.modules.owner_manual_register.legacy_scope import legacy_deal_visible
 from src.modules.execution_command.models import (
     ExecutionCommandBinding,
     ExecutionCommandRecord,
@@ -1028,7 +1029,7 @@ def build_contract_execution_analytics(
     session: Session,
     deal_id: str,
 ) -> ContractExecutionAnalyticsResponse:
-    deal = session.scalar(select(Deal).where(Deal.deal_id == deal_id))
+    deal = session.scalar(select(Deal).where(Deal.deal_id == deal_id, legacy_deal_visible()))
     if not deal:
         raise NotFoundError(f"Deal '{deal_id}' was not found")
 

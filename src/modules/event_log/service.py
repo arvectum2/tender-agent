@@ -4,8 +4,12 @@ from sqlalchemy.orm import Session
 from src.modules.deal_registry.models import Deal
 from src.modules.event_log.models import DecisionRecord, EventRecord
 from src.modules.event_log.schemas import AppendDecisionRequest, AppendEventRequest
-from src.shared.events import DECISION_CODES
+from src.modules.owner_manual_register.legacy_scope import (
+    ensure_legacy_deal,
+    legacy_deal_ref_visible,
+)
 from src.shared.errors import NotFoundError, ValidationError
+from src.shared.events import DECISION_CODES
 from src.shared.ids import next_decision_id, next_event_id
 from src.shared.validation import require_non_empty
 
@@ -21,6 +25,7 @@ def append_event_record(
     source_agent_code: str | None = None,
 ) -> EventRecord:
     if deal_id:
+        ensure_legacy_deal(session, deal_id)
         deal = session.scalar(select(Deal).where(Deal.deal_id == deal_id, Deal.is_deleted.is_(False)))
         if not deal:
             raise NotFoundError(f"Deal '{deal_id}' was not found")
@@ -57,6 +62,7 @@ def append_event(session: Session, payload: AppendEventRequest) -> EventRecord:
 
 def append_decision(session: Session, payload: AppendDecisionRequest) -> DecisionRecord:
     require_non_empty(payload.deal_id, "deal_id")
+    ensure_legacy_deal(session, payload.deal_id)
     require_non_empty(payload.decision_code, "decision_code")
     if not payload.rationale and not payload.payload_json:
         raise ValidationError("Decision must include rationale or payload_json")
@@ -92,14 +98,14 @@ def append_decision(session: Session, payload: AppendDecisionRequest) -> Decisio
 
 
 def list_events(session: Session, *, deal_id: str | None = None) -> list[EventRecord]:
-    query: Select[tuple[EventRecord]] = select(EventRecord).order_by(EventRecord.created_at.asc(), EventRecord.id.asc())
+    query: Select[tuple[EventRecord]] = select(EventRecord).where(legacy_deal_ref_visible(EventRecord.deal_id)).order_by(EventRecord.created_at.asc(), EventRecord.id.asc())
     if deal_id:
         query = query.where(EventRecord.deal_id == deal_id)
     return list(session.scalars(query))
 
 
 def list_decisions(session: Session, *, deal_id: str | None = None) -> list[DecisionRecord]:
-    query: Select[tuple[DecisionRecord]] = select(DecisionRecord).order_by(
+    query: Select[tuple[DecisionRecord]] = select(DecisionRecord).where(legacy_deal_ref_visible(DecisionRecord.deal_id)).order_by(
         DecisionRecord.created_at.asc(),
         DecisionRecord.id.asc(),
     )

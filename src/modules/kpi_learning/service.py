@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 from src.modules.cost_model.models import CostModelSet
 from src.modules.deal_closure.service import get_deal_closure_set
 from src.modules.deal_registry.models import Deal
+from src.modules.owner_manual_register.legacy_scope import legacy_deal_visible
 from src.modules.event_log.service import append_event_record
 from src.modules.kpi_learning.models import KPILearningRecord, KPILearningSet, LearningNoteRecord
 from src.modules.kpi_learning.schemas import BuildKPILearningRequest
@@ -83,7 +84,7 @@ def build_kpi_learning(session: Session, payload: BuildKPILearningRequest) -> KP
         outcome_intake_set_id=closure_set.outcome_intake_set_id,
         execution_command_set_id=closure_set.execution_command_set_id,
     )
-    deal = session.scalar(select(Deal).where(Deal.deal_id == payload.deal_id))
+    deal = session.scalar(select(Deal).where(Deal.deal_id == payload.deal_id, legacy_deal_visible()))
     if not deal:
         raise NotFoundError(f"Deal '{payload.deal_id}' was not found")
 

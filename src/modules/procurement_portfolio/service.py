@@ -11,6 +11,10 @@ from src.modules.event_log.models import DecisionRecord, EventRecord
 from src.modules.event_log.schemas import AppendDecisionRequest
 from src.modules.event_log.service import append_decision
 from src.modules.outcome_intake.models import OutcomeIntakeRecord, OutcomeIntakeSet
+from src.modules.owner_manual_register.legacy_scope import (
+    ensure_legacy_deal,
+    legacy_deal_visible,
+)
 from src.modules.postmortems.models import PostmortemRecord, PostmortemSet
 from src.modules.submission_control.models import SubmissionExecutionSet
 from src.modules.tender_intake.schemas import CreateTenderIntakeRequest
@@ -98,7 +102,7 @@ def _portfolio_rows(session: Session) -> list[dict]:
     deals = list(
         session.scalars(
             select(Deal)
-            .where(Deal.is_deleted.is_(False))
+            .where(Deal.is_deleted.is_(False), legacy_deal_visible())
             .order_by(Deal.created_at.desc(), Deal.id.desc())
         )
     )
@@ -398,6 +402,7 @@ def record_portfolio_decision(
     deal_id: str,
     payload: RecordPortfolioDecisionRequest,
 ) -> dict:
+    ensure_legacy_deal(session, deal_id)
     reason_codes = [code.strip() for code in payload.reason_codes if code.strip()]
     append_decision(
         session,

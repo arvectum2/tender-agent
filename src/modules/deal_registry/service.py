@@ -6,6 +6,10 @@ from sqlalchemy.orm import Session
 from src.modules.deal_registry.models import Deal
 from src.modules.deal_registry.schemas import CreateDealRequest, UpdateDealRequest
 from src.modules.event_log.service import append_event_record
+from src.modules.owner_manual_register.legacy_scope import (
+    ensure_legacy_deal,
+    legacy_deal_visible,
+)
 from src.modules.status_engine.service import append_initial_status_history
 from src.shared.db.base import utcnow
 from src.shared.enums import DealStatus, EventSeverity
@@ -15,7 +19,7 @@ from src.shared.validation import require_non_empty
 
 
 def _base_query() -> Select[tuple[Deal]]:
-    return select(Deal).where(Deal.is_deleted.is_(False))
+    return select(Deal).where(Deal.is_deleted.is_(False), legacy_deal_visible())
 
 
 def create_deal(session: Session, payload: CreateDealRequest) -> Deal:
@@ -78,7 +82,10 @@ def list_deals(
 
 
 def update_deal(session: Session, deal_id: str, payload: UpdateDealRequest) -> Deal:
-    deal = get_deal(session, deal_id)
+    deal = session.scalar(_base_query().where(Deal.deal_id == deal_id).with_for_update())
+    if not deal:
+        raise NotFoundError(f"Deal '{deal_id}' was not found")
+    ensure_legacy_deal(session, deal_id)
     updated_fields: dict[str, str | None] = {}
     for field in ("title", "customer_name", "procurement_number", "procurement_channel", "priority_bucket"):
         value = getattr(payload, field)

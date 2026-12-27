@@ -6,8 +6,12 @@ from sqlalchemy.orm import Session
 from src.modules.customer_registry.service import find_or_create_customer
 from src.modules.deal_registry.models import Deal
 from src.modules.event_log.service import append_event_record
+from src.modules.owner_manual_register.legacy_scope import (
+    require_legacy_intake_reconciliation,
+)
 from src.modules.tender_import.models import TenderImportRun
 from src.modules.tender_import.service import get_tender_import_event
+from src.modules.tender_intake.models import TenderIntakeRecord, TenderSourcePayload
 from src.modules.tender_intake.schemas import CreateTenderIntakeRequest
 from src.modules.tender_intake.service import (
     _create_new_deal,
@@ -15,7 +19,6 @@ from src.modules.tender_intake.service import (
     _link_source_refs,
     _sync_deal_metadata_from_intake,
 )
-from src.modules.tender_intake.models import TenderIntakeRecord, TenderSourcePayload
 from src.modules.tender_normalization.models import (
     TenderNormalizationLink,
     TenderNormalizationRecord,
@@ -145,6 +148,8 @@ def _materialize_legacy_intake(
         source_procurement_number=intake_payload.source_procurement_number,
         payload_hash=payload_hash,
     )
+    if existing_deal_id:
+        require_legacy_intake_reconciliation(session, existing_deal_id)
     deal = (
         session.scalar(select(Deal).where(Deal.deal_id == existing_deal_id, Deal.is_deleted.is_(False)))
         if existing_deal_id

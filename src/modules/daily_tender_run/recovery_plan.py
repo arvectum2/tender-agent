@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 
 from src.modules.daily_tender_run.models import DailyTenderRun, DailyTenderRunItem
 from src.modules.deal_registry.models import Deal
+from src.modules.owner_manual_register.legacy_scope import legacy_deal_visible
 from src.tender_research.models import (
     ProcurementTender,
     TenderAnalysisJob,
@@ -115,6 +116,7 @@ def plan_target(session: Session, target: RecoveryTarget) -> dict:
         return decision("unreconciled_analysis_history", history_count=len(histories))
     deals = session.scalars(
         select(Deal).where(
+            legacy_deal_visible(),
             Deal.procurement_number == target.registry_number,
             Deal.is_deleted.is_(False),
         )
