@@ -79,9 +79,13 @@ def fair_closed_order(eligible, states, region_order):
         total, complete, served = counts[(key.day, key.subsystem, key.document_type)]
         status = states[key]["status"]
         return (
-            key.day, Fraction(served, total), Fraction(complete, total),
+            key.day,
+            Fraction(served, total),
+            Fraction(complete, total),
             0 if status in {"READY", "PENDING"} else 1 if status == "MISSING" else 2,
-            positions[key.region], key.subsystem, key.document_type,
+            positions[key.region],
+            key.subsystem,
+            key.document_type,
         )
 
     return sorted(eligible, key=priority)
@@ -149,7 +153,16 @@ def inspect(root, pin, queue, now):
     }, eligible
 
 
-def tick(root, pin, *, key_file=None, governor_path=None, batch_size=2, collect=False):
+def tick(
+    root,
+    pin,
+    *,
+    key_file=None,
+    governor_path=None,
+    batch_size=2,
+    collect=False,
+    before_dispatch=None,
+):
     root = Path(root)
     directory(root)
     directory(root / "scratch")
@@ -171,6 +184,11 @@ def tick(root, pin, *, key_file=None, governor_path=None, batch_size=2, collect=
             result["cycle"] = {"status": "PAUSED", "reason": "RESOURCE_HOLD"}
             return result
         k = eligible[0]
+        # An optional source-defined guard runs after fresh classification and
+        # resource admission, under the very lock inherited by the real worker.
+        if before_dispatch is not None and not before_dispatch(result, k):
+            result["cycle"] = {"status": "HOLD", "reason": "CALLER_STATE_CHANGED"}
+            return result
         dev, ino = marker_identity(root)
         deadline = time.monotonic() + 30
         argv = [

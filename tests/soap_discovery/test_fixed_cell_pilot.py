@@ -221,3 +221,70 @@ def test_one_listing_no_retry_complete_or_hold_without_truncation(tmp_path, cap)
     assert all(
         secret.encode() not in p.read_bytes() for p in store.rglob("*") if p.is_file()
     )
+
+
+def test_state_interposition_rejected_under_actual_queue_lock(tmp_path, monkeypatch):
+    from scripts.run_soap_full_queue_pilot import run
+    from src.modules.daily_tender_run.soap_discovery import queue_runner
+
+    d = tmp_path.resolve()
+    root = d / "root"
+    root.mkdir(mode=0o700)
+    (root / "scratch").mkdir(mode=0o700)
+    FullQueue.create(root / "store")
+    for n in ("pilot.lock", "cycle.lock"):
+        put(root / n, b"")
+    private = d / "keys"
+    private.mkdir(mode=0o700)
+    key_path = private / "key"
+    put(key_path, b"x" * 32)
+    governor = d / "governor"
+    put(governor, gov(checked_at_utc=datetime.now(UTC).isoformat()))
+    day = queue_runner.closed_day(datetime.now(UTC))
+    key = SliceKey("PRIZ", "78", day)
+    plan = js(
+        {
+            "schema": 2,
+            "regions": ["78"],
+            "first_day": day.isoformat(),
+            "last_day": day.isoformat(),
+            "document_types": [key.document_type],
+        }
+    )
+    put(root / "plan.json", plan)
+
+    original = queue_runner.inspect
+
+    def changed(root, pin, queue, now):
+        result, eligible = original(root, pin, queue, now)
+        result["cells"][0].update(
+            status="PENDING", listed=5, verified=2, pending=3, distinct=5
+        )
+        return result, eligible
+
+    def execute(root, pin, **kwargs):
+        if kwargs.get("collect"):
+            monkeypatch.setattr(queue_runner, "inspect", changed)
+        return queue_runner.tick(root, pin, **kwargs)
+
+    def forbidden(*args, **kwargs):
+        raise AssertionError("worker dispatch forbidden after source changed")
+
+    monkeypatch.setattr(queue_runner, "supervise_progress", forbidden)
+    monkeypatch.setattr(queue_runner, "queue_disk_admitted", lambda path: True)
+    monkeypatch.setattr(
+        "scripts.run_soap_full_queue_pilot.queue_disk_admitted", lambda path: True
+    )
+    result = run(
+        root,
+        digest(plan),
+        exact_cell=ident(key),
+        key_file=key_path,
+        governor=governor,
+        total_cap=2,
+        collect=True,
+        execute=execute,
+    )
+    assert result["action"] == "STOP_STATE_CHANGED"
+    assert result["cycle"]["reason"] == "CALLER_STATE_CHANGED"
+    assert not (root / "pilot-start.json").exists()

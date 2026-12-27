@@ -157,8 +157,22 @@ def run(
         if not cap:
             return proof | {"action": "PAUSE_RESOURCE_OR_PROVIDER"}
         checked_key(key_file, root)
-        if action == "START_FIRST_LISTING":
-            put(history, pattern)
+
+        def guard(fresh, key):
+            (latest,) = fresh["cells"]
+            if (
+                ident(key) != exact_cell
+                or latest != state
+                or os.path.lexists(history) != started
+                or (started and read(history, 65536) != pattern)
+                or cell_action(latest, already_started=started, total_cap=total_cap)
+                != action
+            ):
+                return False
+            if action == "START_FIRST_LISTING":
+                put(history, pattern)
+            return True
+
         result = execute(
             root,
             pin,
@@ -166,12 +180,19 @@ def run(
             governor_path=g,
             batch_size=min(MAX_GETS_PER_CYCLE, total_cap, cap),
             collect=True,
+            before_dispatch=guard,
         )
         (after,) = result["cells"]
         if after["slice"] != exact_cell:
             raise CollectionHold("pilot_report_binding")
         return proof | {
-            "action": cell_action(after, already_started=True, total_cap=total_cap),
+            "action": (
+                "STOP_STATE_CHANGED"
+                if (result.get("cycle") or {}).get("reason") == "CALLER_STATE_CHANGED"
+                else cell_action(
+                    after, already_started=os.path.lexists(history), total_cap=total_cap
+                )
+            ),
             "state": after,
             "cycle": result["cycle"],
         }
