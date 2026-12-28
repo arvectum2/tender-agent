@@ -12,7 +12,8 @@ from sqlalchemy.orm import Session
 
 from src.modules.deal_registry.models import Deal
 
-from .analysis_catalog import Catalog
+from .analysis_catalog import Catalog, load_catalog_by_sha
+from .analysis_catalog_contract import catalog_compatible_predecessor
 from .analysis_models import (
     OwnerTenderAnalysis,
     OwnerTenderAnalysisEvent,
@@ -27,6 +28,7 @@ from .analysis_schemas import (
     typed_value,
 )
 from .models import OwnerManualTender
+from .schemas import Facts, RecordRanking
 from .service import OwnerPrincipal, RegisterConflict, _authorized
 
 MAX_FIELDS_PER_DEAL = 5000
@@ -380,6 +382,67 @@ def _canonical_view(spec, anchor, deal):
             "canonical_projection": path,
             "registry_revision": anchor.revision,
         }
+    if path in ("facts.owner_place", "facts.competitor_winner_kopecks"):
+        value_name, evidence_name, stages = (
+            (
+                "owner_place",
+                "owner_place_evidence",
+                {"PUBLISHED_RANKING", "FINAL_PROTOCOL"},
+            )
+            if path == "facts.owner_place"
+            else (
+                "competitor_winner_kopecks",
+                "competitor_winner_evidence",
+                {"FINAL_PROTOCOL", "PUBLISHED_WINNER_RESULT"},
+            )
+        )
+        try:
+            pair = RecordRanking.model_validate_json(
+                json.dumps(
+                    {value_name: value, evidence_name: anchor.facts.get(evidence_name)},
+                    allow_nan=False,
+                )
+            )
+            proof = getattr(pair, evidence_name)
+            if (
+                proof is None
+                or proof.stage not in stages
+                or (
+                    value_name == "owner_place"
+                    and anchor.facts.get("submitted") is not True
+                )
+            ):
+                raise ValueError("incomplete reported result evidence")
+            if value_name == "owner_place":
+                # Reuse exact owner-domain chronology, including mixed date/instant
+                # precision. A corrupt historical raw rank is not a known value.
+                Facts.model_validate_json(json.dumps(anchor.facts, allow_nan=False))
+        except (TypeError, ValueError):
+            return {
+                **base,
+                "canonical_projection": path,
+                "registry_revision": anchor.revision,
+                "canonical_evidence_state": "MISSING_OR_INVALID_OWNER_ATTESTATION",
+            }
+        value = {"minor": value, "currency": "RUB"} if spec.kind == "MONEY" else value
+        fact = FactValue(state="KNOWN", value=value)
+        spec.validate(fact)
+        evidence = proof.model_dump(mode="json")
+        return {
+            **base,
+            "canonical_projection": path,
+            "registry_revision": anchor.revision,
+            "canonical_evidence_state": "OWNER_ATTESTED_NOT_VERIFIED",
+            "canonical_evidence": evidence,
+            "effective": {
+                **_unknown(),
+                **fact.model_dump(mode="json"),
+                "origin": "OWNER",
+                "verification": "UNVERIFIED",
+                "review_required": True,
+                "as_of_utc": evidence["result_at_utc"],
+            },
+        }
     if spec.kind == "MONEY":
         value = {"minor": value, "currency": "RUB"}
     fact = FactValue(state="KNOWN", value=value)
@@ -460,6 +523,71 @@ def get_analysis(
     }
 
 
+def _replay_analysis_result(
+    session, principal, command, *, catalog, spec, data, prior, fingerprint
+):
+    """Authenticate one immutable receipt, including the exact known predecessor.
+
+    The current command/policy is already validated. Do not regenerate a receipt,
+    silently rewrite an old fingerprint, or replay current values as history.
+    """
+    result = prior.result
+    request = prior.request
+    if type(result) is not dict or type(request) is not dict:
+        raise RegisterConflict("analysis idempotency receipt inconsistent")
+    previous_sha = result.get("catalog_sha256")
+    field = result.get("field")
+    if (
+        prior.organization_id != principal.organization_id
+        or prior.deal_id != command.deal_id
+        or prior.actor_id != principal.actor_id
+        or prior.operation != command.operation
+        or prior.idempotency_key != command.idempotency_key
+        or prior.revision != command.expected_revision + 1
+        or result.get("deal_id") != command.deal_id
+        or result.get("analysis_revision") != prior.revision
+        or result.get("event_id") != prior.event_id
+        or type(field) is not dict
+        or field.get("field_id") != command.field_id
+        or field.get("item_id") != command.item_id
+        or field.get("kind") != spec.kind
+        or field.get("updated_revision") != prior.revision
+        or type(request.get("command")) is not dict
+        or _hash(request["command"]) != _hash(data)
+    ):
+        raise RegisterConflict("analysis idempotency conflict")
+    # Only a matching active header may replay, regardless of prior revision.
+    head = _head(
+        session, principal.organization_id, command.deal_id, catalog, lock=True
+    )
+    if head is None or head.revision < prior.revision:
+        raise RegisterConflict("analysis idempotency receipt inconsistent")
+    if previous_sha != catalog.sha256:
+        if type(previous_sha) is not str or not catalog_compatible_predecessor(
+            catalog.sha256, previous_sha
+        ):
+            raise RegisterConflict("analysis idempotency conflict")
+        historical = load_catalog_by_sha(previous_sha)
+        admitted_current = load_catalog_by_sha(catalog.sha256)
+        # Exact frozen catalogues only; field metadata must be unchanged.
+        if (
+            catalog != admitted_current
+            or historical.fields.get(command.field_id) != spec
+        ):
+            raise RegisterConflict("analysis idempotency conflict")
+        fingerprint = _hash(
+            {
+                "actor": principal.actor_id,
+                "role": principal.role,
+                "catalog": previous_sha,
+                "request": data,
+            }
+        )
+    if prior.request_sha256 != fingerprint:
+        raise RegisterConflict("analysis idempotency conflict")
+    return result
+
+
 def apply_analysis_command(
     session: Session,
     principal: OwnerPrincipal | ExtractionPrincipal,
@@ -522,9 +650,16 @@ def apply_analysis_command(
         )
     )
     if prior is not None:
-        if prior.request_sha256 != fingerprint:
-            raise RegisterConflict("analysis idempotency conflict")
-        return prior.result
+        return _replay_analysis_result(
+            session,
+            principal,
+            command,
+            catalog=catalog,
+            spec=spec,
+            data=data,
+            prior=prior,
+            fingerprint=fingerprint,
+        )
     if (
         command.expected_registry_revision is not None
         and anchor.revision != command.expected_registry_revision

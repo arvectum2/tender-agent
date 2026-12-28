@@ -1,7 +1,7 @@
 """Strict owner commands; neither organization nor authentication is a body field."""
 
 import re
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, time, timedelta
 from typing import Annotated, Literal
 from unicodedata import category
 from urllib.parse import parse_qsl, unquote, urlsplit
@@ -25,6 +25,7 @@ Text = Annotated[
 ]
 Money = Annotated[StrictInt, Field(ge=1, le=10**15)]
 Revision = Annotated[StrictInt, Field(ge=0)]
+Place = Annotated[StrictInt, Field(ge=1, le=1000000)]
 Decision = Literal["UNDECIDED", "GO", "NO_GO", "DEFER"]
 Outcome = Literal[
     "PENDING", "WON", "LOST", "SECOND_PLACE", "REJECTED", "CANCELLED", "WITHDRAWN"
@@ -63,6 +64,73 @@ class LegacyOrigin(StrictModel):
     row_number: Annotated[StrictInt, Field(ge=1, le=1048576)]
 
 
+class OwnerResultEvidence(StrictModel):
+    """Owner attestation of a published result, not independently verified proof."""
+
+    stage: Literal["PUBLISHED_RANKING", "FINAL_PROTOCOL", "PUBLISHED_WINNER_RESULT"]
+    reference: Annotated[
+        str, StringConstraints(min_length=1, max_length=512, strip_whitespace=True)
+    ]
+    reported_source_revision: Key | None = None
+    result_at_utc: datetime | None = None
+    result_date: date | None = None
+
+    @field_validator("reference", "reported_source_revision")
+    @classmethod
+    def safe_reference(cls, value):
+        if value is not None:
+            if any(category(c).startswith("C") for c in value):
+                raise ValueError("result reference controls")
+            if "://" in value:
+                Facts.safe_locator(value)
+        return value
+
+    @field_validator("result_at_utc")
+    @classmethod
+    def result_clock(cls, value):
+        if value is not None:
+            if value.utcoffset() is None:
+                raise ValueError("result timestamp must include offset")
+            return value.astimezone(UTC)
+        return value
+
+    @model_validator(mode="after")
+    def exact_precision(self):
+        if self.result_at_utc is not None and self.result_date is not None:
+            raise ValueError("choose exact result instant or date-only")
+        return self
+
+
+class RecordRanking(StrictModel):
+    """Partial correction of independently reported placement and competitor result."""
+
+    owner_place: Place | None = None
+    owner_place_evidence: OwnerResultEvidence | None = None
+    competitor_winner_kopecks: Money | None = None
+    competitor_winner_evidence: OwnerResultEvidence | None = None
+
+    @model_validator(mode="after")
+    def explicit_result_pairs(self):
+        if not self.model_fields_set:
+            raise ValueError(
+                "at least one exact reported result or correction required"
+            )
+        for value_field, evidence_field in (
+            ("owner_place", "owner_place_evidence"),
+            ("competitor_winner_kopecks", "competitor_winner_evidence"),
+        ):
+            if value_field in self.model_fields_set:
+                value = getattr(self, value_field)
+                evidence = getattr(self, evidence_field)
+                if value is not None and evidence is None:
+                    raise ValueError(
+                        "reported result requires exact published-stage attestation"
+                    )
+                if value is None and evidence is not None:
+                    raise ValueError("cleared result cannot assert new evidence")
+        return self
+
+
 class Facts(StrictModel):
     identity: SourceIdentity
     law: Literal["44", "223", "OTHER", "UNKNOWN"]
@@ -79,6 +147,10 @@ class Facts(StrictModel):
     nmc_kopecks: Money | None = None
     offer_kopecks: Money | None = None
     award_kopecks: Money | None = None
+    owner_place: Place | None = None
+    owner_place_evidence: OwnerResultEvidence | None = None
+    competitor_winner_kopecks: Money | None = None
+    competitor_winner_evidence: OwnerResultEvidence | None = None
     submitted: StrictBool = False
     submitted_at_utc: datetime | None = None
     submitted_date: date | None = None
@@ -176,6 +248,67 @@ class Facts(StrictModel):
             raise ValueError("outcome before submission")
         if self.award_kopecks is not None and self.owner_outcome != "WON":
             raise ValueError("award amount requires won outcome")
+        if (self.owner_place is None) != (self.owner_place_evidence is None):
+            raise ValueError(
+                "owner place and published ranking evidence must accompany each other"
+            )
+        if (self.competitor_winner_kopecks is None) != (
+            self.competitor_winner_evidence is None
+        ):
+            raise ValueError(
+                "competitor winner price and published result evidence must accompany each other"
+            )
+        if self.owner_place is not None:
+            if not self.submitted or self.owner_place_evidence.stage not in {
+                "PUBLISHED_RANKING",
+                "FINAL_PROTOCOL",
+            }:
+                raise ValueError(
+                    "exact owner ranking requires owner-attested submission and published ranking stage"
+                )
+            rank = self.owner_place_evidence
+            if (
+                self.submitted_at_utc
+                and rank.result_at_utc
+                and rank.result_at_utc < self.submitted_at_utc
+            ):
+                raise ValueError("ranking before submission")
+            if (
+                self.submitted_date
+                and rank.result_date
+                and rank.result_date < self.submitted_date
+            ):
+                raise ValueError("ranking before submission")
+            # A date-only fact has no assumed timezone. Its possible UTC
+            # interval runs from local midnight minus 14h (inclusive) to
+            # next local midnight plus 14h (exclusive). Reject only proven
+            # ordering contradictions across mixed precision.
+            if (
+                self.submitted_date
+                and rank.result_at_utc
+                and rank.result_at_utc
+                - datetime.combine(self.submitted_date, time.min, tzinfo=UTC)
+                < -timedelta(hours=14)
+            ):
+                raise ValueError("ranking before submission")
+            if (
+                self.submitted_at_utc
+                and rank.result_date
+                and self.submitted_at_utc
+                - datetime.combine(rank.result_date, time.min, tzinfo=UTC)
+                >= timedelta(hours=38)
+            ):
+                raise ValueError("ranking before submission")
+        if (
+            self.competitor_winner_evidence is not None
+            and self.competitor_winner_evidence.stage
+            not in {"FINAL_PROTOCOL", "PUBLISHED_WINNER_RESULT"}
+        ):
+            raise ValueError(
+                "competitor winner price requires published winner result, not interim rank"
+            )
+        # Rank/outcome may refer to distinct protocol stages; no inferred
+        # placement, win, own award, or deletion when later outcome changes.
         return self
 
 
@@ -216,6 +349,8 @@ class RecordOutcome(StrictModel):
     outcome_date: date | None = None
     award_kopecks: Money | None = None
 
+    ranking: RecordRanking | None = None
+
 
 class RecordDecision(StrictModel):
     owner_decision: Decision
@@ -230,6 +365,7 @@ class Command(StrictModel):
         "REQUEST_AWM_PREPARE",
         "RECORD_DECISION",
         "RECORD_OUTCOME",
+        "RECORD_RANKING",
         "ARCHIVE",
         "RESTORE",
     ]
@@ -243,6 +379,7 @@ class Command(StrictModel):
     submit: Submit | None = None
     decision: RecordDecision | None = None
     outcome: RecordOutcome | None = None
+    ranking: RecordRanking | None = None
 
     @model_validator(mode="after")
     def exact_payload(self):
@@ -252,6 +389,7 @@ class Command(StrictModel):
             "RECORD_SUBMITTED": "submit",
             "RECORD_DECISION": "decision",
             "RECORD_OUTCOME": "outcome",
+            "RECORD_RANKING": "ranking",
         }
         expected = fields.get(self.operation)
         actual = {
@@ -259,6 +397,11 @@ class Command(StrictModel):
         }
         if actual != ({expected} if expected else set()):
             raise ValueError("wrong operation payload")
+        if (
+            self.ranking is not None
+            or (self.outcome is not None and self.outcome.ranking is not None)
+        ) and not self.correction_reason:
+            raise ValueError("reported ranking/result update requires audit reason")
         if self.operation == "CREATE":
             if self.deal_id is not None or self.expected_revision != 0:
                 raise ValueError("CREATE starts revision zero")

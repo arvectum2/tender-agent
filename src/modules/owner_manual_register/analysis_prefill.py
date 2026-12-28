@@ -14,7 +14,9 @@ import unicodedata
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal, InvalidOperation
 
-CATALOG_SHA = "d6be20c906b5acd4f74fcca6d56544430fa92fb85d90c16f8a24611f9cb70eeb"
+from .analysis_catalog_contract import V11_SHA, decode_catalog
+
+CATALOG_SHA = V11_SHA
 CATALOG_VERSION = "1.1.0"
 SHA = re.compile(r"[0-9a-f]{64}\Z")
 ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}\Z")
@@ -97,14 +99,14 @@ def _money_rub(excerpt):
     return {"minor": int(value), "currency": "RUB"}
 
 
+def catalog_identity(raw):
+    sha, data = decode_catalog(raw)
+    return data["catalog_version"], sha
+
+
 def catalog(raw):
-    _require(type(raw) is bytes and hashlib.sha256(raw).hexdigest() == CATALOG_SHA)
-    d = json.loads(raw)
-    _require(
-        d["catalog_version"] == CATALOG_VERSION
-        and d["field_count"] == len(d["fields"]) == 145
-    )
-    return {r["id"]: r for r in d["fields"]}
+    _, data = decode_catalog(raw)
+    return {r["id"]: r for r in data["fields"]}
 
 
 def _address(fields, field_id, item_id):
@@ -222,6 +224,7 @@ def project(
     candidate inputs are bounded dictionaries, never raw documents/chat.
     """
     fields = catalog(catalog_raw)
+    version, catalog_sha = catalog_identity(catalog_raw)
     rev = _pin(source_revision)
     at = _utc(observed_at_utc)
     _require(
@@ -259,6 +262,8 @@ def project(
                 )
                 if f.get("unit") == "day_of_month":
                     _require(type(value) is int and 1 <= value <= 31)
+                if f.get("unit") == "rank":
+                    _require(type(value) is int and 1 <= value <= 10**18)
                 if f.get("unit") == "percent":
                     _require(Decimal(value) <= 100)
             refs = c.get("source_refs", ())
@@ -445,8 +450,8 @@ def project(
     # No explicit unknown replacement: UI projects absent as UNKNOWN, while
     # the backend retains previous admitted verified evidence/owner override.
     return {
-        "catalog_version": CATALOG_VERSION,
-        "catalog_sha256": CATALOG_SHA,
+        "catalog_version": version,
+        "catalog_sha256": catalog_sha,
         "source_revision": rev,
         "extraction_candidates": pack(groups),
         "canonical_observations": pack(canonical),

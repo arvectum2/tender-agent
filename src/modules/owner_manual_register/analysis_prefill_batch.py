@@ -18,10 +18,11 @@ def command_payloads(
     batch_scope_sha256=None,
 ):
     fields = p.catalog(catalog_raw)
+    version, sha = p.catalog_identity(catalog_raw)
     p._require(
         type(prepared) is dict
-        and prepared.get("catalog_sha256") == p.CATALOG_SHA
-        and prepared.get("catalog_version") == p.CATALOG_VERSION
+        and prepared.get("catalog_sha256") == sha
+        and prepared.get("catalog_version") == version
         and type(expected_revision) is int
         and expected_revision >= 0
     )
@@ -98,11 +99,12 @@ def apply_prefill_batch(
     from .analysis_schemas import AnalysisCommand
     from .analysis_service import ExtractionPrincipal, apply_analysis_command
 
+    version, sha = p.catalog_identity(catalog_raw)
     p._require(
         type(principal) is ExtractionPrincipal
         and session.in_transaction()
-        and catalog.sha256 == p.CATALOG_SHA
-        and catalog.version == p.CATALOG_VERSION
+        and catalog.sha256 == sha
+        and catalog.version == version
     )
     payloads = command_payloads(
         prepared,
@@ -128,7 +130,7 @@ def apply_prefill_batch(
             )
             p._require(
                 result["deal_id"] == deal_id
-                and result["catalog_sha256"] == p.CATALOG_SHA
+                and result["catalog_sha256"] == sha
                 and result["analysis_revision"] == command.expected_revision + 1
                 and type(result.get("event_id")) is str
             )

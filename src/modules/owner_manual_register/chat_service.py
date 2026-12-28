@@ -20,7 +20,8 @@ from src.modules.deal_registry.models import Deal
 
 from . import analysis_service as analysis
 from . import service as register
-from .analysis_catalog import load_catalog
+from .analysis_catalog import CATALOG_PATH, load_catalog
+from .analysis_catalog_contract import V11_SHA, catalog_compatible_predecessor
 from .analysis_models import OwnerTenderAnalysisEvent
 from .analysis_prefill_batch import apply_prefill_batch, command_payloads
 from .analysis_schemas import AnalysisCommand
@@ -140,6 +141,8 @@ def _summary(row, deal):
         "nmc_kopecks": f.get("nmc_kopecks"),
         "offer_kopecks": f.get("offer_kopecks"),
         "award_kopecks": f.get("award_kopecks"),
+        "owner_place": f.get("owner_place"),
+        "competitor_winner_kopecks": f.get("competitor_winner_kopecks"),
         "owner_decision": f.get("owner_decision"),
         "owner_outcome": f.get("owner_outcome"),
         "submitted": f.get("submitted"),
@@ -186,6 +189,8 @@ def _matches(request, row, deal):
         "owner_decision",
         "owner_outcome",
         "submitted",
+        "owner_place",
+        "competitor_winner_kopecks",
         "reported_source",
         "reported_lot",
     ):
@@ -815,9 +820,21 @@ class ChatTenderService:
             raise ValueError("bounded qualified batch required")
         if not rows:
             raise ValueError("no qualified candidates to apply")
+        prior_catalog_sha = q.prepared.get("catalog_sha256")
+        legacy_replay = prior_catalog_sha != self.catalog.sha256
+        if legacy_replay and (
+            prior_catalog_sha != V11_SHA
+            or not catalog_compatible_predecessor(
+                self.catalog.sha256, prior_catalog_sha
+            )
+        ):
+            raise register.RegisterConflict("incompatible prepared catalog")
+        # A known exact old plan may recover only an already committed complete
+        # batch. Never use it for a new extraction under the new catalogue.
+        prepared_raw = CATALOG_PATH.read_bytes() if legacy_replay else self.catalog_raw
         payloads = command_payloads(
             q.prepared,
-            catalog_raw=self.catalog_raw,
+            catalog_raw=prepared_raw,
             organization_id=principal.organization_id,
             deal_id=request.deal_id,
             batch_id=request.idempotency_key,
@@ -832,6 +849,17 @@ class ChatTenderService:
             )
             for p in payloads
         ]
+        if legacy_replay and (
+            not all(previous)
+            or any(
+                e.result.get("catalog_sha256") != prior_catalog_sha
+                for e in previous
+                if e is not None
+            )
+        ):
+            raise register.RegisterConflict(
+                "old prepared plan requires exact complete historical batch"
+            )
         if not any(previous):
             self._canonical_guard(
                 session, principal, request.deal_id, request.expected_registry_revision
@@ -840,17 +868,31 @@ class ChatTenderService:
             raise register.RegisterConflict(
                 "partial existing prefill batch requires reconciliation"
             )
-        result = apply_prefill_batch(
-            session,
-            q.principal,
-            q.prepared,
-            catalog_raw=self.catalog_raw,
-            catalog=self.catalog,
-            deal_id=request.deal_id,
-            batch_id=request.idempotency_key,
-            expected_revision=request.expected_revision,
-            clock=now,
-        )
+        if legacy_replay:
+            commands = [AnalysisCommand.model_validate(p) for p in payloads]
+            ids = []
+            for command in commands:
+                historic = analysis.apply_analysis_command(
+                    session, q.principal, command, catalog=self.catalog, clock=now
+                )
+                ids.append(historic["event_id"])
+            result = {
+                "state": "STAGED_AWAIT_OUTER_COMMIT_AND_READBACK",
+                "analysis_revision": request.expected_revision + len(ids),
+                "event_ids": ids,
+            }
+        else:
+            result = apply_prefill_batch(
+                session,
+                q.principal,
+                q.prepared,
+                catalog_raw=self.catalog_raw,
+                catalog=self.catalog,
+                deal_id=request.deal_id,
+                batch_id=request.idempotency_key,
+                expected_revision=request.expected_revision,
+                clock=now,
+            )
         events = [
             _event_by_key(
                 session,
