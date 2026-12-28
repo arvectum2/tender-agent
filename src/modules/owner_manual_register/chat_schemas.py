@@ -20,6 +20,18 @@ class ListRequest(Request):
     include_archived: bool = False
     limit: Annotated[int, Field(ge=1, le=100)] = 50
     after_deal_id: DealID | None = None
+    sort_by: Literal[
+        "deal_id",
+        "title",
+        "customer_name",
+        "nmc_kopecks",
+        "offer_kopecks",
+        "award_kopecks",
+        "law",
+        "owner_decision",
+        "owner_outcome",
+    ] = "deal_id"
+    sort_descending: bool = False
 
 
 class SearchRequest(ListRequest):
@@ -39,6 +51,15 @@ class SearchRequest(ListRequest):
         ]
         | None
     ) = None
+    submitted: bool | None = None
+    source_url: Text | None = None
+    authority_id: Key | None = None
+    namespace: Key | None = None
+    native_id: Key | None = None
+    lot_id: Key | None = None
+    lot_confirmed: bool | None = None
+    reported_source: Key | None = None
+    reported_lot: Key | None = None
     analysis_filter: FilterQuery | None = None
 
     @model_validator(mode="after")
@@ -49,6 +70,22 @@ class SearchRequest(ListRequest):
             or self.law is not None
             or self.owner_decision is not None
             or self.owner_outcome is not None
+            or any(
+                getattr(self, key) is not None
+                for key in (
+                    "submitted",
+                    "source_url",
+                    "authority_id",
+                    "namespace",
+                    "native_id",
+                    "lot_id",
+                    "lot_confirmed",
+                    "reported_source",
+                    "reported_lot",
+                )
+            )
+            or self.sort_by != "deal_id"
+            or self.sort_descending
             or self.include_archived
             or self.after_deal_id is not None
             or "limit" in self.model_fields_set
@@ -125,6 +162,7 @@ class AnalysisGetRequest(GetRequest):
 class ChatAnalysisCommand(AnalysisCommand):
     operation: Literal["SET_OVERRIDE", "CLEAR_OVERRIDE"]
     assertions: None = None
+    expected_registry_revision: None = None
     evidence_refs: Annotated[list, Field(max_length=0)] = Field(default_factory=list)
 
 

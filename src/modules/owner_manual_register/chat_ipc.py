@@ -5,13 +5,17 @@ deployment composition supplies exact owner service, independent IPC key and
 private durable nonce directory. Signed application responses bind request nonce.
 """
 
+import ctypes
 import hashlib
 import hmac
 import json
 import os
 import re
+import socket
 import socketserver
 import stat
+import struct
+import sys
 import time
 from dataclasses import dataclass
 from http.server import BaseHTTPRequestHandler
@@ -31,6 +35,7 @@ ROUTE = "/v1/tender/invoke"
 MAX_BODY = 64 * 1024
 MAX_RESPONSE = 2 * 1024 * 1024
 SKEW_MS = 30_000
+MAX_APPROVAL_TTL_MS = 300_000
 SAFE_JSON_INT = (1 << 53) - 1
 HEX32 = re.compile(r"^[0-9a-f]{32}$")
 HEX64 = re.compile(r"^[0-9a-f]{64}$")
@@ -146,14 +151,16 @@ def read_private_key(path):
     return b
 
 
-def reserve_nonce(directory, nonce, timestamp, body_sha):
-    if not HEX32.fullmatch(nonce) or not HEX64.fullmatch(body_sha):
-        raise ValueError("nonce identity")
+def _reserve(directory, name, timestamp, body_sha):
+    if not re.fullmatch(
+        r"(?:nonce-[0-9a-f]{32}|approval-[0-9a-f]{64})", name
+    ) or not HEX64.fullmatch(body_sha):
+        raise ValueError("claim identity")
     root = _private_dir(directory)
     # Never overwrite a prior claim, including after process restart. No raw
     # request, approval envelope, key, or owner record is persisted here.
     fd = os.open(
-        root / ("nonce-" + nonce),
+        root / name,
         os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW,
         0o600,
     )
@@ -166,6 +173,41 @@ def reserve_nonce(directory, nonce, timestamp, body_sha):
         os.fsync(parent)
     finally:
         os.close(parent)
+
+
+def reserve_nonce(directory, nonce, timestamp, body_sha):
+    _reserve(directory, "nonce-" + nonce, timestamp, body_sha)
+
+
+def reserve_approval(directory, grant, timestamp, body_sha):
+    # Gateway's approval ID is deterministic for exact args. A separately
+    # approved new grant has a new expiry; consuming the pair is defense in
+    # depth against reuse of the same approved instance with a fresh nonce.
+    name = "approval-" + _sha([grant.approval_id, grant.expires_at])
+    _reserve(directory, name, timestamp, body_sha)
+
+
+def _peer_uid(sock):
+    if sys.platform == "darwin":
+        libc = ctypes.CDLL(None, use_errno=True)
+        fn = libc.getpeereid
+        fn.argtypes = [
+            ctypes.c_int,
+            ctypes.POINTER(ctypes.c_uint32),
+            ctypes.POINTER(ctypes.c_uint32),
+        ]
+        fn.restype = ctypes.c_int
+        uid, gid = ctypes.c_uint32(), ctypes.c_uint32()
+        if fn(sock.fileno(), ctypes.byref(uid), ctypes.byref(gid)) != 0:
+            raise PermissionError("peer credential lookup failed")
+        return uid.value
+    if sys.platform.startswith("linux") and hasattr(socket, "SO_PEERCRED"):
+        b = sock.getsockopt(
+            socket.SOL_SOCKET, socket.SO_PEERCRED, struct.calcsize("3i")
+        )
+        _, uid, _ = struct.unpack("3i", b)
+        return uid
+    raise PermissionError("peer credential lookup unsupported")
 
 
 def authorize_ipc_write(principal, operation, request_sha, grant):
@@ -209,7 +251,7 @@ def _admitted(raw, *, expected_subject, now_ms):
             or type(approval["approval_id"]) is not str
             or not HEX64.fullmatch(approval["approval_id"])
             or type(approval["expires_at"]) is not int
-            or approval["expires_at"] <= now_ms
+            or not now_ms < approval["expires_at"] <= now_ms + MAX_APPROVAL_TTL_MS
         ):
             raise PermissionError("exact approval missing")
         actual = _sha(request)
@@ -302,6 +344,10 @@ class _Handler(BaseHTTPRequestHandler):
             if abs(int(timestamp) - _now_ms()) > SKEW_MS:
                 raise PermissionError("request expired")
             reserve_nonce(self.server.nonce_dir, nonce, int(timestamp), _digest(raw))
+            if grant is not None:
+                reserve_approval(
+                    self.server.nonce_dir, grant, int(timestamp), _digest(raw)
+                )
         except (ValueError, TypeError, PermissionError, OSError, RecursionError):
             self._send(403, b'{"state":"TRANSPORT_DENIED"}')
             return
@@ -366,8 +412,14 @@ class OwnerIPCServer(socketserver.UnixStreamServer):
 
     def get_request(self):
         request, address = super().get_request()
-        request.settimeout(30)
-        return request, address
+        try:
+            if _peer_uid(request) != os.getuid():
+                raise PermissionError("local peer owner denied")
+            request.settimeout(30)
+            return request, address
+        except BaseException:
+            request.close()
+            raise
 
     def server_close(self):
         super().server_close()

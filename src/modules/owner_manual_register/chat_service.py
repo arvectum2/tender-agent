@@ -179,10 +179,28 @@ def _matches(request, row, deal):
         f.get("reported_procedure_id"),
     }:
         return False
-    for field in ("law", "owner_decision", "owner_outcome"):
+    for field in (
+        "law",
+        "owner_decision",
+        "owner_outcome",
+        "submitted",
+        "reported_source",
+        "reported_lot",
+    ):
         value = getattr(request, field)
         if value is not None and f.get(field) != value:
             return False
+    identity = f.get("identity") or {}
+    for field in ("authority_id", "namespace", "native_id", "lot_id", "lot_confirmed"):
+        value = getattr(request, field)
+        if value is not None and identity.get(field) != value:
+            return False
+    if request.source_url is not None and request.source_url not in {
+        f.get("source_url"),
+        f.get("reported_etp_url"),
+        f.get("reported_eis_url"),
+    }:
+        return False
     if request.query is not None:
         needle = _norm(request.query)
         if not any(
@@ -193,6 +211,7 @@ def _matches(request, row, deal):
                 deal.customer_name,
                 _number(f),
                 f.get("reported_procedure_id"),
+                f.get("source_url"),
                 f.get("reported_etp_url"),
                 f.get("reported_eis_url"),
             )
@@ -222,8 +241,30 @@ def _list(session, principal, request, catalog):
         if _matches(request, r, d)
     ]
     count = len(rows)
+    # Known values first, including explicit zero/false if admitted. Unknown
+    # values remain last in both directions, deal ID is the stable tie-breaker.
+    rows.sort(key=lambda row: row["deal_id"])
+    known = [row for row in rows if row.get(request.sort_by) is not None]
+    unknown = [row for row in rows if row.get(request.sort_by) is None]
+
+    def sort_key(row):
+        value = row[request.sort_by]
+        return _norm(value) if isinstance(value, str) else value
+
+    known.sort(key=sort_key, reverse=request.sort_descending)
+    rows = known + unknown
     if request.after_deal_id:
-        rows = [r for r in rows if r["deal_id"] > request.after_deal_id]
+        index = next(
+            (
+                i
+                for i, row in enumerate(rows)
+                if row["deal_id"] == request.after_deal_id
+            ),
+            None,
+        )
+        if index is None:
+            raise register.RegisterConflict("cursor not found; refresh current scope")
+        rows = rows[index + 1 :]
     page = rows[: request.limit]
     return {
         "scope": "OWNER_REGISTER_ONLY",
@@ -520,11 +561,6 @@ class ChatTenderService:
         if facts.identity.native_id:
             if facts.reported_procedure_id not in (None, facts.identity.native_id):
                 raise ValueError("source and reported procedure IDs disagree")
-            if (
-                self.authorize_source_identity is None
-                or self.authorize_source_identity(principal, facts) is not True
-            ):
-                raise PermissionError("independent source identity proof required")
         else:
             facts = facts.model_copy(
                 update={
@@ -541,6 +577,11 @@ class ChatTenderService:
             command.idempotency_key,
         )
         if prior is None:
+            if facts.identity.native_id and (
+                self.authorize_source_identity is None
+                or self.authorize_source_identity(principal, facts) is not True
+            ):
+                raise PermissionError("independent source identity proof required")
             register.lock_owner_reported_number(
                 session,
                 principal.organization_id,
@@ -560,13 +601,11 @@ class ChatTenderService:
 
     def _analysis_update(self, session, principal, request, now):
         c = request.command
-        self._canonical_guard(
-            session, principal, c.deal_id, request.expected_registry_revision
-        )
         spec = self.catalog.fields.get(c.field_id)
         if spec is None:
             raise ValueError("unknown analysis field")
         payload = c.model_dump(mode="json")
+        payload["expected_registry_revision"] = request.expected_registry_revision
         if spec.group is not None:
             generated = "manual:" + str(
                 uuid5(
@@ -599,9 +638,6 @@ class ChatTenderService:
         return _analysis_stage(session, principal, command, self.catalog, now)
 
     def _prefill(self, session, principal, request, now):
-        self._canonical_guard(
-            session, principal, request.deal_id, request.expected_registry_revision
-        )
         if request.idempotency_key != prefill_idempotency_key(
             request.deal_id,
             request.prepared_evidence_ref,
@@ -648,6 +684,10 @@ class ChatTenderService:
             )
             for p in payloads
         ]
+        if not any(previous):
+            self._canonical_guard(
+                session, principal, request.deal_id, request.expected_registry_revision
+            )
         if any(previous) and not all(previous):
             raise register.RegisterConflict(
                 "partial existing prefill batch requires reconciliation"

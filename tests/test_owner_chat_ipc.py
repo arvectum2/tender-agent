@@ -162,6 +162,10 @@ def test_actual_unix_protocol_and_durable_nonce(server):
         json.loads(nonce_file.read_text())["body_sha256"]
         == hashlib.sha256(cs._json_bytes(doc)).hexdigest()
     )
+    assert send(s, key, doc)[0] == 403
+    # A new independently approved grant instance (same exact request) can
+    # read back the existing idempotent result, never create another row.
+    doc["approval"]["expires_at"] += 1
     replay = send(s, key, doc)[1]
     assert replay["data"]["replayed"] is True
     get = body(
@@ -184,6 +188,9 @@ def test_denials_before_database(server):
     assert send(s, key, doc, bad_signature=True)[0] == 403
     assert send(s, key, doc, timestamp=int(time.time() * 1000) - 100000)[0] == 403
     assert send(s, key, body("tender_create", req, approve=False))[0] == 403
+    over = body("tender_create", req)
+    over["approval"]["expires_at"] += 300000
+    assert send(s, key, over)[0] == 403
     assert send(s, key, body("tender_create", req, subject="other"))[0] == 403
     altered = body("tender_create", req)
     altered["request"] = {**req, "title": "changed"}

@@ -184,6 +184,7 @@ class Assertion(StrictModel):
 class AnalysisCommand(StrictModel):
     deal_id: Annotated[str, Field(min_length=1, max_length=32)]
     expected_revision: Annotated[int, Field(ge=0)]
+    expected_registry_revision: Annotated[int, Field(ge=1)] | None = None
     idempotency_key: Annotated[str, Field(min_length=1, max_length=128)]
     operation: Literal["SET_OVERRIDE", "CLEAR_OVERRIDE", "REPLACE_EXTRACTION"]
     field_id: FIELD_ID

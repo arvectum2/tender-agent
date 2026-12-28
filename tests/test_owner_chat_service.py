@@ -470,3 +470,61 @@ def test_existing_domain_surface_uses_same_number_guard(fixture):
             clock=NOW,
         )
     assert count(sessions, Deal) == 1
+
+
+def test_replay_even_after_canonical_update_and_proof_unavailable(fixture):
+    svc, sessions = fixture
+    req = create_request()
+    req["facts"]["identity"] = {
+        "authority_id": "eis",
+        "namespace": "44-notice",
+        "native_id": "12345",
+        "lot_confirmed": True,
+    }
+    svc.authorize_source_identity = lambda *_: True
+    first = call(svc, "tender_create", req)
+    assert first["state"] == "COMMITTED_READBACK_PASS"
+    d = first["data"]["deal_id"]
+    svc.authorize_source_identity = None
+    assert call(svc, "tender_create", req)["data"]["replayed"] is True
+    analysis_req = analysis_command(d, "override")
+    assert (
+        call(svc, "tender_analysis_update", analysis_req)["state"]
+        == "COMMITTED_READBACK_PASS"
+    )
+    assert (
+        update(svc, d, 1, "edit", "EDIT", edit={"notes": "changed"})["state"]
+        == "COMMITTED_READBACK_PASS"
+    )
+    replay = call(svc, "tender_analysis_update", analysis_req)
+    assert replay["state"] == "COMMITTED_READBACK_PASS" and replay["data"]["replayed"]
+    assert replay["data"]["analysis"]["registry_revision"] == 2
+    different = deepcopy(analysis_req)
+    different["expected_registry_revision"] = 2
+    assert call(svc, "tender_analysis_update", different)["state"] == "CONFLICT"
+    assert count(sessions, OwnerTenderAnalysisEvent) == 1
+
+
+def test_search_distinguishes_pending_submission_and_full_sort(fixture):
+    svc, _ = fixture
+    d = create(svc)["deal_id"]
+    second = create_request("second", "23456", "Другой")
+    second["facts"]["nmc_kopecks"] = 1000000
+    s = call(svc, "tender_create", second)["data"]["deal_id"]
+    assert (
+        update(svc, d, 1, "submitted", "RECORD_SUBMITTED", submit={})["state"]
+        == "COMMITTED_READBACK_PASS"
+    )
+    response = call(
+        svc,
+        "tender_search",
+        {"correlation_id": "t", "submitted": True, "owner_outcome": "PENDING"},
+    )
+    assert [x["deal_id"] for x in response["data"]["rows"]] == [d]
+    listing = {"correlation_id": "t", "sort_by": "nmc_kopecks", "limit": 1}
+    page = call(svc, "tender_list", listing)["data"]
+    assert [x["deal_id"] for x in page["rows"]] == [s]
+    listing["after_deal_id"] = page["next_after_deal_id"]
+    assert [
+        x["deal_id"] for x in call(svc, "tender_list", listing)["data"]["rows"]
+    ] == [d]
