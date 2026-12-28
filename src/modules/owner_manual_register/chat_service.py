@@ -21,7 +21,7 @@ from src.modules.deal_registry.models import Deal
 from . import analysis_service as analysis
 from . import service as register
 from .analysis_catalog import CATALOG_PATH, load_catalog
-from .analysis_catalog_contract import V11_SHA, catalog_compatible_predecessor
+from .analysis_catalog_contract import V11_SHA, V12_SHA, catalog_compatible_predecessor
 from .analysis_models import OwnerTenderAnalysisEvent
 from .analysis_prefill_batch import apply_prefill_batch, command_payloads
 from .analysis_schemas import AnalysisCommand
@@ -517,6 +517,7 @@ class ChatTenderService:
         resolve_prefill=None,
         market_reader=None,
         source_documents=None,
+        read_only_fallback=False,
     ):
         if type(binding) is not OwnerBinding or not all(
             (binding.subject, binding.organization_id, binding.actor_id)
@@ -526,6 +527,18 @@ class ChatTenderService:
         self.sessions = session_factory
         self.catalog_raw = bytes(catalog_raw)
         self.catalog = load_catalog(self.catalog_raw)
+        if type(read_only_fallback) is not bool:
+            raise ValueError("exact fallback mode required")
+        if read_only_fallback and (
+            self.catalog.sha256 != V12_SHA
+            or authorize_write is not None
+            or authorize_source_identity is not None
+            or resolve_prefill is not None
+        ):
+            raise ValueError(
+                "fallback requires exact v1.2 catalogue and no write authority"
+            )
+        self._read_only_fallback = read_only_fallback
         self.clock = clock or (lambda: datetime.now(UTC))
         self.authorize_write = authorize_write
         self.authorize_source_identity = authorize_source_identity
@@ -533,9 +546,28 @@ class ChatTenderService:
         self.market_reader = market_reader
         self.source_documents = source_documents
 
+    @property
+    def read_only_fallback(self):
+        return self._read_only_fallback
+
+    def _require_read_only_transaction(self, session):
+        """Defence in depth on the actual connection, not a DB role change."""
+        if not self.read_only_fallback:
+            return
+        connection = session.connection()
+        if connection.dialect.name != "postgresql":
+            raise PermissionError("fallback requires PostgreSQL")
+        connection.exec_driver_sql("SET TRANSACTION READ ONLY")
+        if (
+            connection.exec_driver_sql("SHOW transaction_read_only").scalar_one()
+            != "on"
+        ):
+            raise PermissionError("fallback transaction read-only not confirmed")
+
     def _principal(self, transport, *, write):
         if (
-            type(transport) is not VerifiedTransportPrincipal
+            (write and self.read_only_fallback)
+            or type(transport) is not VerifiedTransportPrincipal
             or transport.subject != self.binding.subject
             or ("arc:write" if write else "arc:read") not in transport.scopes
         ):
@@ -921,6 +953,8 @@ class ChatTenderService:
         }
 
     def _write(self, session, principal, operation, request, now):
+        if self.read_only_fallback:
+            raise PermissionError("fallback never writes")
         if operation == "tender_create":
             return self._create(session, principal, request, now)
         if operation == "tender_analysis_update":
@@ -947,6 +981,11 @@ class ChatTenderService:
                 r"[A-Za-z0-9:_-]{1,128}", raw_correlation
             ):
                 correlation = raw_correlation
+            # This is server-selected mode, never an ordinary tool argument.
+            # Do not parse a write command, call an approval provider or open a
+            # DB session, even if a cached tool has an otherwise valid grant.
+            if self.read_only_fallback and operation in WRITES:
+                return _response(operation, correlation, "DENIED")
             raw = _json_bytes(request)
             if not 0 < len(raw) <= MAX_REQUEST_BYTES:
                 return _response(operation, correlation, "INVALID_REQUEST")
@@ -989,6 +1028,7 @@ class ChatTenderService:
                 )
             if operation not in WRITES:
                 with self.sessions() as session, session.begin():
+                    self._require_read_only_transaction(session)
                     data = self._read(session, owner, operation, req)
                 return _response(operation, correlation, "READBACK_PASS", data)
             # Trusted adapter independently verifies exact operation/request approval.
