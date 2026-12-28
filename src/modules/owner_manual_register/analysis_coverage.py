@@ -11,7 +11,7 @@ from typing import Literal
 from pydantic import Field, model_validator
 
 from .analysis_catalog import Catalog
-from .analysis_schemas import FIELD_ID, ITEM_ID, SHA, EvidenceRef, FactValue
+from .analysis_schemas import FIELD_ID, ITEM_ID, SHA, EvidenceRef, FactValue, safe_text
 from .chat_service import _sha
 from .schemas import StrictModel
 from .service import OwnerPrincipal, _authorized
@@ -42,9 +42,18 @@ class Coverage(StrictModel):
     reviewed_at_utc: str | None = None
     evidence_refs: list[EvidenceRef] = Field(default_factory=list, max_length=16)
     scope: CoverageScope = "NONE"
+    condition_summary: str | None = Field(default=None, max_length=512)
 
     @model_validator(mode="after")
     def shape(self):
+        if self.state == "QUALIFIED_CONDITION_FOUND":
+            if self.condition_summary is None:
+                raise ValueError("qualified condition needs reviewed summary")
+            safe_text(self.condition_summary, 1024)
+            if any(x in self.condition_summary for x in ("\n", "\t", "<", ">", "://")):
+                raise ValueError("condition summary must be bounded plain text")
+        elif self.condition_summary is not None:
+            raise ValueError("condition summary requires qualified condition")
         if self.state in {"UNRECORDED", "NOT_REVIEWED"} and (
             self.source_revision is not None
             or self.reviewed_at_utc is not None

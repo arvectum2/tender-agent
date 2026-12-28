@@ -43,8 +43,13 @@ class CoverageFilterQuery(FilterQuery):
 
 def _match(spec, predicate, expected, value, unit_value):
     if type(predicate) is CoveragePredicate:
-        # Existing occurrence with no recorded field review is UNRECORDED.
-        # The group matcher never invents an item for a wholly absent group.
+        # A missing optional sibling in an observed repeat group is an edit
+        # placeholder, not an actual reviewed address. Catalogue scalars have
+        # explicit stubs; repeated coverage requires an actual stored field.
+        if spec.group is not None and (
+            value.get("field_id") != spec.field_id or value.get("item_id") is None
+        ):
+            return False
         return value.get("coverage", {}).get("state", "UNRECORDED") == predicate.value
     return analysis._effective_match(spec, predicate, expected, value, unit_value)
 

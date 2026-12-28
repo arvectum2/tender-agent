@@ -51,6 +51,9 @@ def proof(fact, state="REVIEWED_NOT_FOUND", **kwargs):
             reviewed_at_utc=NOW.isoformat(),
             evidence_refs=[REF],
             scope="QUALIFIED_DOCUMENT_PACKET",
+            condition_summary="Условие есть, точное значение не задано."
+            if state == "QUALIFIED_CONDITION_FOUND"
+            else None,
         ),
         reviewed_at=NOW,
         receipt_sha256="d" * 64,
@@ -233,3 +236,29 @@ def test_exact_source_line_traceability_not_interpretation():
     assert not verify((ref.model_copy(update={"artifact_sha256": "d" * 64}),))
     assert not verify((ref.model_copy(update={"ref_id": "line:other"}),))
     assert not verify(())
+
+
+def test_condition_summary_is_plain_separate_metadata():
+    f = FactValue(state="UNKNOWN")
+    r = proof(
+        f,
+        "QUALIFIED_CONDITION_FOUND",
+        provenance="SOURCE_LINKED_UNCLASSIFIED",
+        mapping_or_rule_sha256="f" * 64,
+    )
+    c, _ = project(f, r)
+    assert c.condition_summary == "Условие есть, точное значение не задано."
+    assert f.state == "UNKNOWN" and f.value is None
+    for invalid in (
+        None,
+        "<script>",
+        "https://example.invalid/",
+        "два\nабзаца",
+        "x" * 513,
+    ):
+        with pytest.raises(ValueError):
+            Coverage.model_validate(
+                {**c.model_dump(mode="json"), "condition_summary": invalid}
+            )
+    with pytest.raises(ValueError):
+        Coverage(state="UNRECORDED", condition_summary="ложная отметка")

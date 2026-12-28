@@ -188,3 +188,40 @@ def test_known_sort_complete_cohort_cursor_and_coverage_shape(request):
     ):
         with pytest.raises(ValueError):
             CoverageFilterQuery.model_validate({"criteria": [bad]})
+
+
+def test_missing_repeat_sibling_does_not_create_coverage_address(request):
+    stream = request.getfixturevalue("coverage_fixture")
+    base, sessions, deal, *_ = stream
+    with sessions.begin() as se:
+        analysis.apply_analysis_command(
+            se,
+            OWNER,
+            AnalysisCommand(
+                deal_id=deal,
+                expected_revision=0,
+                expected_registry_revision=1,
+                idempotency_key="only-kind",
+                operation="SET_OVERRIDE",
+                field_id="requirement_item.kind",
+                item_id="manual:00000000-0000-0000-0000-000000000003",
+                fact={"state": "KNOWN", "value": "EXPERIENCE"},
+                reason="fixture",
+            ),
+            catalog=base.catalog,
+            clock=NOW,
+        )
+    kind = pred("requirement_item.kind", "EQ", "EXPERIENCE")
+    assert (
+        query(stream, [kind, cov("requirement_item.description", "UNRECORDED")])[
+            "matched_count"
+        ]
+        == 0
+    )
+    # Existing typed state filter still treats absent semantic value as UNKNOWN.
+    assert (
+        query(stream, [kind, pred("requirement_item.description", "STATE", "UNKNOWN")])[
+            "matched_count"
+        ]
+        == 1
+    )
