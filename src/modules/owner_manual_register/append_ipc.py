@@ -28,9 +28,12 @@ class AppendPolicyCustody:
     path: Path
     expected_sha256: str
     verified_owner_reference: str
+    historical_policy_path: Path | None = None
+    historical_policy_sha256: str | None = None
 
-    def read(self):
-        p = Path(self.path)
+    @staticmethod
+    def _read_bytes(path):
+        p = Path(path)
         ipc._private_dir(p.parent)
         s = p.lstat()
         if (
@@ -68,10 +71,25 @@ class AppendPolicyCustody:
             or len(raw) != s.st_size
         ):
             raise PermissionError("append policy custody changed")
+        return raw
+
+    def read(self):
+        raw = self._read_bytes(self.path)
+        if (self.historical_policy_path is None) != (
+            self.historical_policy_sha256 is None
+        ):
+            raise PermissionError("complete private historical policy proof required")
+        historical = (
+            self._read_bytes(self.historical_policy_path)
+            if self.historical_policy_path is not None
+            else None
+        )
         return AppendOnlyAuthority.from_reviewed_policy(
             raw,
             expected_sha256=self.expected_sha256,
             verified_owner_reference=self.verified_owner_reference,
+            historical_policy_raw=historical,
+            historical_policy_sha256=self.historical_policy_sha256,
         )
 
     def __call__(self, authority):

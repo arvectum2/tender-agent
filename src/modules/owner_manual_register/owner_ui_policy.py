@@ -34,6 +34,14 @@ def _append_authority(principal, catalog, authority):
         or principal.organization_id != "arvectum"
         or type(authority.policy_sha256) is not str
         or not re.fullmatch(r"[0-9a-f]{64}", authority.policy_sha256)
+        or (
+            authority.historical_policy_sha256 is not None
+            and (
+                type(authority.historical_policy_sha256) is not str
+                or not re.fullmatch(r"[0-9a-f]{64}", authority.historical_policy_sha256)
+                or authority.historical_policy_sha256 == authority.policy_sha256
+            )
+        )
         or type(authority.owner_authorization_reference) is not str
         or not 0 < len(authority.owner_authorization_reference) <= 256
         or authority.organization_id != principal.organization_id
@@ -171,7 +179,16 @@ def stage_owner_ui_registry(
         fields = command.edit.model_dump(mode="json", exclude_unset=True)
         MissingFields.model_validate_json(chat._json_bytes(fields))
     prior = existing_receipt(
-        session, principal, lane, operation, command, catalog, policy_sha=policy_sha
+        session,
+        principal,
+        lane,
+        operation,
+        command,
+        catalog,
+        policy_sha=policy_sha,
+        historical_policy_sha=append_authority.historical_policy_sha256
+        if is_append
+        else None,
     )
     if prior is not None:
         return _prior_stage(session, principal, prior, lane)
@@ -350,7 +367,16 @@ def stage_owner_ui_analysis(
     )
     op = "amc_analysis_update"
     prior = existing_receipt(
-        session, principal, lane, op, command, catalog, policy_sha=policy_sha
+        session,
+        principal,
+        lane,
+        op,
+        command,
+        catalog,
+        policy_sha=policy_sha,
+        historical_policy_sha=append_authority.historical_policy_sha256
+        if append_missing
+        else None,
     )
     if prior is not None:
         return _prior_stage(session, principal, prior, lane)

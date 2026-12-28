@@ -22,7 +22,12 @@ from .chat_interpretation import prepare_interpretation
 from .chat_schemas import CreateRequest, tool_catalog
 from .models import OwnerManualTenderEvent
 from .mutation_receipts import existing_receipt, stage_receipt, verified_receipt
+from .prepared_append import PreparedAppendCustody, targets_of, verify_manifest
 from .schemas import Command
+
+LEGACY_APPEND_CATALOG_SHA256 = (
+    "5f640f4d1525762dbb1424a301b78d60a1fd2c95929caa45385e093214f0a161"
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -35,9 +40,18 @@ class AppendOnlyAuthority:
     catalog_sha256: str
     policy_sha256: str
     owner_authorization_reference: str
+    historical_policy_sha256: str | None = None
 
     @classmethod
-    def from_reviewed_policy(cls, raw, *, expected_sha256, verified_owner_reference):
+    def from_reviewed_policy(
+        cls,
+        raw,
+        *,
+        expected_sha256,
+        verified_owner_reference,
+        historical_policy_raw=None,
+        historical_policy_sha256=None,
+    ):
         """The caller independently verifies actual owner consent and configuration."""
         if (
             type(raw) is not bytes
@@ -84,6 +98,27 @@ class AppendOnlyAuthority:
             or p["owner_authorization_reference"] != verified_owner_reference
         ):
             raise PermissionError("exact reviewed append scope required")
+        if (historical_policy_raw is None) != (historical_policy_sha256 is None):
+            raise PermissionError("complete historical policy proof required")
+        if historical_policy_raw is not None:
+            if (
+                type(historical_policy_raw) is not bytes
+                or not 0 < len(historical_policy_raw) <= 16384
+                or hashlib.sha256(historical_policy_raw).hexdigest()
+                != historical_policy_sha256
+                or historical_policy_sha256 == expected_sha256
+            ):
+                raise PermissionError("historical policy integrity denied")
+            legacy = json.loads(historical_policy_raw, object_pairs_hook=unique)
+            # The sole admitted predecessor differs only by the exact original
+            # three-tool catalogue hash. It is never a live write authority.
+            if (
+                type(legacy) is not dict
+                or historical_policy_raw != chat._json_bytes(legacy) + b"\n"
+                or legacy
+                != {**p, "append_tool_catalog_sha256": LEGACY_APPEND_CATALOG_SHA256}
+            ):
+                raise PermissionError("historical policy scope mismatch")
         return cls(
             p["subject"],
             p["organization_id"],
@@ -91,6 +126,7 @@ class AppendOnlyAuthority:
             p["analysis_catalog_sha256"],
             expected_sha256,
             verified_owner_reference,
+            historical_policy_sha256,
         )
 
 
@@ -215,12 +251,16 @@ def _new_analysis_rows(session, *, org, deal_id, catalog, prepared, head_revisio
 class OwnerAppendService:
     """Separate opt-in authority; existing ChatTenderService.invoke is unchanged."""
 
-    def __init__(self, base, authority):
+    def __init__(self, base, authority, *, prepared_batches=None):
         if (
             type(base) is not chat.ChatTenderService
             or base.read_only_fallback
             or not base.require_preimage_backup
             or type(authority) is not AppendOnlyAuthority
+            or (
+                prepared_batches is not None
+                and type(prepared_batches) is not PreparedAppendCustody
+            )
             or (authority.subject, authority.organization_id, authority.actor_id)
             != (
                 base.binding.subject,
@@ -231,10 +271,21 @@ class OwnerAppendService:
             or authority.organization_id != "arvectum"
             or authority.catalog_sha256 != base.catalog.sha256
             or not re.fullmatch(r"[0-9a-f]{64}", authority.policy_sha256)
+            or (
+                authority.historical_policy_sha256 is not None
+                and (
+                    type(authority.historical_policy_sha256) is not str
+                    or not re.fullmatch(
+                        r"[0-9a-f]{64}", authority.historical_policy_sha256
+                    )
+                    or authority.historical_policy_sha256 == authority.policy_sha256
+                )
+            )
         ):
             raise PermissionError("exact server-bound append authority required")
         self.base = base
         self.authority = authority
+        self.prepared_batches = prepared_batches
 
     def _create(self, session, owner, req, now):
         # Narrow request cannot contain lifecycle, native/legacy identity or AWM.
@@ -293,6 +344,11 @@ class OwnerAppendService:
             )
         )
         if prior:
+            if req.prepared_batch_id is not None:
+                # Prepared executions are only replayable via their committed
+                # immutable mutation receipt, never recovered from a partial
+                # domain event chain or from an expired packet.
+                raise register.RegisterConflict("prepared receipt missing")
             if (
                 len(prior) > chat.MAX_PREFILL_FIELDS
                 or any(
@@ -358,6 +414,17 @@ class OwnerAppendService:
         ):
             raise register.RegisterConflict("analysis field without history")
         facts, interpretation = anchor.facts, req.interpretation
+        manifest = None
+        if interpretation is None:
+            if self.prepared_batches is None:
+                raise PermissionError("prepared append resolver unavailable")
+            interpretation, manifest = self.prepared_batches.resolve(
+                owner=owner,
+                request=req,
+                catalog=self.base.catalog,
+                policy_sha256=self.authority.policy_sha256,
+                now=now,
+            )
         identity = facts.get("identity") or {}
         if (
             not identity.get("manual_id")
@@ -382,6 +449,9 @@ class OwnerAppendService:
             actor_id=owner.actor_id,
             now=now,
         )
+        if manifest is not None and targets_of(prepared) != manifest["targets"]:
+            raise PermissionError("prepared targets do not match requalified source")
+        manifest_data = {"prepared_manifest": manifest} if manifest is not None else {}
         new = _new_analysis_rows(
             session,
             org=org,
@@ -391,7 +461,7 @@ class OwnerAppendService:
             head_revision=revision,
         )
         if not new:
-            return _noop(deal, revision, "analysis"), "NO_CHANGE"
+            return {**_noop(deal, revision, "analysis"), **manifest_data}, "NO_CHANGE"
         prepared = {**prepared, "extraction_candidates": new}
         kwargs = {
             "catalog_raw": self.base.catalog_raw,
@@ -417,6 +487,7 @@ class OwnerAppendService:
         ):
             raise register.RegisterConflict("append analysis evidence mismatch")
         return {
+            **manifest_data,
             "stream": "analysis",
             "deal_id": deal,
             "committed_revision": result["analysis_revision"],
@@ -468,6 +539,12 @@ class OwnerAppendService:
                     req,
                     self.base.catalog,
                     policy_sha=self.authority.policy_sha256,
+                    historical_policy_sha=(
+                        None
+                        if operation == "tender_analysis_add_unknown"
+                        and req.prepared_batch_id is not None
+                        else self.authority.historical_policy_sha256
+                    ),
                 )
                 if prior is not None:
                     receipt = {**prior.domain_receipt, "replayed": True}
@@ -487,6 +564,30 @@ class OwnerAppendService:
                         now,
                         policy_sha=self.authority.policy_sha256,
                     )
+                if operation == "tender_analysis_add_unknown":
+                    if req.prepared_batch_id is not None:
+                        manifest = verify_manifest(
+                            req, receipt.get("prepared_manifest")
+                        )
+                        allowed = {
+                            (x["field_id"], x["item_id"]) for x in manifest["targets"]
+                        }
+                        changed = [
+                            (x["field_id"], x["item_id"])
+                            for x in receipt["changed_fields"]
+                        ]
+                        if (
+                            len(changed) != len(set(changed))
+                            or not set(changed) <= allowed
+                            or len(changed) != len(receipt["event_ids"])
+                        ):
+                            raise register.RegisterConflict(
+                                "prepared target receipt mismatch"
+                            )
+                    elif "prepared_manifest" in receipt:
+                        raise register.RegisterConflict(
+                            "direct receipt contains prepared manifest"
+                        )
                 # Receipt-only no-op is also a durable idempotency claim.
                 commit_started = True
             with self.base.sessions() as session, session.begin():

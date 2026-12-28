@@ -31,6 +31,8 @@ _PATH_NAMES = {
     "expected_registry_revision",
     "idempotency_key",
     "interpretation",
+    "prepared_batch_id",
+    "prepared_batch_sha256",
     "law",
     "procedure_id",
     "source_revision",
