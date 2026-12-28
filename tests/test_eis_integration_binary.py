@@ -211,7 +211,13 @@ class AcquisitionTests(unittest.TestCase):
                 stage.mkdir(mode=0o700)
                 calls = []
 
-                def transport(ref):
+                def transport(
+                    ref,
+                    calls=calls,
+                    stage=stage,
+                    replace_stage=replace_stage,
+                    parent=parent,
+                ):
                     calls.append(ref.document_id)
                     original = stage if replace_stage else stage / "originals"
                     original.rename(parent / "held")
