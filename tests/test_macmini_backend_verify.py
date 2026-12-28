@@ -247,6 +247,10 @@ def test_release_revision_matches_exact_candidate_source(tmp_path):
     assert verify.expected_release_revision(root) == "129_owner_manual_register"
     (folder / "130_owner_tender_analysis.py").write_text("revision = '130_owner_tender_analysis'")
     assert verify.expected_release_revision(root) == "130_owner_tender_analysis"
+    (folder / "131_owner_analysis_catalog_v12.py").write_text(
+        "revision = '131_owner_analysis_catalog_v12'"
+    )
+    assert verify.expected_release_revision(root) == "131_owner_analysis_catalog_v12"
 
 def test_framework_python_app_process_requires_exact_release_extension(tmp_path, monkeypatch):
 
