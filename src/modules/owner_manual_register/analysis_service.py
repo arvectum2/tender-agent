@@ -28,7 +28,7 @@ from .analysis_schemas import (
     typed_value,
 )
 from .models import OwnerManualTender
-from .schemas import RecordRanking
+from .schemas import Facts, RecordRanking
 from .service import OwnerPrincipal, RegisterConflict, _authorized
 
 MAX_FIELDS_PER_DEAL = 5000
@@ -413,7 +413,11 @@ def _canonical_view(spec, anchor, deal):
                 )
             ):
                 raise ValueError("incomplete reported result evidence")
-        except ValueError:
+            if value_name == "owner_place":
+                # Reuse exact owner-domain chronology, including mixed date/instant
+                # precision. A corrupt historical raw rank is not a known value.
+                Facts.model_validate_json(json.dumps(anchor.facts, allow_nan=False))
+        except (TypeError, ValueError):
             return {
                 **base,
                 "canonical_projection": path,

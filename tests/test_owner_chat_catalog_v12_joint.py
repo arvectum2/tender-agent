@@ -286,3 +286,20 @@ def test_canonical_rank_price_evidence_precision_and_no_award(fixture):
         facts["owner_place_evidence"] = None
         row.facts = facts
     assert get()["decision.owner_place"]["effective"]["state"] == "UNKNOWN"
+    # Mixed precision contradiction in a corrupted synthetic stored rank also
+    # remains neutral, without hiding independently attested competitor price.
+    with sessions.begin() as s:
+        row = s.scalar(select(OwnerManualTender).where(OwnerManualTender.deal_id == d))
+        facts = deepcopy(row.facts)
+        facts["owner_place_evidence"] = {
+            **RANK,
+            "result_date": None,
+            "result_at_utc": "2026-12-10T00:00:00Z",
+        }
+        row.facts = facts
+    fields = get()
+    assert fields["decision.owner_place"]["effective"]["state"] == "UNKNOWN"
+    assert fields["economics.competitor_winner_price"]["effective"]["value"] == {
+        "minor": 1800000,
+        "currency": "RUB",
+    }
