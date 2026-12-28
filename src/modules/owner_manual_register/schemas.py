@@ -1,7 +1,7 @@
 """Strict owner commands; neither organization nor authentication is a body field."""
 
 import re
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, time, timedelta
 from typing import Annotated, Literal
 from unicodedata import category
 from urllib.parse import parse_qsl, unquote, urlsplit
@@ -277,6 +277,26 @@ class Facts(StrictModel):
                 self.submitted_date
                 and rank.result_date
                 and rank.result_date < self.submitted_date
+            ):
+                raise ValueError("ranking before submission")
+            # A date-only fact has no assumed timezone. Its possible UTC
+            # interval runs from local midnight minus 14h (inclusive) to
+            # next local midnight plus 14h (exclusive). Reject only proven
+            # ordering contradictions across mixed precision.
+            if (
+                self.submitted_date
+                and rank.result_at_utc
+                and rank.result_at_utc
+                - datetime.combine(self.submitted_date, time.min, tzinfo=UTC)
+                < -timedelta(hours=14)
+            ):
+                raise ValueError("ranking before submission")
+            if (
+                self.submitted_at_utc
+                and rank.result_date
+                and self.submitted_at_utc
+                - datetime.combine(rank.result_date, time.min, tzinfo=UTC)
+                >= timedelta(hours=38)
             ):
                 raise ValueError("ranking before submission")
         if (

@@ -329,6 +329,91 @@ def test_guard_source_stage_precision_and_no_fake_rank(sessions):
     assert count(sessions, OwnerManualTenderEvent) == 2
 
 
+@pytest.mark.parametrize(
+    ("submission", "result"),
+    [
+        (
+            {"submitted_date": "2026-12-15"},
+            {"result_at_utc": "2026-12-01T00:00:00Z"},
+        ),
+        (
+            {"submitted_at_utc": "2026-12-15T09:00:00Z"},
+            {"result_date": "2026-12-01"},
+        ),
+        (
+            {"submitted_date": "2026-12-15"},
+            {"result_at_utc": "2026-12-14T09:59:59.999999Z"},
+        ),
+        (
+            {"submitted_at_utc": "2026-12-16T14:00:00Z"},
+            {"result_date": "2026-12-15"},
+        ),
+    ],
+)
+def test_mixed_precision_proven_ranking_contradiction(sessions, submission, result):
+    r = update(
+        sessions,
+        create(sessions),
+        "RECORD_SUBMITTED",
+        "submit",
+        submit=submission,
+    )
+    with pytest.raises(ValidationError, match="ranking before submission"):
+        update(
+            sessions,
+            r,
+            "RECORD_RANKING",
+            "rank",
+            correction_reason="fixture",
+            ranking={
+                "owner_place": 2,
+                "owner_place_evidence": {**RANK, "result_date": None, **result},
+            },
+        )
+    assert count(sessions, OwnerManualTenderEvent) == 2
+
+
+@pytest.mark.parametrize(
+    ("submission", "result"),
+    [
+        (
+            {"submitted_date": "2026-12-15"},
+            {"result_at_utc": "2026-12-14T10:00:00Z"},
+        ),
+        (
+            {"submitted_at_utc": "2026-12-16T13:59:59.999999Z"},
+            {"result_date": "2026-12-15"},
+        ),
+    ],
+)
+def test_mixed_precision_ambiguous_rank_chronology_preserved(
+    sessions, submission, result
+):
+    r = update(
+        sessions,
+        create(sessions),
+        "RECORD_SUBMITTED",
+        "submit",
+        submit=submission,
+    )
+    r = update(
+        sessions,
+        r,
+        "RECORD_RANKING",
+        "rank",
+        correction_reason="fixture",
+        ranking={
+            "owner_place": 2,
+            "owner_place_evidence": {**RANK, "result_date": None, **result},
+        },
+    )
+    assert r["owner_place"] == 2
+    evidence = r["owner_place_evidence"]
+    assert (evidence["result_at_utc"] is None) == ("result_date" in result)
+    assert (evidence["result_date"] is None) == ("result_at_utc" in result)
+    assert count(sessions, OwnerManualTenderEvent) == 3
+
+
 def test_legacy_missing_keys_unknown_read_without_write(sessions):
     r = create(sessions)
     with sessions() as s, s.begin():
