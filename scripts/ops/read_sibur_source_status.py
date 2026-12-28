@@ -11,7 +11,7 @@ from collections import defaultdict
 from datetime import UTC, datetime
 from pathlib import Path
 
-from scripts.ops.read_sionika_watch_status import _pairs, _stamp, read_status
+from scripts.ops.read_sionika_watch_status import RUN_ID, _pairs, _stamp, read_status
 from scripts.research.commercial_watch import (
     MAX_FRESH_SNAPSHOT_AGE,
     MAX_INPUT_BYTES,
@@ -77,6 +77,90 @@ def _status(now):
     }
 
 
+def _completed_capture(watch_root, sibur_root, attempt_raw, report_id, finished, now, pin):
+    """Bind a completed report to its own immutable receipt and actual capture."""
+    attempt = json.loads(attempt_raw, object_pairs_hook=_pairs)
+    report_started = datetime.strptime(report_id, "%Y%m%dT%H%M%S%fZ").replace(tzinfo=UTC)
+    runs = watch_root / "runs"
+    report_dir = runs / report_id
+    _dir(runs)
+    _dir(report_dir)
+    report_json = report_dir / "commercial-watch.json"
+    raw_report = Path(attempt["report_json"])
+    if (
+        not raw_report.is_absolute()
+        or ".." in raw_report.parts
+        or str(raw_report) != attempt["report_json"]
+        or raw_report.name != report_json.name
+        or raw_report.parent.name != report_id
+        or raw_report.is_symlink()
+        or raw_report.parent.is_symlink()
+        or raw_report.resolve(strict=True) != report_json
+        or pin(watch_root / "last_success.json") != attempt_raw
+        or pin(report_dir / "receipt.json") != attempt_raw
+    ):
+        raise ValueError("completed report custody mismatch")
+    report_raw = pin(report_json)
+    if _sha(report_raw) != attempt.get("report_json_sha256"):
+        raise ValueError("completed report hash mismatch")
+    report = json.loads(report_raw, object_pairs_hook=_pairs)
+    generated = _stamp(report.get("generated_for_utc"), now)
+    if (
+        report.get("schema") != "arvectum_commercial_watch_v1"
+        or generated != report_started
+        or generated > finished
+        or report.get("production_database_modified") is not False
+        or report.get("submissions_sent") is not False
+    ):
+        raise ValueError("completed report scope mismatch")
+    raw_path = attempt.get("sibur_capture")
+    if (
+        type(raw_path) is not str
+        or report["source_paths"].get("sibur_capture") != raw_path
+    ):
+        raise ValueError("completed capture path mismatch")
+    logical_capture = Path(raw_path)
+    prefix = "daily-commercial-"
+    if (
+        not logical_capture.is_absolute()
+        or ".." in logical_capture.parts
+        or logical_capture.is_symlink()
+        or not logical_capture.name.startswith(prefix)
+        or str(logical_capture) != raw_path
+        or logical_capture.parent.resolve(strict=True) != sibur_root
+    ):
+        raise ValueError("completed capture outside source root")
+    snapshot = logical_capture.resolve(strict=True)
+    if snapshot.parent != sibur_root or snapshot.name != logical_capture.name:
+        raise ValueError("completed capture alias mismatch")
+    capture_id = snapshot.name.removeprefix(prefix)
+    if RUN_ID.fullmatch(capture_id) is None:
+        raise ValueError("invalid capture run ID")
+    capture_started = datetime.strptime(capture_id, "%Y%m%dT%H%M%S%fZ").replace(tzinfo=UTC)
+    if capture_started > report_started:
+        raise ValueError("capture named after report")
+    _dir(snapshot)
+    pins = attempt["source_sha256"]
+    summary = report["sibur"]["summary"]
+    if (
+        type(pins) is not dict
+        or any(type(pins.get(k)) is not str for k in ("receipts.json", "normalized.json"))
+        or type(summary["unexpired_relevant"]) is not int
+        or type(attempt["sibur_relevant"]) is not int
+        or summary["unexpired_relevant"] != attempt["sibur_relevant"]
+    ):
+        raise ValueError("completed SIBUR count mismatch")
+    capture_observed = _stamp(summary["snapshot_at_utc"], now)
+    return (
+        snapshot,
+        capture_id,
+        capture_started,
+        finished if capture_id == report_id else report_started,
+        pins,
+        capture_observed,
+    )
+
+
 def _evaluate(watch_root: Path, sibur_root: Path, older_watch: Path, *, now=None):
     """Project only validated source metadata. Never substitute a prior capture."""
     now = datetime.now(UTC) if now is None else now
@@ -99,8 +183,6 @@ def _evaluate(watch_root: Path, sibur_root: Path, older_watch: Path, *, now=None
         finished = _stamp(attempt.get("finished_at", attempt.get("completed_at")), now)
         if attempt["status"] == "blocked":
             started = _stamp(attempt["started_at"], now)
-        snapshot = sibur_root / f"daily-commercial-{run_id}"
-        _dir(snapshot)
         files = {}
 
         def pin(path, bound=MAX_INPUT_BYTES, *, curated=False):
@@ -108,9 +190,24 @@ def _evaluate(watch_root: Path, sibur_root: Path, older_watch: Path, *, now=None
             files[path] = (_sha(raw), bound, curated)
             return raw
 
+        completed_pins = completed_observed = None
+        if attempt["status"] == "completed":
+            (
+                snapshot, run_id, started, finished, completed_pins, completed_observed
+            ) = _completed_capture(
+                watch_root, sibur_root, attempt_raw, run_id, finished, now, pin
+            )
+        else:
+            snapshot = sibur_root / f"daily-commercial-{run_id}"
+            _dir(snapshot)
         pin(older_watch, curated=True)
         receipt_raw = pin(snapshot / "receipts.json")
         normalized_raw = pin(snapshot / "normalized.json")
+        if completed_pins is not None and (
+            _sha(receipt_raw) != completed_pins.get("receipts.json")
+            or _sha(normalized_raw) != completed_pins.get("normalized.json")
+        ):
+            raise ValueError("completed capture hash mismatch")
         receipt = json.loads(receipt_raw, object_pairs_hook=_pairs)
         count = receipt.get("announced_pages")
         if any(
@@ -161,6 +258,8 @@ def _evaluate(watch_root: Path, sibur_root: Path, older_watch: Path, *, now=None
         ]
         if replay != json.loads(normalized_raw, object_pairs_hook=_pairs):
             raise ValueError("normalized records do not match original pages")
+        if completed_observed is not None and completed_observed != max(observed):
+            raise ValueError("completed capture observation time mismatch")
         valid_until = min(observed) + MAX_FRESH_SNAPSHOT_AGE
         stale = now > valid_until
         # Verify historical coverage at the capture cutoff for a stale slice,
