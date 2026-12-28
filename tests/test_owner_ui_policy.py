@@ -224,3 +224,68 @@ def test_explicit_prepare_remains_caller_owned_and_rollback(fixture):  # noqa: F
         result["preimage_backup"]["state"] == "VERIFIED"
         and staged["original_result"]["handoffs"][0]["state"] == "PENDING"
     )
+
+
+def test_noop_historical_original_never_relabels_current_facts(fixture):  # noqa: F811
+    base, svc, sessions, _ = fixture
+    d = create(base, svc, sessions)["deal_id"]
+    registry(
+        base, svc, sessions, edit(d, 1, "first-fill", {"notes": "old"}), append=True
+    )
+    q = edit(d, 2, "historical-noop", {"notes": "old"})
+    registry(base, svc, sessions, q, append=True)
+    registry(base, svc, sessions, edit(d, 2, "later-protected", {"notes": "new"}))
+    result, staged = registry(base, svc, sessions, q, append=True)
+    assert (
+        result["replayed"]
+        and result["before_revision"] == result["after_revision"] == 2
+        and result["current_revision"] == 3
+    )
+    assert (
+        staged["original_result"]["revision"] == 2
+        and staged["original_result"]["notes"] == "old"
+    )
+    assert result["tender"]["revision"] == 3 and result["tender"]["notes"] == "new"
+
+
+def test_append_authority_exact_owner_subject_org_and_policy(fixture):  # noqa: F811
+    from dataclasses import replace
+
+    base, svc, sessions, _ = fixture
+    c = Command.model_validate(
+        {
+            "operation": "CREATE",
+            "expected_revision": 0,
+            "idempotency_key": "scope",
+            "create": {
+                "title": "Fixture",
+                "facts": {"identity": {"manual_id": "scope"}, "law": "44"},
+            },
+        }
+    )
+    other = OwnerPrincipal("sionika", "fixture-other", "owner")
+    for principal, authority in (
+        (
+            other,
+            replace(
+                svc.authority,
+                subject="wrong-subject",
+                organization_id="sionika",
+                actor_id="fixture-other",
+            ),
+        ),
+        (OWNER, replace(svc.authority, subject="other")),
+        (OWNER, replace(svc.authority, policy_sha256="bad")),
+        (OWNER, replace(svc.authority, owner_authorization_reference="")),
+    ):
+        with pytest.raises(PermissionError), sessions() as s, s.begin():
+            ui.stage_owner_ui_registry(
+                s,
+                principal,
+                c,
+                catalog=base.catalog,
+                clock=NOW,
+                append_authority=authority,
+            )
+    with sessions() as s:
+        assert s.scalar(select(func.count()).select_from(OwnerManualTenderEvent)) == 0

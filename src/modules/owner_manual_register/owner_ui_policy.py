@@ -5,6 +5,8 @@ The caller owns the outer commit, explicit AWM prepare consumption and fresh
 readback. No route/config, external call or permission change is made here.
 """
 
+import re
+
 from sqlalchemy import func, select
 
 from . import analysis_service as analysis
@@ -27,6 +29,13 @@ from .schemas import Command
 def _append_authority(principal, catalog, authority):
     if (
         type(authority) is not AppendOnlyAuthority
+        or authority.subject != "arc-owner"
+        or authority.organization_id != "arvectum"
+        or principal.organization_id != "arvectum"
+        or type(authority.policy_sha256) is not str
+        or not re.fullmatch(r"[0-9a-f]{64}", authority.policy_sha256)
+        or type(authority.owner_authorization_reference) is not str
+        or not 0 < len(authority.owner_authorization_reference) <= 256
         or authority.organization_id != principal.organization_id
         or authority.actor_id != principal.actor_id
         or authority.catalog_sha256 != catalog.sha256
@@ -83,15 +92,29 @@ def _original(session, principal, domain):
         if row is None or chat._sha(row.result) != domain["event_pins"][-1]:
             raise register.RegisterConflict("owner event proof absent")
         return row.result
-    if domain["stream"] == "registry":
-        return {
-            **chat._get(session, principal, domain["deal_id"]),
-            "revision": domain["committed_revision"],
-        }
-    return {
-        "deal_id": domain["deal_id"],
-        "analysis_revision": domain["committed_revision"],
-    }
+    # A no-op receipt has no new domain event. Recover the exact historical
+    # event at its committed revision rather than relabel current facts.
+    model = (
+        OwnerTenderAnalysisEvent
+        if domain["stream"] == "analysis"
+        else OwnerManualTenderEvent
+    )
+    previous = session.scalar(
+        select(model).where(
+            model.organization_id == principal.organization_id,
+            model.deal_id == domain["deal_id"],
+            model.revision == domain["committed_revision"],
+        )
+    )
+    revision_key = "analysis_revision" if domain["stream"] == "analysis" else "revision"
+    if (
+        previous is None
+        or type(previous.result) is not dict
+        or previous.result.get("deal_id") != domain["deal_id"]
+        or previous.result.get(revision_key) != domain["committed_revision"]
+    ):
+        raise register.RegisterConflict("original historical no-op state unavailable")
+    return previous.result
 
 
 def _staged(session, principal, domain, kind, lane, receipt_id=None, historical=False):
@@ -246,6 +269,19 @@ def _ui_analysis_append(session, principal, command, catalog, clock):
         or (not rev and (first is not None or last is not None))
     ):
         raise register.RegisterConflict("analysis history incomplete")
+    if (
+        rev == 0
+        and session.scalar(
+            select(OwnerTenderAnalysisField.field_id)
+            .where(
+                OwnerTenderAnalysisField.organization_id == org,
+                OwnerTenderAnalysisField.deal_id == deal,
+            )
+            .limit(1)
+        )
+        is not None
+    ):
+        raise register.RegisterConflict("analysis field without history")
     spec = catalog.lookup(command.field_id, command.item_id)
     if (
         command.operation != "SET_OVERRIDE"
