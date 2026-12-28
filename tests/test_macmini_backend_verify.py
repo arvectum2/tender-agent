@@ -251,6 +251,8 @@ def test_release_revision_matches_exact_candidate_source(tmp_path):
         "revision = '131_owner_analysis_catalog_v12'"
     )
     assert verify.expected_release_revision(root) == "131_owner_analysis_catalog_v12"
+    (folder / "132_owner_mutation_receipts.py").write_text("revision = '132_owner_mutation_receipts'")
+    assert verify.expected_release_revision(root) == "132_owner_mutation_receipts"
 
 def test_framework_python_app_process_requires_exact_release_extension(tmp_path, monkeypatch):
 

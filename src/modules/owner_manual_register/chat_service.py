@@ -518,6 +518,7 @@ class ChatTenderService:
         market_reader=None,
         source_documents=None,
         read_only_fallback=False,
+        require_preimage_backup=False,
     ):
         if type(binding) is not OwnerBinding or not all(
             (binding.subject, binding.organization_id, binding.actor_id)
@@ -539,6 +540,11 @@ class ChatTenderService:
                 "fallback requires exact v1.2 catalogue and no write authority"
             )
         self._read_only_fallback = read_only_fallback
+        if type(require_preimage_backup) is not bool or (
+            read_only_fallback and require_preimage_backup
+        ):
+            raise ValueError("exact protected backup mode required")
+        self.require_preimage_backup = require_preimage_backup
         self.clock = clock or (lambda: datetime.now(UTC))
         self.authorize_write = authorize_write
         self.authorize_source_identity = authorize_source_identity
@@ -1039,11 +1045,60 @@ class ChatTenderService:
                 is not True
             ):
                 raise PermissionError("exact write authorization required")
+            backup_receipt_id = None
             with self.sessions() as session, session.begin():
-                receipt = self._write(session, owner, operation, req, self.clock())
+                now = self.clock()
+                if self.require_preimage_backup and operation != "tender_create":
+                    from .mutation_receipts import (
+                        existing_receipt,
+                        stage_preimage,
+                        stage_receipt,
+                    )
+
+                    prior = existing_receipt(
+                        session, owner, "PROTECTED", operation, req, self.catalog
+                    )
+                    if prior is not None:
+                        receipt = {**prior.domain_receipt, "replayed": True}
+                        backup_receipt_id = prior.receipt_id
+                    else:
+                        backup = stage_preimage(
+                            session, owner, operation, req, self.catalog, now
+                        )
+                        receipt = self._write(session, owner, operation, req, now)
+                        kind = {
+                            "tender_archive": "ARCHIVE",
+                            "tender_restore": "RESTORE",
+                        }.get(operation, "REPLACE_EXISTING")
+                        backup_receipt_id = stage_receipt(
+                            session,
+                            owner,
+                            "PROTECTED",
+                            operation,
+                            req,
+                            self.catalog,
+                            receipt,
+                            kind,
+                            now,
+                            backup=backup,
+                        )
+                else:
+                    receipt = self._write(session, owner, operation, req, now)
                 commit_started = True
             with self.sessions() as session, session.begin():
                 result = _readback(session, owner, receipt, self.catalog)
+                if backup_receipt_id is not None:
+                    from .mutation_receipts import verified_receipt
+
+                    saved, backup_state = verified_receipt(
+                        session, owner, backup_receipt_id, lane="PROTECTED"
+                    )
+                    result.update(
+                        change_kind=saved.change_kind,
+                        before_revision=saved.before_revision,
+                        after_revision=saved.after_revision,
+                        preimage_backup=backup_state,
+                    )
             return _response(operation, correlation, "COMMITTED_READBACK_PASS", result)
         except Exception as exc:  # noqa: BLE001 - redact uncertain transaction/readback failures
             if commit_started:
