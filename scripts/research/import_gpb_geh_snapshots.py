@@ -174,6 +174,28 @@ def import_rows(session, entries):
             "price_present": sum(r["nmck_amount"] is not None for r in values)}
 
 
+def admit_bound_transaction(session, claim):
+    """The actual writer connection, not an earlier probe, must match the held source."""
+    from sqlalchemy import text
+    if (type(claim) is not dict or set(claim) != {"database","role","database_oid","server_major","primary","system_identifier"}
+        or claim["database"] != "arvectum_local" or claim["role"] != "arvectum"
+        or type(claim["server_major"]) is not int or claim["server_major"] != 19
+        or claim["primary"] is not True
+        or not isinstance(claim["database_oid"],str)
+        or not re.fullmatch(r"[1-9][0-9]{0,9}",claim["database_oid"])
+        or not isinstance(claim["system_identifier"],str)
+        or not re.fullmatch(r"[1-9][0-9]{0,19}",claim["system_identifier"])):
+        raise ValueError("exact GEH source transaction binding required")
+    actual = session.execute(text("""SELECT current_database(),current_user,
+        (SELECT oid::text FROM pg_database WHERE datname=current_database()),
+        current_setting('server_version_num')::int,pg_is_in_recovery(),system_identifier::text
+        FROM pg_control_system()""")).one()
+    if (list(actual[:3]) != [claim["database"],claim["role"],claim["database_oid"]]
+        or type(actual[3]) is not int or actual[3]//10000 != 19
+        or actual[4] is not False or actual[5] != claim["system_identifier"]):
+        raise ValueError("GEH writer source identity mismatch")
+
+
 def main():
     if len(sys.argv) == 3 and sys.argv[1] == "--replay":
         entries = replay(Path(sys.argv[2]))
@@ -196,9 +218,16 @@ def main():
 
     engine = create_engine(os.environ["AI_CORP_DATABASE_URL"])
     with Session(engine) as session, session.begin():
-        if session.execute(text("select current_database()")).scalar_one() != "arvectum_local":
+        payload = json.load(sys.stdin)
+        if sys.argv[1:] == ["--bound-geh-source"]:
+            if type(payload) is not dict or set(payload) != {"accepted","source_binding"}:
+                raise ValueError("exact GEH bound input required")
+            admit_bound_transaction(session,payload["source_binding"])
+        elif sys.argv[1:]:
+            raise ValueError("unknown import action")
+        elif session.execute(text("select current_database()")).scalar_one() != "arvectum_local":
             raise ValueError("unexpected working database")
-        result = import_rows(session, json.load(sys.stdin)["accepted"])
+        result = import_rows(session, payload["accepted"])
     print(json.dumps(result))
 
 
