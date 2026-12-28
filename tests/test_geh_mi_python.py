@@ -10,6 +10,7 @@ from unittest.mock import call, patch
 
 from scripts.research import ingest_verified_geh_snapshot as ingest
 from scripts.research.autonomous_runner import Blocked
+from scripts.research.geh_ta_backup import SourceBinding
 
 
 class GehMIPython(unittest.TestCase):
@@ -31,6 +32,7 @@ class GehMIPython(unittest.TestCase):
         self._write("verified-active-plan.json", [self.entry])
         self.backup = {"sha256": "a" * 64}
         self.gate = {"status": "pass", "backup": self.backup, "postgresql_mutated_by_preflight": False}
+        self.binding = SourceBinding("42","123456789","a"*64)
         self.expected = [
             call(["/opt/homebrew/bin/python3.15", "-m", "scripts.market_intelligence.backup_pq_postgres"],
                  cwd=self.mi, timeout=330),
@@ -52,7 +54,9 @@ class GehMIPython(unittest.TestCase):
             patch("scripts.research.import_gpb_geh_snapshots.replay", return_value=[self.entry]),
             patch("scripts.research.import_gpb_geh_snapshots.normalize",
                   return_value={"external_id": "etp:1", "content_hash": "a" * 64}),
-            patch.object(ingest, "ids", return_value={}),
+            patch.object(ingest, "bound_ids", return_value={}),
+            patch("scripts.research.geh_ta_backup.binding_from_environment", return_value=self.binding),
+            patch("scripts.research.geh_ta_backup.verify_source"),
             patch("shutil.disk_usage", return_value=SimpleNamespace(free=32 * 1024**3)),
         ):
             ingest.process(self.snap)
@@ -66,20 +70,20 @@ class GehMIPython(unittest.TestCase):
 
         with (
             patch.object(ingest, "cmd", side_effect=cmd) as child,
-            patch("scripts.research.run_gpb_archive_import.backup_ta",
+            patch("scripts.research.geh_ta_backup.backup_ta_source",
                   side_effect=RuntimeError("synthetic dispatch stop")) as ta,
             self.assertRaisesRegex(RuntimeError, "synthetic dispatch stop"),
         ):
             self._process()
         self.assertEqual(child.call_args_list, self.expected)
-        ta.assert_called_once_with(self.state.parent)
+        ta.assert_called_once_with(self.state.parent,self.binding)
         self.assertFalse((self.state.parent / "new-only.json").exists())
 
     def test_backup_identity_mismatch_cannot_reach_mutation(self):
         gate = self.gate | {"backup": {"sha256": "b" * 64}}
         with (
             patch.object(ingest, "cmd", side_effect=[json.dumps(self.backup), json.dumps(gate)]) as child,
-            patch("scripts.research.run_gpb_archive_import.backup_ta") as ta,
+            patch("scripts.research.geh_ta_backup.backup_ta_source") as ta,
             self.assertRaisesRegex(Blocked, "MI gate or fresh backup identity failed"),
         ):
             self._process()
@@ -98,7 +102,7 @@ class GehMIPython(unittest.TestCase):
 
         with (
             patch.object(ingest, "cmd", side_effect=cmd) as child,
-            patch("scripts.research.run_gpb_archive_import.backup_ta") as ta,
+            patch("scripts.research.geh_ta_backup.backup_ta_source") as ta,
             self.assertRaisesRegex(OSError, "operator STOP before write"),
         ):
             self._process()

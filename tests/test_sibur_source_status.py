@@ -105,6 +105,102 @@ class SiburSourceStatus(unittest.TestCase):
         self.assertNotIn("relevant_unexpired", data)
         self.assertNotIn("observed_at_utc", data)
 
+    def completed(self, *, held=True, capture=None, tamper=None, report_tamper=None):
+        capture = self.snapshot if capture is None else capture
+        report_id = "20261104T060000000001Z" if held else self.run
+        report_dir = self.watch / "runs" / report_id
+        (self.watch / "runs").mkdir(mode=0o700, exist_ok=True)
+        report_dir.mkdir(mode=0o700, exist_ok=True)
+        generated = datetime.strptime(report_id, "%Y%m%dT%H%M%S%fZ").replace(tzinfo=UTC)
+        report = {
+            "schema": "arvectum_commercial_watch_v1",
+            "generated_for_utc": generated.isoformat(),
+            "production_database_modified": False,
+            "submissions_sent": False,
+            "source_paths": {"sibur_capture": str(capture)},
+            "sibur": {"summary": {"unexpired_relevant": 1,
+                "snapshot_at_utc": self.receipt["pages"][0]["observed_at"]}},
+        }
+        if report_tamper:
+            report_tamper(report)
+        raw = self.write(report_dir / "commercial-watch.json", report)
+        receipt = {
+            "status": "completed",
+            "run_id": report_id,
+            "completed_at": "2026-11-04T06:01:00+00:00" if held else "2026-11-04T05:01:00+00:00",
+            "production_database_modified": False,
+            "external_submissions_sent": False,
+            "report_json": str(report_dir / "commercial-watch.json"),
+            "report_json_sha256": hashlib.sha256(raw).hexdigest(),
+            "sibur_capture": str(capture),
+            "sibur_relevant": 1,
+            "source_sha256": {
+                name: hashlib.sha256((self.snapshot / name).read_bytes()).hexdigest()
+                for name in ("receipts.json", "normalized.json")
+            },
+        }
+        if tamper:
+            tamper(receipt)
+        for path in (report_dir / "receipt.json", self.watch / "last_attempt.json",
+                     self.watch / "last_success.json"):
+            self.write(path, receipt)
+        return report_dir
+
+    def test_completed_held_capture_preserves_original_capture_id_and_time(self):
+        self.completed()
+        status = self.read()
+        self.assertEqual(status["state"], "VERIFIED_PUBLIC_SNAPSHOT")
+        self.assertEqual(status["run_id"], self.run)
+        self.assertEqual(status["observed_at_utc"], "2026-11-04T05:00:30+00:00")
+        self.assertEqual(status["source_valid_until_utc"], "2026-11-05T17:00:30+00:00")
+        self.assertEqual(self.shortlist()["state"], "VERIFIED_PUBLIC_SHORTLIST")
+        self.assertEqual(self.read(datetime(2026, 11, 5, 17, 0, 31, tzinfo=UTC))["state"], "STALE")
+
+    def test_completed_same_run_remains_valid(self):
+        self.completed(held=False)
+        self.assertEqual(self.read()["state"], "VERIFIED_PUBLIC_SNAPSHOT")
+
+    def test_completed_immutable_receipt_and_report_hash_must_match(self):
+        folder = self.completed()
+        self.write(folder / "receipt.json", {"tamper": True})
+        self.unavailable()
+        folder = self.completed()
+        self.write(folder / "commercial-watch.json", {"tamper": True})
+        self.unavailable()
+
+    def test_completed_capture_pins_and_report_source_path_required(self):
+        for mutate in (
+            lambda r: r.update(source_sha256=None),
+            lambda r: r["source_sha256"].update({"normalized.json": "a" * 64}),
+            lambda r: r["source_sha256"].update({"receipts.json": "a" * 64}),
+        ):
+            self.completed(tamper=mutate)
+            self.unavailable()
+        self.completed(report_tamper=lambda r: r["source_paths"].update(sibur_capture="/outside"))
+        self.unavailable()
+
+    def test_completed_capture_external_and_symlink_leaf_rejected(self):
+        outside = self.root / self.snapshot.name
+        outside.mkdir(mode=0o700)
+        self.completed(capture=outside)
+        self.unavailable()
+        link = self.sibur / "daily-commercial-20261104T050000000002Z"
+        link.symlink_to(self.snapshot, target_is_directory=True)
+        self.completed(capture=link)
+        self.unavailable()
+
+    def test_completed_alias_ancestor_resolves_to_exact_canonical_capture(self):
+        alias = self.root / "alias"
+        alias.symlink_to(self.sibur, target_is_directory=True)
+        self.completed(capture=alias / self.snapshot.name)
+        self.assertEqual(self.read()["state"], "VERIFIED_PUBLIC_SNAPSHOT")
+
+    def test_completed_capture_clock_after_report_invalid(self):
+        self.receipt["pages"][0]["observed_at"] = "2026-11-04T06:00:30+00:00"
+        self.write(self.snapshot / "receipts.json", self.receipt)
+        self.completed()
+        self.unavailable()
+
     def test_current_source_not_combined_and_sha_pinned(self):
         data = self.read()
         self.assertEqual(data["state"], "VERIFIED_PUBLIC_SNAPSHOT")

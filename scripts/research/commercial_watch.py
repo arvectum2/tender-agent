@@ -189,13 +189,17 @@ def _item(
     }
 
 
-def _geh(snapshot: Path, as_of: datetime) -> tuple[list[dict], dict]:
+def _geh(snapshot: Path, as_of: datetime, *, recovery_admission=None) -> tuple[list[dict], dict]:
+    from scripts.research.geh_recovery_admission import checked, resolve
+    state_path, recovery = resolve(snapshot, recovery_admission)
     capture = _read_json(snapshot / "capture-status.json")
-    state = _read_json(snapshot / "guarded-ingest" / "state.json")
+    state = _read_json(state_path) if recovery is None else checked(state_path,recovery["recovery_state_sha256"])[0]
+    if recovery is not None and _time(recovery["recovery_completed_at_utc"]) > as_of + timedelta(minutes=5):
+        raise EvidenceRejected("GEH recovery receipt is future-dated")
     receipts = _read_json(snapshot / "gpb-geh-section-receipts.json")
     plan_path = snapshot / "verified-active-plan.json"
     plan = _read_json(plan_path)
-    new_path = snapshot / "guarded-ingest" / "new-only.json"
+    new_path = state_path.parent / "new-only.json"
     if not isinstance(receipts, list) or not isinstance(plan, list):
         raise EvidenceRejected("invalid GEH source structure")
     # A successful zero-new cycle is idempotent and does not emit new-only.json.
@@ -305,7 +309,8 @@ def _geh(snapshot: Path, as_of: datetime) -> tuple[list[dict], dict]:
                         "matching_unexpired": len(candidates),
                         "new_relevant": newly_relevant,
                         "already_known_relevant": len(candidates) - newly_relevant,
-                        "capture_status": "verified_hash_and_database_replay"}
+                        "capture_status": "verified_hash_and_database_replay" if recovery is None else "verified_hash_and_recovered_database_replay",
+                        **(recovery or {})}
 
 
 def _sibur(watch: Path, as_of: datetime) -> tuple[list[dict], dict]:
@@ -537,11 +542,11 @@ def _sibur_current(
 
 def compile_watch(geh_snapshot: Path, sibur_watch: Path, as_of: datetime,
                   *, limit_per_source: int = 10,
-                  sibur_current_capture: Path | None = None) -> dict:
+                  sibur_current_capture: Path | None = None, geh_recovery_admission=None) -> dict:
     if as_of.tzinfo is None or not 1 <= limit_per_source <= 30:
         raise EvidenceRejected("invalid observation cutoff or report size")
     as_of = as_of.astimezone(UTC)
-    geh, geh_summary = _geh(geh_snapshot, as_of)
+    geh, geh_summary = _geh(geh_snapshot, as_of, recovery_admission=geh_recovery_admission)
     if sibur_current_capture is None:
         sibur, sibur_summary = _sibur(sibur_watch, as_of)
     else:

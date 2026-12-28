@@ -94,10 +94,12 @@ def _new_private_file(path: Path, raw: bytes) -> str:
 
 
 def _source_proof(geh: Path, sibur: Path) -> dict:
+    from scripts.research.geh_recovery_admission import load_from_environment, resolve
+    state_path, recovery = resolve(geh, load_from_environment())
     source_paths = (
         geh / "gpb-geh-section-receipts.json",
         geh / "verified-active-plan.json",
-        geh / "guarded-ingest" / "state.json",
+        state_path,
         sibur / "receipts.json",
         sibur / "normalized.json",
     )
@@ -106,6 +108,10 @@ def _source_proof(geh: Path, sibur: Path) -> dict:
         if not p.is_file() or p.is_symlink():
             raise EvidenceRejected(f"source proof unavailable: {p.name}")
         result[p.name] = _sha(p)
+    if recovery is not None:
+        result["original_guarded_state.json"] = _sha(geh / "guarded-ingest" / "state.json")
+        result["recovery_state.json"] = recovery["recovery_state_sha256"]
+        result["recovery_plan_sha256"] = recovery["recovery_plan_sha256"]
     return result
 
 
@@ -154,10 +160,11 @@ def _compile(
     *, geh_root: Path, sibur_capture: Path, sibur_watch: Path,
     now: datetime, limit: int,
 ) -> tuple[dict, Path]:
+    from scripts.research.geh_recovery_admission import load_from_environment
     geh = latest_geh(geh_root)
     data = compile_watch(
         geh, sibur_watch, now, limit_per_source=limit,
-        sibur_current_capture=sibur_capture,
+        sibur_current_capture=sibur_capture, geh_recovery_admission=load_from_environment(),
     )
     data["source_paths"] = {
         "geh_snapshot": str(geh),

@@ -438,3 +438,49 @@ def test_daily_current_sibur_snapshot_future_dated_is_rejected(tmp_path):
     _dump(receipt_path, rec)
     with pytest.raises(EvidenceRejected, match="future-dated"):
         compile_watch(geh, watch, NOW, sibur_current_capture=fresh)
+
+
+def held_inputs(tmp_path):
+    snap, watch=synthetic_inputs(tmp_path)
+    destination=tmp_path/'geh-active-refresh-20261122T100000Z';snap.rename(destination);snap=destination
+    old=snap/'guarded-ingest';state=json.loads((old/'state.json').read_bytes())
+    recovery_plan='b'*64;binding='c'*64;folder=snap/('guarded-ingest-recovery-'+recovery_plan[:16])
+    payload=json.loads((old/'new-only.json').read_bytes())
+    payload['source_binding']={'database':'arvectum_local','role':'arvectum','database_oid':'42','server_major':19,'primary':True,'system_identifier':'123456789'}
+    new_sha=_dump(folder/'new-only.json',payload)
+    state.update(snapshot=str(snap),known_changed_immutable=1,recovery_plan_sha256=recovery_plan,source_input_sha256=new_sha,ta_backup={'source_binding_sha256':binding},updated_at='2026-11-22T17:00:00Z')
+    state_sha=_dump(folder/'state.json',state)
+    blocked={k:state[k] for k in ('before','new','known_changed_immutable','valid','review','plan_sha256','snapshot')}
+    blocked.update(status='blocked',stage='fresh_MI_backup')
+    old_sha=_dump(old/'state.json',blocked)
+    cycle_sha=_dump(snap/'cycle-status.json',{'status':'blocked','stage':'admission','plan_sha256':state['plan_sha256']})
+    admission={'schema':'ta.geh-held-recovery-reader/1','snapshot_name':snap.name,'old_state_sha256':old_sha,'old_cycle_sha256':cycle_sha,'recovery_plan_sha256':recovery_plan,'recovery_state_sha256':state_sha,'new_only_sha256':new_sha,'source_binding_sha256':binding}
+    return snap,watch,admission,folder
+
+
+def test_exact_recovery_keeps_original_failure_and_source_clocks(tmp_path):
+    snap,watch,admission,folder=held_inputs(tmp_path)
+    with pytest.raises(EvidenceRejected):compile_watch(snap,watch,NOW)
+    result=compile_watch(snap,watch,NOW,geh_recovery_admission=admission)
+    g=result['geh'];assert g['summary']['actually_inserted']==2 and g['summary']['original_attempt_status']=='blocked'
+    assert g['summary']['recovery_state_sha256']==admission['recovery_state_sha256']
+    assert all(item['observed_at_utc']=='2026-11-22T10:00:00+00:00' for item in g['candidates'])
+    assert result['sibur']['summary']['freshness']=='stale'
+    assert json.loads((snap/'guarded-ingest/state.json').read_bytes())['status']=='blocked'
+
+
+def test_recovery_pin_and_wrong_snapshot_fail_closed(tmp_path):
+    snap,watch,admission,folder=held_inputs(tmp_path)
+    with pytest.raises(ValueError):compile_watch(snap,watch,NOW,geh_recovery_admission={**admission,'recovery_state_sha256':'d'*64})
+    with pytest.raises(EvidenceRejected):compile_watch(snap,watch,NOW,geh_recovery_admission={**admission,'snapshot_name':'geh-active-refresh-20261123T100000Z'})
+    state=json.loads((folder/'state.json').read_bytes());state['old_rows_unchanged']=False
+    pin=_dump(folder/'state.json',state)
+    with pytest.raises(ValueError):compile_watch(snap,watch,NOW,geh_recovery_admission={**admission,'recovery_state_sha256':pin})
+
+
+def test_recovery_future_completion_not_current(tmp_path):
+    snap,watch,admission,folder=held_inputs(tmp_path)
+    state=json.loads((folder/'state.json').read_bytes());state['updated_at']='2026-11-24T00:00:00Z'
+    pin=_dump(folder/'state.json',state)
+    with pytest.raises(EvidenceRejected,match='future-dated'):
+        compile_watch(snap,watch,NOW,geh_recovery_admission={**admission,'recovery_state_sha256':pin})
