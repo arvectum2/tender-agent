@@ -671,3 +671,38 @@ def test_structured_interpretation_bad_evidence_and_fake_grant_fail_closed(fixtu
         count(sessions, OwnerTenderAnalysisEvent) == 0
         and count(sessions, OwnerContractHandoff) == 0
     )
+
+
+def test_procedure_only_interpretation_cannot_claim_native_lot_or_other_org(fixture):
+    svc, sessions = fixture
+    req = create_request()
+    req["facts"]["identity"] = {
+        "authority_id": "eis",
+        "namespace": "44-notice",
+        "native_id": "12345",
+        "lot_id": "specific-lot",
+        "lot_confirmed": True,
+    }
+    svc.authorize_source_identity = lambda *_: True
+    r = call(svc, "tender_create", req)
+    assert r["state"] == "COMMITTED_READBACK_PASS"
+    svc.source_documents = _QualifiedTestLines()
+    assert (
+        call(svc, "tender_analysis_prefill", _interpretation(r["data"]["deal_id"]))[
+            "state"
+        ]
+        == "DENIED"
+    )
+    other = cs.ChatTenderService(
+        binding=cs.OwnerBinding("fixture-subject", "sionika", "other"),
+        session_factory=sessions,
+        catalog_raw=CAT,
+        clock=lambda: NOW,
+        authorize_write=svc.authorize_write,
+        source_documents=_QualifiedTestLines(),
+    )
+    d = create(other)["deal_id"]
+    assert (
+        call(other, "tender_analysis_prefill", _interpretation(d))["state"] == "DENIED"
+    )
+    assert count(sessions, OwnerTenderAnalysisEvent) == 0

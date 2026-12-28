@@ -646,6 +646,10 @@ class ChatTenderService:
     def _structured_prefill(self, session, principal, request, now):
         interpretation = request.interpretation
         org = principal.organization_id
+        if org != "arvectum":
+            raise PermissionError(
+                "held EIS case interpretation is not admitted for this organization"
+            )
         batch_id = "chat-interpretation:" + _sha([org, request.idempotency_key])
         request_sha = _sha(request.model_dump(mode="json", exclude={"correlation_id"}))
         # Serialize this idempotency key even if another request names a
@@ -705,6 +709,22 @@ class ChatTenderService:
         if anchor.revision != request.expected_registry_revision:
             raise register.RegisterConflict("stale registry revision")
         facts = anchor.facts
+        identity = facts.get("identity") or {}
+        # The admitted held source is procedure-wide only: no independently
+        # confirmed lot/no-lot identity. Do not attach its interpretations to
+        # any confirmed native source scope. The initial case is explicitly
+        # manual-reported and its official current status remains unknown.
+        if (
+            not identity.get("manual_id")
+            or any(
+                identity.get(k) is not None
+                for k in ("native_id", "authority_id", "namespace", "lot_id")
+            )
+            or identity.get("lot_confirmed") is not False
+        ):
+            raise PermissionError(
+                "held procedure evidence does not bind a confirmed source/lot"
+            )
         if (
             facts.get("law") != interpretation.law
             or _number(facts) != interpretation.procedure_id
