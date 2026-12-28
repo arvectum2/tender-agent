@@ -9,6 +9,7 @@ import hashlib
 import json
 from datetime import UTC
 
+from .analysis_diagnostics import InterpretationValidationError
 from .analysis_schemas import Assertion, EvidenceRef
 from .analysis_service import ExtractionPrincipal
 
@@ -53,10 +54,12 @@ def prepare_interpretation(
         raise PermissionError("exact source line qualification missing")
     seen = set()
     rows = []
-    for c in interpretation.candidates:
+    for candidate_index, c in enumerate(interpretation.candidates):
         spec = catalog.fields.get(c.field_id)
         if spec is None:
-            raise ValueError("unknown catalogue field")
+            raise InterpretationValidationError(
+                "UNKNOWN_CATALOG_FIELD", candidate_index
+            )
         if (
             spec.canonical_projection is not None
             or spec.read_only_origin == "SOURCE_OBSERVATION"
@@ -64,7 +67,12 @@ def prepare_interpretation(
             raise PermissionError(
                 "chat inference cannot write canonical or verified source projection"
             )
-        spec.validate(c.fact)
+        try:
+            spec.validate(c.fact)
+        except (ValueError, TypeError, OverflowError) as exc:
+            raise InterpretationValidationError(
+                "FIELD_VALUE_TYPE", candidate_index, spec=spec
+            ) from exc
         refs = c.evidence or [interpretation.evidence_table[k] for k in c.evidence_ids]
         occurrence = c.occurrence_ref or (
             interpretation.evidence_table[c.occurrence_evidence_id]
@@ -74,8 +82,8 @@ def prepare_interpretation(
         item = None
         if spec.group is not None:
             if occurrence is None:
-                raise ValueError(
-                    "repeat field requires an exact source occurrence anchor"
+                raise InterpretationValidationError(
+                    "REPEATED_FIELD_NEEDS_OCCURRENCE", candidate_index, spec=spec
                 )
             item = "src:" + _sha(
                 [
@@ -86,17 +94,23 @@ def prepare_interpretation(
                 ]
             )
         elif occurrence is not None:
-            raise ValueError("scalar cannot have repeated occurrence anchor")
+            raise InterpretationValidationError(
+                "SCALAR_HAS_OCCURRENCE", candidate_index, spec=spec
+            )
         target = (c.field_id, item)
         if target in seen:
-            raise ValueError("duplicate interpretation field occurrence")
+            raise InterpretationValidationError(
+                "DUPLICATE_FIELD_OCCURRENCE", candidate_index, spec=spec
+            )
         seen.add(target)
         evidence = []
         ref_keys = set()
         for ref in refs:
             key = _key(ref)
             if key in ref_keys:
-                raise ValueError("duplicate source lines")
+                raise InterpretationValidationError(
+                    "DUPLICATE_SOURCE_LINES", candidate_index, spec=spec
+                )
             ref_keys.add(key)
             admitted = index.get(key)
             if (
@@ -104,41 +118,51 @@ def prepare_interpretation(
                 or admitted.get("source_revision") != interpretation.source_revision
             ):
                 raise PermissionError("source line/hash not admitted for exact notice")
-            evidence.append(
-                EvidenceRef.model_validate(
-                    {
-                        **admitted,
-                        "ref_id": "line:"
-                        + _sha([interpretation.source_revision, *key]),
-                    }
-                ).model_dump(mode="json")
+            try:
+                evidence.append(
+                    EvidenceRef.model_validate(
+                        {
+                            **admitted,
+                            "ref_id": "line:"
+                            + _sha([interpretation.source_revision, *key]),
+                        }
+                    ).model_dump(mode="json")
+                )
+            except (ValueError, TypeError, OverflowError) as exc:
+                raise InterpretationValidationError(
+                    "QUALIFIED_EVIDENCE_SHAPE", candidate_index, spec=spec
+                ) from exc
+        try:
+            assertion = Assertion.model_validate(
+                {
+                    "assertion_id": "chat:"
+                    + _sha(
+                        [
+                            organization_id,
+                            deal_id,
+                            *target,
+                            interpretation.source_revision,
+                            c.fact.model_dump(mode="json"),
+                            [e["ref_id"] for e in evidence],
+                            c.note,
+                        ]
+                    ),
+                    "origin": "INFERRED",
+                    "verification": "UNVERIFIED",
+                    "state": c.fact.state,
+                    "value": c.fact.value,
+                    "source_revision": interpretation.source_revision,
+                    "observed_at_utc": now.astimezone(UTC)
+                    .isoformat()
+                    .replace("+00:00", "Z"),
+                    "evidence_refs": evidence,
+                    "note": c.note,
+                }
             )
-        assertion = Assertion.model_validate(
-            {
-                "assertion_id": "chat:"
-                + _sha(
-                    [
-                        organization_id,
-                        deal_id,
-                        *target,
-                        interpretation.source_revision,
-                        c.fact.model_dump(mode="json"),
-                        [e["ref_id"] for e in evidence],
-                        c.note,
-                    ]
-                ),
-                "origin": "INFERRED",
-                "verification": "UNVERIFIED",
-                "state": c.fact.state,
-                "value": c.fact.value,
-                "source_revision": interpretation.source_revision,
-                "observed_at_utc": now.astimezone(UTC)
-                .isoformat()
-                .replace("+00:00", "Z"),
-                "evidence_refs": evidence,
-                "note": c.note,
-            }
-        )
+        except (ValueError, TypeError, OverflowError) as exc:
+            raise InterpretationValidationError(
+                "ASSERTION_SHAPE", candidate_index, spec=spec
+            ) from exc
         rows.append(
             {
                 "field_id": c.field_id,

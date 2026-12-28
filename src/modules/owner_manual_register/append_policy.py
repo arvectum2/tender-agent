@@ -13,6 +13,7 @@ from . import analysis_service as analysis
 from . import chat_service as chat
 from . import service as register
 from .analysis_catalog_contract import V11_SHA, V12_SHA
+from .analysis_diagnostics import safe_analysis_diagnostic
 from .analysis_models import OwnerTenderAnalysisEvent, OwnerTenderAnalysisField
 from .analysis_prefill_batch import apply_prefill_batch, command_payloads
 from .analysis_schemas import Assertion
@@ -429,6 +430,7 @@ class OwnerAppendService:
 
     def invoke(self, *, operation, request, principal, policy_sha256):
         correlation, commit_started = None, False
+        diagnostic_stage = None
         try:
             if (
                 type(operation) is not str
@@ -444,11 +446,13 @@ class OwnerAppendService:
             if policy_sha256 != self.authority.policy_sha256:
                 raise PermissionError("append policy not admitted")
             owner = self.base._principal(principal, write=True)
+            diagnostic_stage = "REQUEST_SCHEMA"
             raw = chat._json_bytes(request)
             if not 0 < len(raw) <= chat.MAX_REQUEST_BYTES:
                 raise ValueError("bounded append request")
             req = APPEND_REQUEST_TYPES[operation].model_validate_json(raw)
             correlation = req.correlation_id
+            diagnostic_stage = "ANALYSIS_VALIDATION"
             fn = {
                 "tender_create_append_only": self._create,
                 "tender_add_missing": self._missing,
@@ -521,5 +525,15 @@ class OwnerAppendService:
             if isinstance(exc, (register.RegisterConflict, IntegrityError)):
                 return chat._response(operation, correlation, "CONFLICT")
             if isinstance(exc, (ValidationError, ValueError, TypeError, OverflowError)):
-                return chat._response(operation, correlation, "INVALID_REQUEST")
+                data = None
+                if (
+                    operation == "tender_analysis_add_unknown"
+                    and diagnostic_stage is not None
+                ):
+                    data = {
+                        "diagnostic": safe_analysis_diagnostic(
+                            exc, stage=diagnostic_stage, catalog=self.base.catalog
+                        )
+                    }
+                return chat._response(operation, correlation, "INVALID_REQUEST", data)
             return chat._response(operation, correlation, "HOLD_RECONCILE_NO_REPLAY")
