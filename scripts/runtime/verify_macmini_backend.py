@@ -190,6 +190,10 @@ def expected_release_revision(source: pathlib.Path) -> str:
     Keep historical releases verifiable during rollback. Never claim a new
     database revision merely because an unmerged developer tree contains it.
     """
+    if (source / "migrations/versions/130_owner_tender_analysis.py").is_file():
+        return "130_owner_tender_analysis"
+    if (source / "migrations/versions/129_owner_manual_register.py").is_file():
+        return "129_owner_manual_register"
     migration = source / "migrations/versions/128_add_tender_async_index_receipts.py"
     return (
         "128_add_tender_async_index_receipts"
