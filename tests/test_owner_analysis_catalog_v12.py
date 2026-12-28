@@ -38,6 +38,9 @@ def test_exact_catalog_evolution():
     assert list(new.fields)[:145] == list(old.fields)
     assert all(new.fields[k] == v for k, v in old.fields.items())
     assert verify_append_only(OLD, NEW)
+    assert m.OLD_CANONICAL_FIELDS == {
+        key for key, spec in old.fields.items() if spec.canonical_projection
+    }
     assert m.OLD_FIELDS == {
         k: (v.kind, v.group is not None) for k, v in old.fields.items()
     }
@@ -183,6 +186,8 @@ def test_rebind_preserves_every_other_byte_value(conn):
         ("f", {"kind": "TEXT"}),
         ("f", {"item_id": "unexpected"}),
         ("f", {"updated_revision": 2}),
+        ("f", {"field_id": "procedure.title", "kind": "TEXT"}),
+        ("h", {"revision": 2}),
         ("e", {"result": {"catalog_sha256": V12_SHA}}),
         ("e", {"result": {}}),
     ],
@@ -203,4 +208,13 @@ def test_downgrade_after_new_event_on_old_field_is_blocked(conn):
     old = snapshot(db, h, f, e)
     with pytest.raises(RuntimeError):
         m._rebind(db, forward=False)
+    assert snapshot(db, h, f, e) == old
+
+
+def test_missing_event_chain_rejected(conn):
+    db, h, f, e = conn
+    db.execute(e.delete())
+    old = snapshot(db, h, f, e)
+    with pytest.raises(RuntimeError):
+        m._rebind(db, forward=True)
     assert snapshot(db, h, f, e) == old

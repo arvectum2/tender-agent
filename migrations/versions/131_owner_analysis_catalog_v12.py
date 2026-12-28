@@ -163,6 +163,26 @@ OLD_FIELDS = {
     "economics.payment_trigger": ("ENUM", False),
 }
 
+# These owner-lifecycle values are projected, never stored as analysis rows.
+OLD_CANONICAL_FIELDS = frozenset(
+    [
+        "procedure.title",
+        "procedure.law",
+        "procedure.authority",
+        "procedure.namespace",
+        "procedure.number",
+        "procedure.lot_id",
+        "procedure.source_url",
+        "customer.name",
+        "scope.service_kind",
+        "economics.nmc",
+        "economics.offer",
+        "economics.award",
+        "decision.owner_decision",
+        "decision.owner_outcome",
+    ]
+)
+
 HEADER = sa.table(
     "owner_tender_analyses",
     sa.column("organization_id", sa.String()),
@@ -210,7 +230,7 @@ def _rebind(conn, *, forward):
         ).distinct()
     )
     for field, kind, repeated in rows:
-        if OLD_FIELDS.get(field) != (kind, repeated):
+        if field in OLD_CANONICAL_FIELDS or OLD_FIELDS.get(field) != (kind, repeated):
             raise RuntimeError("non-v1.1 field history; no destructive rebind")
     # Existing revision chain and references must remain intact; no new events
     # or fields may silently disappear on downgrade.
@@ -231,6 +251,23 @@ def _rebind(conn, *, forward):
         ).scalar_one()
         if invalid:
             raise RuntimeError("analysis revision/reference inconsistency")
+    # Existing unique(org,deal,revision) constraint plus exact count/min/max
+    # proves every revision 1..header.revision exists; never synthesize events.
+    chain = conn.execute(
+        sa.select(
+            HEADER.c.revision,
+            sa.func.count(EVENT.c.revision),
+            sa.func.min(EVENT.c.revision),
+            sa.func.max(EVENT.c.revision),
+        )
+        .select_from(HEADER.outerjoin(EVENT, _scope(EVENT)))
+        .group_by(HEADER.c.organization_id, HEADER.c.deal_id, HEADER.c.revision)
+    )
+    if any(
+        revision < 1 or count != revision or first != 1 or last != revision
+        for revision, count, first, last in chain
+    ):
+        raise RuntimeError("analysis event chain incomplete; no destructive rebind")
     # Only exact old event receipt identity is eligible in BOTH directions.
     # A new-catalog event is history and prevents downgrade, even on old fields.
     hashes = conn.execute(
