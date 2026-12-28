@@ -140,6 +140,8 @@ def _summary(row, deal):
         "nmc_kopecks": f.get("nmc_kopecks"),
         "offer_kopecks": f.get("offer_kopecks"),
         "award_kopecks": f.get("award_kopecks"),
+        "owner_place": f.get("owner_place"),
+        "competitor_winner_kopecks": f.get("competitor_winner_kopecks"),
         "owner_decision": f.get("owner_decision"),
         "owner_outcome": f.get("owner_outcome"),
         "submitted": f.get("submitted"),
@@ -186,6 +188,8 @@ def _matches(request, row, deal):
         "owner_decision",
         "owner_outcome",
         "submitted",
+        "owner_place",
+        "competitor_winner_kopecks",
         "reported_source",
         "reported_lot",
     ):

@@ -79,6 +79,16 @@ def _now(clock):
 
 
 def _future(facts, now):
+    for evidence in (facts.owner_place_evidence, facts.competitor_winner_evidence):
+        if evidence is None:
+            continue
+        if evidence.result_at_utc is not None and evidence.result_at_utc > now:
+            raise RegisterConflict("owner result evidence timestamp in future")
+        if (
+            evidence.result_date is not None
+            and evidence.result_date > (now + timedelta(hours=14)).date()
+        ):
+            raise RegisterConflict("owner result evidence calendar date in future")
     for value in (facts.submitted_at_utc, facts.outcome_at_utc):
         if value and value > now:
             raise RegisterConflict("owner fact date in future")
@@ -128,6 +138,12 @@ def _view(row, deal, handoffs):
         "title": deal.title,
         "customer_name": deal.customer_name,
         **row.facts,
+        # Legacy rows can lack these optional JSON keys. A read projects an
+        # explicit unknown without rewriting historical row or audit bytes.
+        "owner_place": row.facts.get("owner_place"),
+        "owner_place_evidence": row.facts.get("owner_place_evidence"),
+        "competitor_winner_kopecks": row.facts.get("competitor_winner_kopecks"),
+        "competitor_winner_evidence": row.facts.get("competitor_winner_evidence"),
         "currency": "RUB",
         "source": "OWNER_REPORTED",
         "archived": row.archived_at is not None,
@@ -355,6 +371,19 @@ def _precision_changes(model, prefix):
     return changes
 
 
+def _ranking_changes(model):
+    changes = model.model_dump(mode="json", exclude_unset=True)
+    for value_field, evidence_field in (
+        ("owner_place", "owner_place_evidence"),
+        ("competitor_winner_kopecks", "competitor_winner_evidence"),
+    ):
+        if value_field in changes and changes[value_field] is None:
+            # Explicit clearing retracts current attestation, preserving the
+            # immutable prior event. Never erase because outcome changed.
+            changes[evidence_field] = None
+    return changes
+
+
 def _update(row, deal, command, now):
     if row.revision != command.expected_revision:
         raise RegisterConflict("stale revision")
@@ -416,7 +445,13 @@ def _update(row, deal, command, now):
             raise RegisterConflict("outcome correction requires reason")
         if command.outcome.owner_outcome != facts.owner_outcome:
             raw.update(outcome_at_utc=None, outcome_date=None, award_kopecks=None)
-        raw.update(_precision_changes(command.outcome, "outcome"))
+        changes = _precision_changes(command.outcome, "outcome")
+        changes.pop("ranking", None)
+        raw.update(changes)
+        if command.outcome.ranking is not None:
+            raw.update(_ranking_changes(command.outcome.ranking))
+    elif op == "RECORD_RANKING":
+        raw.update(_ranking_changes(command.ranking))
     elif op == "REQUEST_AWM_PREPARE":
         if (
             row.organization_id != "arvectum"

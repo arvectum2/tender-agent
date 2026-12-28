@@ -5,7 +5,17 @@ from typing import Annotated, Literal
 from pydantic import Field, StringConstraints, model_validator
 
 from .analysis_schemas import FIELD_ID, AnalysisCommand, FactValue, FilterQuery
-from .schemas import Command, Facts, Key, Revision, SourceIdentity, StrictModel, Text
+from .schemas import (
+    Command,
+    Facts,
+    Key,
+    Money,
+    Place,
+    Revision,
+    SourceIdentity,
+    StrictModel,
+    Text,
+)
 
 TraceID = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9:_-]{1,128}$")]
 DealID = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_-]{1,32}$")]
@@ -27,6 +37,8 @@ class ListRequest(Request):
         "nmc_kopecks",
         "offer_kopecks",
         "award_kopecks",
+        "owner_place",
+        "competitor_winner_kopecks",
         "law",
         "owner_decision",
         "owner_outcome",
@@ -52,6 +64,8 @@ class SearchRequest(ListRequest):
         | None
     ) = None
     submitted: bool | None = None
+    owner_place: Place | None = None
+    competitor_winner_kopecks: Money | None = None
     source_url: Text | None = None
     authority_id: Key | None = None
     namespace: Key | None = None
@@ -74,6 +88,8 @@ class SearchRequest(ListRequest):
                 getattr(self, key) is not None
                 for key in (
                     "submitted",
+                    "owner_place",
+                    "competitor_winner_kopecks",
                     "source_url",
                     "authority_id",
                     "namespace",
@@ -129,6 +145,7 @@ class ChatUpdateCommand(Command):
         "RETRACT_SUBMISSION",
         "RECORD_DECISION",
         "RECORD_OUTCOME",
+        "RECORD_RANKING",
     ]
     create: None = None
 
@@ -144,6 +161,7 @@ class UpdateRequest(Request):
             "RETRACT_SUBMISSION",
             "RECORD_DECISION",
             "RECORD_OUTCOME",
+            "RECORD_RANKING",
         }:
             raise ValueError("unsupported generic update")
         return self

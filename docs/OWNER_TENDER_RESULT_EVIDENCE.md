@@ -1,0 +1,11 @@
+# Owner-reported ranking and competitor result (Spec016 phase 2 source)
+
+The canonical owner register's optional JSON facts distinguish:
+
+- `owner_place`: positive integer placement explicitly attested by the owner, with `owner_place_evidence`. Its stage is PUBLISHED_RANKING or FINAL_PROTOCOL, not an intermediate price rank.
+- `competitor_winner_kopecks`: independently owner-reported positive RUB minor amount for a published competitor winner result, with `competitor_winner_evidence`. It is **never** our offer or own award, and the AWM preparation payload continues to use only `award_kopecks`.
+- Evidence is `OwnerResultEvidence`: stage and a bounded exact source/reference supplied by the owner, optional reported source revision, optional result instant **or** calendar date. No official-status/verification grant is minted. The audit event records the actual owner actor and event time separately. Unknown time/amount/place remain null; no inference from a status string. A published rank 1 does not automatically mean WON, and later outcome/cancellation/rejection does not erase previously recorded ranking evidence.
+
+`RECORD_RANKING` is a separate typed owner command with reason, expected canonical revision, idempotency and immutable event. For a newly recorded outcome, the same `RECORD_OUTCOME` command can include an explicit nested ranking/result payload in the same transaction; no implicit ranking or competitor fact is written. Partial updates preserve missing fields; an explicit null retracts that current fact and its evidence, preserving prior audit bytes. Exact previous command replay returns the immutable prior result, not a new event. A placement requires owner-attested participation; competitor winner price can be separately observed even without our participation.
+
+Existing raw rows without these optional fields project explicit unknown/null on reads without changing stored history. No new table or automatic submission, contract preparation, monitor, provider access or external communication. The generic chat phase2 schema and owner UI can expose the fields/filter independently; catalogue v1.2 canonical read-only projections require separate reviewed compatibility/migration/activation. This is source-only and does not replace the initial 145-field deployed specification.
