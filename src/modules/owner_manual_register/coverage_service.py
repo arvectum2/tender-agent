@@ -74,6 +74,10 @@ def _stream(session, org, deal):
         .limit(MAX_RECEIPTS + 1)
         .execution_options(populate_existing=True)
     ).all()
+    return _validate_stream(rows, org, deal)
+
+
+def _validate_stream(rows, org, deal):
     _need(len(rows) <= MAX_RECEIPTS)
     revision, previous, latest = 0, None, {}
     for seq, row in enumerate(rows, 1):
@@ -301,6 +305,44 @@ def _compatible(old, fresh):
     return previous <= current and a == b
 
 
+def _read_current_review(
+    row,
+    *,
+    owner,
+    fresh,
+    fact,
+    catalog,
+    now,
+    resolve_review,
+    verify_receipt,
+    qualify_refs,
+    source_current,
+):
+    if row is None:
+        return None
+    command = CoverageCommand.model_validate(row.request)
+    if not _compatible(command.target, fresh):
+        return None
+    try:
+        candidate = _projection(
+            owner=owner,
+            catalog=catalog,
+            target=command.target,
+            fact=fact,
+            receipt_sha=command.review_receipt_sha256,
+            now=now,
+            resolve_review=resolve_review,
+            verify_receipt=verify_receipt,
+            qualify_refs=qualify_refs,
+            source_current=source_current,
+        )
+    except (PermissionError, LookupError, RegisterConflict):
+        return None
+    _need(candidate == row.projection)
+    src = candidate["coverage"]["source_revision"]
+    return candidate, (command.target, src) if src is not None else None
+
+
 def get_analysis_with_coverage(
     session,
     owner,
@@ -332,32 +374,23 @@ def get_analysis_with_coverage(
             "coverage": Coverage().model_dump(mode="json"),
             "provenance": Provenance().model_dump(mode="json"),
         }
-        if row is not None:
-            command = CoverageCommand.model_validate(row.request)
-            if _compatible(command.target, fresh):
-                try:
-                    candidate = _projection(
-                        owner=owner,
-                        catalog=catalog,
-                        target=command.target,
-                        fact=fact,
-                        receipt_sha=command.review_receipt_sha256,
-                        now=now,
-                        resolve_review=resolve_review,
-                        verify_receipt=verify_receipt,
-                        qualify_refs=qualify_refs,
-                        source_current=source_current,
-                    )
-                except (PermissionError, LookupError, RegisterConflict):
-                    # Current admission withdrawn or proof unavailable. Historical
-                    # receipt remains immutable, not used as current evidence.
-                    pass
-                else:
-                    _need(candidate == row.projection)
-                    projection = candidate
-                    src = candidate["coverage"]["source_revision"]
-                    if src is not None:
-                        current_proofs.append((command.target, src))
+        reviewed = _read_current_review(
+            row,
+            owner=owner,
+            fresh=fresh,
+            fact=fact,
+            catalog=catalog,
+            now=now,
+            resolve_review=resolve_review,
+            verify_receipt=verify_receipt,
+            qualify_refs=qualify_refs,
+            source_current=source_current,
+        )
+        if reviewed is not None:
+            candidate, binding = reviewed
+            projection = candidate
+            if binding is not None:
+                current_proofs.append(binding)
         if projection["provenance"]["state"] == "UNRECORDED":
             # Existing evidence is not a coverage receipt. Independently recheck
             # current field's exact original-line references; no interpretation
