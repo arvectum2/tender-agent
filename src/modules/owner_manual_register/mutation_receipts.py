@@ -1,5 +1,6 @@
 """Transaction-owned private custody for append and confirmed replacement evidence."""
 
+import re
 from uuid import uuid4
 
 from sqlalchemy import select
@@ -21,7 +22,29 @@ def request_key(req):
     )
 
 
-def existing_receipt(session, owner, lane, operation, req, catalog, *, policy_sha=None):
+def existing_receipt(
+    session,
+    owner,
+    lane,
+    operation,
+    req,
+    catalog,
+    *,
+    policy_sha=None,
+    historical_policy_sha=None,
+):
+    allowed_policy_hashes = {policy_sha}
+    if historical_policy_sha is not None:
+        if (
+            lane != "APPEND"
+            or type(policy_sha) is not str
+            or not re.fullmatch(r"[0-9a-f]{64}", policy_sha)
+            or type(historical_policy_sha) is not str
+            or not re.fullmatch(r"[0-9a-f]{64}", historical_policy_sha)
+            or historical_policy_sha == policy_sha
+        ):
+            raise PermissionError("historical append replay scope denied")
+        allowed_policy_hashes.add(historical_policy_sha)
     key = request_key(req)
     register.lock_owner_reported_number(
         session, owner.organization_id, "mutation:" + chat._sha([lane, operation, key])
@@ -40,7 +63,7 @@ def existing_receipt(session, owner, lane, operation, req, catalog, *, policy_sh
         row.actor_id != owner.actor_id
         or row.request_sha256 != request_digest(req)
         or row.catalog_sha256 != catalog.sha256
-        or row.policy_sha256 != policy_sha
+        or row.policy_sha256 not in allowed_policy_hashes
     ):
         raise register.RegisterConflict("mutation receipt identity conflict")
     return row

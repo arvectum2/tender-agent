@@ -689,3 +689,290 @@ def test_analysis_validation_diagnostics_redacted_and_atomic(fixture):
     result = append(svc, "tender_analysis_add_unknown", _interpretation(d))
     assert result["state"] == "COMMITTED_READBACK_PASS"
     assert counts(sessions) == (1, 1, 3, 0, 2, 0)
+
+
+def test_prepared_reference_scope_expiry_atomic_replay(fixture, tmp_path):
+    from datetime import timedelta
+
+    from src.modules.owner_manual_register.append_schemas import AppendAnalysisRequest
+    from src.modules.owner_manual_register.prepared_append import PreparedAppendCustody
+    from src.modules.owner_manual_register.service import OwnerPrincipal
+
+    base, initial, sessions, _ = fixture
+    root = tmp_path.resolve() / "prepared"
+    root.mkdir(mode=0o700)
+    custody = PreparedAppendCustody(root)
+    svc = OwnerAppendService(base, initial.authority, prepared_batches=custody)
+    owner = OwnerPrincipal("arvectum", base.binding.actor_id, "owner")
+    deal = create(svc)["data"]["deal_id"]
+    raw = _interpretation(deal)
+    req = AppendAnalysisRequest.model_validate_json(chat._json_bytes(raw))
+    assert set(req.model_dump(mode="json")) == set(raw)
+    baseline = counts(sessions)
+    ref = custody.register(
+        service=svc,
+        owner=owner,
+        request=req,
+        now=NOW,
+        expires_at=NOW + timedelta(hours=1),
+    )
+    assert counts(sessions) == baseline
+    q = {k: v for k, v in raw.items() if k != "interpretation"} | {
+        k: ref[k] for k in ("prepared_batch_id", "prepared_batch_sha256")
+    }
+    assert (
+        append(
+            svc, "tender_analysis_add_unknown", q | {"prepared_batch_sha256": "0" * 64}
+        )["state"]
+        == "DENIED"
+    )
+    assert (
+        append(
+            svc, "tender_analysis_add_unknown", q | {"idempotency_key": "wrong-key"}
+        )["state"]
+        == "DENIED"
+    )
+    assert (
+        append(svc, "tender_analysis_add_unknown", q | {"expected_revision": 1})[
+            "state"
+        ]
+        == "CONFLICT"
+    )
+    assert (
+        append(
+            svc,
+            "tender_analysis_add_unknown",
+            q | {"prepared_batch_id": "prepared:" + "0" * 32},
+        )["state"]
+        == "DENIED"
+    )
+    assert (
+        append(
+            svc,
+            "tender_analysis_add_unknown",
+            q | {"prepared_batch_id": "../../private.json"},
+        )["state"]
+        == "INVALID_REQUEST"
+    )
+    assert append(initial, "tender_analysis_add_unknown", q)["state"] == "DENIED"
+    assert counts(sessions) == baseline
+    path = root / (ref["prepared_batch_id"].removeprefix("prepared:") + ".json")
+    original = path.read_bytes()
+    # A correctly named, private file with altered bytes is not a valid packet.
+    path.write_bytes(
+        original.replace(
+            b"Independent synthetic inference", b"Altered synthetic inference"
+        )
+    )
+    assert append(svc, "tender_analysis_add_unknown", q)["state"] == "DENIED"
+    assert counts(sessions) == baseline
+    path.write_bytes(original)
+    saved_source = base.source_documents
+    base.source_documents = None
+    assert append(svc, "tender_analysis_add_unknown", q)["state"] == "DENIED"
+    assert counts(sessions) == baseline
+    base.source_documents = saved_source
+    base.clock = lambda: NOW + timedelta(hours=1)
+    assert append(svc, "tender_analysis_add_unknown", q)["state"] == "DENIED"
+    assert counts(sessions) == baseline
+    base.clock = lambda: NOW
+    result = append(svc, "tender_analysis_add_unknown", q)
+    assert result["state"] == "COMMITTED_READBACK_PASS", result
+    data = result["data"]
+    manifest = data["prepared_manifest"]
+    assert chat._sha(manifest) == q["prepared_batch_sha256"]
+    assert manifest["schema"] == "ta.owner-prepared-append-manifest/1"
+    assert manifest["targets"] == data["changed_fields"] and len(data["event_ids"]) == 3
+    assert set(manifest) == {
+        "schema",
+        "batch_id",
+        "deal_id",
+        "expected_revision",
+        "expected_registry_revision",
+        "payload_sha256",
+        "scope_sha256",
+        "targets",
+    }
+    assert counts(sessions) == (1, 1, 3, 0, 2, 0)
+    # Preserve synthetic artifact under a different name. Exact prior receipt
+    # remains readable even expired and original registered name unavailable.
+    path = root / (ref["prepared_batch_id"].removeprefix("prepared:") + ".json")
+    path.rename(path.with_suffix(".retained"))
+    base.clock = lambda: NOW + timedelta(hours=2)
+    base.source_documents = None
+    replay = append(svc, "tender_analysis_add_unknown", q)
+    assert replay["state"] == "COMMITTED_READBACK_PASS" and replay["data"]["replayed"]
+    assert replay["data"]["event_ids"] == data["event_ids"]
+    assert replay["data"]["prepared_manifest"] == manifest
+    assert (
+        append(svc, "tender_analysis_add_unknown", q | {"expected_revision": 3})[
+            "state"
+        ]
+        == "CONFLICT"
+    )
+    assert (
+        append(
+            svc, "tender_analysis_add_unknown", q | {"prepared_batch_sha256": "0" * 64}
+        )["state"]
+        == "CONFLICT"
+    )
+    assert counts(sessions) == (1, 1, 3, 0, 2, 0)
+
+
+def test_prepared_registration_invalid_source_and_tenant_metadata(fixture, tmp_path):
+    from datetime import timedelta
+
+    from src.modules.owner_manual_register.append_schemas import AppendAnalysisRequest
+    from src.modules.owner_manual_register.prepared_append import PreparedAppendCustody
+    from src.modules.owner_manual_register.service import OwnerPrincipal
+
+    base, initial, sessions, _ = fixture
+    root = tmp_path.resolve() / "prepared"
+    root.mkdir(mode=0o700)
+    custody = PreparedAppendCustody(root)
+    svc = OwnerAppendService(base, initial.authority, prepared_batches=custody)
+    owner = OwnerPrincipal("arvectum", base.binding.actor_id, "owner")
+    wrong_owner = OwnerPrincipal("sionika", base.binding.actor_id, "owner")
+    deal = create(svc)["data"]["deal_id"]
+    raw = _interpretation(deal)
+    req = AppendAnalysisRequest.model_validate_json(chat._json_bytes(raw))
+    baseline = counts(sessions)
+    with pytest.raises(PermissionError):
+        custody.register(
+            service=svc,
+            owner=wrong_owner,
+            request=req,
+            now=NOW,
+            expires_at=NOW + timedelta(hours=1),
+        )
+    raw["interpretation"]["evidence_table"]["x"]["text_sha256"] = "0" * 64
+    bad = AppendAnalysisRequest.model_validate_json(chat._json_bytes(raw))
+    with pytest.raises(PermissionError):
+        custody.register(
+            service=svc,
+            owner=owner,
+            request=bad,
+            now=NOW,
+            expires_at=NOW + timedelta(hours=1),
+        )
+    with pytest.raises(ValueError):
+        custody.register(
+            service=svc,
+            owner=owner,
+            request=req,
+            now=NOW,
+            expires_at=NOW + timedelta(days=2),
+        )
+    assert not list(root.iterdir()) and counts(sessions) == baseline
+
+
+def test_prepared_policy_predecessor_readback_only(fixture):
+    from src.modules.owner_manual_register.append_policy import (
+        LEGACY_APPEND_CATALOG_SHA256,
+    )
+    from src.modules.owner_manual_register.append_schemas import AppendAnalysisRequest
+    from src.modules.owner_manual_register.chat_schemas import StructuredInterpretation
+
+    base, current, sessions, _ = fixture
+    # Same trusted owner scope. Simulate exact original policy before the
+    # descriptor changed; existing direct serialization stays byte-identical.
+    current_policy = {
+        "schema": "tender.arc-append-policy/1",
+        "subject": "arc-owner",
+        "organization_id": "arvectum",
+        "owner_actor_id": current.authority.actor_id,
+        "analysis_catalog_sha256": base.catalog.sha256,
+        "base_tool_catalog_sha256": chat._sha(tool_catalog()),
+        "append_tool_catalog_sha256": chat._sha(append_tool_catalog()),
+        "operations": sorted(APPEND_REQUEST_TYPES),
+        "owner_authorization_reference": "synthetic-approved-scope",
+    }
+    raw = chat._json_bytes(current_policy) + b"\n"
+    legacy_raw = (
+        chat._json_bytes(
+            {
+                **current_policy,
+                "append_tool_catalog_sha256": LEGACY_APPEND_CATALOG_SHA256,
+            }
+        )
+        + b"\n"
+    )
+    legacy_sha = hashlib.sha256(legacy_raw).hexdigest()
+    old_authority = AppendOnlyAuthority(
+        current.authority.subject,
+        current.authority.organization_id,
+        current.authority.actor_id,
+        current.authority.catalog_sha256,
+        legacy_sha,
+        current.authority.owner_authorization_reference,
+    )
+    old = OwnerAppendService(base, old_authority)
+    initial = create(old)
+    deal = initial["data"]["deal_id"]
+    request = _interpretation(deal)
+    direct = AppendAnalysisRequest.model_validate_json(chat._json_bytes(request))
+    old_serialized = {
+        **{k: v for k, v in request.items() if k != "interpretation"},
+        "interpretation": StructuredInterpretation.model_validate_json(
+            chat._json_bytes(request["interpretation"])
+        ).model_dump(mode="json"),
+    }
+    assert direct.model_dump(mode="json") == old_serialized
+    original = append(old, "tender_analysis_add_unknown", request)
+    assert original["state"] == "COMMITTED_READBACK_PASS"
+    new_authority = AppendOnlyAuthority.from_reviewed_policy(
+        raw,
+        expected_sha256=hashlib.sha256(raw).hexdigest(),
+        verified_owner_reference=current.authority.owner_authorization_reference,
+        historical_policy_raw=legacy_raw,
+        historical_policy_sha256=legacy_sha,
+    )
+    svc = OwnerAppendService(base, new_authority)
+    baseline = counts(sessions)
+    replay = append(svc, "tender_analysis_add_unknown", request)
+    assert replay["state"] == "COMMITTED_READBACK_PASS" and replay["data"]["replayed"]
+    assert replay["data"]["event_ids"] == original["data"]["event_ids"]
+    assert create(svc)["data"]["replayed"]
+    assert (
+        append(svc, "tender_analysis_add_unknown", request | {"expected_revision": 3})[
+            "state"
+        ]
+        == "CONFLICT"
+    )
+    changed = deepcopy(request)
+    changed["interpretation"]["candidates"][0]["note"] = "changed body"
+    assert append(svc, "tender_analysis_add_unknown", changed)["state"] == "CONFLICT"
+    assert (
+        append(
+            svc,
+            "tender_analysis_add_unknown",
+            request | {"idempotency_key": "new-old-policy-key"},
+            pin=legacy_sha,
+        )["state"]
+        == "DENIED"
+    )
+    foreign = chat.VerifiedTransportPrincipal("foreign", frozenset({"arc:write"}))
+    assert (
+        append(svc, "tender_analysis_add_unknown", request, principal=foreign)["state"]
+        == "DENIED"
+    )
+    assert counts(sessions) == baseline
+    # Mismatched old actor cannot be admitted for historical readback.
+    wrong = (
+        chat._json_bytes(
+            {
+                **current_policy,
+                "append_tool_catalog_sha256": LEGACY_APPEND_CATALOG_SHA256,
+                "owner_actor_id": "foreign",
+            }
+        )
+        + b"\n"
+    )
+    with pytest.raises(PermissionError):
+        AppendOnlyAuthority.from_reviewed_policy(
+            raw,
+            expected_sha256=hashlib.sha256(raw).hexdigest(),
+            verified_owner_reference=current.authority.owner_authorization_reference,
+            historical_policy_raw=wrong,
+            historical_policy_sha256=hashlib.sha256(wrong).hexdigest(),
+        )
