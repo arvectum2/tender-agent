@@ -114,21 +114,8 @@ def _admitted(raw, authority):
 class _AppendHandler(ipc._Handler):
     server_version = "TenderOwnerAppendIPC/1"
 
-    def _send(self, status, raw, nonce=None):
-        self.close_connection = True
-        self.send_response(status)
-        self.send_header("Content-Type", "application/json")
-        self.send_header("Content-Length", str(len(raw)))
-        self.send_header("Connection", "close")
-        self.send_header("Cache-Control", "no-store")
-        if nonce is not None:
-            self.send_header(
-                "X-ARC-Response-Signature",
-                response_signature(self.server.key, nonce, status, raw),
-            )
-        self.end_headers()
-        if self.command != "HEAD":
-            self.wfile.write(raw)
+    def _response_signature(self, nonce, status, raw):
+        return response_signature(self.server.key, nonce, status, raw)
 
     def do_POST(self):
         self.close_connection = True

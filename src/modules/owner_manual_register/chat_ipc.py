@@ -292,6 +292,9 @@ class _Handler(BaseHTTPRequestHandler):
             raise ValueError("single header required")
         return items[0]
 
+    def _response_signature(self, nonce, status, raw):
+        return response_signature(self.server.key, nonce, status, raw)
+
     def _send(self, status, raw, nonce=None):
         self.close_connection = True
         self.send_response(status)
@@ -302,7 +305,7 @@ class _Handler(BaseHTTPRequestHandler):
         if nonce is not None:
             self.send_header(
                 "X-ARC-Response-Signature",
-                response_signature(self.server.key, nonce, status, raw),
+                self._response_signature(nonce, status, raw),
             )
         self.end_headers()
         if self.command != "HEAD":
