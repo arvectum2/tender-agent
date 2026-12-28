@@ -54,3 +54,22 @@ are required. Downgrade132 refuses if any evidence row exists; after any
 successful or uncertain mutation preserve the new schema/history and repair
 forward or independently qualified read-only fallback, never destructive
 restore. Existing live schema130/catalog145 and native approval paths unchanged.
+
+## Existing AMC owner form adapter
+
+`owner_ui_policy.stage_owner_ui_registry` and `stage_owner_ui_analysis` accept
+only the already authenticated canonical `OwnerPrincipal`, a typed domain
+command and caller-owned transaction. No synthetic ARC grant. For a neutral
+manual CREATE or explicit missing-field addition, the trusted deployment-held
+append policy must match actor/org/catalog; history and CAS are checked again
+server-side. The existing owner-form POST is still the deliberate action, not
+an extra approval. Protected existing writes retain their owner confirmation
+and stage the recoverable preimage and receipt before mutation; source analysis
+owner override only comes from an actual owner form, not from a model.
+`REQUEST_AWM_PREPARE` may return only the existing explicit original PENDING
+intent; caller owns the existing same-transaction AWM consumer and rollback.
+No other command invokes it. After commit, `verify_owner_ui_readback` returns
+actual current revision and receipt-backed preimage state; exact pre-policy
+replay is marked historical unavailable without a new mutation. This source
+adapter is not a mounted route; actual AMC composition must be independently
+qualified and owner-approved before enabling the new policy.
