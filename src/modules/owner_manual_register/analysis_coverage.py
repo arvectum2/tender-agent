@@ -23,6 +23,7 @@ CoverageState = Literal[
     "SOURCE_UNAVAILABLE",
     "REVIEWED_NOT_FOUND",
     "REVIEWED_FOUND",
+    "QUALIFIED_CONDITION_FOUND",
 ]
 CoverageScope = Literal["NONE", "QUALIFIED_DOCUMENT_PACKET", "EXTERNAL_SOURCE_REQUIRED"]
 ProvenanceState = Literal[
@@ -51,7 +52,11 @@ class Coverage(StrictModel):
             or self.scope != "NONE"
         ):
             raise ValueError("unreviewed coverage is not a search receipt")
-        if self.state in {"REVIEWED_FOUND", "REVIEWED_NOT_FOUND"} and (
+        if self.state in {
+            "REVIEWED_FOUND",
+            "REVIEWED_NOT_FOUND",
+            "QUALIFIED_CONDITION_FOUND",
+        } and (
             not self.source_revision
             or not self.reviewed_at_utc
             or not self.evidence_refs
@@ -197,7 +202,11 @@ def project_review(
                 for e in coverage.evidence_refs
             )
         )
-    if coverage.state in {"REVIEWED_FOUND", "REVIEWED_NOT_FOUND"}:
+    if coverage.state in {
+        "REVIEWED_FOUND",
+        "REVIEWED_NOT_FOUND",
+        "QUALIFIED_CONDITION_FOUND",
+    }:
         _need(
             spec.canonical_projection is None
             and spec.read_only_origin != "SOURCE_OBSERVATION"
@@ -219,9 +228,21 @@ def project_review(
         )
     if coverage.state == "REVIEWED_FOUND":
         _need(
-            fact.state == "KNOWN"
+            fact.state in {"KNOWN", "NOT_APPLICABLE"}
+            and (
+                fact.state != "NOT_APPLICABLE"
+                or r.provenance == "DIRECT_DOCUMENT_STATEMENT"
+            )
             and r.field_search_completed is True
             and _digest(r.field_search_plan_sha256)
+        )
+    if coverage.state == "QUALIFIED_CONDITION_FOUND":
+        _need(
+            fact.state == "UNKNOWN"
+            and r.field_search_completed is True
+            and _digest(r.field_search_plan_sha256)
+            and _digest(r.mapping_or_rule_sha256)
+            and r.provenance == "SOURCE_LINKED_UNCLASSIFIED"
         )
     kind = r.provenance
     trace = "BOUND" if coverage.evidence_refs else "UNRECORDED"
@@ -229,7 +250,7 @@ def project_review(
     if kind == "DIRECT_DOCUMENT_STATEMENT":
         _need(
             coverage.state == "REVIEWED_FOUND"
-            and fact.state == "KNOWN"
+            and fact.state in {"KNOWN", "NOT_APPLICABLE"}
             and coverage.evidence_refs
             and _digest(r.mapping_or_rule_sha256)
         )
@@ -259,3 +280,38 @@ def project_review(
     return coverage, Provenance(
         state=kind, source_traceability=trace, owner_review=review
     )
+
+
+def exact_line_ref_verifier(index, source_revision):
+    """Compile already admitted source lines to an exact reference verifier.
+
+    The input comes from the independent source resolver; this establishes
+    traceability only, never meaning, legal status or a search conclusion.
+    """
+    if type(index) is not dict or not index or not _digest(source_revision):
+        raise PermissionError("qualified source line index required")
+    matched = {}
+    for key, admitted in index.items():
+        if type(key) is not tuple or len(key) != 3 or type(admitted) is not dict:
+            raise PermissionError("qualified source line index malformed")
+        if admitted.get("source_revision") != source_revision:
+            raise PermissionError("qualified source revision mismatch")
+        ref_id = "line:" + _sha([source_revision, *key])
+        if ref_id in matched:
+            raise PermissionError("duplicate qualified reference")
+        # Some original lines cannot become valid evidence locators. They
+        # cannot qualify a reference, but unrelated exact references remain.
+        try:
+            matched[ref_id] = EvidenceRef.model_validate({**admitted, "ref_id": ref_id})
+        except ValueError:
+            continue
+
+    def verify(refs):
+        return bool(refs) and all(
+            type(r) is EvidenceRef
+            and r.source_revision == source_revision
+            and matched.get(r.ref_id) == r
+            for r in refs
+        )
+
+    return verify

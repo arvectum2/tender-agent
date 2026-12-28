@@ -180,3 +180,56 @@ def test_exact_targets_receipt_evidence_and_clock():
     ):
         with pytest.raises(PermissionError):
             project(f, r, **changes)
+
+
+def test_explicit_not_applicable_is_found_not_negative():
+    f = FactValue(state="NOT_APPLICABLE")
+    r = proof(
+        f,
+        "REVIEWED_FOUND",
+        provenance="DIRECT_DOCUMENT_STATEMENT",
+        mapping_or_rule_sha256="f" * 64,
+    )
+    c, p = project(f, r)
+    assert c.state == "REVIEWED_FOUND" and p.state == "DIRECT_DOCUMENT_STATEMENT"
+    with pytest.raises(PermissionError):
+        project(f, replace(r, provenance="SOURCE_LINKED_UNCLASSIFIED"))
+
+
+def test_explicit_condition_found_without_scalar():
+    f = FactValue(state="UNKNOWN")
+    r = proof(
+        f,
+        "QUALIFIED_CONDITION_FOUND",
+        provenance="SOURCE_LINKED_UNCLASSIFIED",
+        mapping_or_rule_sha256="f" * 64,
+    )
+    c, p = project(f, r)
+    assert c.state == "QUALIFIED_CONDITION_FOUND" and f.state == "UNKNOWN"
+    assert p.state == "SOURCE_LINKED_UNCLASSIFIED"
+    with pytest.raises(PermissionError):
+        project(f, replace(r, mapping_or_rule_sha256=None))
+    with pytest.raises(PermissionError):
+        project(f, replace(r, field_search_completed=False))
+
+
+def test_exact_source_line_traceability_not_interpretation():
+    from src.modules.owner_manual_register.analysis_coverage import (
+        exact_line_ref_verifier,
+    )
+
+    key = ("doc", "p:1", "f" * 64)
+    rev = "b" * 64
+    row = {
+        "kind": "SOURCE_DOCUMENT",
+        "artifact_sha256": "a" * 64,
+        "locator": "p:1",
+        "source_revision": rev,
+        "observed_at_utc": NOW.isoformat(),
+    }
+    ref = EvidenceRef.model_validate({**row, "ref_id": "line:" + _sha([rev, *key])})
+    verify = exact_line_ref_verifier({key: row}, rev)
+    assert verify((ref,))
+    assert not verify((ref.model_copy(update={"artifact_sha256": "d" * 64}),))
+    assert not verify((ref.model_copy(update={"ref_id": "line:other"}),))
+    assert not verify(())

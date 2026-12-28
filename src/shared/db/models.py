@@ -595,3 +595,5 @@ from src.modules.owner_manual_register.analysis_models import (
     OwnerTenderAnalysisField,
     OwnerTenderAnalysisEvent,
 )
+
+from src.modules.owner_manual_register.coverage_models import OwnerCoverageReceipt  # noqa: F401
