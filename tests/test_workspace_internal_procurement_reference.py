@@ -14,6 +14,7 @@ from src.modules.procurement_portfolio.workspace_reference import (
 
 from src.modules.deal_registry.models import Deal
 from src.modules.event_log.models import DecisionRecord, EventRecord
+from src.modules.owner_manual_register.models import OwnerManualTender
 from src.modules.outcome_intake.models import (
     OutcomeIntakeBinding,
     OutcomeIntakeRecord,
@@ -27,7 +28,7 @@ class InternalProcurementReferenceTests(unittest.TestCase):
         self.engine = create_engine("sqlite://")
         self.addCleanup(self.engine.dispose)
         with self.engine.begin() as connection:
-            for model in (Deal, DecisionRecord, EventRecord, TenderScreeningRecord,
+            for model in (Deal, OwnerManualTender, DecisionRecord, EventRecord, TenderScreeningRecord,
                           OutcomeIntakeSet, OutcomeIntakeRecord, OutcomeIntakeBinding):
                 connection.execute(CreateTable(model.__table__, include_foreign_key_constraints=[]))
         self.session = Session(self.engine)
@@ -118,6 +119,27 @@ class InternalProcurementReferenceTests(unittest.TestCase):
         self.assertIsNone(row["outcome"]["artifact_ref"])
         self.assertFalse(row["outcome"]["external_outcome_verified"])
         self.assertNotIn("PRIVATE_", json.dumps(row))
+
+    def test_owner_managed_deal_is_denied_without_removing_legacy_history(self):
+        self.decision("existing-history", "GO", self.now)
+        self.session.add(OwnerManualTender(
+            deal_id="DL-fixture",
+            organization_id="arvectum",
+            identity_sha256="b" * 64,
+            revision=1,
+            facts={"identity": {"manual_id": "fixture-managed"}},
+            created_at=self.now,
+            updated_at=self.now,
+        ))
+        self.session.commit()
+        with self.assertRaises(ReferenceDenied):
+            self.read()
+        self.assertEqual(
+            self.session.query(DecisionRecord).filter_by(deal_id="DL-fixture").count(), 1
+        )
+        sibling = replace(self.scope, deal_ids=frozenset({"DL-other"}))
+        result = self.read(scope=sibling, authorize=lambda: sibling)
+        self.assertEqual([row["deal_id"] for row in result["items"]], ["DL-other"])
 
     def test_dirty_session_denied(self):
         deal = self.session.query(Deal).filter_by(deal_id="DL-fixture").one()
