@@ -1,6 +1,7 @@
 """Owner append policy, grant separation and recoverable preimage custody."""
 
 import hashlib
+import json
 from copy import deepcopy
 
 import pytest
@@ -591,3 +592,100 @@ def test_pre_policy_exact_historical_replay_no_new_backup_or_mutation(fixture):
     bad["command"]["edit"]["notes"] = "changed"
     assert protected(base, "tender_update", bad)["state"] == "CONFLICT"
     assert counts(sessions) == (1, 2, 0, 0, 1, 0)
+
+
+def test_analysis_validation_diagnostics_redacted_and_atomic(fixture):
+    _base, svc, sessions, _engine = fixture
+    d = create(svc)["data"]["deal_id"]
+    baseline = counts(sessions)
+
+    def denied_invalid(req, stage, code, **expected):
+        result = append(svc, "tender_analysis_add_unknown", req)
+        assert result["state"] == "INVALID_REQUEST", result
+        diag = result["data"]["diagnostic"]
+        assert diag["stage"] == stage and diag["code"] == code
+        assert all(diag[k] == v for k, v in expected.items())
+        assert counts(sessions) == baseline
+        assert "secret-fixture" not in json.dumps(result)
+        return diag
+
+    req = _interpretation(d)
+    req["interpretation"]["candidates"][0]["fact"]["value"] = "secret-fixture-value"
+    denied_invalid(
+        req,
+        "INTERPRETATION_VALIDATION",
+        "FIELD_VALUE_TYPE",
+        candidate_index=0,
+        field_id="domain.required",
+        expected_kind="BOOLEAN",
+    )
+    req = _interpretation(d)
+    req["interpretation"]["candidates"][1].pop("occurrence_evidence_id")
+    denied_invalid(
+        req,
+        "INTERPRETATION_VALIDATION",
+        "REPEATED_FIELD_NEEDS_OCCURRENCE",
+        candidate_index=1,
+        field_id="requirement_item.description",
+        expected_kind="TEXT",
+    )
+    req = _interpretation(d)
+    req["interpretation"]["candidates"][0]["occurrence_evidence_id"] = "x"
+    denied_invalid(
+        req,
+        "INTERPRETATION_VALIDATION",
+        "SCALAR_HAS_OCCURRENCE",
+        candidate_index=0,
+        field_id="domain.required",
+    )
+    req = _interpretation(d)
+    req["interpretation"]["candidates"].append(
+        deepcopy(req["interpretation"]["candidates"][0])
+    )
+    denied_invalid(
+        req,
+        "INTERPRETATION_VALIDATION",
+        "DUPLICATE_FIELD_OCCURRENCE",
+        candidate_index=3,
+        field_id="domain.required",
+    )
+    req = _interpretation(d)
+    req["interpretation"]["candidates"][0]["field_id"] = "secret_fixture.unknown"
+    diag = denied_invalid(
+        req, "INTERPRETATION_VALIDATION", "UNKNOWN_CATALOG_FIELD", candidate_index=0
+    )
+    assert "field_id" not in diag and "secret_fixture" not in json.dumps(diag)
+    req = _interpretation(d)
+    req["interpretation"]["candidates"][1]["secret-fixture-key"] = (
+        "secret-fixture-value"
+    )
+    denied_invalid(
+        req,
+        "REQUEST_SCHEMA",
+        "INVALID_REQUEST",
+        error_type="extra_forbidden",
+        candidate_index=1,
+        schema_path=["interpretation", "candidates", 1, "<key>"],
+    )
+    req = _interpretation(d)
+    req["interpretation"]["evidence_table"]["secret-fixture"] = {
+        "document_id": "secret-fixture-doc",
+        "locator": 123,
+        "text_sha256": "b" * 64,
+    }
+    denied_invalid(
+        req,
+        "REQUEST_SCHEMA",
+        "INVALID_REQUEST",
+        error_type="string_type",
+        schema_path=["interpretation", "evidence_table", "<key>", "locator"],
+    )
+    req = _interpretation(d)
+    req["interpretation"]["evidence_table"]["x"]["text_sha256"] = "0" * 64
+    result = append(svc, "tender_analysis_add_unknown", req)
+    assert result["state"] == "DENIED" and result["data"] is None
+    assert counts(sessions) == baseline
+    # Same exact failed idempotency key was never durably claimed.
+    result = append(svc, "tender_analysis_add_unknown", _interpretation(d))
+    assert result["state"] == "COMMITTED_READBACK_PASS"
+    assert counts(sessions) == (1, 1, 3, 0, 2, 0)
