@@ -3,11 +3,13 @@ from src.modules.owner_manual_register.analysis_coverage import Coverage, Truste
 from src.modules.owner_manual_register.analysis_schemas import AnalysisCommand
 from src.modules.owner_manual_register.coverage_query import (
     CoverageFilterQuery,
+    coverage_view_sha256,
     search_analysis_with_coverage,
 )
 from src.modules.owner_manual_register.coverage_service import (
     CoverageCommand,
     _field_target,
+    get_analysis_with_coverage,
 )
 from tests.test_owner_analysis_coverage import REF
 from tests.test_owner_chat_service import NOW, call, create_request
@@ -225,3 +227,62 @@ def test_missing_repeat_sibling_does_not_create_coverage_address(request):
         ]
         == 1
     )
+
+
+def test_page_digest_detects_source_revocation_without_revision_change(request):
+    stream = request.getfixturevalue("coverage_fixture")
+    base, sessions, deal, receipts, flags, _current, command, write = stream
+    write(command())
+    row = query(stream, [cov("domain.required", "REVIEWED_NOT_FOUND")])["rows"][0]
+
+    def card():
+        with sessions() as se:
+            return get_analysis_with_coverage(
+                se,
+                OWNER,
+                deal,
+                catalog=base.catalog,
+                now=NOW,
+                resolve_review=lambda o, t, h, n: receipts[h],
+                verify_receipt=lambda r: receipts.get(r.receipt_sha256) == r,
+                qualify_refs=lambda t, rev, refs: refs == (REF,),
+                source_current=lambda *_: flags["source"],
+            )
+
+    first = card()
+    assert coverage_view_sha256(first) == row["coverage_view_sha256"]
+    assert (
+        coverage_view_sha256({**first, "fields": list(reversed(first["fields"]))})
+        == row["coverage_view_sha256"]
+    )
+    flags["source"] = False
+    revoked = card()
+    assert all(
+        revoked[k] == row[k]
+        for k in ("analysis_revision", "registry_revision", "coverage_revision")
+    )
+    assert coverage_view_sha256(revoked) != row["coverage_view_sha256"]
+
+
+def test_page_does_not_publish_match_revoked_during_materialization(
+    request, monkeypatch
+):
+    import pytest
+
+    from src.modules.owner_manual_register import coverage_query
+    from src.modules.owner_manual_register.service import RegisterConflict
+
+    stream = request.getfixturevalue("coverage_fixture")
+    _, _, _, _, flags, _, command, write = stream
+    write(command())
+    original = coverage_query.get_analysis_with_coverage
+
+    def revoked_before_read(*args, **kwargs):
+        flags["source"] = False
+        return original(*args, **kwargs)
+
+    monkeypatch.setattr(
+        coverage_query, "get_analysis_with_coverage", revoked_before_read
+    )
+    with pytest.raises(RegisterConflict, match="coverage view changed"):
+        query(stream, [cov("domain.required", "REVIEWED_NOT_FOUND")])
