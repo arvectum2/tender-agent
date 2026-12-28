@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 
 from src.modules.deal_registry.models import Deal
 from src.modules.event_log.models import DecisionRecord, EventRecord
+from src.modules.owner_manual_register.legacy_scope import legacy_deal_ref_visible, legacy_deal_visible
 from src.modules.outcome_intake.models import (
     OutcomeIntakeBinding,
     OutcomeIntakeRecord,
@@ -103,7 +104,7 @@ def _decision(session, deal_id):
         r.decision_id, r.decision_code, r.decided_by_type,
         (func.length(func.trim(func.coalesce(r.decided_by_ref, ""))) > 0).label("actor_known"),
         r.payload_json["decision"].as_string().label("value"), r.created_at,
-    ).where(r.deal_id == deal_id, r.decision_code.in_(sorted(_EXPLICIT_DECISION_CODES)))
+    ).where(r.deal_id == deal_id, legacy_deal_ref_visible(r.deal_id), r.decision_code.in_(sorted(_EXPLICIT_DECISION_CODES)))
         .order_by(r.created_at.desc(), r.id.desc()), "created_at")
     if row is None:
         return None
@@ -180,7 +181,7 @@ def read_internal_procurement(session: Session, *, scope, authorize, clock):
     with session.no_autoflush:
         records = list(session.execute(select(
             d.deal_id, d.procurement_number, d.current_status, d.updated_at,
-        ).where(d.is_deleted.is_(False), d.deal_id.in_(sorted(scope.deal_ids)))
+        ).where(d.is_deleted.is_(False), legacy_deal_visible(), d.deal_id.in_(sorted(scope.deal_ids)))
             .order_by(d.deal_id).limit(MAX_DEALS + 1)))
         if {r.deal_id for r in records} != scope.deal_ids or len(records) != len(scope.deal_ids):
             raise ReferenceDenied("admitted deal missing or changed")

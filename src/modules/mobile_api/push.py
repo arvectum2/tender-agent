@@ -19,6 +19,7 @@ from sqlalchemy.orm import Session
 
 from src.modules.deal_registry.models import Deal
 from src.modules.owner_manual_register.legacy_scope import legacy_deal_visible
+from src.modules.owner_manual_register.legacy_scope import legacy_deal_ref_visible
 from src.modules.event_log.models import DecisionRecord
 from src.shared.config.settings import Settings, get_settings
 from src.shared.db.base import utcnow
@@ -306,7 +307,7 @@ def dispatch_due_deferred_notifications(
     now = now or datetime.now(UTC)
     rows = list(
         session.scalars(
-            select(DecisionRecord)
+            select(DecisionRecord).where(legacy_deal_ref_visible(DecisionRecord.deal_id))
             .where(DecisionRecord.decision_code == "PORTFOLIO_BID_DECISION")
             .order_by(DecisionRecord.created_at.asc(), DecisionRecord.id.asc())
         )

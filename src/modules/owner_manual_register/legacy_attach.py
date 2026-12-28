@@ -107,7 +107,14 @@ class LegacyAttachProof:
 
 
 def verify_attach(proof, *, org, deal, command):
-    """Canonical title/customer survive; workbook facts and source row unchanged."""
+    """Canonical title/customer survive; only exact reviewed source is attached."""
+    from src.modules.owner_manual_register.chat_legacy_attach import (
+        ChatLegacyAttachProof,
+        verify_chat_attach,
+    )
+
+    if type(proof) is ChatLegacyAttachProof:
+        return verify_chat_attach(proof, org=org, deal=deal, command=command)
     if type(proof) is not LegacyAttachProof or not proof.valid():
         raise ValueError("exact reviewed legacy attachment proof required")
     creation = command.create
@@ -134,7 +141,14 @@ def verify_attach(proof, *, org, deal, command):
 
 
 def canonical_create(original, *, proof, deal):
-    """Adapt exact preserved workbook command only for canonical shared fields."""
+    """Adapt only canonical shared fields for the exact source command."""
+    from src.modules.owner_manual_register.chat_legacy_attach import (
+        ChatLegacyAttachProof,
+        canonical_chat_create,
+    )
+
+    if type(proof) is ChatLegacyAttachProof:
+        return canonical_chat_create(original, proof=proof, deal=deal)
     from src.modules.owner_manual_register.schemas import Command
 
     if (

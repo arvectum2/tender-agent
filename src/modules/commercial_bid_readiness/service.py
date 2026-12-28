@@ -45,6 +45,7 @@ from src.modules.document_ingestion.models import DocumentSet
 from src.modules.document_requirements.models import DocumentRequirementRow, DocumentRequirementSet
 from src.modules.document_store.schemas import CreateArtifactRequest
 from src.modules.document_store.service import create_artifact
+from src.modules.owner_manual_register.legacy_scope import legacy_deal_ref_visible
 from src.modules.event_log.models import DecisionRecord, EventRecord
 from src.modules.event_log.schemas import AppendDecisionRequest, AppendEventRequest
 from src.modules.event_log.service import append_decision, append_event, append_event_record
@@ -588,7 +589,7 @@ def _build_workspace_snapshot(session: Session, deal_id: str) -> CommercialWorks
     submission_readiness_set = _latest(session, SubmissionReadinessSet, SubmissionReadinessSet.deal_id == deal_id)
     recent_decisions = list(
         session.scalars(
-            select(DecisionRecord)
+            select(DecisionRecord).where(legacy_deal_ref_visible(DecisionRecord.deal_id))
             .where(DecisionRecord.deal_id == deal_id)
             .order_by(DecisionRecord.created_at.desc(), DecisionRecord.id.desc())
             .limit(8)

@@ -19,6 +19,7 @@ from src.modules.document_requirements.models import (
     DocumentRequirementRow,
     DocumentRequirementSet,
 )
+from src.modules.owner_manual_register.legacy_scope import legacy_deal_ref_visible
 from src.modules.event_log.models import DecisionRecord
 from src.modules.event_log.schemas import AppendDecisionRequest, AppendEventRequest
 from src.modules.event_log.service import append_decision, append_event
@@ -154,7 +155,7 @@ def _load_snapshot(session: Session, deal_id: str) -> dict:
     } if traces else {}
     decisions = list(
         session.scalars(
-            select(DecisionRecord).where(DecisionRecord.deal_id == deal_id).order_by(DecisionRecord.created_at.desc(), DecisionRecord.id.desc())
+            select(DecisionRecord).where(legacy_deal_ref_visible(DecisionRecord.deal_id)).where(DecisionRecord.deal_id == deal_id).order_by(DecisionRecord.created_at.desc(), DecisionRecord.id.desc())
         )
     )
     return {

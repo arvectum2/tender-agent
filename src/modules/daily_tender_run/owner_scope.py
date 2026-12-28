@@ -1,11 +1,14 @@
 """Legacy DTR scope: preserve immutable source rows, exclude owner-managed deals."""
 
-from sqlalchemy import func, select
+from sqlalchemy import exists, func, or_, select
 
 from src.modules.daily_tender_run.models import DailyTenderRun, DailyTenderRunItem
 from src.modules.deal_registry.models import Deal
 from src.modules.owner_manual_register.legacy_scope import legacy_deal_ref_visible
-from src.modules.owner_manual_register.models import OwnerManualTender
+from src.modules.owner_manual_register.models import (
+    OwnerManualTender,
+    OwnerManualTenderEvent,
+)
 
 
 def visible_item():
@@ -39,7 +42,25 @@ def owner_discovery_managed(session, *, registry_number, law, source, profile_id
             .join(DailyTenderRun, DailyTenderRun.run_id == DailyTenderRunItem.run_id)
             .where(
                 OwnerManualTender.organization_id == "arvectum",
-                OwnerManualTender.legacy_origin_sha256.is_not(None),
+                or_(
+                    OwnerManualTender.legacy_origin_sha256.is_not(None),
+                    exists(
+                        select(OwnerManualTenderEvent.event_id).where(
+                            OwnerManualTenderEvent.organization_id
+                            == OwnerManualTender.organization_id,
+                            OwnerManualTenderEvent.deal_id == OwnerManualTender.deal_id,
+                            OwnerManualTenderEvent.operation == "CREATE",
+                            OwnerManualTenderEvent.revision == 1,
+                            OwnerManualTenderEvent.request["create"][
+                                "attach_deal_id"
+                            ].as_string()
+                            == OwnerManualTender.deal_id,
+                            OwnerManualTenderEvent.request["evidence_ref"]
+                            .as_string()
+                            .is_not(None),
+                        )
+                    ),
+                ),
                 Deal.procurement_number == registry_number,
                 DailyTenderRunItem.registry_number == registry_number,
                 DailyTenderRunItem.law == law,

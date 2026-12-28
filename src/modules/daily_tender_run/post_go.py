@@ -12,6 +12,7 @@ from src.modules.ceo_approval.models import CEOApprovalSet
 from src.modules.daily_tender_run.error_codes import safe_processing_error
 from src.modules.daily_tender_run.models import DailyTenderRun, DailyTenderRunItem
 from src.modules.daily_tender_run.owner_scope import owner_managed, visible_item
+from src.modules.owner_manual_register.legacy_scope import legacy_deal_ref_visible
 from src.modules.event_log.models import DecisionRecord
 from src.modules.finance_memo.models import FinanceMemoSet
 from src.modules.integrated_risk_memo.models import IntegratedRiskMemoSet
@@ -76,7 +77,7 @@ def _latest_human_decision(
     deal_id: str,
 ) -> tuple[DecisionRecord | None, str | None]:
     record = session.scalar(
-        select(DecisionRecord)
+        select(DecisionRecord).where(legacy_deal_ref_visible(DecisionRecord.deal_id))
         .where(
             DecisionRecord.deal_id == deal_id,
             DecisionRecord.decision_code == "PORTFOLIO_BID_DECISION",

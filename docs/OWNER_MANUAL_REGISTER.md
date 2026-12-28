@@ -120,3 +120,25 @@ increase the old run's vendor allowance. Other legacy observations stay visible.
 A native runtime backport, actual restricted-role importer and complete fresh
 relation census/guard review must precede any such one-time attachment. New
 ordinary manual records do not require a legacy attach proof.
+
+### Chat history adoption is not a workbook import
+
+`ChatLegacyAttachProof` binds the owner-reviewed history/individual message
+source manifest, original typed facts and explicit exact canonical Deal
+number/preimage, owner confirmation, and the complete private dependency
+census. Unlike `LegacyAttachProof`, it requires **no** workbook origin and
+keeps the exact chat evidence reference in the immutable CREATE event. The
+normal principal remains attachment-denied; only a separately admitted
+server-side maintenance import may construct this proof. A known order
+number alone never changes ownership. No guessed source identity, worksheet
+row, or submission evidence is allowed. The existing record and all legacy
+history are retained, not copied or deleted. Chat adoption excludes exact
+attached DTR scope using the immutable explicit CREATE attachment event;
+unlinked/manual reported numbers alone still do not suppress discovery.
+
+The separately reviewed decision-record dependency is admitted only with
+legacy decision readers, pilot evidence, Workspace reference, mobile/push,
+portfolio/commercial and CEO mutation paths excluding registered owner deals.
+Any other nonzero dependency remains an independent adoption blocker. Actual
+one-time import still requires exact per-deal fresh census, explicit owner
+context/confirmation, native reviewed runtime guard and controlled maintenance.

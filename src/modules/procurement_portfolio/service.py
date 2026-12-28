@@ -7,6 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from src.modules.deal_registry.models import Deal
+from src.modules.owner_manual_register.legacy_scope import legacy_deal_ref_visible
 from src.modules.event_log.models import DecisionRecord, EventRecord
 from src.modules.event_log.schemas import AppendDecisionRequest
 from src.modules.event_log.service import append_decision
@@ -121,7 +122,7 @@ def _portfolio_rows(session: Session) -> list[dict]:
 
     decisions = list(
         session.scalars(
-            select(DecisionRecord)
+            select(DecisionRecord).where(legacy_deal_ref_visible(DecisionRecord.deal_id))
             .where(
                 DecisionRecord.deal_id.in_(deal_ids),
                 DecisionRecord.decision_code.in_(_EXPLICIT_DECISION_CODES),
