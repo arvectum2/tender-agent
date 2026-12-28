@@ -8,7 +8,7 @@ import pytest
 
 from scripts.research import import_gpb_geh_snapshots as source
 from scripts.research import ingest_verified_geh_snapshot as fresh
-from scripts.research import run_gpb_archive_import as archive
+from scripts.research import geh_ta_backup as source_binding
 
 
 @pytest.mark.parametrize("mode", ["gate", "backup", "payload", "inflight", "inflight_cleared", "after_dispatch", "none"])
@@ -33,14 +33,16 @@ def test_stop_boundary(tmp_path, monkeypatch, mode):
         source_guard=lambda *a: nullcontext(), backup_guard=lambda *a: nullcontext()))
     monkeypatch.setattr(fresh.shutil, "disk_usage", lambda *a: SimpleNamespace(free=20*1024**3))
     calls = []
-    monkeypatch.setattr(fresh, "ids", lambda: {"etp:42": "synthetic"} if calls else {})
+    monkeypatch.setattr(fresh, "bound_ids", lambda binding: {"etp:42": "synthetic"} if calls else {})
+    monkeypatch.setattr(source_binding, "binding_from_environment", lambda: source_binding.SourceBinding("42","123456789","a"*64))
+    monkeypatch.setattr(source_binding, "verify_source", lambda binding: None)
 
     def backup(*a):
         if mode == "backup":
             stop.touch()
         return {"sha256": "b"*64}
 
-    monkeypatch.setattr(archive, "backup_ta", backup)
+    monkeypatch.setattr(source_binding, "backup_ta_source", backup)
     original_sha = fresh.sha
 
     def sha(path):

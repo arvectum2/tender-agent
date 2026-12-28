@@ -20,14 +20,6 @@ GPB = Path('/Users/master/ArvectumSafe/worktrees/ta-gpb-discovery-20261114')
 MI = Path('/Users/master/ArvectumSafe/worktrees/tender-agent-mi')
 VENV_PY = '/opt/homebrew/bin/python3.15'
 API = 'arvectum-local-e2e-api-1'
-DB_CODE = '''import json,os
-from sqlalchemy import create_engine,text
-with create_engine(os.environ['AI_CORP_DATABASE_URL']).connect() as c:
- assert c.execute(text('select current_database()')).scalar_one()=='arvectum_local'
- rows=c.execute(text("select external_id,content_hash from procurement_tenders where source='etp_gpb'")).all()
- print(json.dumps([list(r) for r in rows],ensure_ascii=False))
-'''
-
 def utc(): return dt.datetime.now(dt.UTC).isoformat()
 def sha(path):
  with path.open('rb') as stream:return hashlib.file_digest(stream,'sha256').hexdigest()
@@ -42,7 +34,21 @@ def cmd(args,*,cwd=None,timeout=180,input=None):
  if p.returncode:
   raise RuntimeError(f'{args[0]} failed rc={p.returncode} stderr_tail={p.stderr[-550:].decode(errors="replace")}')
  return p.stdout
-def ids():return dict(json.loads(cmd(['docker','exec',API,'python','-c',DB_CODE],timeout=50)))
+def bound_ids(binding):
+ # Bind metadata and the source map to one actual read-only API transaction.
+ from scripts.research.geh_ta_backup import SQL
+ code = """import json,os,sys
+from sqlalchemy import create_engine,text
+with create_engine(os.environ['AI_CORP_DATABASE_URL']).connect() as c,c.begin():
+ c.execute(text('SET TRANSACTION READ ONLY'))
+ identity=list(c.execute(text(%r)).one())
+ expected=json.loads(sys.stdin.read())
+ if identity[:3]!=[expected['database'],expected['role'],expected['database_oid']] or type(identity[3]) is not int or identity[3]//10000!=expected['server_major'] or identity[4] is not False or identity[5]!=expected['system_identifier']:
+  raise RuntimeError('GEH source map database mismatch')
+ rows=c.execute(text("select external_id,content_hash from procurement_tenders where source='etp_gpb'")).all()
+ print(json.dumps([list(r) for r in rows],ensure_ascii=False))
+""" % SQL
+ return dict(json.loads(cmd(['docker','exec','-i',API,'python','-c',code],timeout=50,input=json.dumps(binding.transaction_claim()).encode())))
 def locks():
  # Keep the shared GPB/SIBUR lock contract in this release, not in a temporary worktree.
  from scripts.research import source_write_locks
@@ -50,7 +56,8 @@ def locks():
 
 def process(snapshot):
  from scripts.research.import_gpb_geh_snapshots import normalize, replay
- from scripts.research.run_gpb_archive_import import backup_ta, verify_mi_backup_gate
+ from scripts.research.run_gpb_archive_import import verify_mi_backup_gate
+ from scripts.research.geh_ta_backup import backup_ta_source, binding_from_environment, verify_source
  os.umask(0o077)
  parent=ROOT/'parallel-sources'
  if not re.fullmatch(r'geh-active-refresh-\d{8}T\d{6}Z',snapshot.name) or snapshot.is_symlink() or snapshot.resolve().parent!=parent.resolve():
@@ -72,6 +79,7 @@ def process(snapshot):
  if sha(plan)!=hashlib.sha256(json.dumps(accepted,ensure_ascii=False,indent=2).encode()).hexdigest() or accepted!=json.loads(plan.read_text()):
   raise ValueError('source replay plan changed')
  status_dir=snapshot/'guarded-ingest';status_dir.mkdir(mode=0o700,exist_ok=True)
+ if status_dir.is_symlink() or status_dir.resolve().parent!=snapshot.resolve():raise ValueError('guarded ingest directory alias')
  state_file=status_dir/'state.json'
  if state_file.exists():
   prior_state=json.loads(state_file.read_text())
@@ -88,7 +96,10 @@ def process(snapshot):
   with lock.source_guard(RUN,'gpb',lambda:(RUN/'STOP').exists()):
    check_stop()
    if shutil.disk_usage(ROOT).free < 15*1024**3:raise RuntimeError('disk safety threshold')
-   existing=ids();new=[e for e in accepted if e['observation']['external_id'] not in existing]
+   binding=binding_from_environment()
+   verify_source(binding)
+   check_stop()
+   existing=bound_ids(binding);new=[e for e in accepted if e['observation']['external_id'] not in existing]
    changed_known=sum(normalize(e)['content_hash']!=existing[e['observation']['external_id']] for e in accepted if e['observation']['external_id'] in existing)
    save(stage='reconciled',before=len(existing),new=len(new),known_changed_immutable=changed_known)
    if not new:
@@ -102,14 +113,14 @@ def process(snapshot):
     gate=json.loads(cmd([VENV_PY,'-m','scripts.market_intelligence.verify_internal_runtime'],cwd=MI,timeout=150))
     verify_mi_backup_gate(backup, gate)
     check_stop()
-    receipt=backup_ta(status_dir)
+    receipt=backup_ta_source(status_dir.resolve(strict=True),binding)
     check_stop()
     save(stage='backups_verified',mi_sha=backup['sha256'],ta_backup=receipt)
-   raw=json.dumps({'accepted':new},ensure_ascii=False).encode()
+   raw=json.dumps({'accepted':new,'source_binding':binding.transaction_claim()},ensure_ascii=False).encode()
    payload=status_dir/'new-only.json'
    with payload.open('xb') as out:
     out.write(raw);out.flush();os.fsync(out.fileno())
-   importer=(GPB/'scripts/research/import_gpb_geh_snapshots.py').read_text()
+   importer=Path(__file__).with_name('import_gpb_geh_snapshots.py').read_text()
    digest=sha(payload)
    check_stop()
    save(stage='inflight',inflight=True,source_input_sha256=digest)
@@ -118,9 +129,9 @@ def process(snapshot):
    if (RUN/'STOP').exists():
     save(stage='stopped_before_dispatch',inflight=False)
     raise OSError('operator STOP before write')
-   result=json.loads(cmd(['docker','exec','-i',API,'python','-c',importer],cwd=GPB,timeout=180,input=raw))
-   replayed=json.loads(cmd(['docker','exec','-i',API,'python','-c',importer],cwd=GPB,timeout=180,input=raw))
-   after=ids()
+   result=json.loads(cmd(['docker','exec','-i',API,'python','-c',importer,'--bound-geh-source'],cwd=GPB,timeout=180,input=raw))
+   replayed=json.loads(cmd(['docker','exec','-i',API,'python','-c',importer,'--bound-geh-source'],cwd=GPB,timeout=180,input=raw))
+   after=bound_ids(binding)
    if result['inserted']!=len(new) or replayed['inserted'] or replayed['verified']!=len(new) or len(after)!=len(existing)+len(new) or any(after.get(k)!=v for k,v in existing.items()):
     raise RuntimeError('post-import source identity, replay or immutable history failed')
    if any(after.get(normalize(v)['external_id'])!=normalize(v)['content_hash'] for v in new):
