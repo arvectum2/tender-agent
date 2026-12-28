@@ -277,7 +277,7 @@ def test_denials_no_fake_source_or_prepare(fixture):
         == "INVALID_REQUEST"
     )
     assert count(sessions, OwnerContractHandoff) == 0
-    assert len(tool_catalog()) == 11
+    assert len(tool_catalog()) == 13
 
 
 def analysis_command(

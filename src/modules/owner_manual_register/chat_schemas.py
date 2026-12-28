@@ -186,6 +186,30 @@ class PrefillRequest(GetRequest):
     prepared_evidence_ref: Digest
 
 
+class MarketCandidatesRequest(Request):
+    query: Text | None = None
+    law: Literal["44", "223"] | None = None
+    profile: Literal["arvectum-it", "arvectum-it-223"] | None = None
+    max_nmc_kopecks: Annotated[int, Field(ge=1, le=10**15)] | None = None
+    include_review: bool = False
+    limit: Annotated[int, Field(ge=1, le=100)] = 30
+
+
+class SourceDocumentsRequest(Request):
+    law: Literal["44", "223"]
+    procedure_id: Key
+    source_revision: Digest
+    document_id: Key | None = None
+    offset: Annotated[int, Field(ge=0, le=1000000)] = 0
+    limit: Annotated[int, Field(ge=1, le=50)] = 20
+
+    @model_validator(mode="after")
+    def page_needs_document(self):
+        if self.document_id is None and self.offset != 0:
+            raise ValueError("extract cursor requires exact document")
+        return self
+
+
 class HistoryRequest(GetRequest):
     limit: Annotated[int, Field(ge=1, le=100)] = 50
 
@@ -202,6 +226,8 @@ REQUEST_TYPES = {
     "tender_history": HistoryRequest,
     "tender_archive": ArchiveRequest,
     "tender_restore": ArchiveRequest,
+    "tender_market_candidates": MarketCandidatesRequest,
+    "tender_source_documents": SourceDocumentsRequest,
 }
 
 WRITES = frozenset(
@@ -227,6 +253,8 @@ _DESCRIPTIONS = {
     "tender_history": "Read bounded registry and analysis audit metadata.",
     "tender_archive": "Soft archive an identified owner tender with reason and revision.",
     "tender_restore": "Restore an archived owner tender with reason and revision.",
+    "tender_market_candidates": "Read only admitted DTR market candidates, with dated finite coverage; no new source request.",
+    "tender_source_documents": "Read the inventory or bounded public-source extracts for an exact admitted procedure and source revision; no arbitrary paths or downloads.",
 }
 
 

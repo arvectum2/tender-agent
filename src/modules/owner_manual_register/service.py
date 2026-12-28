@@ -606,7 +606,18 @@ def apply_owner_command(
 def list_owner_history(session: Session, principal: OwnerPrincipal, deal_id: str):
     """Bounded owner audit metadata; no raw request/evidence payload or other tenants."""
     _authorized(principal)
-    _row(session, principal.organization_id, deal_id)
+    # History is a pure scoped read; do not take legacy mutation locks.
+    anchor = session.scalar(
+        select(OwnerManualTender.deal_id)
+        .join(Deal, Deal.deal_id == OwnerManualTender.deal_id)
+        .where(
+            OwnerManualTender.organization_id == principal.organization_id,
+            OwnerManualTender.deal_id == deal_id,
+            Deal.is_deleted.is_(False),
+        )
+    )
+    if anchor is None:
+        raise LookupError("owner tender not found")
     events = session.scalars(
         select(OwnerManualTenderEvent)
         .where(

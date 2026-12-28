@@ -25,6 +25,7 @@ from .analysis_models import OwnerTenderAnalysisEvent
 from .analysis_prefill_batch import apply_prefill_batch, command_payloads
 from .analysis_schemas import AnalysisCommand
 from .chat_schemas import REQUEST_TYPES, WRITES, SearchRequest
+from .chat_source import market_candidates
 from .models import OwnerManualTender, OwnerManualTenderEvent
 from .schemas import Command, Facts, SourceIdentity
 
@@ -508,6 +509,8 @@ class ChatTenderService:
         authorize_write=None,
         authorize_source_identity=None,
         resolve_prefill=None,
+        market_reader=None,
+        source_documents=None,
     ):
         if type(binding) is not OwnerBinding or not all(
             (binding.subject, binding.organization_id, binding.actor_id)
@@ -521,6 +524,8 @@ class ChatTenderService:
         self.authorize_write = authorize_write
         self.authorize_source_identity = authorize_source_identity
         self.resolve_prefill = resolve_prefill
+        self.market_reader = market_reader
+        self.source_documents = source_documents
 
     def _principal(self, transport, *, write):
         if (
@@ -763,6 +768,40 @@ class ChatTenderService:
             req = REQUEST_TYPES[operation].model_validate_json(raw)
             correlation = req.correlation_id
             owner = self._principal(principal, write=operation in WRITES)
+            if operation in {"tender_market_candidates", "tender_source_documents"}:
+                # Initial DTR source port is specifically admitted for Arvectum,
+                # not a generic cross-tenant market or arbitrary file service.
+                if owner.organization_id != "arvectum":
+                    raise PermissionError("source scope not admitted")
+                if operation == "tender_market_candidates":
+                    if self.market_reader is None:
+                        return _response(
+                            operation,
+                            correlation,
+                            "READBACK_PASS",
+                            {
+                                "source_state": "UNAVAILABLE",
+                                "scope": "ADMITTED_DTR_ONLY",
+                                "current_market_complete": False,
+                                "market_absence_proven": False,
+                                "matched_count": None,
+                                "rows": [],
+                            },
+                        )
+                    return _response(
+                        operation,
+                        correlation,
+                        "READBACK_PASS",
+                        market_candidates(self.market_reader, req, self.clock()),
+                    )
+                if self.source_documents is None:
+                    raise LookupError("held source not admitted")
+                return _response(
+                    operation,
+                    correlation,
+                    "READBACK_PASS",
+                    self.source_documents.read(req, self.clock()),
+                )
             if operation not in WRITES:
                 with self.sessions() as session, session.begin():
                     data = self._read(session, owner, operation, req)
