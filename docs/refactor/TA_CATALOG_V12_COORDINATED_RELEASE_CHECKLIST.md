@@ -29,3 +29,27 @@
 - After migration but **before any successful phase2 write**, keep writers paused. Downgrade only if exact migration preflight admits old fields and contiguous old-only event chain **and** independently checked canonical registry/events contain no new phase2 write or fields, including new optional JSON keys even when their value is null. Confirm unchanged canonical revisions, owner history, handoffs and artifact rows, no pending accepted request/uncertain commit, verified immutable backup and header-only migration. Exact prior config+old catalog recovery must be checked before renewed writer admission. Migration's analysis-only downgrade guard is insufficient by itself: the coordinated operator must verify this canonical/lifecycle precondition.
 - After **any** new phase2 analysis event, lifecycle write, canonical attestation, or uncertain transaction result, no automatic downgrade/replay or old binary activation. Preserve new history and previous evidence; restrict writes if necessary and prefer forward compatible repair or separately authorized recovery plan. Never treat old backup restoration as routine rollback because it may erase committed decisions. Any data-loss/reconciliation scope requires explicit owner approval and independent evidence. No drop/delete/history rewrites or credential changes.
 - Final report: exact old/new manifests, schema/catalog identity, old replay and new actual evidence, unchanged paths/source boundaries, explicit owner-approved exceptions and remaining ACs. Distinguish deployed 145 vs source-qualified 175 until actual coordinated acceptance.
+
+## 5. Separate compatible TA read-only fallback (source boundary)
+
+Use an exact schema131/catalog175 application, not the historical schema130
+binary. `ChatTenderService(read_only_fallback=True)` requires the exact frozen
+v1.2 catalog bytes and refuses write, source-identity and prefill authority
+callbacks. The trusted deployment selects this mode; a tool request cannot
+change it. The service exposes the same authenticated `tender.arc-ipc/1`
+wire for the seven reads only, with owner/organization binding, signed
+correlation, original scope checks and bounded responses. Every one of the
+six writes is denied at IPC admission before approval validation or either
+nonce/grant reservation, and at direct service invocation before command
+validation or DB session access. Reads retain durable nonce replay protection;
+DB reads explicitly set and verify a PostgreSQL transaction READ ONLY before
+any domain query. Existing DB role/keys are not changed by this source.
+
+A future fallback activation requires independent actual schema131+175 and
+read-only readiness, an exact fallback gateway with no approval/review
+listener, reconciled pending grants, and coordinated AMC read-only behavior.
+Its deployment receipt must identify READ_ONLY_FALLBACK, the exact source,
+role/binding, catalog, socket and admitted seven-read tool schema. No
+promotion of a fallback to read/write, new grants, automatic retry or
+schema downgrade follows from a successful read. A failure to prove this
+matching boundary keeps mutation lanes stopped and history intact.

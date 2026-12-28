@@ -214,3 +214,135 @@ def test_private_key_custody(tmp_path):
     p.chmod(0o644)
     with pytest.raises(PermissionError):
         ipc.read_private_key(p)
+
+
+@pytest.fixture
+def fallback_server():
+    from src.modules.owner_manual_register.analysis_catalog import CATALOG_V12_PATH
+
+    def no_session():
+        raise AssertionError("fallback write must not open a DB session")
+
+    service = cs.ChatTenderService(
+        binding=cs.OwnerBinding("arc-owner", "arvectum", "synthetic-owner"),
+        session_factory=no_session,
+        catalog_raw=CATALOG_V12_PATH.read_bytes(),
+        read_only_fallback=True,
+    )
+    with tempfile.TemporaryDirectory(prefix="taronly-", dir="/tmp") as tmp:
+        root = Path(tmp).resolve()
+        nonce_dir = root / "nonces"
+        nonce_dir.mkdir(mode=0o700)
+        key = secrets.token_bytes(32)
+        s = ipc.OwnerIPCServer(root / "s", nonce_dir, key, service)
+        worker = threading.Thread(target=s.serve_forever, daemon=True)
+        worker.start()
+        try:
+            yield s, key, service
+        finally:
+            s.shutdown()
+            worker.join(timeout=5)
+            s.server_close()
+
+
+def test_fallback_all_write_names_denied_before_command_grant_or_nonce(fallback_server):
+    s, key, service = fallback_server
+    assert s.read_only_fallback is True
+    assert len(cs.WRITES) == 6
+    denied_nonce = secrets.token_hex(16)
+    for op in cs.WRITES:
+        # Deliberately malformed domain command with an otherwise valid signed
+        # exact approval. It must never reach command validation or DB write.
+        req = {"correlation_id": "fixture", "unexpected": "denied before parse"}
+        doc = body(op, req)
+        assert send(s, key, doc, nonce=denied_nonce)[0] == 403
+        direct = service.invoke(
+            operation=op,
+            request=req,
+            principal=cs.VerifiedTransportPrincipal(
+                "arc-owner", frozenset({"arc:write"})
+            ),
+            approval=doc["approval"],
+        )
+        assert direct["state"] == "DENIED"
+        assert direct["correlation_id"] == "fixture"
+    assert not list(s.nonce_dir.iterdir())
+    # Denied writes did not burn the nonce. A valid signed read follows the
+    # original durable replay protection and never consumes an approval.
+    read = body("tender_market_candidates", {"correlation_id": "read"})
+    # Exact source reader absence is a typed unavailable state, not market zero.
+    code, result = send(s, key, read, nonce=denied_nonce)
+    assert code == 200 and result["state"] == "READBACK_PASS"
+    assert result["data"]["source_state"] == "UNAVAILABLE"
+    assert send(s, key, read, nonce=denied_nonce)[0] == 403
+    assert [p.name for p in s.nonce_dir.iterdir()] == ["nonce-" + denied_nonce]
+
+
+def test_fallback_requires_exact_catalog_and_no_write_authority():
+    from src.modules.owner_manual_register.analysis_catalog import CATALOG_V12_PATH
+
+    kwargs = {
+        "binding": cs.OwnerBinding("arc-owner", "arvectum", "fixture"),
+        "session_factory": lambda: None,
+        "catalog_raw": CATALOG_V12_PATH.read_bytes(),
+        "read_only_fallback": True,
+    }
+    for patch in (
+        {"catalog_raw": CAT},
+        {"authorize_write": ipc.authorize_ipc_write},
+        {"authorize_source_identity": lambda *_: True},
+        {"resolve_prefill": lambda *_: None},
+        {"read_only_fallback": "true"},
+    ):
+        with pytest.raises(ValueError):
+            cs.ChatTenderService(**(kwargs | patch))
+    service = cs.ChatTenderService(**kwargs)
+    assert service.read_only_fallback is True
+    with pytest.raises(PermissionError):
+        service._write(None, None, "tender_create", None, None)
+    # A normal write-capable service without the exact IPC authorizer still
+    # cannot bind a socket; fallback does not weaken the normal admission.
+    with tempfile.TemporaryDirectory(prefix="tarnorm-", dir="/tmp") as tmp:
+        root = Path(tmp).resolve()
+        nonce_dir = root / "nonces"
+        nonce_dir.mkdir(mode=0o700)
+        normal = cs.ChatTenderService(**(kwargs | {"read_only_fallback": False}))
+        with pytest.raises(PermissionError):
+            ipc.OwnerIPCServer(root / "s", nonce_dir, bytes(32), normal)
+
+
+def test_fallback_postgresql_read_only_is_required_before_any_db_read(fallback_server):
+    _, _, service = fallback_server
+
+    class Result:
+        def __init__(self, value):
+            self.value = value
+
+        def scalar_one(self):
+            return self.value
+
+    class Connection:
+        def __init__(self, dialect, read_only):
+            from types import SimpleNamespace
+
+            self.dialect = SimpleNamespace(name=dialect)
+            self.read_only = read_only
+            self.calls = []
+
+        def exec_driver_sql(self, statement):
+            self.calls.append(statement)
+            return Result(self.read_only)
+
+    from types import SimpleNamespace
+
+    for dialect, state in (("sqlite", "on"), ("postgresql", "off")):
+        conn = Connection(dialect, state)
+        with pytest.raises(PermissionError):
+            service._require_read_only_transaction(
+                SimpleNamespace(connection=lambda conn=conn: conn)
+            )
+    conn = Connection("postgresql", "on")
+    service._require_read_only_transaction(
+        SimpleNamespace(connection=lambda conn=conn: conn)
+    )
+    assert conn.calls == ["SET TRANSACTION READ ONLY", "SHOW transaction_read_only"]
