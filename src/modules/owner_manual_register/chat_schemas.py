@@ -1,0 +1,204 @@
+"""Bounded typed owner-chat service; authentication is never a request field."""
+
+from typing import Annotated, Literal
+
+from pydantic import Field, StringConstraints, model_validator
+
+from .analysis_schemas import AnalysisCommand, FilterQuery
+from .schemas import Command, Facts, Key, Revision, SourceIdentity, StrictModel, Text
+
+TraceID = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9:_-]{1,128}$")]
+DealID = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_-]{1,32}$")]
+Digest = Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{64}$")]
+
+
+class Request(StrictModel):
+    correlation_id: TraceID
+
+
+class ListRequest(Request):
+    include_archived: bool = False
+    limit: Annotated[int, Field(ge=1, le=100)] = 50
+    after_deal_id: DealID | None = None
+
+
+class SearchRequest(ListRequest):
+    query: Text | None = None
+    procedure_id: Key | None = None
+    law: Literal["44", "223", "OTHER", "UNKNOWN"] | None = None
+    owner_decision: Literal["UNDECIDED", "GO", "NO_GO", "DEFER"] | None = None
+    owner_outcome: (
+        Literal[
+            "PENDING",
+            "WON",
+            "LOST",
+            "SECOND_PLACE",
+            "REJECTED",
+            "CANCELLED",
+            "WITHDRAWN",
+        ]
+        | None
+    ) = None
+    analysis_filter: FilterQuery | None = None
+
+    @model_validator(mode="after")
+    def exact_search_lane(self):
+        if self.analysis_filter is not None and (
+            self.query is not None
+            or self.procedure_id is not None
+            or self.law is not None
+            or self.owner_decision is not None
+            or self.owner_outcome is not None
+            or self.include_archived
+            or self.after_deal_id is not None
+            or "limit" in self.model_fields_set
+            or self.analysis_filter.limit > 100
+        ):
+            raise ValueError("analysis filter has its own scope and cursor")
+        return self
+
+
+class GetRequest(Request):
+    deal_id: DealID
+
+
+class ChatFacts(Facts):
+    legacy_origin: None = None
+    identity: SourceIdentity = Field(
+        default_factory=lambda: SourceIdentity(manual_id="chat-unresolved")
+    )
+
+
+class CreateRequest(Request):
+    expected_revision: Revision = 0
+    idempotency_key: Key
+    title: Text
+    customer_name: Text | None = None
+    facts: ChatFacts
+
+    @model_validator(mode="after")
+    def no_legacy_import(self):
+        if self.expected_revision != 0:
+            raise ValueError("create starts revision zero")
+        if self.facts.legacy_origin is not None:
+            raise ValueError("legacy import is a separately qualified operation")
+        return self
+
+
+class ChatUpdateCommand(Command):
+    operation: Literal[
+        "EDIT",
+        "RECORD_SUBMITTED",
+        "RETRACT_SUBMISSION",
+        "RECORD_DECISION",
+        "RECORD_OUTCOME",
+    ]
+    create: None = None
+
+
+class UpdateRequest(Request):
+    command: ChatUpdateCommand
+
+    @model_validator(mode="after")
+    def no_attach_or_prepare(self):
+        if self.command.operation not in {
+            "EDIT",
+            "RECORD_SUBMITTED",
+            "RETRACT_SUBMISSION",
+            "RECORD_DECISION",
+            "RECORD_OUTCOME",
+        }:
+            raise ValueError("unsupported generic update")
+        return self
+
+
+class ArchiveRequest(GetRequest):
+    expected_revision: Annotated[int, Field(ge=1)]
+    idempotency_key: Key
+    correction_reason: Text
+
+
+class AnalysisGetRequest(GetRequest):
+    include_catalog: bool = True
+
+
+class ChatAnalysisCommand(AnalysisCommand):
+    operation: Literal["SET_OVERRIDE", "CLEAR_OVERRIDE"]
+    assertions: None = None
+    evidence_refs: Annotated[list, Field(max_length=0)] = Field(default_factory=list)
+
+
+class AnalysisUpdateRequest(Request):
+    expected_registry_revision: Annotated[int, Field(ge=1)]
+    command: ChatAnalysisCommand
+
+    @model_validator(mode="after")
+    def owner_override_only(self):
+        if self.command.operation not in {"SET_OVERRIDE", "CLEAR_OVERRIDE"}:
+            raise ValueError("extraction requires qualified preparation")
+        if self.command.evidence_refs:
+            raise ValueError("owner chat cannot admit source evidence")
+        return self
+
+
+class PrefillRequest(GetRequest):
+    expected_revision: Revision
+    expected_registry_revision: Annotated[int, Field(ge=1)]
+    idempotency_key: Key
+    prepared_evidence_ref: Digest
+
+
+class HistoryRequest(GetRequest):
+    limit: Annotated[int, Field(ge=1, le=100)] = 50
+
+
+REQUEST_TYPES = {
+    "tender_search": SearchRequest,
+    "tender_list": ListRequest,
+    "tender_get": GetRequest,
+    "tender_create": CreateRequest,
+    "tender_update": UpdateRequest,
+    "tender_analysis_get": AnalysisGetRequest,
+    "tender_analysis_update": AnalysisUpdateRequest,
+    "tender_analysis_prefill": PrefillRequest,
+    "tender_history": HistoryRequest,
+    "tender_archive": ArchiveRequest,
+    "tender_restore": ArchiveRequest,
+}
+
+WRITES = frozenset(
+    {
+        "tender_create",
+        "tender_update",
+        "tender_analysis_update",
+        "tender_analysis_prefill",
+        "tender_archive",
+        "tender_restore",
+    }
+)
+
+_DESCRIPTIONS = {
+    "tender_search": "Search the authenticated owner's actual register or typed analysis; not a market search.",
+    "tender_list": "List the authenticated owner's tenders, bounded by cursor.",
+    "tender_get": "Read one exact owner tender by deal ID.",
+    "tender_create": "Register an owner-reported tender; duplicate or ambiguous identity is held.",
+    "tender_update": "Amend owner facts, participation, decision or outcome with optimistic revision.",
+    "tender_analysis_get": "Read a granular analysis card and its typed catalogue; unknown is not zero.",
+    "tender_analysis_update": "Set or explicitly clear an owner override; not an extraction or official fact.",
+    "tender_analysis_prefill": "Apply an already qualified immutable source-analysis bundle; never fetch or call AI.",
+    "tender_history": "Read bounded registry and analysis audit metadata.",
+    "tender_archive": "Soft archive an identified owner tender with reason and revision.",
+    "tender_restore": "Restore an archived owner tender with reason and revision.",
+}
+
+
+def tool_catalog():
+    """Public request schemas only; actor, organization and grants are server-held."""
+    return [
+        {
+            "name": name,
+            "description": _DESCRIPTIONS[name],
+            "inputSchema": model.model_json_schema(),
+        }
+        for name, model in REQUEST_TYPES.items()
+    ]

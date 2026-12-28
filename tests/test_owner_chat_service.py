@@ -1,0 +1,431 @@
+from copy import deepcopy
+from datetime import UTC, datetime
+from pathlib import Path
+
+import pytest
+from sqlalchemy import create_engine, func, select
+from sqlalchemy.orm import sessionmaker
+
+from src.modules.deal_registry.models import Deal
+from src.modules.event_log.models import EventRecord
+from src.modules.owner_manual_register import chat_service as cs
+from src.modules.owner_manual_register.analysis_models import (
+    OwnerTenderAnalysis,
+    OwnerTenderAnalysisEvent,
+    OwnerTenderAnalysisField,
+)
+from src.modules.owner_manual_register.analysis_service import (
+    ExtractionPrincipal,
+    derivation_parent_admission_digest,
+)
+from src.modules.owner_manual_register.chat_schemas import tool_catalog
+from src.modules.owner_manual_register.models import (
+    OwnerContractHandoff,
+    OwnerManualTender,
+    OwnerManualTenderEvent,
+)
+from src.modules.owner_manual_register.schemas import Command
+from src.modules.owner_manual_register.service import (
+    OwnerPrincipal,
+    apply_owner_command,
+)
+from src.modules.status_engine.models import DealStatusHistory
+from src.shared.db.base import Base
+
+NOW = datetime(2026, 12, 28, 9, tzinfo=UTC)
+CAT = Path("specs/015-granular-procurement-card/field-catalog.v1.json").read_bytes()
+READ = cs.VerifiedTransportPrincipal("fixture-subject", frozenset({"arc:read"}))
+WRITE = cs.VerifiedTransportPrincipal("fixture-subject", frozenset({"arc:write"}))
+
+
+@pytest.fixture
+def fixture():
+    engine = create_engine("sqlite+pysqlite:///:memory:")
+    models = (
+        Deal,
+        DealStatusHistory,
+        EventRecord,
+        OwnerManualTender,
+        OwnerManualTenderEvent,
+        OwnerContractHandoff,
+        OwnerTenderAnalysis,
+        OwnerTenderAnalysisField,
+        OwnerTenderAnalysisEvent,
+    )
+    Base.metadata.create_all(engine, tables=[x.__table__ for x in models])
+    sessions = sessionmaker(bind=engine, expire_on_commit=False)
+    svc = cs.ChatTenderService(
+        binding=cs.OwnerBinding("fixture-subject", "arvectum", "owner-fixture"),
+        session_factory=sessions,
+        catalog_raw=CAT,
+        clock=lambda: NOW,
+        authorize_write=lambda p, op, digest, grant: grant == (p.subject, op, digest),
+    )
+    yield svc, sessions
+    engine.dispose()
+
+
+def call(svc, op, request, *, grant=True, principal=None):
+    p = principal or (WRITE if op in cs.WRITES else READ)
+    return svc.invoke(
+        operation=op,
+        request=request,
+        principal=p,
+        approval=(p.subject, op, cs._sha(request)) if grant else None,
+    )
+
+
+def create_request(key="create", number="12345", title="Поддержка сайта"):
+    return {
+        "correlation_id": "trace",
+        "idempotency_key": key,
+        "title": title,
+        "customer_name": "Заказчик",
+        "facts": {
+            "law": "44",
+            "reported_procedure_id": number,
+            "nmc_kopecks": 6000000,
+            "service_kind": "WEB_MAINTENANCE",
+        },
+    }
+
+
+def create(svc):
+    output = call(svc, "tender_create", create_request())
+    assert output["state"] == "COMMITTED_READBACK_PASS", output
+    return output["data"]["tender"]
+
+
+def update(svc, d, revision, key, op, **payload):
+    return call(
+        svc,
+        "tender_update",
+        {
+            "correlation_id": "trace",
+            "command": {
+                "deal_id": d,
+                "expected_revision": revision,
+                "idempotency_key": key,
+                "operation": op,
+                **payload,
+            },
+        },
+    )
+
+
+def count(sessions, model):
+    with sessions() as session:
+        return session.scalar(select(func.count()).select_from(model))
+
+
+def test_create_replay_and_ambiguous_duplicate(fixture):
+    svc, sessions = fixture
+    r = create(svc)
+    result = call(svc, "tender_create", create_request())
+    assert result["state"] == "COMMITTED_READBACK_PASS"
+    assert result["data"]["replayed"] is True and result["data"]["tender"] == r
+    duplicate = call(svc, "tender_create", create_request("another"))
+    assert duplicate["state"] == "DUPLICATE_REVIEW"
+    assert duplicate["data"]["candidates"][0]["deal_id"] == r["deal_id"]
+    changed = create_request()
+    changed["title"] = "Other"
+    assert call(svc, "tender_create", changed)["state"] == "CONFLICT"
+    assert count(sessions, Deal) == count(sessions, OwnerManualTenderEvent) == 1
+    assert r["identity"]["native_id"] is None and r["reported_procedure_id"] == "12345"
+
+
+def test_actual_read_search_and_tenant_scope(fixture):
+    svc, sessions = fixture
+    r = create(svc)
+    d = r["deal_id"]
+    with sessions() as s, s.begin():
+        other = apply_owner_command(
+            s,
+            OwnerPrincipal("sionika", "other", "owner"),
+            Command.model_validate(
+                {
+                    "operation": "CREATE",
+                    "expected_revision": 0,
+                    "idempotency_key": "other",
+                    "create": {
+                        "title": "Foreign fixture",
+                        "facts": {"identity": {"manual_id": "other"}, "law": "44"},
+                    },
+                }
+            ),
+            clock=NOW,
+        )
+    search = call(svc, "tender_search", {"correlation_id": "t", "query": "ПОДДЕРЖКА"})
+    assert search["state"] == "READBACK_PASS" and search["data"]["matched_count"] == 1
+    assert search["data"]["rows"][0]["deal_id"] == d
+    assert (
+        call(svc, "tender_search", {"correlation_id": "t", "procedure_id": "12345"})[
+            "data"
+        ]["matched_count"]
+        == 1
+    )
+    assert (
+        call(svc, "tender_get", {"correlation_id": "t", "deal_id": other["deal_id"]})[
+            "state"
+        ]
+        == "NOT_FOUND"
+    )
+    assert (
+        call(svc, "tender_list", {"correlation_id": "t"})["data"]["matched_count"] == 1
+    )
+    assert (
+        call(svc, "tender_get", {"correlation_id": "t", "deal_id": d})["data"]["tender"]
+        == r
+    )
+
+
+def test_lifecycle_and_audit_no_handoff(fixture):
+    svc, sessions = fixture
+    d = create(svc)["deal_id"]
+    assert update(svc, d, 1, "edit", "EDIT", edit={"nmc_kopecks": 6500000})["data"][
+        "changed_fields"
+    ] == ["nmc_kopecks"]
+    assert (
+        update(svc, d, 1, "stale", "EDIT", edit={"notes": "stale"})["state"]
+        == "CONFLICT"
+    )
+    assert (
+        update(
+            svc,
+            d,
+            2,
+            "submit",
+            "RECORD_SUBMITTED",
+            submit={"submitted_date": "2026-12-27", "offer_kopecks": 3000000},
+        )["state"]
+        == "COMMITTED_READBACK_PASS"
+    )
+    win = update(
+        svc,
+        d,
+        3,
+        "win",
+        "RECORD_OUTCOME",
+        outcome={"owner_outcome": "WON", "award_kopecks": 3000000},
+    )
+    assert win["data"]["tender"]["owner_outcome"] == "WON"
+    assert count(sessions, OwnerContractHandoff) == 0
+    assert (
+        call(
+            svc,
+            "tender_archive",
+            {
+                "correlation_id": "a",
+                "deal_id": d,
+                "expected_revision": 4,
+                "idempotency_key": "a",
+                "correction_reason": "owner archive",
+            },
+        )["state"]
+        == "COMMITTED_READBACK_PASS"
+    )
+    assert (
+        call(svc, "tender_list", {"correlation_id": "t"})["data"]["matched_count"] == 0
+    )
+    assert (
+        call(svc, "tender_list", {"correlation_id": "t", "include_archived": True})[
+            "data"
+        ]["matched_count"]
+        == 1
+    )
+    assert (
+        call(
+            svc,
+            "tender_restore",
+            {
+                "correlation_id": "r",
+                "deal_id": d,
+                "expected_revision": 5,
+                "idempotency_key": "r",
+                "correction_reason": "owner restored",
+            },
+        )["state"]
+        == "COMMITTED_READBACK_PASS"
+    )
+    hist = call(svc, "tender_history", {"correlation_id": "t", "deal_id": d})
+    assert [x["revision"] for x in hist["data"]["registry"]] == [6, 5, 4, 3, 2, 1]
+    assert count(sessions, Deal) == 1
+
+
+def test_denials_no_fake_source_or_prepare(fixture):
+    svc, sessions = fixture
+    req = create_request()
+    assert call(svc, "tender_create", req, grant=False)["state"] == "DENIED"
+    assert call(svc, "tender_create", req, principal=READ)["state"] == "DENIED"
+    assert (
+        call(svc, "tender_list", {"correlation_id": "x", "organization_id": "sionika"})[
+            "state"
+        ]
+        == "INVALID_REQUEST"
+    )
+    req["facts"]["identity"] = {
+        "authority_id": "eis",
+        "namespace": "44-notice",
+        "native_id": "12345",
+        "lot_confirmed": True,
+    }
+    assert call(svc, "tender_create", req)["state"] == "DENIED"
+    assert count(sessions, Deal) == 0
+    d = create(svc)["deal_id"]
+    assert (
+        update(svc, d, 1, "prepare", "REQUEST_AWM_PREPARE")["state"]
+        == "INVALID_REQUEST"
+    )
+    assert count(sessions, OwnerContractHandoff) == 0
+    assert len(tool_catalog()) == 11
+
+
+def analysis_command(
+    d, key, revision=0, field="domain.required", value=False, item=None
+):
+    return {
+        "correlation_id": "analyse",
+        "expected_registry_revision": 1,
+        "command": {
+            "deal_id": d,
+            "expected_revision": revision,
+            "idempotency_key": key,
+            "operation": "SET_OVERRIDE",
+            "field_id": field,
+            "item_id": item,
+            "fact": {"state": "KNOWN", "value": value},
+            "reason": "Owner fixture fact",
+        },
+    }
+
+
+def test_analysis_all_catalog_fields_and_filter(fixture):
+    svc, sessions = fixture
+    d = create(svc)["deal_id"]
+    v = call(svc, "tender_analysis_get", {"correlation_id": "t", "deal_id": d})
+    assert v["state"] == "READBACK_PASS" and len(v["data"]["catalog"]["fields"]) == 145
+    assert v["data"]["analysis"]["analysis_revision"] == 0
+    request = analysis_command(d, "domain")
+    result = call(svc, "tender_analysis_update", request)
+    assert result["state"] == "COMMITTED_READBACK_PASS", result
+    fields = result["data"]["analysis"]["fields"]
+    field = next(f for f in fields if f["field_id"] == "domain.required")
+    assert (
+        field["effective"]["state"] == "KNOWN" and field["effective"]["value"] is False
+    )
+    repeat = call(svc, "tender_analysis_update", request)
+    assert repeat["data"]["replayed"] and repeat["data"]["committed_revision"] == 1
+    filtered = call(
+        svc,
+        "tender_search",
+        {
+            "correlation_id": "t",
+            "analysis_filter": {
+                "criteria": [
+                    {"field_id": "domain.required", "operator": "EQ", "value": False}
+                ]
+            },
+        },
+    )
+    assert (
+        filtered["data"]["matched_count"] == 1
+        and filtered["data"]["rows"][0]["deal_id"] == d
+    )
+    stale = analysis_command(d, "stale", value=True)
+    assert call(svc, "tender_analysis_update", stale)["state"] == "CONFLICT"
+    assert count(sessions, OwnerTenderAnalysisEvent) == 1
+    invalid = analysis_command(
+        d, "bad", revision=1, field="decision.owner_outcome", value="WON"
+    )
+    assert call(svc, "tender_analysis_update", invalid)["state"] == "DENIED"
+
+
+def test_qualified_prefill_atomic_and_override_preserved(fixture):
+    svc, sessions = fixture
+    d = create(svc)["deal_id"]
+    assert (
+        call(svc, "tender_analysis_update", analysis_command(d, "domain"))["state"]
+        == "COMMITTED_READBACK_PASS"
+    )
+    ref = "a" * 64
+    obs = "2026-12-28T08:00:00Z"
+    a = {
+        "assertion_id": "fixture-assertion",
+        "origin": "INFERRED",
+        "state": "KNOWN",
+        "value": True,
+        "verification": "UNVERIFIED",
+        "source_revision": ref,
+        "observed_at_utc": obs,
+        "evidence_refs": [
+            {
+                "kind": "DERIVATION",
+                "ref_id": "fixture-derivation",
+                "observed_at_utc": obs,
+                "derivation_rule": "fixture-rule",
+                "parent_assertion_ids": ["fixture-parent"],
+            }
+        ],
+    }
+    prepared = {
+        "catalog_sha256": svc.catalog.sha256,
+        "catalog_version": svc.catalog.version,
+        "source_revision": ref,
+        "extraction_candidates": [
+            {"field_id": "domain.required", "item_id": None, "assertions": [a]}
+        ],
+    }
+    pin = derivation_parent_admission_digest(
+        organization_id="arvectum",
+        deal_id=d,
+        field_id="domain.required",
+        item_id=None,
+        child_assertion_id="fixture-assertion",
+        parent_assertion_id="fixture-parent",
+    )
+    principal = ExtractionPrincipal(
+        "arvectum",
+        "fixture-extractor",
+        admitted_derivation_parent_pins=frozenset({pin}),
+    )
+    src = cs._sha(prepared)
+    request = {
+        "correlation_id": "p",
+        "deal_id": d,
+        "expected_revision": 1,
+        "expected_registry_revision": 1,
+        "prepared_evidence_ref": src,
+        "idempotency_key": cs.prefill_idempotency_key(d, src, 1, 1),
+    }
+    assert call(svc, "tender_analysis_prefill", request)["state"] == "DENIED"
+    svc.resolve_prefill = lambda *_: cs.QualifiedPrefill(
+        "arvectum", d, prepared, principal
+    )
+    r = call(svc, "tender_analysis_prefill", request)
+    assert r["state"] == "COMMITTED_READBACK_PASS", r
+    field = next(
+        f for f in r["data"]["analysis"]["fields"] if f["field_id"] == "domain.required"
+    )
+    assert (
+        field["effective"]["origin"] == "OWNER" and field["effective"]["value"] is False
+    )
+    assert field["extracted"][0]["origin"] == "INFERRED"
+    assert call(svc, "tender_analysis_prefill", request)["data"]["replayed"] is True
+    altered = deepcopy(request)
+    altered["prepared_evidence_ref"] = "b" * 64
+    assert call(svc, "tender_analysis_prefill", altered)["state"] == "INVALID_REQUEST"
+    assert count(sessions, OwnerTenderAnalysisEvent) == 2
+
+
+def test_commit_readback_uncertainty_not_retried(fixture, monkeypatch):
+    svc, sessions = fixture
+
+    def unavailable(*_):
+        raise RuntimeError("synthetic secret")
+
+    monkeypatch.setattr(cs, "_readback", unavailable)
+    result = call(svc, "tender_create", create_request())
+    assert result[
+        "state"
+    ] == "HOLD_RECONCILE_NO_REPLAY" and "synthetic secret" not in str(result)
+    assert count(sessions, Deal) == 1

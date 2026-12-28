@@ -7,13 +7,16 @@ from dataclasses import dataclass, field
 from datetime import UTC, timedelta
 from uuid import UUID, uuid4, uuid5
 
-from sqlalchemy import select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from src.modules.deal_registry.models import Deal
 from src.modules.event_log.models import EventRecord
 from src.modules.owner_manual_register.chat_legacy_attach import ChatLegacyAttachProof
-from src.modules.owner_manual_register.legacy_attach import LegacyAttachProof, verify_attach
+from src.modules.owner_manual_register.legacy_attach import (
+    LegacyAttachProof,
+    verify_attach,
+)
 from src.modules.owner_manual_register.models import (
     OwnerContractHandoff,
     OwnerManualTender,
@@ -176,10 +179,65 @@ def list_owner_tenders(
     ]
 
 
+def lock_owner_reported_number(session, org, number):
+    """Serialize ordinary same-number registrations across owner entry surfaces."""
+    if number and session.get_bind().dialect.name == "postgresql":
+        key = int.from_bytes(
+            hashlib.sha256(("owner-number:" + _hash([org, number])).encode()).digest()[
+                :8
+            ],
+            "big",
+            signed=True,
+        )
+        session.execute(select(func.pg_advisory_xact_lock(key)))
+
+
+def _check_owner_number(session, org, facts, *, exclude_deal_id=None):
+    number = facts.identity.native_id or facts.reported_procedure_id
+    if not number:
+        return
+    lock_owner_reported_number(session, org, number)
+    query = (
+        select(OwnerManualTender)
+        .where(
+            OwnerManualTender.organization_id == org,
+            or_(
+                OwnerManualTender.facts["identity"]["native_id"].as_string() == number,
+                OwnerManualTender.facts["reported_procedure_id"].as_string() == number,
+            ),
+        )
+        .execution_options(populate_existing=True)
+    )
+    if exclude_deal_id:
+        query = query.where(OwnerManualTender.deal_id != exclude_deal_id)
+    rows = list(session.scalars(query.limit(1001)))
+    if len(rows) > 1000:
+        raise RegisterConflict("owner source identity needs reconciliation")
+    for row in rows:
+        existing = row.facts.get("identity") or {}
+        incoming = facts.identity
+        # Only independently confirmed different lots of the same exact source
+        # can share a procedure number. An unresolved manual number is not proof.
+        if not (
+            incoming.native_id
+            and existing.get("native_id") == incoming.native_id
+            and existing.get("authority_id") == incoming.authority_id
+            and existing.get("namespace") == incoming.namespace
+            and existing.get("lot_confirmed") is True
+            and incoming.lot_confirmed
+            and existing.get("lot_id") != incoming.lot_id
+        ):
+            raise RegisterConflict(
+                "owner procedure identity needs duplicate reconciliation"
+            )
+
+
 def _create(session, principal, command, now):
     creation = command.create
     facts = creation.facts
     _future(facts, now)
+    if not creation.attach_deal_id:
+        _check_owner_number(session, principal.organization_id, facts)
     origin_sha = (
         _hash(facts.legacy_origin.model_dump(mode="json"))
         if facts.legacy_origin
@@ -213,7 +271,12 @@ def _create(session, principal, command, now):
             or session.get(OwnerManualTender, creation.attach_deal_id) is not None
         ):
             raise RegisterConflict("legacy deal unavailable")
-        verify_attach(principal.legacy_attach_proof, org=principal.organization_id, deal=deal, command=command)
+        verify_attach(
+            principal.legacy_attach_proof,
+            org=principal.organization_id,
+            deal=deal,
+            command=command,
+        )
         if (
             facts.identity.native_id
             and deal.procurement_number != facts.identity.native_id
@@ -503,6 +566,10 @@ def apply_owner_command(
         previous = _typed_facts(row.facts)
         intents = _handoffs(session, row, lock=True)
         facts = _update(row, deal, command, now)
+        if facts.reported_procedure_id != previous.reported_procedure_id:
+            _check_owner_number(
+                session, principal.organization_id, facts, exclude_deal_id=row.deal_id
+            )
     event_id = str(uuid4())
     _update_intents(
         row,
