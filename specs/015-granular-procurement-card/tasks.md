@@ -1,5 +1,5 @@
 # Tasks
-- [x] T01 Owner intent and immutable typed catalog v1 frozen; source main6a9db353, no raw facts. Native structural check120/120 unique fields, typed enum/filter metadata.
+- [x] T01 Owner intent and immutable typed catalog v1.1 frozen (25 append-only additions, first120 preserved); source main6a9db353, no raw facts. Native structural check145/145 unique fields, typed enum/filter metadata.
 - [ ] T02 A49 additive schema + relation to existing owner_manual_tenders, distinct analysis revision and event records, no lifecycle mutation (FR01–04, AC01–04).
 - [ ] T03 A49 exact typed reducers/override provenance and source revision conflict rules, same-item repeated filters, unit/currency comparison, no unsupported keys/credentials; reuse current auth and transactional CAS, independent review.
 - [ ] T04 A47/A48 AMC owner UI independent filter per field, columns, details/repeated rows, per-field evidence/editability/status, actual isolated read/write with separate analysis revision; existing registry retained (FR05 AC05).
