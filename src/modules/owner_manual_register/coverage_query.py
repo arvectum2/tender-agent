@@ -3,6 +3,8 @@
 Source-only query port, not mounted. Coverage is separate from value state.
 """
 
+import hashlib
+import json
 from collections import defaultdict
 from typing import Annotated, Literal
 
@@ -20,6 +22,7 @@ from .coverage_service import (
     _need,
     _read_current_review,
     _validate_stream,
+    get_analysis_with_coverage,
 )
 from .schemas import StrictModel
 from .service import RegisterConflict, _authorized
@@ -113,6 +116,40 @@ def _tails(session, org, ids):
     result = dict(rows)
     _need(len(result) == len(rows))
     return {deal: result.get(deal) for deal in ids}
+
+
+def coverage_view_sha256(snapshot):
+    """Bind full materialized field addresses and effective review projection."""
+    fields = [
+        {
+            k: field[k]
+            for k in ("field_id", "item_id", "effective", "coverage", "provenance")
+        }
+        for field in snapshot["fields"]
+    ]
+    fields.sort(key=lambda f: (f["field_id"], f["item_id"] or ""))
+    if len({(f["field_id"], f["item_id"]) for f in fields}) != len(fields):
+        raise RegisterConflict("duplicate coverage address; refresh")
+    payload = {
+        k: snapshot[k]
+        for k in (
+            "deal_id",
+            "registry_revision",
+            "analysis_revision",
+            "coverage_revision",
+            "catalog_sha256",
+        )
+    }
+    payload["fields"] = fields
+    return hashlib.sha256(
+        json.dumps(
+            payload,
+            ensure_ascii=False,
+            sort_keys=True,
+            separators=(",", ":"),
+            allow_nan=False,
+        ).encode("utf-8")
+    ).hexdigest()
 
 
 def search_analysis_with_coverage(
@@ -216,4 +253,24 @@ def search_analysis_with_coverage(
     matches = [
         s for s in snapshots if analysis._matches(s, prepared, catalog, matcher=_match)
     ]
-    return analysis._search_page(matches, query, catalog, sort, include_coverage=True)
+    result = analysis._search_page(matches, query, catalog, sort, include_coverage=True)
+    # Only the bounded returned page needs full materialization. Revalidate the
+    # exact mixed predicate after source/receipt qualification, not just row CAS.
+    for row in result["rows"]:
+        snapshot = get_analysis_with_coverage(
+            session,
+            owner,
+            row["deal_id"],
+            catalog=catalog,
+            now=now,
+            resolve_review=resolve_review,
+            verify_receipt=verify_receipt,
+            qualify_refs=qualify_refs,
+            source_current=source_current,
+        )
+        if any(snapshot[k] != v for k, v in row.items()) or not analysis._matches(
+            snapshot, prepared, catalog, matcher=_match
+        ):
+            raise RegisterConflict("coverage view changed; refresh")
+        row["coverage_view_sha256"] = coverage_view_sha256(snapshot)
+    return result
