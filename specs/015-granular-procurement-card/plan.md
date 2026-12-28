@@ -1,0 +1,7 @@
+# Implementation plan (ordered)
+1. Pin current TA schema129/domain source and catalog1.1.0. Neutral additive field aggregate, no lifecycle mutation. Reuse 013/014 evidence and readiness contracts; do not duplicate document decoder/AI.
+2. Backend A49: storage migration, typed catalog validation/reducer, analysis revision/idempotency/audit; current read-only canonical projections + owner override separate. PG isolated tests including rollback/concurrency and mixed-unit filters.
+3. AMC A47/A48: optional injected typed service route, owner authentication/CSRF/expected analysis revision, columns/filter modes for all catalog IDs and repeat sections, no new authentication or DB. Preserve existing registry paths/actions. Test actual synthetic owner entry point and mobile.
+4. Source adapters A49/A50: map admitted document/source evidence into assertions, exact revision/locator; no automatic live intake or generalized AI enablement. No source claims from historical/incomplete observations.
+5. AWM A44: pure Won-draft planner mapping explicit granular evidence, preserve gaps/repeats/calendar/units, no operational admission. Existing contract business register unchanged until separately authorized.
+6. Independent cross-component acceptance of exact catalog+source+backend+UI+AWM including query scope and real user entry point; local Git and ordinary push as authorized. Production change only separate exact reversible rollout with prior state protected and live readback; finish practical functionality rather than repeat unchanged checks.

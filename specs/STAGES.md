@@ -15,6 +15,7 @@
 | B2B / current IT opportunities | [012](012-b2b-qualified-discovery/spec.md) | candidate | PR477 merged; parent roadmap 15–20 current qualified leads |
 | Arvectum multi-source web / IT procurement | [013](013-arvectum-multisource-procurement/spec.md) | candidate | Owner dual discovery P0; extends 004/006/012; no new source admission |
 | Sionika electrical procurement | [014](014-sionika-electrical-procurement/spec.md) | candidate | Owner dual discovery P0; shared 013 foundation and distinct profile; existing 007/008 retained |
+| Granular procurement card / owner analysis | [015](015-granular-procurement-card/spec.md) | candidate | Schema129 owner register, shared 013/014 evidence, separate AMC/AWM consumers; no new source admission |
 | AI Trading | [011](011-paper-trading-validation/spec.md) | gated | paper-only, source access and separate admitted sample |
 | Power Quality | [001](001-power-quality-evidence-closure/spec.md) | existing in progress | PR773/774 bounded; original AC1–AC13; no reset or duplicated spec |
 | Master scope traceability | [002](002-master-roadmap-traceability/spec.md) | existing open | original criterion review, no synthetic closure |
