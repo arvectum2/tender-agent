@@ -1,7 +1,6 @@
 """Trusted catalog adapter; a request can reference existing field IDs only."""
 
 import hashlib
-import json
 import re
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -9,6 +8,14 @@ from decimal import Decimal
 from pathlib import Path
 from types import MappingProxyType
 
+from .analysis_catalog_contract import (
+    NEGATIVE_FIELDS,
+    V11_SHA,
+    V12_SHA,
+    VERSIONS,
+    decode_catalog,
+    verify_append_only,
+)
 from .analysis_schemas import FactValue, ValueKind, typed_value
 
 
@@ -59,6 +66,8 @@ class FieldSpec:
             )
             if self.unit == "day_of_month" and not 1 <= fact.value <= 31:
                 raise ValueError("day_of_month requires 1–31")
+            if self.unit == "rank" and not 1 <= fact.value <= 10**18:
+                raise ValueError("rank requires positive integer")
             if self.unit == "percent" and not 0 <= Decimal(fact.value) <= 100:
                 raise ValueError("percent outside 0–100")
 
@@ -102,10 +111,14 @@ def build_catalog(*, version, raw, expected_sha256, specs):
     return Catalog(version, expected_sha256, MappingProxyType(by_id))
 
 
-CATALOG_SHA256 = "d6be20c906b5acd4f74fcca6d56544430fa92fb85d90c16f8a24611f9cb70eeb"
+CATALOG_SHA256 = V11_SHA
 CATALOG_PATH = (
     Path(__file__).resolve().parents[3]
     / "specs/015-granular-procurement-card/field-catalog.v1.json"
+)
+CATALOG_V12_PATH = (
+    Path(__file__).resolve().parents[3]
+    / "specs/016-ta-amc-chat-integration/contracts/field-catalog.v1.2.candidate.json"
 )
 OPS = {
     "state": "STATE",
@@ -121,13 +134,9 @@ OPS = {
 def load_catalog(raw: bytes | None = None):
     if raw is None:
         raw = CATALOG_PATH.read_bytes()
-    if hashlib.sha256(raw).hexdigest() != CATALOG_SHA256:
-        raise ValueError("exact v1 catalog required")
-    data = json.loads(raw)
-    if data["schema"] != "ta.procurement-analysis-catalog/1" or data[
-        "field_count"
-    ] != len(data["fields"]):
-        raise ValueError("catalog envelope drift")
+    sha, data = decode_catalog(raw)
+    if sha == V12_SHA:
+        verify_append_only(CATALOG_PATH.read_bytes(), raw)
     specs = []
     for item in data["fields"]:
         kind = item["type"].upper()
@@ -139,7 +148,7 @@ def load_catalog(raw: bytes | None = None):
                 unit=item.get("unit"),
                 enum_values=tuple(item.get("values", [])),
                 owner_editable=item["owner_editable"],
-                allow_negative=item["id"] == "economics.margin",
+                allow_negative=item["id"] in NEGATIVE_FIELDS,
                 canonical_projection=item.get("canonical_projection"),
                 read_only_origin=item.get("read_only_origin"),
                 filter_ops=tuple(OPS[k] for k in item["filter_ops"]),
@@ -148,6 +157,21 @@ def load_catalog(raw: bytes | None = None):
     return build_catalog(
         version=data["catalog_version"],
         raw=raw,
-        expected_sha256=CATALOG_SHA256,
+        expected_sha256=sha,
         specs=specs,
     )
+
+
+def load_catalog_by_sha(sha):
+    if sha == V11_SHA:
+        return load_catalog()
+    if sha == V12_SHA:
+        return load_catalog(CATALOG_V12_PATH.read_bytes())
+    raise ValueError("unknown catalog sha")
+
+
+def load_catalog_version(version):
+    for sha, (known, _) in VERSIONS.items():
+        if known == version:
+            return load_catalog_by_sha(sha)
+    raise ValueError("unknown catalog version")
