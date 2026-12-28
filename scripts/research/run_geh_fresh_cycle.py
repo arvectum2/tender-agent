@@ -93,6 +93,10 @@ def main():
   try:fcntl.flock(lock,fcntl.LOCK_EX | fcntl.LOCK_NB)
   except BlockingIOError:
    print('GEH cycle already active; avoiding duplicate run',flush=True);return
+  if not a.capture_only:
+   # Reject a stale deployment identity before any automatic provider capture.
+   from scripts.research.geh_ta_backup import binding_from_environment, verify_source
+   verify_source(binding_from_environment())
   cycle(base/snapshot_name(),importer=not a.capture_only)
 
 if __name__=='__main__':main()
