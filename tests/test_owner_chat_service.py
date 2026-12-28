@@ -528,3 +528,146 @@ def test_search_distinguishes_pending_submission_and_full_sort(fixture):
     assert [
         x["deal_id"] for x in call(svc, "tender_list", listing)["data"]["rows"]
     ] == [d]
+
+
+class _QualifiedTestLines:
+    def qualify_lines(self, law, proc, revision, now):
+        assert (law, proc, revision) == ("44", "12345", "a" * 64)
+        return {
+            ("doc1", "p:1", "b" * 64): {
+                "kind": "SOURCE_DOCUMENT",
+                "artifact_sha256": "c" * 64,
+                "locator": "p:1",
+                "source_revision": revision,
+                "observed_at_utc": "2026-12-28T08:00:00Z",
+            },
+            ("doc1", "p:2", "d" * 64): {
+                "kind": "SOURCE_DOCUMENT",
+                "artifact_sha256": "c" * 64,
+                "locator": "p:2",
+                "source_revision": revision,
+                "observed_at_utc": "2026-12-28T08:00:00Z",
+            },
+        }
+
+
+def _interpretation(deal_id, expected=0):
+    return {
+        "correlation_id": "interpretation",
+        "deal_id": deal_id,
+        "expected_revision": expected,
+        "expected_registry_revision": 1,
+        "idempotency_key": "interpreted-once",
+        "interpretation": {
+            "law": "44",
+            "procedure_id": "12345",
+            "source_revision": "a" * 64,
+            "evidence_table": {
+                "x": {"document_id": "doc1", "locator": "p:1", "text_sha256": "b" * 64},
+                "y": {"document_id": "doc1", "locator": "p:2", "text_sha256": "d" * 64},
+            },
+            "candidates": [
+                {
+                    "field_id": "domain.required",
+                    "fact": {"state": "KNOWN", "value": False},
+                    "evidence_ids": ["x"],
+                    "note": "Independent synthetic inference",
+                },
+                {
+                    "field_id": "requirement_item.description",
+                    "fact": {"state": "KNOWN", "value": "Fixture requirement"},
+                    "evidence_ids": ["y"],
+                    "occurrence_evidence_id": "y",
+                    "note": "Synthetic source occurrence",
+                },
+                {
+                    "field_id": "requirement_item.kind",
+                    "fact": {"state": "KNOWN", "value": "TECHNICAL"},
+                    "evidence_ids": ["y"],
+                    "occurrence_evidence_id": "y",
+                    "note": "Independent classification",
+                },
+            ],
+        },
+    }
+
+
+def test_structured_interpretation_exact_source_atomic_and_replay(fixture):
+    svc, sessions = fixture
+    d = create(svc)["deal_id"]
+    svc.source_documents = _QualifiedTestLines()
+    assert (
+        call(svc, "tender_analysis_update", analysis_command(d, "domain", value=True))[
+            "state"
+        ]
+        == "COMMITTED_READBACK_PASS"
+    )
+    req = _interpretation(d, expected=1)
+    r = call(svc, "tender_analysis_prefill", req)
+    assert r["state"] == "COMMITTED_READBACK_PASS", r
+    assert r["data"]["committed_revision"] == 4 and len(r["data"]["event_ids"]) == 3
+    fields = r["data"]["analysis"]["fields"]
+    domain = next(f for f in fields if f["field_id"] == "domain.required")
+    assert (
+        domain["effective"]["origin"] == "OWNER"
+        and domain["effective"]["value"] is True
+    )
+    assert (
+        domain["extracted"][0]["origin"] == "INFERRED"
+        and domain["extracted"][0]["verification"] == "UNVERIFIED"
+    )
+    assert domain["extracted"][0]["evidence_refs"][0]["artifact_sha256"] == "c" * 64
+    items = [
+        f
+        for f in fields
+        if f["field_id"].startswith("requirement_item.") and f["extracted"]
+    ]
+    assert (
+        len(items) == 2
+        and items[0]["item_id"] == items[1]["item_id"]
+        and items[0]["item_id"].startswith("src:")
+    )
+    assert (
+        update(svc, d, 1, "owner-edit", "EDIT", edit={"notes": "owner updated"})[
+            "state"
+        ]
+        == "COMMITTED_READBACK_PASS"
+    )
+    svc.source_documents = None
+    replay = call(svc, "tender_analysis_prefill", req)
+    assert (
+        replay["state"] == "COMMITTED_READBACK_PASS"
+        and replay["data"]["event_ids"] == r["data"]["event_ids"]
+    )
+    assert (
+        replay["data"]["replayed"] is True
+        and replay["data"]["analysis"]["registry_revision"] == 2
+    )
+    altered = deepcopy(req)
+    altered["interpretation"]["candidates"][0]["fact"]["value"] = True
+    assert call(svc, "tender_analysis_prefill", altered)["state"] == "CONFLICT"
+    assert count(sessions, OwnerTenderAnalysisEvent) == 4
+
+
+def test_structured_interpretation_bad_evidence_and_fake_grant_fail_closed(fixture):
+    svc, sessions = fixture
+    d = create(svc)["deal_id"]
+    svc.source_documents = _QualifiedTestLines()
+    req = _interpretation(d)
+    bad = deepcopy(req)
+    bad["interpretation"]["evidence_table"]["y"]["text_sha256"] = "f" * 64
+    assert call(svc, "tender_analysis_prefill", bad)["state"] == "DENIED"
+    wrong = deepcopy(req)
+    wrong["interpretation"]["procedure_id"] = "different"
+    assert call(svc, "tender_analysis_prefill", wrong)["state"] == "DENIED"
+    fake = deepcopy(req)
+    fake["interpretation"]["candidates"][0]["verification"] = "VERIFIED"
+    assert call(svc, "tender_analysis_prefill", fake)["state"] == "INVALID_REQUEST"
+    canonical = deepcopy(req)
+    canonical["interpretation"]["candidates"][0]["field_id"] = "decision.owner_outcome"
+    canonical["interpretation"]["candidates"][0]["fact"]["value"] = "WON"
+    assert call(svc, "tender_analysis_prefill", canonical)["state"] == "DENIED"
+    assert (
+        count(sessions, OwnerTenderAnalysisEvent) == 0
+        and count(sessions, OwnerContractHandoff) == 0
+    )

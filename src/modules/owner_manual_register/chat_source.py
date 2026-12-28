@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
+from xml.etree import ElementTree as ET
 
 SHA = re.compile(r"^[0-9a-f]{64}$")
 MAX_METADATA = 2 * 1024 * 1024
@@ -273,6 +274,58 @@ def _read_pinned(root, relative, sha, limit):
     return raw
 
 
+def _notice_lines(raw):
+    # Bounded pure local XML projection; never expand DTD/entities.
+    _need(
+        len(raw) <= 4 * 1024 * 1024
+        and b"<!DOCTYPE" not in raw.upper()
+        and b"<!ENTITY" not in raw.upper()
+        and b"\x00" not in raw
+    )
+    root = ET.fromstring(raw.decode("utf-8", errors="strict"))
+    rows = []
+    stack = [(root, root.tag.rsplit("}", 1)[-1] + "[1]", 0)]
+    seen = 0
+    while stack:
+        element, path, depth = stack.pop()
+        seen += 1
+        _need(seen <= 20000 and depth <= 48 and len(path) <= 512)
+        children = list(element)
+        if not children:
+            text = element.text or ""
+            if text.strip():
+                # Never expose transport URL credentials or secret-like fields.
+                tag = element.tag.rsplit("}", 1)[-1].casefold()
+                if not any(
+                    k in tag
+                    for k in (
+                        "password",
+                        "token",
+                        "credential",
+                        "signature",
+                        "secret",
+                        "url",
+                        "href",
+                        "link",
+                    )
+                ):
+                    _need(len(text) <= MAX_EXTRACT_CHARS and "\x00" not in text)
+                    rows.append({"locator": path, "text": text})
+            continue
+        counts = {}
+        next_nodes = []
+        for child in children:
+            tag = child.tag.rsplit("}", 1)[-1]
+            _need(re.fullmatch(r"[A-Za-z_][A-Za-z0-9_.-]{0,100}", tag) is not None)
+            counts[tag] = counts.get(tag, 0) + 1
+            next_nodes.append(
+                (child, path + "/" + tag + "[" + str(counts[tag]) + "]", depth + 1)
+            )
+        stack.extend(reversed(next_nodes))
+    _need(bool(rows))
+    return rows
+
+
 @dataclass(frozen=True)
 class HeldCasePins:
     """Private deployment evidence exact scope (never deserialized from chat)."""
@@ -332,7 +385,19 @@ class HeldCaseDocuments:
                 "extract": None,
             }
 
-    def _read(self, request, now):
+    def qualify_lines(self, law, procedure_id, source_revision, now):
+        """Trusted internal exact locator/hash evidence index, no text returned."""
+        from .chat_schemas import SourceDocumentsRequest
+
+        req = SourceDocumentsRequest(
+            correlation_id="internal-evidence",
+            law=law,
+            procedure_id=procedure_id,
+            source_revision=source_revision,
+        )
+        return self._read(req, now, include_line_index=True)
+
+    def _read(self, request, now, *, include_line_index=False):
         pins = self.pins
         root = _private_root(pins.root)
         i = _decode(
@@ -403,6 +468,7 @@ class HeldCaseDocuments:
         )
         docs = []
         selected = None
+        line_index = {}
         for docid, n in by_id.items():
             d = saved[docid]
             x = texts[docid]
@@ -444,6 +510,60 @@ class HeldCaseDocuments:
             )
             if request.document_id == docid:
                 selected = (docid, original_hash, lines)
+            if include_line_index:
+                for line in lines:
+                    locator = _safe_text(line["locator"], 512)
+                    txt = line["text"]
+                    _need(
+                        type(txt) is str
+                        and 0 < len(txt) <= MAX_EXTRACT_CHARS
+                        and "\x00" not in txt
+                    )
+                    k = (docid, locator, _hash(txt.encode("utf-8")))
+                    _need(k not in line_index)
+                    line_index[k] = {
+                        "kind": "SOURCE_DOCUMENT",
+                        "artifact_sha256": original_hash,
+                        "locator": locator,
+                        "source_revision": source_rev,
+                        "observed_at_utc": acquired_at.isoformat().replace(
+                            "+00:00", "Z"
+                        ),
+                    }
+        notice_metadata = None
+        notice_path = root / "official-notice.xml"
+        if notice_path.exists() or notice_path.is_symlink():
+            notice_raw = _read_pinned(
+                root, "official-notice.xml", source_rev, 4 * 1024 * 1024
+            )
+            notice_lines = _notice_lines(notice_raw)
+            notice_metadata = {
+                "document_id": "notice-xml",
+                "original_sha256": source_rev,
+                "source_record_kind": "OFFICIAL_ARCHIVED_NOTICE_XML",
+                "size_bytes": len(notice_raw),
+                "extract_line_count": len(notice_lines),
+                "full_extraction_verified": False,
+            }
+            if request.document_id == "notice-xml":
+                selected = ("notice-xml", source_rev, notice_lines)
+            if include_line_index:
+                for line in notice_lines:
+                    k = (
+                        "notice-xml",
+                        line["locator"],
+                        _hash(line["text"].encode("utf-8")),
+                    )
+                    _need(k not in line_index)
+                    line_index[k] = {
+                        "kind": "SOURCE_RECORD",
+                        "artifact_sha256": source_rev,
+                        "locator": line["locator"],
+                        "source_revision": source_rev,
+                        "observed_at_utc": acquired_at.isoformat().replace(
+                            "+00:00", "Z"
+                        ),
+                    }
         result = {
             "source_state": "ARCHIVED_ORIGINALS_OBSERVED",
             "procedure_id": i["number"],
@@ -463,6 +583,7 @@ class HeldCaseDocuments:
             "advertised": len(by_id),
             "saved": len(saved),
             "documents": docs,
+            "notice_original": notice_metadata,
             "extract": None,
         }
         if request.document_id is not None:
@@ -505,4 +626,6 @@ class HeldCaseDocuments:
                 "text_is_untrusted_source_data": True,
                 "full_extraction_verified": False,
             }
+        if include_line_index:
+            return line_index
         return result

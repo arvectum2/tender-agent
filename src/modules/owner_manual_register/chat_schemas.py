@@ -4,7 +4,7 @@ from typing import Annotated, Literal
 
 from pydantic import Field, StringConstraints, model_validator
 
-from .analysis_schemas import AnalysisCommand, FilterQuery
+from .analysis_schemas import FIELD_ID, AnalysisCommand, FactValue, FilterQuery
 from .schemas import Command, Facts, Key, Revision, SourceIdentity, StrictModel, Text
 
 TraceID = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9:_-]{1,128}$")]
@@ -163,6 +163,8 @@ class ChatAnalysisCommand(AnalysisCommand):
     operation: Literal["SET_OVERRIDE", "CLEAR_OVERRIDE"]
     assertions: None = None
     expected_registry_revision: None = None
+    source_batch_id: None = None
+    source_batch_sha256: None = None
     evidence_refs: Annotated[list, Field(max_length=0)] = Field(default_factory=list)
 
 
@@ -179,11 +181,94 @@ class AnalysisUpdateRequest(Request):
         return self
 
 
+Alias = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_-]{1,32}$")]
+
+
+class SourceLineRef(StrictModel):
+    document_id: Key
+    locator: Annotated[str, StringConstraints(min_length=1, max_length=512)]
+    text_sha256: Digest
+
+
+class InterpretationCandidate(StrictModel):
+    field_id: FIELD_ID
+    fact: FactValue
+    evidence: Annotated[list[SourceLineRef], Field(max_length=16)] = Field(
+        default_factory=list
+    )
+    evidence_ids: Annotated[list[Alias], Field(max_length=16)] = Field(
+        default_factory=list
+    )
+    note: Annotated[str, StringConstraints(min_length=1, max_length=1024)]
+    occurrence_ref: SourceLineRef | None = None
+    occurrence_evidence_id: Alias | None = None
+    occurrence_index: Annotated[int, Field(ge=0, le=100)] = 0
+
+    @model_validator(mode="after")
+    def evidence_shape(self):
+        if self.fact.state not in {"KNOWN", "NOT_APPLICABLE"}:
+            raise ValueError("unsupported or unknown interpretation stays unfilled")
+        if bool(self.evidence) == bool(self.evidence_ids):
+            raise ValueError("choose direct or compact exact evidence references")
+        if self.occurrence_ref is not None and self.occurrence_evidence_id is not None:
+            raise ValueError("choose one occurrence anchor")
+        if (
+            self.occurrence_ref is None
+            and self.occurrence_evidence_id is None
+            and self.occurrence_index != 0
+        ):
+            raise ValueError("occurrence index needs exact anchored source line")
+        if (
+            self.occurrence_evidence_id is not None
+            and self.occurrence_evidence_id not in self.evidence_ids
+        ):
+            raise ValueError("occurrence anchor must be among compact source refs")
+        if len(set(self.evidence_ids)) != len(self.evidence_ids):
+            raise ValueError("duplicate compact evidence")
+        if self.occurrence_ref is not None and self.occurrence_ref not in self.evidence:
+            raise ValueError("occurrence anchor must be among the admitted source refs")
+        if len(
+            {(e.document_id, e.locator, e.text_sha256) for e in self.evidence}
+        ) != len(self.evidence):
+            raise ValueError("duplicate interpretation evidence")
+        return self
+
+
+class StructuredInterpretation(StrictModel):
+    law: Literal["44", "223"]
+    procedure_id: Key
+    source_revision: Digest
+    evidence_table: Annotated[dict[Alias, SourceLineRef], Field(max_length=512)] = (
+        Field(default_factory=dict)
+    )
+    candidates: Annotated[
+        list[InterpretationCandidate], Field(min_length=1, max_length=500)
+    ]
+
+    @model_validator(mode="after")
+    def all_refs_present(self):
+        used = {key for row in self.candidates for key in row.evidence_ids}
+        if used != set(self.evidence_table):
+            raise ValueError(
+                "compact evidence table must contain exactly referenced aliases"
+            )
+        return self
+
+
 class PrefillRequest(GetRequest):
     expected_revision: Revision
     expected_registry_revision: Annotated[int, Field(ge=1)]
     idempotency_key: Key
-    prepared_evidence_ref: Digest
+    prepared_evidence_ref: Digest | None = None
+    interpretation: StructuredInterpretation | None = None
+
+    @model_validator(mode="after")
+    def exact_prefill_mode(self):
+        if (self.prepared_evidence_ref is None) == (self.interpretation is None):
+            raise ValueError(
+                "choose one qualified immutable bundle or structured source interpretation"
+            )
+        return self
 
 
 class MarketCandidatesRequest(Request):
@@ -249,7 +334,7 @@ _DESCRIPTIONS = {
     "tender_update": "Amend owner facts, participation, decision or outcome with optimistic revision.",
     "tender_analysis_get": "Read a granular analysis card and its typed catalogue; unknown is not zero.",
     "tender_analysis_update": "Set or explicitly clear an owner override; not an extraction or official fact.",
-    "tender_analysis_prefill": "Apply an already qualified immutable source-analysis bundle; never fetch or call AI.",
+    "tender_analysis_prefill": "Apply a qualified immutable source-analysis bundle or explicit structured interpretation with exact admitted source refs; never fetch or call AI.",
     "tender_history": "Read bounded registry and analysis audit metadata.",
     "tender_archive": "Soft archive an identified owner tender with reason and revision.",
     "tender_restore": "Restore an archived owner tender with reason and revision.",

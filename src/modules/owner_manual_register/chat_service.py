@@ -24,6 +24,7 @@ from .analysis_catalog import load_catalog
 from .analysis_models import OwnerTenderAnalysisEvent
 from .analysis_prefill_batch import apply_prefill_batch, command_payloads
 from .analysis_schemas import AnalysisCommand
+from .chat_interpretation import prepare_interpretation
 from .chat_schemas import REQUEST_TYPES, WRITES, SearchRequest
 from .chat_source import market_candidates
 from .models import OwnerManualTender, OwnerManualTenderEvent
@@ -642,7 +643,128 @@ class ChatTenderService:
         command = AnalysisCommand.model_validate_json(_json_bytes(payload))
         return _analysis_stage(session, principal, command, self.catalog, now)
 
+    def _structured_prefill(self, session, principal, request, now):
+        interpretation = request.interpretation
+        org = principal.organization_id
+        batch_id = "chat-interpretation:" + _sha([org, request.idempotency_key])
+        request_sha = _sha(request.model_dump(mode="json", exclude={"correlation_id"}))
+        # Serialize this idempotency key even if another request names a
+        # different deal. The shared PostgreSQL transaction lock has no data
+        # side effect and requires no additional schema or role permission.
+        register.lock_owner_reported_number(session, org, batch_id)
+        anchor = analysis._anchor(session, org, request.deal_id, lock=True)
+        prior = list(
+            session.scalars(
+                select(OwnerTenderAnalysisEvent)
+                .where(
+                    OwnerTenderAnalysisEvent.organization_id == org,
+                    OwnerTenderAnalysisEvent.request["command"][
+                        "source_batch_id"
+                    ].as_string()
+                    == batch_id,
+                )
+                .order_by(OwnerTenderAnalysisEvent.revision)
+                .limit(MAX_PREFILL_FIELDS + 1)
+            )
+        )
+        if prior:
+            if (
+                len(prior) != len(interpretation.candidates)
+                or any(
+                    e.deal_id != request.deal_id
+                    or e.operation != "REPLACE_EXTRACTION"
+                    or e.request["command"].get("source_batch_sha256") != request_sha
+                    for e in prior
+                )
+                or [e.revision for e in prior]
+                != list(
+                    range(
+                        request.expected_revision + 1,
+                        request.expected_revision + 1 + len(prior),
+                    )
+                )
+            ):
+                raise register.RegisterConflict(
+                    "structured interpretation idempotency mismatch"
+                )
+            return {
+                "stream": "analysis",
+                "deal_id": request.deal_id,
+                "committed_revision": prior[-1].revision,
+                "event_ids": [e.event_id for e in prior],
+                "event_pins": [_sha(e.result) for e in prior],
+                "replayed": True,
+                "changed_fields": [
+                    {
+                        "field_id": e.request["command"]["field_id"],
+                        "item_id": e.request["command"]["item_id"],
+                    }
+                    for e in prior
+                ],
+            }
+        if anchor.revision != request.expected_registry_revision:
+            raise register.RegisterConflict("stale registry revision")
+        facts = anchor.facts
+        if (
+            facts.get("law") != interpretation.law
+            or _number(facts) != interpretation.procedure_id
+        ):
+            raise PermissionError("held source does not match owner tender")
+        prepared, extractor = prepare_interpretation(
+            interpretation=interpretation,
+            catalog=self.catalog,
+            source_documents=self.source_documents,
+            organization_id=org,
+            deal_id=request.deal_id,
+            actor_id=principal.actor_id,
+            now=now,
+        )
+        payloads = command_payloads(
+            prepared,
+            catalog_raw=self.catalog_raw,
+            organization_id=org,
+            deal_id=request.deal_id,
+            batch_id=batch_id,
+            expected_revision=request.expected_revision,
+            batch_scope_sha256=request_sha,
+        )
+        result = apply_prefill_batch(
+            session,
+            extractor,
+            prepared,
+            catalog_raw=self.catalog_raw,
+            catalog=self.catalog,
+            deal_id=request.deal_id,
+            batch_id=batch_id,
+            expected_revision=request.expected_revision,
+            clock=now,
+            batch_scope_sha256=request_sha,
+        )
+        events = [
+            _event_by_key(session, OwnerTenderAnalysisEvent, org, p["idempotency_key"])
+            for p in payloads
+        ]
+        if (
+            result["state"] != "STAGED_AWAIT_OUTER_COMMIT_AND_READBACK"
+            or any(e is None for e in events)
+            or result["event_ids"] != [e.event_id for e in events]
+        ):
+            raise register.RegisterConflict("structured interpretation audit mismatch")
+        return {
+            "stream": "analysis",
+            "deal_id": request.deal_id,
+            "committed_revision": result["analysis_revision"],
+            "event_ids": result["event_ids"],
+            "event_pins": [_sha(e.result) for e in events],
+            "replayed": False,
+            "changed_fields": [
+                {"field_id": p["field_id"], "item_id": p["item_id"]} for p in payloads
+            ],
+        }
+
     def _prefill(self, session, principal, request, now):
+        if request.interpretation is not None:
+            return self._structured_prefill(session, principal, request, now)
         if request.idempotency_key != prefill_idempotency_key(
             request.deal_id,
             request.prepared_evidence_ref,

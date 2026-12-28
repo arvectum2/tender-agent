@@ -501,6 +501,9 @@ def apply_analysis_command(
     # Preserve the exact pre-chat idempotency fingerprint for old callers.
     if command.expected_registry_revision is None:
         data.pop("expected_registry_revision")
+    if command.source_batch_id is None:
+        data.pop("source_batch_id")
+        data.pop("source_batch_sha256")
     fingerprint = _hash(
         {
             "actor": principal.actor_id,
