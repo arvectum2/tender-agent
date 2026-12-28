@@ -28,6 +28,7 @@ from .analysis_schemas import (
     typed_value,
 )
 from .models import OwnerManualTender
+from .schemas import RecordRanking
 from .service import OwnerPrincipal, RegisterConflict, _authorized
 
 MAX_FIELDS_PER_DEAL = 5000
@@ -380,6 +381,63 @@ def _canonical_view(spec, anchor, deal):
             **base,
             "canonical_projection": path,
             "registry_revision": anchor.revision,
+        }
+    if path in ("facts.owner_place", "facts.competitor_winner_kopecks"):
+        value_name, evidence_name, stages = (
+            (
+                "owner_place",
+                "owner_place_evidence",
+                {"PUBLISHED_RANKING", "FINAL_PROTOCOL"},
+            )
+            if path == "facts.owner_place"
+            else (
+                "competitor_winner_kopecks",
+                "competitor_winner_evidence",
+                {"FINAL_PROTOCOL", "PUBLISHED_WINNER_RESULT"},
+            )
+        )
+        try:
+            pair = RecordRanking.model_validate_json(
+                json.dumps(
+                    {value_name: value, evidence_name: anchor.facts.get(evidence_name)},
+                    allow_nan=False,
+                )
+            )
+            proof = getattr(pair, evidence_name)
+            if (
+                proof is None
+                or proof.stage not in stages
+                or (
+                    value_name == "owner_place"
+                    and anchor.facts.get("submitted") is not True
+                )
+            ):
+                raise ValueError("incomplete reported result evidence")
+        except ValueError:
+            return {
+                **base,
+                "canonical_projection": path,
+                "registry_revision": anchor.revision,
+                "canonical_evidence_state": "MISSING_OR_INVALID_OWNER_ATTESTATION",
+            }
+        value = {"minor": value, "currency": "RUB"} if spec.kind == "MONEY" else value
+        fact = FactValue(state="KNOWN", value=value)
+        spec.validate(fact)
+        evidence = proof.model_dump(mode="json")
+        return {
+            **base,
+            "canonical_projection": path,
+            "registry_revision": anchor.revision,
+            "canonical_evidence_state": "OWNER_ATTESTED_NOT_VERIFIED",
+            "canonical_evidence": evidence,
+            "effective": {
+                **_unknown(),
+                **fact.model_dump(mode="json"),
+                "origin": "OWNER",
+                "verification": "UNVERIFIED",
+                "review_required": True,
+                "as_of_utc": evidence["result_at_utc"],
+            },
         }
     if spec.kind == "MONEY":
         value = {"minor": value, "currency": "RUB"}
