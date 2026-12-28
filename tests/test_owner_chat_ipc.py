@@ -35,15 +35,48 @@ from src.shared.db.base import Base
 CAT = Path("specs/015-granular-procurement-card/field-catalog.v1.json").read_bytes()
 
 
-class UnixHTTP(http.client.HTTPConnection):
-    def __init__(self, path):
-        super().__init__("localhost", timeout=5)
-        self.path = path
+class UnixHTTP:
+    """Synthetic complete-request sender; no retry or transport-error waiver."""
 
-    def connect(self):
+    def __init__(self, path):
+        self.path = path
+        self.sock = None
+
+    def request(self, method, path, *, body, headers):
+        # The real server may deny a stale timestamp before reading the body.
+        # HTTPConnection sends headers and bytes separately, racing that close.
+        # Submit the same bounded request in one socket write so the fixture
+        # still requires an actual 403 response, not an ignored BrokenPipe.
+        assert type(body) is bytes
+        assert self.sock is None
+        all_headers = {
+            "Host": "localhost",
+            "Accept-Encoding": "identity",
+            "Content-Length": str(len(body)),
+            **headers,
+        }
+        head = "\r\n".join(
+            [
+                f"{method} {path} HTTP/1.1",
+                *(f"{k}: {v}" for k, v in all_headers.items()),
+                "",
+                "",
+            ]
+        ).encode("ascii")
         self.sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-        self.sock.settimeout(self.timeout)
+        self.sock.settimeout(5)
         self.sock.connect(str(self.path))
+        self.sock.sendall(head + body)
+
+    def getresponse(self):
+        response = http.client.HTTPResponse(self.sock)
+        response.begin()
+        return response
+
+    def close(self):
+        if self.sock is not None:
+            self.sock.close()
+            self.sock = None
 
 
 @pytest.fixture
