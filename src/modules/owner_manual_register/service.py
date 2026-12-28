@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 
 from src.modules.deal_registry.models import Deal
 from src.modules.event_log.models import EventRecord
+from src.modules.owner_manual_register.chat_legacy_attach import ChatLegacyAttachProof
 from src.modules.owner_manual_register.legacy_attach import LegacyAttachProof, verify_attach
 from src.modules.owner_manual_register.models import (
     OwnerContractHandoff,
@@ -37,7 +38,7 @@ class OwnerPrincipal:
     actor_id: str
     role: str
     allowed_legacy_deal_ids: frozenset[str] = field(default_factory=frozenset)
-    legacy_attach_proof: LegacyAttachProof | None = None
+    legacy_attach_proof: LegacyAttachProof | ChatLegacyAttachProof | None = None
 
 
 def _authorized(principal):

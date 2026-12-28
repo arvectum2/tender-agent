@@ -6,6 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from src.modules.daily_tender_run.models import DailyTenderRun, DailyTenderRunItem
+from src.modules.owner_manual_register.legacy_scope import legacy_deal_ref_visible
 from src.modules.event_log.models import DecisionRecord
 from src.modules.event_log.schemas import AppendDecisionRequest
 from src.modules.event_log.service import append_decision
@@ -24,7 +25,7 @@ def _latest_mobile_decisions(session: Session, deal_ids: list[str]) -> dict[str,
         return {}
     rows = list(
         session.scalars(
-            select(DecisionRecord)
+            select(DecisionRecord).where(legacy_deal_ref_visible(DecisionRecord.deal_id))
             .where(
                 DecisionRecord.deal_id.in_(deal_ids),
                 DecisionRecord.decision_code == "PORTFOLIO_BID_DECISION",
@@ -308,7 +309,7 @@ def _existing_idempotent_decision(
 ) -> DecisionRecord | None:
     rows = list(
         session.scalars(
-            select(DecisionRecord)
+            select(DecisionRecord).where(legacy_deal_ref_visible(DecisionRecord.deal_id))
             .where(
                 DecisionRecord.deal_id == deal_id,
                 DecisionRecord.decision_code == "PORTFOLIO_BID_DECISION",

@@ -18,14 +18,23 @@ from src.modules.daily_tender_run.service import (
     to_run_response,
 )
 from src.modules.deal_registry.models import Deal
-from src.modules.owner_manual_register.models import OwnerManualTender
+from src.modules.owner_manual_register.models import (
+    OwnerManualTender,
+    OwnerManualTenderEvent,
+)
 from src.shared.db.base import Base
 
 
 @pytest.fixture
 def db():
     engine = create_engine("sqlite+pysqlite:///:memory:")
-    models = (Deal, OwnerManualTender, DailyTenderRun, DailyTenderRunItem)
+    models = (
+        Deal,
+        OwnerManualTender,
+        OwnerManualTenderEvent,
+        DailyTenderRun,
+        DailyTenderRunItem,
+    )
     Base.metadata.create_all(engine, tables=[m.__table__ for m in models])
     t = datetime(2026, 12, 27, tzinfo=UTC)
     with Session(engine) as s:
@@ -271,3 +280,159 @@ def test_exact_legacy_attach_only_with_bound_source(db):
     assert {x.registry_number for x in list_daily_tender_run_items(db, "r")} == {
         "unlinked"
     }
+
+
+def test_chat_legacy_attachment_keeps_chat_evidence_and_decision_history(db):
+    import json
+    from dataclasses import replace
+    from types import SimpleNamespace
+
+    from src.modules.ceo_approval.service import build_ceo_approval
+    from src.modules.event_log.models import DecisionRecord, EventRecord
+    from src.modules.event_log.schemas import AppendDecisionRequest
+    from src.modules.event_log.service import append_decision, list_decisions
+    from src.modules.owner_manual_register.chat_legacy_attach import (
+        CHAT_GUARDED_DEPENDENCIES,
+        ChatLegacyAttachProof,
+    )
+    from src.modules.owner_manual_register.legacy_attach import (
+        canonical_create,
+        deal_preimage,
+        digest,
+        verify_attach,
+    )
+    from src.modules.owner_manual_register.models import OwnerContractHandoff
+    from src.modules.owner_manual_register.schemas import Command
+    from src.modules.owner_manual_register.service import (
+        OwnerPrincipal,
+        apply_owner_command,
+    )
+    from src.modules.pilot_evidence.service import build_pilot_evidence_record
+    from src.modules.status_engine.models import DealStatusHistory
+    from src.shared.errors import NotFoundError
+    from tests.test_owner_manual_register import create
+
+    engine = db.get_bind()
+    Base.metadata.create_all(
+        engine,
+        tables=[
+            m.__table__
+            for m in (
+                OwnerContractHandoff,
+                DealStatusHistory,
+                EventRecord,
+                DecisionRecord,
+            )
+        ],
+    )
+    db.add_all(
+        [
+            DecisionRecord(
+                decision_id="old",
+                deal_id="other",
+                decision_code="PORTFOLIO_BID_DECISION",
+                decided_by_type="HUMAN",
+                rationale="old preserved",
+            ),
+            DecisionRecord(
+                decision_id="sibling",
+                deal_id="attached",
+                decision_code="PORTFOLIO_BID_DECISION",
+                decided_by_type="HUMAN",
+            ),
+        ]
+    )
+    db.commit()
+    assert [x.decision_id for x in list_decisions(db)] == ["old"]
+    deal = db.scalar(select(Deal).where(Deal.deal_id == "other"))
+    data = create(reported_procedure_id="other").model_dump(mode="json")
+    data["evidence_ref"] = "e" * 64
+    data["create"]["title"] = "Source historical label"
+    original = Command.model_validate_json(json.dumps(data))
+    counts = {k: 1 for k in CHAT_GUARDED_DEPENDENCIES}
+    counts["public.unknown.deal_id"] = 0
+    proof = ChatLegacyAttachProof(
+        organization_id="arvectum",
+        deal_id="other",
+        reported_procedure_number="other",
+        source_context_sha256="e" * 64,
+        original_create_sha256=digest(
+            original.model_dump(mode="json", exclude_unset=True)
+        ),
+        owner_facts_sha256=digest(original.create.facts.model_dump(mode="json")),
+        idempotency_key=original.idempotency_key,
+        canonical_deal_sha256=deal_preimage(deal),
+        dependency_census_sha256=digest(counts),
+        dependency_counts=tuple(counts.items()),
+        owner_confirmation_ref_sha256="f" * 64,
+    )
+    cmd = canonical_create(original, proof=proof, deal=deal)
+    assert (
+        cmd.evidence_ref == original.evidence_ref
+        and cmd.create.facts.legacy_origin is None
+    )
+    assert cmd.create.title == deal.title and cmd.create.facts == original.create.facts
+    with pytest.raises(ValueError):
+        canonical_create(
+            original, proof=replace(proof, source_context_sha256="a" * 64), deal=deal
+        )
+    with pytest.raises(ValueError):
+        verify_attach(proof, org="sionika", deal=deal, command=cmd)
+    invalid = {**counts, "public.unknown.deal_id": 1}
+    assert not replace(
+        proof,
+        dependency_counts=tuple(invalid.items()),
+        dependency_census_sha256=digest(invalid),
+    ).valid()
+    result = apply_owner_command(
+        db,
+        OwnerPrincipal("arvectum", "owner", "owner", frozenset({"other"}), proof),
+        cmd,
+        clock=datetime(2026, 12, 27, tzinfo=UTC),
+    )
+    db.commit()
+    assert (
+        result["deal_id"] == "other"
+        and result["legacy_origin"] is None
+        and result["handoffs"] == []
+    )
+    event = db.scalar(
+        select(OwnerManualTenderEvent).where(OwnerManualTenderEvent.deal_id == "other")
+    )
+    assert (
+        event.request["evidence_ref"] == "e" * 64
+        and event.request["create"]["attach_deal_id"] == "other"
+    )
+    assert owner_discovery_managed(
+        db, registry_number="other", law="44fz", source="synthetic", profile_id="p"
+    )
+    assert not owner_discovery_managed(
+        db, registry_number="other", law="223fz", source="synthetic", profile_id="p"
+    )
+    assert (
+        list_decisions(db) == [] and len(list(db.scalars(select(DecisionRecord)))) == 2
+    )
+    with pytest.raises(NotFoundError):
+        append_decision(
+            db,
+            AppendDecisionRequest(
+                deal_id="other",
+                decision_code="GO",
+                decided_by_type="HUMAN",
+                rationale="must not write",
+            ),
+        )
+    with pytest.raises(NotFoundError):
+        build_ceo_approval(db, SimpleNamespace(deal_id="other"))
+    with pytest.raises(NotFoundError):
+        build_pilot_evidence_record(
+            db,
+            scenario_id="fixture",
+            fixture_name="fixture",
+            deal_id="other",
+            provider_mode="none",
+            started_at=datetime.now(UTC),
+            ended_at=datetime.now(UTC),
+            generated_report_refs={},
+            final_outcome="fixture",
+        )

@@ -4,6 +4,7 @@ from pathlib import Path
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from src.modules.owner_manual_register.legacy_scope import ensure_legacy_deal, legacy_deal_ref_visible
 from src.modules.event_log.models import DecisionRecord
 from src.modules.pilot_evidence.schemas import (
     PilotEvidenceBlocker,
@@ -30,9 +31,10 @@ def build_pilot_evidence_record(
     estimated_time_saved_minutes: int | None = None,
     final_outcome: str,
 ) -> PilotEvidenceRecord:
+    ensure_legacy_deal(session, deal_id)
     decisions = list(
         session.scalars(
-            select(DecisionRecord)
+            select(DecisionRecord).where(legacy_deal_ref_visible(DecisionRecord.deal_id))
             .where(DecisionRecord.deal_id == deal_id)
             .order_by(DecisionRecord.created_at.asc(), DecisionRecord.id.asc())
         )

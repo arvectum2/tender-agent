@@ -4,6 +4,7 @@ from sqlalchemy.orm import Session
 from src.modules.ceo_approval.models import CEOApprovalCondition, CEOApprovalRecord, CEOApprovalSet
 from src.modules.ceo_approval.schemas import BuildCEOApprovalRequest, RecordCEODecisionRequest
 from src.modules.event_log.models import DecisionRecord
+from src.modules.owner_manual_register.legacy_scope import ensure_legacy_deal
 from src.modules.event_log.service import append_event_record
 from src.modules.finance_memo.service import get_finance_memo_set
 from src.modules.integrated_risk_memo.service import get_integrated_risk_memo_set
@@ -22,6 +23,7 @@ def _get_set(session: Session, ceo_approval_set_id: str) -> CEOApprovalSet:
     record = session.scalar(select(CEOApprovalSet).where(CEOApprovalSet.ceo_approval_set_id == ceo_approval_set_id))
     if not record:
         raise NotFoundError(f"CEO approval set '{ceo_approval_set_id}' was not found")
+    ensure_legacy_deal(session, record.deal_id)
     return record
 
 
@@ -46,6 +48,7 @@ def _get_conditions(session: Session, ceo_approval_id: str) -> list[CEOApprovalC
 
 
 def build_ceo_approval(session: Session, payload: BuildCEOApprovalRequest) -> CEOApprovalSet:
+    ensure_legacy_deal(session, payload.deal_id)
     finance_set, finance_records = get_finance_memo_set(session, payload.finance_memo_set_id)
     risk_memo_set, risk_memo_records = get_integrated_risk_memo_set(session, payload.integrated_risk_memo_set_id)
     require_same_reference(payload.deal_id, finance_set.deal_id, "deal_id")
