@@ -221,7 +221,7 @@ def authorize_ipc_write(principal, operation, request_sha, grant):
     )
 
 
-def _admitted(raw, *, expected_subject, now_ms):
+def _admitted(raw, *, expected_subject, now_ms, read_only_fallback=False):
     data = parse_wire(raw)
     if (
         type(data) is not dict
@@ -235,6 +235,10 @@ def _admitted(raw, *, expected_subject, now_ms):
     request = data["request"]
     if type(op) is not str or op not in REQUEST_TYPES or type(request) is not dict:
         raise ValueError("IPC operation")
+    # Fail before parsing/consuming a grant or registering the request nonce.
+    # The server's fallback mode is selected by trusted deployment, never wire.
+    if read_only_fallback and op in WRITES:
+        raise PermissionError("fallback write denied")
     scope = "arc:write" if op in WRITES else "arc:read"
     if data["scopes"] != [scope]:
         raise PermissionError("IPC scope denied")
@@ -340,6 +344,7 @@ class _Handler(BaseHTTPRequestHandler):
                 raw,
                 expected_subject=self.server.owner_service.binding.subject,
                 now_ms=_now_ms(),
+                read_only_fallback=self.server.read_only_fallback,
             )
             if abs(int(timestamp) - _now_ms()) > SKEW_MS:
                 raise PermissionError("request expired")
@@ -386,10 +391,18 @@ class OwnerIPCServer(socketserver.UnixStreamServer):
             or type(key) is not bytes
             or len(key) != 32
             or type(owner_service) is not ChatTenderService
-            or owner_service.authorize_write is not authorize_ipc_write
+            or (
+                owner_service.read_only_fallback
+                and owner_service.authorize_write is not None
+            )
+            or (
+                not owner_service.read_only_fallback
+                and owner_service.authorize_write is not authorize_ipc_write
+            )
         ):
             raise PermissionError("private exact service socket binding required")
         self.owner_service = owner_service
+        self.read_only_fallback = owner_service.read_only_fallback
         self.key = key
         self._path = sock
         self._socket_identity = None
