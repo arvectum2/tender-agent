@@ -48,7 +48,11 @@ def existing_receipt(session, owner, lane, operation, req, catalog, *, policy_sh
 
 def stage_preimage(session, owner, operation, req, catalog, now):
     """Capture recoverable bytes under the same parent lock before any write."""
-    is_analysis = operation in {"tender_analysis_update", "tender_analysis_prefill"}
+    is_analysis = operation in {
+        "tender_analysis_update",
+        "tender_analysis_prefill",
+        "amc_analysis_update",
+    }
     target = req.command if hasattr(req, "command") else req
     row, deal = register._row(session, owner.organization_id, target.deal_id)
     expected = (
