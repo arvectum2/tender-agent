@@ -452,6 +452,11 @@ def test_separate_signed_append_ipc_and_policy_revocation(fixture):
                     assert r.getheader(
                         "X-ARC-Response-Signature"
                     ) == ipc.response_signature(key, nonce, 200, b)
+                    from src.modules.owner_manual_register import chat_ipc
+
+                    assert r.getheader(
+                        "X-ARC-Response-Signature"
+                    ) != chat_ipc.response_signature(key, nonce, 200, b)
                 import json
 
                 return r.status, json.loads(b)
