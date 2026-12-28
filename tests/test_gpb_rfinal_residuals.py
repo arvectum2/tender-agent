@@ -100,8 +100,13 @@ def test_f27_invalid_fresh_backup_digest(tmp_path, monkeypatch):
     monkeypatch.setattr(source,"normalize",lambda e:e["observation"])
     monkeypatch.setattr(fresh,"locks",lambda:SimpleNamespace(source_guard=lambda *a:nullcontext(),backup_guard=lambda *a:nullcontext()))
     monkeypatch.setattr(fresh.shutil,"disk_usage",lambda *a:SimpleNamespace(free=20*1024**3))
-    monkeypatch.setattr(fresh,"ids",dict)
-    monkeypatch.setattr(archive,"backup_ta",lambda *a:{"sha256":"c"*64})
+    from scripts.research import geh_ta_backup
+    binding = geh_ta_backup.SourceBinding("42", "1234567890123456789", "a"*64)
+    reached=[]
+    monkeypatch.setattr(geh_ta_backup,"binding_from_environment",lambda:binding)
+    monkeypatch.setattr(geh_ta_backup,"verify_source",lambda b:reached.append(("binding",b)))
+    monkeypatch.setattr(fresh,"bound_ids",lambda b:reached.append(("map",b)) or {})
+    monkeypatch.setattr(geh_ta_backup,"backup_ta_source",lambda *a:pytest.fail("invalid MI gate reached TA backup"))
     calls=[]
     def cmd(args, **kw):
         if "scripts.market_intelligence.backup_pq_postgres" in args:
@@ -111,9 +116,13 @@ def test_f27_invalid_fresh_backup_digest(tmp_path, monkeypatch):
         calls.append("import")
         return b'{"inserted":1,"verified":1}'
     monkeypatch.setattr(fresh,"cmd",cmd)
-    with pytest.raises(RuntimeError):
+    with pytest.raises(RuntimeError, match="MI gate or fresh backup identity failed"):
         fresh.process(snapshot)
     assert not calls
+    assert reached == [("binding",binding),("map",binding)]
+    state = json.loads((snapshot/"guarded-ingest"/"state.json").read_text())
+    assert state["status"] == "blocked" and state["stage"] == "fresh_MI_backup"
+    assert not (snapshot/"guarded-ingest"/"new-only.json").exists()
 
 
 @pytest.mark.parametrize("lane", ["archive","slice","day"])

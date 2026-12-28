@@ -13,6 +13,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from scripts.research import ingest_verified_geh_snapshot as ingest
+from scripts.research.geh_ta_backup import SourceBinding
 from scripts.research import source_write_locks as source_locks
 
 
@@ -87,13 +88,15 @@ class GehLockRecovery(unittest.TestCase):
             patch("scripts.research.import_gpb_geh_snapshots.replay", return_value=[]),
             patch("shutil.disk_usage", return_value=SimpleNamespace(free=32 * 1024**3)),
             patch("builtins.print"),
+            patch("scripts.research.geh_ta_backup.binding_from_environment", return_value=SourceBinding("42","123456789","a"*64)),
+            patch("scripts.research.geh_ta_backup.verify_source"),
         ):
             ingest.process(self.snapshot)
 
     def test_zero_new_finishes_under_real_locks_without_mutation(self):
-        with patch.object(ingest, "ids", return_value={}) as read_ids, patch.object(ingest, "cmd") as cmd:
+        with patch.object(ingest, "bound_ids", return_value={}) as read_ids, patch.object(ingest, "cmd") as cmd:
             self._process()
-        read_ids.assert_called_once_with()
+        read_ids.assert_called_once_with(SourceBinding("42","123456789","a"*64))
         cmd.assert_not_called()
         state = json.loads(self.state.read_text())
         self.assertEqual((state["status"], state["stage"]), ("completed", "no_new"))
@@ -104,7 +107,7 @@ class GehLockRecovery(unittest.TestCase):
     def test_loader_failure_is_terminal_before_mutation(self):
         with (
             patch.object(ingest, "locks", side_effect=FileNotFoundError("lock module unavailable")),
-            patch.object(ingest, "ids") as read_ids,
+            patch.object(ingest, "bound_ids") as read_ids,
             patch.object(ingest, "cmd") as cmd,
             self.assertRaises(FileNotFoundError),
         ):
@@ -118,7 +121,7 @@ class GehLockRecovery(unittest.TestCase):
     def test_stop_blocks_before_any_database_boundary(self):
         (self.runtime / "STOP").touch()
         with (
-            patch.object(ingest, "ids") as read_ids,
+            patch.object(ingest, "bound_ids") as read_ids,
             patch.object(ingest, "cmd") as cmd,
             self.assertRaises(source_locks.LockStopped),
         ):
