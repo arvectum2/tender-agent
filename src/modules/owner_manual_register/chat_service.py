@@ -7,6 +7,7 @@ or authentication bypass. All data changes use the existing owner domain.
 
 import hashlib
 import json
+import re
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from uuid import UUID, uuid5
@@ -449,6 +450,7 @@ def _readback(session, principal, receipt, catalog):
         **data,
         "current_revision": revision,
         "committed_revision_is_current": revision == receipt["committed_revision"],
+        "no_change": not receipt["changed_fields"],
     }
 
 
@@ -710,9 +712,14 @@ class ChatTenderService:
                 or type(request) is not dict
             ):
                 return _response(None, None, "INVALID_REQUEST")
+            raw_correlation = request.get("correlation_id")
+            if type(raw_correlation) is str and re.fullmatch(
+                r"[A-Za-z0-9:_-]{1,128}", raw_correlation
+            ):
+                correlation = raw_correlation
             raw = _json_bytes(request)
             if not 0 < len(raw) <= MAX_REQUEST_BYTES:
-                return _response(operation, None, "INVALID_REQUEST")
+                return _response(operation, correlation, "INVALID_REQUEST")
             req = REQUEST_TYPES[operation].model_validate_json(raw)
             correlation = req.correlation_id
             owner = self._principal(principal, write=operation in WRITES)

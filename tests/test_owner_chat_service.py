@@ -429,3 +429,44 @@ def test_commit_readback_uncertainty_not_retried(fixture, monkeypatch):
         "state"
     ] == "HOLD_RECONCILE_NO_REPLAY" and "synthetic secret" not in str(result)
     assert count(sessions, Deal) == 1
+
+
+def test_semantic_invalid_retains_safe_correlation(fixture):
+    svc, _ = fixture
+    req = create_request()
+    req["expected_revision"] = 1
+    r = call(svc, "tender_create", req)
+    assert r["state"] == "INVALID_REQUEST" and r["correlation_id"] == "trace"
+    req["correlation_id"] = "unsafe\n"
+    assert call(svc, "tender_create", req)["correlation_id"] is None
+
+
+def test_existing_domain_surface_uses_same_number_guard(fixture):
+    svc, sessions = fixture
+    r = create(svc)
+    # An ordinary AMC/domain create cannot register the same reported number
+    # under a different manually chosen key.
+    from src.modules.owner_manual_register.service import RegisterConflict
+
+    with pytest.raises(RegisterConflict), sessions() as session, session.begin():
+        apply_owner_command(
+            session,
+            OwnerPrincipal("arvectum", "owner-fixture", "owner"),
+            Command.model_validate(
+                {
+                    "operation": "CREATE",
+                    "expected_revision": 0,
+                    "idempotency_key": "other-surface",
+                    "create": {
+                        "title": "Different title",
+                        "facts": {
+                            "identity": {"manual_id": "other"},
+                            "law": "44",
+                            "reported_procedure_id": r["reported_procedure_id"],
+                        },
+                    },
+                }
+            ),
+            clock=NOW,
+        )
+    assert count(sessions, Deal) == 1
