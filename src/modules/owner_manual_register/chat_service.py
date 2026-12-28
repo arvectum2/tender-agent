@@ -721,6 +721,7 @@ class ChatTenderService:
                 for k in ("native_id", "authority_id", "namespace", "lot_id")
             )
             or identity.get("lot_confirmed") is not False
+            or facts.get("reported_lot") is not None
         ):
             raise PermissionError(
                 "held procedure evidence does not bind a confirmed source/lot"

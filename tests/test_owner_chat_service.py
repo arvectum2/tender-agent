@@ -706,3 +706,19 @@ def test_procedure_only_interpretation_cannot_claim_native_lot_or_other_org(fixt
         call(other, "tender_analysis_prefill", _interpretation(d))["state"] == "DENIED"
     )
     assert count(sessions, OwnerTenderAnalysisEvent) == 0
+
+
+def test_reported_manual_lot_not_admitted_for_procedure_wide_interpretation(fixture):
+    svc, sessions = fixture
+    req = create_request()
+    req["facts"]["reported_lot"] = "owner-reported lot"
+    r = call(svc, "tender_create", req)
+    assert r["state"] == "COMMITTED_READBACK_PASS"
+    svc.source_documents = _QualifiedTestLines()
+    assert (
+        call(svc, "tender_analysis_prefill", _interpretation(r["data"]["deal_id"]))[
+            "state"
+        ]
+        == "DENIED"
+    )
+    assert count(sessions, OwnerTenderAnalysisEvent) == 0
