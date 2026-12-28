@@ -942,7 +942,7 @@ def _effective_match(spec, predicate, expected, value, unit_value):
     raise ValueError("unsupported filter operation")
 
 
-def _matches(snapshot, prepared, catalog):
+def _matches(snapshot, prepared, catalog, *, matcher=_effective_match):
     fields = {(x["field_id"], x["item_id"]): x for x in snapshot["fields"]}
     groups = {}
     for spec, pred, values in prepared:
@@ -972,7 +972,7 @@ def _matches(snapshot, prepared, catalog):
                 field = fields.get((spec.field_id, item), {"effective": _unknown()})
                 relative = _related_unit(spec)
                 unit = fields.get((relative, item)) if relative else None
-                if not _effective_match(spec, pred, values, field, unit):
+                if not matcher(spec, pred, values, field, unit):
                     return False
             return True
 
@@ -1132,6 +1132,10 @@ def search_analysis(
             wanted.add(relative)
     snapshots = _search_snapshots(session, org, query, catalog, wanted)
     matches = [s for s in snapshots if _matches(s, prepared, catalog)]
+    return _search_page(matches, query, catalog, sort)
+
+
+def _search_page(matches, query, catalog, sort, *, include_coverage=False):
     if sort:
         keys = [(s, _sort_value(s, sort, query)) for s in matches]
         known = [(s, v) for s, v in keys if v is not None]
@@ -1151,10 +1155,10 @@ def search_analysis(
             if idx is None:
                 raise RegisterConflict("sort cursor no longer current; refresh")
             matches = matches[idx + 1 :]
-    page = [
-        {k: s[k] for k in ("deal_id", "analysis_revision", "registry_revision")}
-        for s in matches[: query.limit]
-    ]
+    keys = ("deal_id", "analysis_revision", "registry_revision")
+    if include_coverage:
+        keys += ("coverage_revision",)
+    page = [{k: s[k] for k in keys} for s in matches[: query.limit]]
     return {
         "catalog_version": catalog.version,
         "catalog_sha256": catalog.sha256,
