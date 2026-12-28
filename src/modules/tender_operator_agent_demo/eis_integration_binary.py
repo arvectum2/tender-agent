@@ -26,6 +26,10 @@ from xml.etree import ElementTree as ET
 from src.shared.network.http_client import create_urllib_opener
 
 HOST = "https://int.zakupki.gov.ru/eis-integration/filestore/public/file/priz/"
+EXPORT_NS = "http://zakupki.gov.ru/oos/export/1"
+EP_NS = "http://zakupki.gov.ru/oos/EPtypes/1"
+COMMON_NS = "http://zakupki.gov.ru/oos/common/1"
+BASE_NS = "http://zakupki.gov.ru/oos/base/1"
 NAMESPACES = {
     "http://zakupki.gov.ru/oos/export/1",
     "http://zakupki.gov.ru/oos/EPtypes/1",
@@ -78,14 +82,25 @@ def _ns(tag):
     return tag[1:].split("}", 1)[0] if tag.startswith("{") else ""
 
 
-def _one(parent, name):
+def _qname(ns, name):
+    return "{" + ns + "}" + name
+
+
+def _matches(parent, name, ns):
     children = [x for x in parent if _local(x.tag) == name]
+    # Reject a same-local shadow in a different otherwise allowed namespace.
+    _need(all(x.tag == _qname(ns, name) for x in children))
+    return children
+
+
+def _one(parent, name, ns):
+    children = _matches(parent, name, ns)
     _need(len(children) == 1)
     return children[0]
 
 
-def _text(parent, name):
-    child = _one(parent, name)
+def _text(parent, name, ns):
+    child = _one(parent, name, ns)
     value = child.text or ""
     _need(len(child) == 0 and value and value == value.strip())
     return value
@@ -178,30 +193,25 @@ def prepare_inventory(
         and version > 0
     )
     root = _safe_xml(xml_bytes)
-    _need(_local(root.tag) == "export" and len(root) == 1)
+    _need(root.tag == _qname(EXPORT_NS, "export") and len(root) == 1)
     _need(sum(1 for _ in root.iter()) <= 100_000)
     _need(all(_ns(x.tag) in NAMESPACES for x in root.iter()))
     notice = root[0]
-    _need(_local(notice.tag) in NOTICE_TYPES)
-    common = _one(notice, "commonInfo")
-    _need(_text(common, "purchaseNumber") == number)
-    versions = [
-        (x.text or "").strip()
-        for p in (notice, common)
-        for x in p
-        if _local(x.tag) == "versionNumber"
-    ]
-    _need(bool(versions) and set(versions) == {str(version)})
-    attachments = _one(notice, "attachmentsInfo")
+    _need(_ns(notice.tag) == EXPORT_NS and _local(notice.tag) in NOTICE_TYPES)
+    common = _one(notice, "commonInfo", EP_NS)
+    _need(_text(common, "purchaseNumber", EP_NS) == number)
+    _need(_text(notice, "versionNumber", EP_NS) == str(version))
+    _need(not any(_local(x.tag) == "versionNumber" for x in common))
+    attachments = _one(notice, "attachmentsInfo", EP_NS)
     _need(len(attachments) <= MAX_FILES)
     files = []
     seen = set()
     for i, child in enumerate(attachments, 1):
-        _need(_local(child.tag) == "attachmentInfo")
-        uid = _text(child, "publishedContentId")
-        name = _text(child, "fileName")
-        size = _text(child, "fileSize")
-        url = _text(child, "url")
+        _need(child.tag == _qname(COMMON_NS, "attachmentInfo"))
+        uid = _text(child, "publishedContentId", COMMON_NS)
+        name = _text(child, "fileName", COMMON_NS)
+        size = _text(child, "fileSize", COMMON_NS)
+        url = _text(child, "url", COMMON_NS)
         _need(
             re.fullmatch(r"[0-9A-Fa-f]{32}", uid)
             and uid.casefold() not in seen
@@ -217,18 +227,18 @@ def prepare_inventory(
             if ext in SUPPORTED and 0 < size_int <= MAX_FILE_BYTES
             else "REVIEW_FORMAT_OR_SIZE"
         )
-        kinds = [n for n in child if _local(n.tag) == "docKindInfo"]
+        kinds = _matches(child, "docKindInfo", COMMON_NS)
         _need(len(kinds) <= 1)
         code = label = None
         if kinds:
-            code = _text(kinds[0], "code")
-            label = _text(kinds[0], "name")
+            code = _text(kinds[0], "code", BASE_NS)
+            label = _text(kinds[0], "name", BASE_NS)
             _need(
                 re.fullmatch(r"[A-Za-z0-9_-]{1,32}", code)
                 and len(label) <= 300
                 and not any(unicodedata.category(c).startswith("C") for c in label)
             )
-        signatures = [n for n in child if _local(n.tag) == "cryptoSigns"]
+        signatures = _matches(child, "cryptoSigns", COMMON_NS)
         _need(len(signatures) <= 1)
         files.append(
             FileRef(
@@ -466,9 +476,29 @@ def acquire_approved(
             ost = os.fstat(ofd)
             _need(ost.st_uid == os.geteuid() and stat.S_IMODE(ost.st_mode) == 0o700)
 
+            def stage_current():
+                path = p.lstat()
+                current = os.fstat(fd)
+                _need(
+                    (path.st_dev, path.st_ino)
+                    == (current.st_dev, current.st_ino)
+                    == (st.st_dev, st.st_ino)
+                )
+                _need(
+                    stat.S_ISDIR(path.st_mode)
+                    and path.st_uid == os.geteuid()
+                    and stat.S_IMODE(path.st_mode) == 0o700
+                )
+
             def original_dir_current():
+                stage_current()
                 now = os.stat("originals", dir_fd=fd, follow_symlinks=False)
                 _need((now.st_dev, now.st_ino) == (ost.st_dev, ost.st_ino))
+                _need(
+                    stat.S_ISDIR(now.st_mode)
+                    and now.st_uid == os.geteuid()
+                    and stat.S_IMODE(now.st_mode) == 0o700
+                )
 
             original_dir_current()
             for ref in plan.files:
@@ -477,6 +507,7 @@ def acquire_approved(
                     rows.append(row)
                     continue
                 try:
+                    original_dir_current()
                     response = transport(ref)
                     _need(type(response) is BinaryResponse)
                     _need(
@@ -538,6 +569,7 @@ def acquire_approved(
             "automatic_analysis": False,
             "observed_at_utc": datetime.now(UTC).isoformat(),
         }
+        original_dir_current()
         _write_once(fd, "ATTACHMENT-RESULT.json", _canonical(result))
         return result
     finally:

@@ -15,6 +15,8 @@ UID1 = "A" * 32
 UID2 = "B" * 32
 NS = "http://zakupki.gov.ru/oos/export/1"
 EP = "http://zakupki.gov.ru/oos/EPtypes/1"
+COMMON = "http://zakupki.gov.ru/oos/common/1"
+BASE = "http://zakupki.gov.ru/oos/base/1"
 W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
 PDF = b"%PDF-1.4\nfixture\n%%EOF"
 
@@ -44,14 +46,14 @@ DOCX = word()
 
 def ref(uid, name, size, *, url=None, extra=""):
     url = url or m.HOST + uid
-    return f"<e:attachmentInfo><e:publishedContentId>{uid}</e:publishedContentId><e:fileName>{name}</e:fileName><e:fileSize>{size}</e:fileSize><e:url>{url}</e:url><e:docKindInfo><e:code>POD</e:code><e:name>Scope</e:name></e:docKindInfo>{extra}</e:attachmentInfo>"
+    return f"<c:attachmentInfo><c:publishedContentId>{uid}</c:publishedContentId><c:fileName>{name}</c:fileName><c:fileSize>{size}</c:fileSize><c:url>{url}</c:url><c:docKindInfo><b:code>POD</b:code><b:name>Scope</b:name></c:docKindInfo>{extra}</c:attachmentInfo>"
 
 
 def xml(*attachments):
     return (
-        f'<export xmlns="{NS}" xmlns:e="{EP}"><e:epNotificationEF2020><e:versionNumber>1</e:versionNumber><e:commonInfo><e:purchaseNumber>{NUMBER}</e:purchaseNumber></e:commonInfo><e:attachmentsInfo>'
+        f'<export xmlns="{NS}" xmlns:e="{EP}" xmlns:c="{COMMON}" xmlns:b="{BASE}"><epNotificationEF2020><e:versionNumber>1</e:versionNumber><e:commonInfo><e:purchaseNumber>{NUMBER}</e:purchaseNumber></e:commonInfo><e:attachmentsInfo>'
         + "".join(attachments)
-        + "</e:attachmentsInfo></e:epNotificationEF2020></export>"
+        + "</e:attachmentsInfo></epNotificationEF2020></export>"
     ).encode()
 
 
@@ -101,6 +103,14 @@ class InventoryTests(unittest.TestCase):
                 ref(UID1.lower(), "other.docx", len(DOCX)),
             ),
             valid().replace(EP.encode(), b"urn:evil"),
+            valid().replace(NS.encode(), BASE.encode()),
+            valid()
+            .replace(b"<epNotificationEF2020>", b"<e:epNotificationEF2020>")
+            .replace(b"</epNotificationEF2020>", b"</e:epNotificationEF2020>"),
+            valid().replace(b"e:purchaseNumber", b"b:purchaseNumber"),
+            valid().replace(b"c:attachmentInfo", b"e:attachmentInfo"),
+            valid().replace(b"c:publishedContentId", b"e:publishedContentId"),
+            valid().replace(b"b:code", b"c:code"),
             b"<!DOCTYPE export>" + valid(),
             valid().replace(b"<e:versionNumber>1", b"<e:versionNumber>2"),
         ]
@@ -192,6 +202,27 @@ class AcquisitionTests(unittest.TestCase):
                 acquire(valid(), p, fn)
             self.assertFalse(calls)
             self.assertFalse((p / "ATTACHMENT-ATTEMPT.json").exists())
+
+    def test_stage_or_originals_replaced_during_transport_no_receipt(self):
+        for replace_stage in (False, True):
+            with tempfile.TemporaryDirectory() as t:
+                parent = Path(t).resolve()
+                stage = parent / "stage"
+                stage.mkdir(mode=0o700)
+                calls = []
+
+                def transport(ref):
+                    calls.append(ref.document_id)
+                    original = stage if replace_stage else stage / "originals"
+                    original.rename(parent / "held")
+                    original.mkdir(mode=0o700)
+                    return m.BinaryResponse(200, "application/download", DOCX)
+
+                with self.assertRaises(m.SourceScopeError):
+                    acquire(valid(), stage, transport)
+                self.assertEqual(calls, [UID1])
+                self.assertFalse(any(parent.rglob("ATTACHMENT-RESULT.json")))
+                self.assertFalse(any(parent.rglob(UID1 + ".docx")))
 
     def test_partial_saved_then_wrong_format(self):
         with tempfile.TemporaryDirectory() as t:
