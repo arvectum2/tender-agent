@@ -184,6 +184,9 @@ class Assertion(StrictModel):
 class AnalysisCommand(StrictModel):
     deal_id: Annotated[str, Field(min_length=1, max_length=32)]
     expected_revision: Annotated[int, Field(ge=0)]
+    expected_registry_revision: Annotated[int, Field(ge=1)] | None = None
+    source_batch_id: ITEM_ID | None = None
+    source_batch_sha256: SHA | None = None
     idempotency_key: Annotated[str, Field(min_length=1, max_length=128)]
     operation: Literal["SET_OVERRIDE", "CLEAR_OVERRIDE", "REPLACE_EXTRACTION"]
     field_id: FIELD_ID
@@ -197,6 +200,10 @@ class AnalysisCommand(StrictModel):
 
     @model_validator(mode="after")
     def operation_shape(self):
+        if (self.source_batch_id is None) != (self.source_batch_sha256 is None) or (
+            self.source_batch_id is not None and self.operation != "REPLACE_EXTRACTION"
+        ):
+            raise ValueError("source batch identity applies only to exact extraction")
         for text in (self.deal_id, self.idempotency_key, self.reason):
             safe_text(text)
         if self.operation == "SET_OVERRIDE":

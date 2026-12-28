@@ -498,6 +498,12 @@ def apply_analysis_command(
     ):
         raise ValueError("owner evidence time/origin mismatch")
     data = command.model_dump(mode="json")
+    # Preserve the exact pre-chat idempotency fingerprint for old callers.
+    if command.expected_registry_revision is None:
+        data.pop("expected_registry_revision")
+    if command.source_batch_id is None:
+        data.pop("source_batch_id")
+        data.pop("source_batch_sha256")
     fingerprint = _hash(
         {
             "actor": principal.actor_id,
@@ -508,7 +514,7 @@ def apply_analysis_command(
     )
     # Serialize all changes for this owner-deal, including first header creation
     # and replay. Legacy canonical status/archive lock uses the same parent.
-    _anchor(session, org, command.deal_id, lock=True)
+    anchor = _anchor(session, org, command.deal_id, lock=True)
     prior = session.scalar(
         select(OwnerTenderAnalysisEvent).where(
             OwnerTenderAnalysisEvent.organization_id == org,
@@ -519,6 +525,11 @@ def apply_analysis_command(
         if prior.request_sha256 != fingerprint:
             raise RegisterConflict("analysis idempotency conflict")
         return prior.result
+    if (
+        command.expected_registry_revision is not None
+        and anchor.revision != command.expected_registry_revision
+    ):
+        raise RegisterConflict("stale registry revision")
     _anchor(session, org, command.deal_id, mutable=True)
     head = _head(session, org, command.deal_id, catalog, lock=True)
     previous = head.revision if head else 0

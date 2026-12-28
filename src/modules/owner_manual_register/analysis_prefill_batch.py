@@ -8,7 +8,14 @@ from src.modules.owner_manual_register import analysis_prefill as p
 
 
 def command_payloads(
-    prepared, *, catalog_raw, organization_id, deal_id, batch_id, expected_revision
+    prepared,
+    *,
+    catalog_raw,
+    organization_id,
+    deal_id,
+    batch_id,
+    expected_revision,
+    batch_scope_sha256=None,
 ):
     fields = p.catalog(catalog_raw)
     p._require(
@@ -20,6 +27,8 @@ def command_payloads(
     )
     revision = p._pin(prepared.get("source_revision"))
     p._id(batch_id)
+    if batch_scope_sha256 is not None:
+        p._pin(batch_scope_sha256)
     p._require(
         type(organization_id) is str
         and 0 < len(organization_id) <= 64
@@ -65,6 +74,10 @@ def command_payloads(
                 "reason": "Existing evidence-bound analysis prefill",
             }
         )
+    if batch_scope_sha256 is not None:
+        for row in out:
+            row["source_batch_id"] = batch_id
+            row["source_batch_sha256"] = batch_scope_sha256
     return out
 
 
@@ -79,6 +92,7 @@ def apply_prefill_batch(
     batch_id,
     expected_revision,
     clock,
+    batch_scope_sha256=None,
 ):
     """One savepoint; outer transaction and authoritative readback belong to caller."""
     from .analysis_schemas import AnalysisCommand
@@ -97,6 +111,7 @@ def apply_prefill_batch(
         deal_id=deal_id,
         batch_id=batch_id,
         expected_revision=expected_revision,
+        batch_scope_sha256=batch_scope_sha256,
     )
     commands = [AnalysisCommand.model_validate(x) for x in payloads]
     if not commands:
