@@ -6,7 +6,7 @@ import re
 from dataclasses import dataclass
 
 from pydantic import ValidationError
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 
 from . import analysis_service as analysis
@@ -155,7 +155,7 @@ def _semantic_assertion(spec, assertion):
     return a.origin, a.verification, a.source_revision, fact, refs
 
 
-def _new_analysis_rows(session, *, org, deal_id, catalog, prepared):
+def _new_analysis_rows(session, *, org, deal_id, catalog, prepared, head_revision):
     new = []
     for item in prepared["extraction_candidates"]:
         field, occurrence = item["field_id"], item["item_id"]
@@ -173,6 +173,8 @@ def _new_analysis_rows(session, *, org, deal_id, catalog, prepared):
             populate_existing=True,
         )
         if row is not None:
+            if not 1 <= row.updated_revision <= head_revision:
+                raise register.RegisterConflict("analysis field/head mismatch")
             if (
                 row.owner_override is None
                 and len(row.extracted) == 1
@@ -329,6 +331,31 @@ class OwnerAppendService:
         revision = head.revision if head else 0
         if revision != req.expected_revision:
             raise register.RegisterConflict("stale analysis revision")
+        e = OwnerTenderAnalysisEvent
+        count, first, last = session.execute(
+            select(
+                func.count(e.event_id), func.min(e.revision), func.max(e.revision)
+            ).where(e.organization_id == org, e.deal_id == deal)
+        ).one()
+        if (
+            count != revision
+            or (revision and (first != 1 or last != revision))
+            or (not revision and (first is not None or last is not None))
+        ):
+            raise register.RegisterConflict("analysis history incomplete")
+        if (
+            revision == 0
+            and session.scalar(
+                select(OwnerTenderAnalysisField.field_id)
+                .where(
+                    OwnerTenderAnalysisField.organization_id == org,
+                    OwnerTenderAnalysisField.deal_id == deal,
+                )
+                .limit(1)
+            )
+            is not None
+        ):
+            raise register.RegisterConflict("analysis field without history")
         facts, interpretation = anchor.facts, req.interpretation
         identity = facts.get("identity") or {}
         if (
@@ -355,7 +382,12 @@ class OwnerAppendService:
             now=now,
         )
         new = _new_analysis_rows(
-            session, org=org, deal_id=deal, catalog=self.base.catalog, prepared=prepared
+            session,
+            org=org,
+            deal_id=deal,
+            catalog=self.base.catalog,
+            prepared=prepared,
+            head_revision=revision,
         )
         if not new:
             return _noop(deal, revision, "analysis"), "NO_CHANGE"
@@ -439,20 +471,20 @@ class OwnerAppendService:
                 else:
                     now = self.base.clock()
                     receipt, kind = fn(session, owner, req, now)
-                    if kind != "NO_CHANGE":
-                        receipt_id = stage_receipt(
-                            session,
-                            owner,
-                            "APPEND",
-                            operation,
-                            req,
-                            self.base.catalog,
-                            receipt,
-                            kind,
-                            now,
-                            policy_sha=self.authority.policy_sha256,
-                        )
-                commit_started = kind != "NO_CHANGE"
+                    receipt_id = stage_receipt(
+                        session,
+                        owner,
+                        "APPEND",
+                        operation,
+                        req,
+                        self.base.catalog,
+                        receipt,
+                        kind,
+                        now,
+                        policy_sha=self.authority.policy_sha256,
+                    )
+                # Receipt-only no-op is also a durable idempotency claim.
+                commit_started = True
             with self.base.sessions() as session, session.begin():
                 if receipt_id is not None:
                     verified_receipt(session, owner, receipt_id, lane="APPEND")

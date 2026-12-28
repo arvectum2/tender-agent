@@ -259,7 +259,7 @@ def test_missing_fill_and_protected_backup_historical_null(fixture):
         ]
         == "CONFLICT"
     )
-    assert counts(sessions) == (1, 3, 0, 1, 3, 0)
+    assert counts(sessions) == (1, 3, 0, 1, 4, 0)
 
 
 def test_analysis_append_same_semantics_noop_conflict_and_history(fixture):
@@ -285,7 +285,7 @@ def test_analysis_append_same_semantics_noop_conflict_and_history(fixture):
     bad["idempotency_key"] = "conflict"
     bad["interpretation"]["candidates"][0]["fact"]["value"] = True
     assert append(svc, "tender_analysis_add_unknown", bad)["state"] == "CONFLICT"
-    assert counts(sessions) == (1, 1, 3, 0, 2, 0)
+    assert counts(sessions) == (1, 1, 3, 0, 3, 0)
 
 
 def test_backup_custody_unavailable_fail_closed(fixture):
@@ -498,3 +498,91 @@ def test_separate_signed_append_ipc_and_policy_revocation(fixture):
             server.shutdown()
             worker.join(timeout=5)
             server.server_close()
+
+
+def test_noop_idempotency_claim_blocks_changed_body_without_domain_event(fixture):
+    _, svc, sessions, _ = fixture
+    d = create(svc)["data"]["deal_id"]
+    assert (
+        append(svc, "tender_add_missing", missing(d, 1, "fill", nmc_kopecks=123))[
+            "state"
+        ]
+        == "COMMITTED_READBACK_PASS"
+    )
+    q = missing(d, 2, "noop-key", nmc_kopecks=123)
+    a = append(svc, "tender_add_missing", q)
+    assert a["state"] == "READBACK_PASS" and not a["data"]["replayed"]
+    b = append(svc, "tender_add_missing", q)
+    assert (
+        b["state"] == "READBACK_PASS"
+        and b["data"]["replayed"]
+        and not b["data"]["event_ids"]
+    )
+    assert (
+        append(
+            svc, "tender_add_missing", missing(d, 2, "noop-key", notes="different body")
+        )["state"]
+        == "CONFLICT"
+    )
+    assert counts(sessions) == (1, 2, 0, 0, 3, 0)
+
+
+def test_corrupt_analysis_event_chain_denies_new_occurrence(fixture):
+    _, svc, sessions, _ = fixture
+    d = create(svc)["data"]["deal_id"]
+    q = _interpretation(d)
+    assert (
+        append(svc, "tender_analysis_add_unknown", q)["state"]
+        == "COMMITTED_READBACK_PASS"
+    )
+    with sessions() as s, s.begin():
+        ev = s.scalar(
+            select(OwnerTenderAnalysisEvent).where(
+                OwnerTenderAnalysisEvent.deal_id == d,
+                OwnerTenderAnalysisEvent.revision == 1,
+            )
+        )
+        assert ev.request["command"]["field_id"] == "domain.required"
+        s.delete(ev)
+        s.delete(
+            s.get(OwnerTenderAnalysisField, ("arvectum", d, "domain.required", ""))
+        )
+    q.update(expected_revision=3, idempotency_key="gap-repair-denied")
+    assert append(svc, "tender_analysis_add_unknown", q)["state"] == "CONFLICT"
+    assert counts(sessions) == (1, 1, 2, 0, 2, 0)
+
+
+def test_pre_policy_exact_historical_replay_no_new_backup_or_mutation(fixture):
+    base, svc, sessions, _ = fixture
+    d = create(svc)["data"]["deal_id"]
+    old = chat.ChatTenderService(
+        binding=base.binding,
+        session_factory=sessions,
+        catalog_raw=base.catalog_raw,
+        clock=base.clock,
+        authorize_write=base.authorize_write,
+        source_documents=base.source_documents,
+    )
+    q = {
+        "correlation_id": "old",
+        "command": {
+            "operation": "EDIT",
+            "deal_id": d,
+            "expected_revision": 1,
+            "idempotency_key": "old-historical",
+            "edit": {"notes": "historical"},
+        },
+    }
+    original = protected(old, "tender_update", q)
+    assert original["state"] == "COMMITTED_READBACK_PASS"
+    replay = protected(base, "tender_update", q)
+    assert replay["state"] == "COMMITTED_READBACK_PASS", replay
+    assert (
+        replay["data"]["replayed"]
+        and replay["data"]["event_ids"] == original["data"]["event_ids"]
+    )
+    assert replay["data"]["preimage_backup"] == {"state": "HISTORICAL_UNAVAILABLE"}
+    bad = deepcopy(q)
+    bad["command"]["edit"]["notes"] = "changed"
+    assert protected(base, "tender_update", bad)["state"] == "CONFLICT"
+    assert counts(sessions) == (1, 2, 0, 0, 1, 0)

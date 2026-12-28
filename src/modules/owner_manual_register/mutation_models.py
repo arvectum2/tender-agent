@@ -91,7 +91,7 @@ class OwnerMutationReceipt(Base):
             name="ck_omr_lane",
         ),
         CheckConstraint(
-            "before_revision >= 0 AND after_revision > before_revision",
+            "before_revision >= 0 AND ((lane = 'APPEND' AND change_kind = 'NO_CHANGE' AND after_revision = before_revision) OR (change_kind <> 'NO_CHANGE' AND after_revision > before_revision))",
             name="ck_omr_revision",
         ),
     )

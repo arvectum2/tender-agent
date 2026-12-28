@@ -176,12 +176,19 @@ def stage_receipt(
     policy_sha=None,
     backup=None,
 ):
+    noop = lane == "APPEND" and kind == "NO_CHANGE"
     if (
         domain.get("replayed")
-        or not domain.get("event_ids")
         or len(domain["event_ids"]) != len(domain["event_pins"])
+        or (
+            noop
+            and (domain["event_ids"] or domain["changed_fields"] or backup is not None)
+        )
+        or (not noop and not domain["event_ids"])
     ):
-        raise register.RegisterConflict("new mutation requires exact new domain events")
+        raise register.RegisterConflict(
+            "mutation receipt requires exact events or no-op"
+        )
     after = domain["committed_revision"]
     before = after - len(domain["event_ids"])
     if lane == "PROTECTED" and (
@@ -234,6 +241,11 @@ def verified_receipt(session, owner, receipt_id, *, lane):
         or domain["committed_revision"] != row.after_revision
         or row.after_revision - row.before_revision != len(domain["event_ids"])
         or len(domain["event_ids"]) != len(domain["event_pins"])
+        or (
+            row.change_kind == "NO_CHANGE"
+            and (lane != "APPEND" or domain["event_ids"] or domain["changed_fields"])
+        )
+        or (row.change_kind != "NO_CHANGE" and not domain["event_ids"])
     ):
         raise register.RegisterConflict("mutation evidence event binding mismatch")
     backup_state = {"state": "NOT_REQUIRED"}

@@ -27,7 +27,7 @@ revocation/different bytes deny. Normal grants are not consumed by this path.
 Append admission receipts bind exact request, actor, policy hash, original
 before/after revision and immutable event IDs/pins in the same transaction.
 Exact replay returns original receipt and current readback; changed body under
-same key conflicts. No-op does not persist a new mutation receipt or event.
+same key conflicts. No-op persists a receipt-only idempotency claim (before=after, no domain event or field change); exact replay preserves that claim and changed body conflicts.
 
 ## Protected mutation custody
 
@@ -40,9 +40,7 @@ flush the private snapshot and exact content SHA in the same existing DB before
 applying the domain operation. If storage, hash, revision or receipt binding
 fails, the transaction cannot commit. Commit and read back both the actual
 old bytes and immutable domain events; report VERIFIED only then. No secret or
-private snapshot leaves the DB via the owner chat response. Prior historical
-operations without required receipts are reconciled by read-only history, not
-blind mutation replay. Archive and restore retain the existing grant; physical
+private snapshot leaves the DB via the owner chat response. Exact prior historical operations without a pre-policy backup can return their immutable domain replay and current readback, marked HISTORICAL_UNAVAILABLE; never create a new mutation or invent backup. Uncertain or incomplete history is held. Archive and restore retain the existing grant; physical
 delete is not exposed. Any later restoration of old values is a new explicitly
 approved protected mutation, not implicit rollback or raw SQL.
 

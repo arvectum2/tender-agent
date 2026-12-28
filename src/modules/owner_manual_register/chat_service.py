@@ -686,7 +686,9 @@ class ChatTenderService:
         command = AnalysisCommand.model_validate_json(_json_bytes(payload))
         return _analysis_stage(session, principal, command, self.catalog, now)
 
-    def _structured_prefill(self, session, principal, request, now):
+    def _structured_prefill(
+        self, session, principal, request, now, *, historical_only=False
+    ):
         interpretation = request.interpretation
         org = principal.organization_id
         if org != "arvectum":
@@ -749,6 +751,8 @@ class ChatTenderService:
                     for e in prior
                 ],
             }
+        if historical_only:
+            return None
         if anchor.revision != request.expected_registry_revision:
             raise register.RegisterConflict("stale registry revision")
         facts = anchor.facts
@@ -826,9 +830,11 @@ class ChatTenderService:
             ],
         }
 
-    def _prefill(self, session, principal, request, now):
+    def _prefill(self, session, principal, request, now, *, historical_only=False):
         if request.interpretation is not None:
-            return self._structured_prefill(session, principal, request, now)
+            return self._structured_prefill(
+                session, principal, request, now, historical_only=historical_only
+            )
         if request.idempotency_key != prefill_idempotency_key(
             request.deal_id,
             request.prepared_evidence_ref,
@@ -887,6 +893,8 @@ class ChatTenderService:
             )
             for p in payloads
         ]
+        if historical_only and not any(previous):
+            return None
         if legacy_replay and (
             not all(previous)
             or any(
@@ -957,6 +965,33 @@ class ChatTenderService:
                 {"field_id": p["field_id"], "item_id": p["item_id"]} for p in payloads
             ],
         }
+
+    def _historical_write_replay(self, session, principal, operation, request, now):
+        """Exact pre-policy receipt recovery only; never start a new mutation."""
+        if operation == "tender_analysis_prefill":
+            result = self._prefill(
+                session, principal, request, now, historical_only=True
+            )
+            if result is None:
+                return None
+        else:
+            target = request.command if hasattr(request, "command") else request
+            model = (
+                OwnerTenderAnalysisEvent
+                if operation == "tender_analysis_update"
+                else OwnerManualTenderEvent
+            )
+            previous = _event_by_key(
+                session, model, principal.organization_id, target.idempotency_key
+            )
+            if previous is None:
+                return None
+            if previous.deal_id != target.deal_id:
+                raise register.RegisterConflict("historical replay target conflict")
+            result = self._write(session, principal, operation, request, now)
+        if not result["replayed"]:
+            raise register.RegisterConflict("historical replay may not mutate")
+        return result
 
     def _write(self, session, principal, operation, request, now):
         if self.read_only_fallback:
@@ -1046,6 +1081,7 @@ class ChatTenderService:
             ):
                 raise PermissionError("exact write authorization required")
             backup_receipt_id = None
+            historical_replay = False
             with self.sessions() as session, session.begin():
                 now = self.clock()
                 if self.require_preimage_backup and operation != "tender_create":
@@ -1062,26 +1098,32 @@ class ChatTenderService:
                         receipt = {**prior.domain_receipt, "replayed": True}
                         backup_receipt_id = prior.receipt_id
                     else:
-                        backup = stage_preimage(
-                            session, owner, operation, req, self.catalog, now
+                        receipt = self._historical_write_replay(
+                            session, owner, operation, req, now
                         )
-                        receipt = self._write(session, owner, operation, req, now)
-                        kind = {
-                            "tender_archive": "ARCHIVE",
-                            "tender_restore": "RESTORE",
-                        }.get(operation, "REPLACE_EXISTING")
-                        backup_receipt_id = stage_receipt(
-                            session,
-                            owner,
-                            "PROTECTED",
-                            operation,
-                            req,
-                            self.catalog,
-                            receipt,
-                            kind,
-                            now,
-                            backup=backup,
-                        )
+                        if receipt is not None:
+                            historical_replay = True
+                        else:
+                            backup = stage_preimage(
+                                session, owner, operation, req, self.catalog, now
+                            )
+                            receipt = self._write(session, owner, operation, req, now)
+                            kind = {
+                                "tender_archive": "ARCHIVE",
+                                "tender_restore": "RESTORE",
+                            }.get(operation, "REPLACE_EXISTING")
+                            backup_receipt_id = stage_receipt(
+                                session,
+                                owner,
+                                "PROTECTED",
+                                operation,
+                                req,
+                                self.catalog,
+                                receipt,
+                                kind,
+                                now,
+                                backup=backup,
+                            )
                 else:
                     receipt = self._write(session, owner, operation, req, now)
                 commit_started = True
@@ -1098,6 +1140,17 @@ class ChatTenderService:
                         before_revision=saved.before_revision,
                         after_revision=saved.after_revision,
                         preimage_backup=backup_state,
+                    )
+                elif historical_replay:
+                    result.update(
+                        change_kind={
+                            "tender_archive": "ARCHIVE",
+                            "tender_restore": "RESTORE",
+                        }.get(operation, "REPLACE_EXISTING"),
+                        before_revision=receipt["committed_revision"]
+                        - len(receipt["event_ids"]),
+                        after_revision=receipt["committed_revision"],
+                        preimage_backup={"state": "HISTORICAL_UNAVAILABLE"},
                     )
             return _response(operation, correlation, "COMMITTED_READBACK_PASS", result)
         except Exception as exc:  # noqa: BLE001 - redact uncertain transaction/readback failures
