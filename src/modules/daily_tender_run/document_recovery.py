@@ -110,10 +110,19 @@ def _http_attachment_failure(status, headers):
 
 
 def fetch_docx(url, config, *, capture=None):
-    if capture is not None:
-        from src.tender_research.edition_capture import PreparedEditionCapture
-        if type(capture) is not PreparedEditionCapture or capture.request_url != url or capture.result is not None:
-            raise ValueError("unbound prepared capture")
+    if capture is None:
+        return _fetch_docx(url, config)
+    from src.tender_research.edition_capture import PreparedEditionCapture
+    if type(capture) is not PreparedEditionCapture:
+        raise ValueError("unbound prepared capture")
+    reservation = capture.reserve_transport(url)
+    try:
+        return _fetch_docx(url, config, capture=capture, reservation=reservation)
+    finally:
+        capture.finish_transport(reservation)
+
+
+def _fetch_docx(url, config, *, capture=None, reservation=None):
     if not _official_url(url):
         raise ValueError("unbound official document URL")
     limit = min(MAX_ENVELOPE, config.document_download_max_size_mb * 1024**2)
@@ -164,7 +173,8 @@ def fetch_docx(url, config, *, capture=None):
             AccessReason.UNVERIFIED_FORMAT, status=200, body=content
         ) from None
     if capture is not None:
-        capture.observe_verified_direct(final_url=final_url, content=content, observed_at=datetime.now(UTC))
+        capture.observe_verified_direct(final_url=final_url, content=content, observed_at=datetime.now(UTC),
+                                        reservation=reservation)
     return content
 
 

@@ -7,8 +7,9 @@ response. Caller must separately hold and admit both resulting evidence pins.
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass
-from datetime import datetime
+from dataclasses import dataclass, field
+from datetime import UTC, datetime
+from threading import Lock
 
 from src.tender_research.edition_links import (
     HeldEditionReceipt,
@@ -29,10 +30,41 @@ class PreparedEditionCapture:
     uid: str
     request_url: str
     maximum_original_bytes: int
-    result: HeldEditionReceipt | None = None
+    result: HeldEditionReceipt | None = field(default=None, init=False, repr=False, compare=False)
+    attempted: bool = field(default=False, init=False, compare=False)
+    _reservation: object | None = field(default=None, init=False, repr=False, compare=False)
+    _claim_lock: Lock = field(default_factory=Lock, init=False, repr=False, compare=False)
 
-    def observe_verified_direct(self, *, final_url: str, content: bytes, observed_at: datetime):
-        if (self.result is not None or final_url != self.request_url
+    def reserve_transport(self, url: str):
+        """Reserve the existing one-shot before opening the direct transport."""
+        with self._claim_lock:
+            if self.attempted or url != self.request_url:
+                raise ValueError("unbound prepared capture")
+            token = object()
+            object.__setattr__(self, "attempted", True)
+            object.__setattr__(self, "_reservation", token)
+            return token
+
+    def finish_transport(self, reservation):
+        """Retire an unconsumed token on transport failure; never reset attempt."""
+        with self._claim_lock:
+            if self._reservation is reservation:
+                object.__setattr__(self, "_reservation", None)
+
+    def observe_verified_direct(self, *, final_url: str, content: bytes,
+                                observed_at: datetime, reservation=None):
+        # Claim a direct callback, or consume exactly the existing transport
+        # reservation. A failed attempt is never reset; no long-running
+        # parsing or validation occurs while holding the lock.
+        with self._claim_lock:
+            if reservation is None:
+                if self.attempted:
+                    raise ValueError("unbound or repeated edition capture")
+                object.__setattr__(self, "attempted", True)
+            elif not self.attempted or self._reservation is not reservation:
+                raise ValueError("unbound or repeated edition capture")
+            object.__setattr__(self, "_reservation", None)
+        if (final_url != self.request_url
                 or type(content) is not bytes or not 0 < len(content) <= self.maximum_original_bytes
                 or type(observed_at) is not datetime or observed_at.utcoffset() is None):
             raise ValueError("unbound or repeated edition capture")
@@ -47,7 +79,7 @@ class PreparedEditionCapture:
         evidence = HeldEditionReceipt(self.registry, self.page_url, self.page_bytes,
                                       self.page_sha256, raw, sha(raw), content)
         qualify_reuse(evidence=evidence, tender_id="unpersisted",
-                      maximum_original_bytes=self.maximum_original_bytes)
+                      maximum_original_bytes=self.maximum_original_bytes, cutoff=datetime.now(UTC))
         object.__setattr__(self, "result", evidence)
 
 

@@ -88,3 +88,98 @@ def test_incomplete_or_unbound_does_not_create_receipt(monkeypatch,wrong):
 def test_strict_redirect_receiver_refuses_to_follow():
     handler=document_recovery.OfficialRedirect(reject=True)
     assert handler.redirect_request(Mock(),Mock(),302,Mock(),{},PAGE) is None
+
+
+def test_concurrent_callbacks_only_one_qualifies(monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+    from datetime import UTC, datetime
+    from threading import Event
+
+    from src.tender_research import edition_capture
+    capture = candidate()
+    entered = Event()
+    release = Event()
+    calls = []
+    real_qualify = edition_capture.qualify_reuse
+
+    def paused_qualify(**kwargs):
+        calls.append(kwargs["evidence"].attachment_bytes)
+        entered.set()
+        assert release.wait(5)
+        return real_qualify(**kwargs)
+
+    monkeypatch.setattr(edition_capture, "qualify_reuse", paused_qualify)
+    def callback(raw):
+        capture.observe_verified_direct(final_url=capture.request_url, content=raw,
+                                        observed_at=datetime.now(UTC))
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        first = pool.submit(callback, package())
+        try:
+            assert entered.wait(5)
+            second = pool.submit(callback, package() + b"second")
+            with pytest.raises(ValueError, match="repeated"):
+                second.result(timeout=5)
+        finally:
+            release.set()
+        first.result(timeout=5)
+    assert len(calls) == 1 and capture.result.attachment_bytes == calls[0]
+
+
+def test_concurrent_transport_reservation_prevents_second_mock_request(monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Event
+    capture = candidate()
+    content = package()
+    call, _ = opener(monkeypatch, data=content, final=capture.request_url)
+    entered = Event()
+    release = Event()
+    def context(_):
+        entered.set()
+        assert release.wait(5)
+        return ssl.create_default_context(), True
+    monkeypatch.setattr(document_recovery, "create_urllib_context", context)
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        first = pool.submit(document_recovery.fetch_docx, capture.request_url, CONFIG, capture=capture)
+        try:
+            assert entered.wait(5)
+            second = pool.submit(document_recovery.fetch_docx, capture.request_url, CONFIG, capture=capture)
+            with pytest.raises(ValueError, match="unbound prepared capture"):
+                second.result(timeout=5)
+            assert call.call_count == 0
+        finally:
+            release.set()
+        assert first.result(timeout=5) == content
+    assert call.call_count == 1 and capture.result is not None
+
+
+def test_failed_transport_reservation_not_replayable(monkeypatch):
+    from datetime import UTC, datetime
+    capture = candidate()
+    call, _ = opener(monkeypatch, data=b"invalid", final=capture.request_url)
+    monkeypatch.setattr(document_recovery, "create_urllib_context",
+                        lambda _: (ssl.create_default_context(), True))
+    with pytest.raises(AccessFailure):
+        document_recovery.fetch_docx(capture.request_url, CONFIG, capture=capture)
+    assert capture.result is None and capture.attempted is True and capture._reservation is None
+    with pytest.raises(ValueError, match="unbound prepared capture"):
+        document_recovery.fetch_docx(capture.request_url, CONFIG, capture=capture)
+    with pytest.raises(ValueError, match="repeated"):
+        capture.observe_verified_direct(final_url=capture.request_url, content=package(),
+                                        observed_at=datetime.now(UTC))
+    assert call.call_count == 1
+
+
+def test_reserved_capture_rejects_foreign_or_reused_token():
+    from datetime import UTC, datetime
+    capture = candidate()
+    token = capture.reserve_transport(capture.request_url)
+    def callback(reservation):
+        capture.observe_verified_direct(final_url=capture.request_url, content=package(),
+                                        observed_at=datetime.now(UTC), reservation=reservation)
+    with pytest.raises(ValueError, match="repeated"):
+        callback(object())
+    with pytest.raises(ValueError, match="repeated"):
+        callback(None)
+    callback(token)
+    with pytest.raises(ValueError, match="repeated"):
+        callback(token)
