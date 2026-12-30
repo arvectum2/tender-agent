@@ -56,3 +56,15 @@ editions. A 223-FZ naive timestamp must remain unavailable to a UTC field
 until an independently admitted clock-mapping rule exists. A multi-lot
 initialSum requires lot-specific identity. Use the existing assertion
 authorization and coverage readback, not a parallel write service or census.
+
+## R2 independent adverse review
+
+A publication timestamp with an explicit offset after the immutable archive
+observation cannot be accepted as an observed publication. This now reports
+`PUBLICATION_AFTER_ARCHIVE_OBSERVATION`, no typed value, and the unchanged
+raw witness/digest. Tests include a next-day UTC case, +1 microsecond Moscow
+case, exact equality, explicit-offset 223, and unchanged naive timestamps.
+A deadline before publication of a later edition is not rejected or treated
+as a current status. Replaying the same six real controls after this change
+produced byte-for-byte identical aggregate/private evidence, the same
+SHA-256 shown above; 113 tests + 8 subtests passed in the R2 test run.

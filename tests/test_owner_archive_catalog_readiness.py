@@ -125,3 +125,39 @@ def test_223_buyer_witness():
     assert f["source_excerpts"][0]["locator"].endswith(
         "/customer[1]/mainInfo[1]/fullName[1]"
     )
+
+
+@pytest.mark.parametrize(
+    "published", ["2027-01-01T00:00:01+00:00", "2026-12-30T21:00:00.000001+03:00"]
+)
+def test_publication_after_archive_observation_is_held(published):
+    row = run(xml44(published=published))["fields"]["procedure.published_at"]
+    assert row["state"] == "PUBLICATION_AFTER_ARCHIVE_OBSERVATION"
+    assert row["value"] is None
+    assert row["source_excerpts"][0]["excerpt"] == published
+    assert (
+        row["source_excerpts"][0]["text_sha256"]
+        == hashlib.sha256(published.encode()).hexdigest()
+    )
+
+
+def test_publication_equal_to_observation_is_valid_and_older_deadline_not_rejected():
+    rows = run(xml44(published="2026-12-30T21:00:00+03:00"))["fields"]
+    assert rows["procedure.published_at"]["value"] == AT.isoformat().replace(
+        "+00:00", "Z"
+    )
+    # Edition publication may postdate the earlier archived deadline; no live implication.
+    assert rows["procedure.deadline_at"]["value"] == "2026-12-20T05:30:00Z"
+
+
+def test_223_explicit_future_publication_is_held_but_naive_stays_unresolved():
+    baseline = xml223()
+    future = baseline.replace(b"2026-12-06T09:00:00", b"2027-01-01T00:00:00Z")
+    assert (
+        run(future, "223fz")["fields"]["procedure.published_at"]["state"]
+        == "PUBLICATION_AFTER_ARCHIVE_OBSERVATION"
+    )
+    assert (
+        run(baseline, "223fz")["fields"]["procedure.published_at"]["state"]
+        == "EXPLICIT_TIMEZONE_REQUIRED"
+    )

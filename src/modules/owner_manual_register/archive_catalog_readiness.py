@@ -205,7 +205,13 @@ def archive_catalog_readiness(control, *, catalog, checked_at):
                 )
             put(fid, None, [dt], reason)
         else:
-            put(fid, value, [dt])
+            if (
+                fid == "procedure.published_at"
+                and datetime.fromisoformat(value) > control.observed_at
+            ):
+                put(fid, None, [dt], "PUBLICATION_AFTER_ARCHIVE_OBSERVATION")
+            else:
+                put(fid, value, [dt])
 
     value = None
     price_refs = [
