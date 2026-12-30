@@ -302,3 +302,69 @@ def test_classified_timeout_backoff_is_opt_in_and_keeps_the_old_hold(
     result = m.run(policy, pin, now=clock, collect=True, executor=exact_child)
     assert calls == [k] and result["status"] == "PAUSED"
     assert not (home / "HOLD").exists()
+
+
+def test_finite_successor_dry_and_no_implicit_live_authority(staged):
+    import json
+
+    from src.modules.daily_tender_run.soap_discovery import finite_successor as fs
+
+    q, home, policy, _ = staged
+    oldhome = q.parent / "old-service"
+    oldhome.mkdir(mode=0o700)
+    oldq = q.parent / "oldqueue"
+    oldq.mkdir(mode=0o700)
+    oldreports = q.parent / "oldreports"
+    oldreports.mkdir(mode=0o700)
+    put(oldhome / "pilot.lock", b"")
+    old = {
+        "policy.json": js(
+            {
+                "queue_root": str(oldq),
+                "reports_root": str(oldreports),
+                "governor": json.loads(policy.read_bytes())["governor"],
+            }
+        ),
+        "HOLD": b"old immutable hold",
+        "latest.json": b"old immutable latest",
+    }
+    for filename, raw in old.items():
+        put(oldhome / filename, raw)
+    data = json.loads(policy.read_bytes())
+    data["successor"] = {
+        "schema": "tender.dtr-77-78-successor-20261229-30/1",
+        "home": str(oldhome),
+        "policy_sha256": m.digest(old["policy.json"]),
+        "hold_sha256": m.digest(old["HOLD"]),
+        "latest_sha256": m.digest(old["latest.json"]),
+    }
+    raw = js(data)
+    policy.write_bytes(raw)
+    pin = m.digest(raw)
+    plan = json.loads((q / "plan.json").read_bytes())
+    plan.update(
+        first_day=fs.SUCCESSOR_START.isoformat(),
+        last_day=fs.SUCCESSOR_START.isoformat(),
+    )
+    plan_raw = js(plan)
+    (q / "plan.json").write_bytes(plan_raw)
+
+    def forbid(*a, **kw):
+        raise AssertionError("no vendor")
+
+    now = datetime(2026, 12, 30, 22, tzinfo=UTC)
+    r = m.run(policy, pin, now=now, executor=forbid)
+    assert r["coverage"]["states"] == {"MISSING": 8}
+    assert r["plan_roll"] is None and r["provider_calls"] == 0
+    rollover = datetime(2026, 12, 31, 0, tzinfo=UTC)
+    r = m.run(policy, pin, now=rollover, executor=forbid)
+    assert r["plan_roll"]["added_cells"] == 8
+    assert (q / "plan.json").read_bytes() == plan_raw
+    with pytest.raises(CollectionHold, match="successor_admission_required"):
+        m.run(policy, pin, now=rollover, collect=True, executor=forbid)
+    assert not list((home / "journal").iterdir())
+    assert not (home / "SUCCESSOR-ADMISSION.json").exists()
+    assert all((oldhome / n).read_bytes() == v for n, v in old.items())
+    (oldhome / "HOLD").write_bytes(b"changed")
+    with pytest.raises(CollectionHold, match="successor_predecessor_changed"):
+        m.run(policy, pin, now=rollover, executor=forbid)
