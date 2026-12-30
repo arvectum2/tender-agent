@@ -145,3 +145,38 @@ to the new disjoint candidate. The real strict child checks the exact
 at every actual transport byte window, and preserves the original
 recorded Failure enum on its first failed archive (without another GET).
 The legacy-stop recovery policy remains mandatory.
+
+## Actual owner-approved native registration, 30 December 23:28 MSK
+
+Independent exact R2 source/package GO and separate combined owner
+approval were obtained for the finite grouped schedule and the native
+replacement of the frozen predecessor label. Source 8a297e9e, tree
+3a4998e8, exact source manifest
+d992f45317e6f29cbacfd3a74b6c204e437bf893373ccf0d30071994e8f7bf1c;
+candidate stage manifest
+b8bf652ebca58be121c6a29a11dbc45c1658a9dfbb4c12fa636c2846c9077c6e.
+CP315 regression 86/86 and independent exact checks passed.
+The R1 draft remains dormant. Seed 36 files/16,302,698 bytes verified
+against immutable R5/R2 original content; no old key copied.
+
+Actual distinct group admission
+fa6fb59adfe8baa1a1fadbe316d21fb5dac224d797f2477851f5cf9d9163ae06
+issued after fresh effective cap2, native settings accepted without
+network, exact preimages, and owner+IA. Old frozen label was idle and
+detached (bootout exit 0), its exact plist
+fc8608a29eae0269a2536354f49bd496786624d36818c57de57b24c5216deb50
+and HOLD/history unchanged. The new exact plist
+11a1dc6293aa193d21b51d9fac5e5da76af1738ddf4dc31b48185f223bdc43ef
+was created exclusively and bootstrapped (exit 0), native path verified,
+new label loaded idle and old label absent.
+
+Native activation receipt PASS_REGISTERED_IDLE
+b390b0735a26c29dd2da5fff514bf0306049724e266a9b014867c806af3fec61.
+No RunAtLoad, kickstart, new journal, source intent or provider request.
+96 fixed half-hour slots 31 Dec 03:00 MSK through 02 Jan 02:30 MSK,
+exclusive cutoff 02 Jan 03:00 MSK. Natural first tick due 31 Dec 03:00
+MSK. This is verified registration, not successful acquisition or
+overnight completion; actual result must be read from the first native
+journal/receipt and subsequent source-safe observations. Source failure,
+resource pressure, clock drift or uncertain result remain visible,
+and no automatic relisting/retry or wider market claim is authorized.
