@@ -99,3 +99,133 @@ def admission(p, home, policy_pin, approval_pin):
         "authority": "EXTERNALLY_REVIEWED_AND_OWNER_APPROVED_EXACT_SUCCESSOR",
     }:
         raise CollectionHold("successor_admission_scope")
+
+
+# The single-listing grant is deliberately distinct from scheduled successor
+# authorization. A scheduled CLI cannot consume this receipt or its hash.
+ONE_LISTING_CELL = "PRIZ-2026-12-29-77"
+ONE_LISTING_DOC = "epNotificationEF2020"
+ONE_LISTING_START = datetime(2026, 12, 30, tzinfo=UTC)
+ONE_LISTING_CUTOFF = datetime(2026, 12, 31, tzinfo=UTC)
+
+
+def verify_sealed_source(source, manifest_pin):
+    """Bind the actual extracted source tree, not only its release label."""
+    import io
+    import json
+    import tarfile
+
+    source = Path(source)
+    directory(source)
+    manifest = read(source.parent / "MANIFEST.json", 65536)
+    if digest(manifest) != manifest_pin:
+        raise CollectionHold("trial_source_manifest_pin")
+    value = json.loads(manifest)
+    if value["schema"] != "tender.dtr-one-listing-proposal-package/3":
+        raise CollectionHold("trial_source_manifest_schema")
+    raw = read(source.parent / "trial-source.tar", 64 * 1024 * 1024)
+    if digest(raw) != value["files"]["trial-source.tar"]:
+        raise CollectionHold("trial_source_tar_pin")
+    expected = set()
+    with tarfile.open(fileobj=io.BytesIO(raw), mode="r:") as archive:
+        for member in archive:
+            path = Path(member.name)
+            if path.is_absolute() or ".." in path.parts:
+                raise CollectionHold("trial_source_member")
+            target = source / path
+            if target.resolve() != target:
+                raise CollectionHold("trial_source_symlink")
+            if member.isdir():
+                if not target.is_dir():
+                    raise CollectionHold("trial_source_roster")
+                continue
+            if not member.isfile() or member.name in expected:
+                raise CollectionHold("trial_source_member")
+            if not target.is_file():
+                raise CollectionHold("trial_source_roster")
+            with archive.extractfile(member) as packed:
+                if digest(target.read_bytes()) != digest(packed.read()):
+                    raise CollectionHold("trial_source_file_pin")
+            expected.add(member.name)
+    actual = set()
+    for path in source.rglob("*"):
+        if path.is_symlink() or not (path.is_dir() or path.is_file()):
+            raise CollectionHold("trial_source_roster")
+        if path.is_file():
+            actual.add(path.relative_to(source).as_posix())
+    if actual != expected:
+        raise CollectionHold("trial_source_roster")
+
+
+def one_listing_admission(p, home, policy_pin, grant, now, *, claim_required=False):
+    """Only this exact one-use trial, not authority for the full scheduler."""
+    import json
+    import os
+
+    if (
+        "successor" not in p
+        or type(grant) is not dict
+        or set(grant) != {"plan", "finite_manifest", "source_manifest", "approval"}
+        or not ONE_LISTING_START <= now < ONE_LISTING_CUTOFF
+        or os.path.lexists(home / "SUCCESSOR-ADMISSION.json")
+    ):
+        raise CollectionHold("trial_narrow_scope")
+    preserved(p, home)
+    root = Path(p["queue_root"])
+    if digest(read(root / "plan.json", 16384)) != grant["plan"]:
+        raise CollectionHold("trial_narrow_plan")
+    candidate = read(home.parent / "MANIFEST.json", 65536)
+    if digest(candidate) != grant["finite_manifest"]:
+        raise CollectionHold("trial_candidate_manifest_pin")
+    files = json.loads(candidate)["files"]
+    if (
+        files["home/policy.json"] != policy_pin
+        or files["queues/queue/plan.json"] != grant["plan"]
+    ):
+        raise CollectionHold("trial_candidate_manifest_scope")
+    verify_sealed_source(Path(__file__).resolve().parents[4], grant["source_manifest"])
+    raw = read(home / "ONE-LISTING-ADMISSION.json", 4096)
+    if digest(raw) != grant["approval"]:
+        raise CollectionHold("trial_external_approval_required")
+    if json.loads(raw) != {
+        "schema": "tender.dtr-one-listing-external-admission/2",
+        "policy_sha256": policy_pin,
+        "predecessor_hold_sha256": p["successor"]["hold_sha256"],
+        "plan_sha256": grant["plan"],
+        "candidate_manifest_sha256": grant["finite_manifest"],
+        "trial_source_manifest_sha256": grant["source_manifest"],
+        "scope": ONE_LISTING_CELL,
+        "document_type": ONE_LISTING_DOC,
+        "max_listing_posts": 1,
+        "max_archive_gets": 2,
+        "deadline_utc": ONE_LISTING_CUTOFF.isoformat(),
+        "scheduler_activation": False,
+        "authority": "EXTERNALLY_REVIEWED_AND_OWNER_APPROVED_EXACT_ONE_LISTING_ONLY",
+    }:
+        raise CollectionHold("trial_external_approval_scope")
+    if not claim_required:
+        return None
+    claim = read(home / "ONE-LISTING-CLAIM.json", 4096)
+    c = json.loads(claim)
+    if set(c) != {
+        "schema",
+        "policy_sha256",
+        "plan_sha256",
+        "cell",
+        "approval_sha256",
+        "source_manifest_sha256",
+        "claimed_at_utc",
+    }:
+        raise CollectionHold("trial_claim_shape")
+    claimed = datetime.fromisoformat(c["claimed_at_utc"])
+    if (
+        c["schema"] != "tender.dtr-one-listing-claim/2"
+        or c["policy_sha256"] != policy_pin
+        or c["plan_sha256"] != grant["plan"]
+        or c["cell"] != ONE_LISTING_CELL
+        or c["approval_sha256"] != grant["approval"]
+        or c["source_manifest_sha256"] != grant["source_manifest"]
+        or not ONE_LISTING_START <= claimed <= now < ONE_LISTING_CUTOFF
+    ):
+        raise CollectionHold("trial_claim_identity")
+    return digest(claim)

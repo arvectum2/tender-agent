@@ -394,8 +394,17 @@ def first_timeout(root, pin, proof, now):
 
 
 def run(
-    policy, pin, *, collect=False, now=None, executor=tick, successor_approval=None
+    policy,
+    pin,
+    *,
+    collect=False,
+    now=None,
+    executor=tick,
+    successor_approval=None,
+    one_listing=None,
 ):
+    if one_listing is not None and (not collect or successor_approval is not None):
+        raise CollectionHold("trial_narrow_authority_only")
     raw = read(policy, 65536)
     if digest(raw) != pin:
         raise CollectionHold("policy_pin")
@@ -419,8 +428,21 @@ def run(
             locks.enter_context(pilot_lock(ancestor))
         locks.enter_context(pilot_lock(home))
         finite_successor.preserved(p, home)
+        claim_pin = None
+        dispatch_pin = None
         if collect:
-            finite_successor.admission(p, home, pin, successor_approval)
+            if one_listing is None:
+                finite_successor.admission(p, home, pin, successor_approval)
+            else:
+                if (
+                    os.path.lexists(home / "ONE-LISTING-DISPATCH.json")
+                    or os.path.lexists(home / "ONE-LISTING-TERMINAL.json")
+                    or any(journal.iterdir())
+                ):
+                    raise CollectionHold("trial_dispatch_already_consumed")
+                claim_pin = finite_successor.one_listing_admission(
+                    p, home, pin, one_listing, now, claim_required=True
+                )
             try:
                 preflight_publication_clock(home, now)
             except (
@@ -447,7 +469,9 @@ def run(
             if e.name.startswith("tick-")
         ):
             return attempt_status(home, "HOLD_PREVIOUS_INCOMPLETE_TICK", now)
-        queue_pin, roll = fresh_plan(root, now, mutate=collect, dates=dates)
+        queue_pin, roll = fresh_plan(
+            root, now, mutate=collect and one_listing is None, dates=dates
+        )
         with cycle_lock(root):
             before, eligible = inspect(
                 root, queue_pin, GenerationQueue(root / "store"), now
@@ -468,6 +492,32 @@ def run(
                 "provider_calls": 0,
                 "current_market_complete": False,
             }
+        if one_listing is not None:
+            if (
+                queue_pin != one_listing["plan"]
+                or roll is not None
+                or len(before["cells"]) != 8
+                or not all(c["status"] == "MISSING" for c in before["cells"])
+                or not eligible
+                or ident(eligible[0]) != finite_successor.ONE_LISTING_CELL
+                or eligible[0].document_type != finite_successor.ONE_LISTING_DOC
+            ):
+                raise CollectionHold("trial_dispatch_scope")
+            # This distinct one-use receipt is exclusive and durable even
+            # if publication or the actual provider result is uncertain.
+            raw_dispatch = js(
+                {
+                    "schema": "tender.dtr-one-listing-dispatch/1",
+                    "policy_sha256": pin,
+                    "plan_sha256": queue_pin,
+                    "claim_sha256": claim_pin,
+                    "approval_sha256": one_listing["approval"],
+                    "at_utc": now.isoformat(),
+                    "cell": finite_successor.ONE_LISTING_CELL,
+                }
+            )
+            put(home / "ONE-LISTING-DISPATCH.json", raw_dispatch)
+            dispatch_pin = digest(raw_dispatch)
         count = sum(
             e.name.startswith("tick-" + now.date().isoformat())
             for e in journal.iterdir()
@@ -481,7 +531,7 @@ def run(
         action = "NO_WORK"
         recovery = (
             first_timeout(root, queue_pin, proof, now)
-            if recovery_mode == "one-first-sealed-timeout"
+            if recovery_mode == "one-first-sealed-timeout" and one_listing is None
             else None
         )
         maxcap = governor_limit(read(governor, 65536), datetime.now(UTC))
@@ -500,7 +550,26 @@ def run(
             original = {x["slice"]: x for x in before["cells"]}
 
             def guard(fresh, k):
-                if ancestor is not None:
+                if one_listing is not None:
+                    if (
+                        finite_successor.one_listing_admission(
+                            p,
+                            home,
+                            pin,
+                            one_listing,
+                            datetime.now(UTC),
+                            claim_required=True,
+                        )
+                        != claim_pin
+                        or digest(read(home / "ONE-LISTING-DISPATCH.json", 4096))
+                        != dispatch_pin
+                        or ident(k) != finite_successor.ONE_LISTING_CELL
+                        or k.document_type != finite_successor.ONE_LISTING_DOC
+                        or len(fresh["cells"]) != 8
+                        or not all(c["status"] == "MISSING" for c in fresh["cells"])
+                    ):
+                        return False
+                elif ancestor is not None:
                     finite_successor.admission(p, home, pin, successor_approval)
                 actual = {x["slice"]: x for x in fresh["cells"]}
                 if actual != original:
@@ -522,12 +591,19 @@ def run(
                 collect=True,
                 before_dispatch=guard,
                 **({"first_timeout": recovery[1]} if recovery is not None else {}),
+                **(
+                    {"provider_cutoff": finite_successor.ONE_LISTING_CUTOFF}
+                    if one_listing is not None
+                    else {}
+                ),
             )
             action = (before.get("cycle") or {}).get("status", "NO_WORK")
         proof = summary(before)
         recovery_after = (
             first_timeout(root, queue_pin, proof, datetime.now(UTC))
-            if recovery_mode == "one-first-sealed-timeout" and proof["review_cells"]
+            if recovery_mode == "one-first-sealed-timeout"
+            and proof["review_cells"]
+            and one_listing is None
             else None
         )
         if proof["review_cells"] and recovery_after is None:
@@ -573,6 +649,22 @@ def run(
                 "planned_cells_per_day": 8,
                 "max_listing_cells": 8 * ((end - start).days + 1),
             },
+            **(
+                {
+                    "authority_scope": {
+                        "one_listing_only": True,
+                        "cell": finite_successor.ONE_LISTING_CELL,
+                        "document_type": finite_successor.ONE_LISTING_DOC,
+                        "max_listing_posts": 1,
+                        "max_archive_gets": 2,
+                        "deadline_utc": finite_successor.ONE_LISTING_CUTOFF.isoformat(),
+                        "dispatch_sha256": dispatch_pin,
+                        "scheduler_activation": False,
+                    }
+                }
+                if one_listing is not None
+                else {}
+            ),
             "started_cells_not_exact_post_counts": dict(started_by_day),
             "status": action,
             "closed_through": closed_day(now).isoformat(),
