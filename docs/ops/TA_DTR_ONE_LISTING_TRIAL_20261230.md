@@ -67,3 +67,19 @@ budget, prior HOLD, credentials, or one-use claim. Regression tests
 use a fake opener: a parent admitted at 23:59:59, then elapsed UTC or
 monotonic time during child TLS preparation, must yield zero opens.
 A distinct sealed R2 package and renewed exact acceptance are required.
+
+### R3: actual connection boundary, not the SSLContext setup
+
+The R2 source is not a live GO: urllib's open() includes DNS, TCP and
+TLS handshake, so a relative timeout and pre-open check alone would
+still admit a first HTTP request byte after the approved deadline.
+For the trial only, the direct HTTPS handler now uses a bound
+HTTPSConnection send implementation. It retains stock TLS verification,
+proxy-disabled/no-redirect behavior, and stdlib HTTP serialization. It
+rechecks the exact window after actual TCP/TLS connect, sets the socket
+timeout to the smaller remaining interval, and checks again before
+each bytes send (including a separate POST body). Tunnel and file/
+iterator send paths are not admitted. An expired connection is closed.
+Actual urllib POST/GET regressions replace only connect and socket with
+a synthetic delayed connection and assert zero bytes sent after either
+UTC or monotonic expiry; no DNS/network/provider action occurs in tests.

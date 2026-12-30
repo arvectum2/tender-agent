@@ -12,6 +12,9 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
 from urllib.request import HTTPSHandler, ProxyHandler, Request, build_opener
 
+from src.modules.daily_tender_run.soap_discovery.deadline_https import (
+    DeadlineHTTPSHandler,
+)
 from src.modules.daily_tender_run.soap_discovery.failure import (
     Failure,
     FailureHold,
@@ -127,7 +130,12 @@ def stream_get(url, headers, path, *, space, progress, provider_window=None):
     ctx, _ = create_urllib_context(url)
     if ctx.verify_mode != ssl.CERT_REQUIRED or not ctx.check_hostname:
         raise CollectionHold("tls_policy")
-    opener = build_opener(ProxyHandler({}), HTTPSHandler(context=ctx), NoRedirect())
+    handler = (
+        DeadlineHTTPSHandler(context=ctx, provider_window=provider_window)
+        if provider_window is not None
+        else HTTPSHandler(context=ctx)
+    )
+    opener = build_opener(ProxyHandler({}), handler, NoRedirect())
     try:
         request = Request(url, headers=headers, method="GET")
         timeout = min(8, provider_window()) if provider_window is not None else 8
