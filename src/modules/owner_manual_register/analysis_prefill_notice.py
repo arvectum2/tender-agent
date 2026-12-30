@@ -24,6 +24,21 @@ OFFICIAL_NAMESPACES = {
 }
 
 
+# Exact scalar paths in stock retained 44-FZ notice prefill and QA.
+ARCHIVED_NOTICE_PATHS = {
+    "procurement_title": {"/commonInfo/purchaseObjectInfo"},
+    "application_deadline": {
+        "/commonInfo/endDT",
+        "/notificationInfo/endDT",
+        "/notificationInfo/procedureInfo/collectingInfo/endDT",
+    },
+    "nmck": {
+        "/commonInfo/maxPrice",
+        "/notificationInfo/contractConditionsInfo/maxPriceInfo/maxPrice",
+    },
+}
+
+
 def _namespace(tag):
     return tag[1:].split("}", 1)[0] if tag.startswith("{") else ""
 
@@ -173,20 +188,8 @@ def notice_witnesses(
 
     # Exact established notice paths from retained 44-FZ source fixtures;
     # foreign/lookalike descendants never become verified evidence.
-    paths = {
-        "procurement_title": {"/commonInfo/purchaseObjectInfo"},
-        "application_deadline": {
-            "/commonInfo/endDT",
-            "/notificationInfo/endDT",
-            "/notificationInfo/procedureInfo/collectingInfo/endDT",
-        },
-        "nmck": {
-            "/commonInfo/maxPrice",
-            "/notificationInfo/contractConditionsInfo/maxPriceInfo/maxPrice",
-        },
-    }
     for key, (fid, tag) in p.NOTICE.items():
-        row = scoped(paths[key])
+        row = scoped(ARCHIVED_NOTICE_PATHS[key])
         if row is None or proof["values"].get(key) != row[0]:
             continue
         value, path = row
