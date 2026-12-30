@@ -44,13 +44,16 @@ def source_scoped_preflight(
     identity = tender["identity"]
     if (
         type(identity) is not dict
-        or not identity.get("manual_id")
+        or type(identity.get("manual_id")) is not str
+        or not identity["manual_id"]
         or any(
-            identity.get(k) is not None
+            k not in identity or identity[k] is not None
             for k in ("native_id", "authority_id", "namespace", "lot_id")
         )
         or identity.get("lot_confirmed") is not False
-        or tender.get("reported_lot") is not None
+        or "reported_lot" not in tender
+        or tender["reported_lot"] is not None
+        or "nmc_kopecks" not in tender
         or tender.get("reported_procedure_id") != request.interpretation.procedure_id
         or archive.procedure_id != request.interpretation.procedure_id
         or archive.xml_sha256 != request.interpretation.source_revision

@@ -52,3 +52,23 @@ recoverable preimage and no write authority. The isolated suite ran on
 Python 3.15.3 with 124 passing tests plus eight subtests across related
 analysis and DTR projection tests. This does not prove a new production
 preflight route or close AC17.
+
+## R2 independent ambiguity hold and fresh readback
+
+The procedure-only target cannot be inferred from omitted fields. The
+canonical typed get must explicitly provide null `reported_lot`, null
+`identity.lot_id`, null native/authority/namespace identity components,
+false lot confirmation, and the NMC key (whose value may be null). Missing
+scope fields fail closed; they are not equivalent to null. Eight targeted
+regressions were added. Related suite: 132 tests plus eight subtests PASS.
+
+After a separate owner-confirmed lifecycle recording, a fresh typed get
+and analysis_get returned the identical owner tender at registry revision 2,
+analysis 170, 274 field addresses, submitted=true, explicitly null lot
+fields. Requalification of the same original interpretation at those
+fresh revisions is diagnostic only: SEMANTICALLY_IDENTICAL_IN_READBACK,
+one qualified source reference, no holds or archive disagreements, no
+mutation. Existing analysis remains KNOWN/INFERRED/UNVERIFIED.
+Private readback/preflight result SHA-256
+`ed3e666b9c59435cfbc3c2f113616e90719e14c3166ff1f73a391c0e27a85131`.
+This does not authorize a repeat write or alter the owner's decision.

@@ -71,8 +71,16 @@ def fixture(arch=None, candidate=None):
         "archived": False,
         "source": "OWNER_REPORTED",
         "law": law,
-        "identity": {"manual_id": "chat-manual", "lot_confirmed": False},
+        "identity": {
+            "manual_id": "chat-manual",
+            "lot_confirmed": False,
+            "native_id": None,
+            "authority_id": None,
+            "namespace": None,
+            "lot_id": None,
+        },
         "reported_procedure_id": arch.procedure_id,
+        "reported_lot": None,
         "nmc_kopecks": None,
     }
     snap = {
@@ -281,3 +289,28 @@ def test_even_same_locator_with_different_digest_is_not_exact_date_witness():
     ref.text_sha256 = "a" * 64
     out = source_scoped_preflight(**f)
     assert "EXACT_NOTICE_DATE_WITNESS_REQUIRED" in out["candidates"][0]["holds"]
+
+
+@pytest.mark.parametrize("key", ["reported_lot", "nmc_kopecks"])
+def test_missing_typed_registry_scope_fields_hold(key):
+    f = fixture()
+    del f["tender"][key]
+    with pytest.raises(ValueError, match="target scope mismatch"):
+        source_scoped_preflight(**f)
+
+
+@pytest.mark.parametrize(
+    "key", ["lot_id", "native_id", "authority_id", "namespace", "lot_confirmed"]
+)
+def test_missing_canonical_identity_scope_not_equivalent_to_null(key):
+    f = fixture()
+    del f["tender"]["identity"][key]
+    with pytest.raises(ValueError, match="target scope mismatch"):
+        source_scoped_preflight(**f)
+
+
+def test_explicit_null_lot_projection_required_not_empty_string():
+    f = fixture()
+    f["tender"]["reported_lot"] = ""
+    with pytest.raises(ValueError, match="target scope mismatch"):
+        source_scoped_preflight(**f)
