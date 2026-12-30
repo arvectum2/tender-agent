@@ -349,11 +349,52 @@ def summary(result):
     }
 
 
+def first_timeout(root, pin, proof, now):
+    """Recognize one retained timeout without allowing another provider call."""
+    blocked = [c for c in proof["cells"] if unsafe(c)]
+    if proof["rate_limit_until_utc"] or len(blocked) != 1:
+        return None
+    c = blocked[0]
+    if (
+        c["status"] != "PENDING"
+        or c.get("retry_reasons") != {"DOWNLOAD_TIMEOUT": 1}
+        or c.get("retry_waiting", 0) + c.get("retry_ready", 0) != 1
+        or unsafe(
+            {
+                k: v
+                for k, v in c.items()
+                if k not in {"retry_reasons", "retry_waiting", "retry_ready"}
+            }
+        )
+    ):
+        return None
+    try:
+        with cycle_lock(root):
+            plan = load_plan(root, pin, full=True)
+            planned = plan.keys()
+            k = next(key for key in planned if ident(key) == c["slice"])
+            _, due, claim = GenerationQueue(root / "store").base.first_timeout_claim(
+                k, now
+            )
+    except (CollectionHold, OSError, ValueError, TypeError, KeyError, StopIteration):
+        return None
+    return {
+        "slice": c["slice"],
+        "due_at_utc": due.isoformat(),
+        "state": "DUE" if now >= due else "BACKOFF",
+        "same_listing_only": True,
+        "retry_budget": 1,
+    }, (k, claim)
+
+
 def run(policy, pin, *, collect=False, now=None, executor=tick):
     raw = read(policy, 65536)
     if digest(raw) != pin:
         raise CollectionHold("policy_pin")
     p = json.loads(raw)
+    recovery_mode = p.get("recovery_mode", "legacy-stop")
+    if recovery_mode not in ("legacy-stop", "one-first-sealed-timeout"):
+        raise CollectionHold("shadow_recovery_policy")
     now = datetime.now(UTC) if now is None else now
     root = Path(p["queue_root"])
     home = policy.parent
@@ -417,19 +458,35 @@ def run(policy, pin, *, collect=False, now=None, executor=tick):
         intent = js({"plan_sha256": queue_pin, "at_utc": now.isoformat()})
         put(d / "intent.json", intent)
         action = "NO_WORK"
+        recovery = (
+            first_timeout(root, queue_pin, proof, now)
+            if recovery_mode == "one-first-sealed-timeout"
+            else None
+        )
         maxcap = governor_limit(read(governor, 65536), datetime.now(UTC))
         if count >= MAX_TICKS:
             action = "DAILY_TICK_CAP"
         elif not maxcap or not queue_disk_admitted(root):
             action = "PAUSE_RESOURCE"
-        elif proof["review_cells"] or proof["rate_limit_until_utc"]:
+        elif proof["rate_limit_until_utc"] or (
+            proof["review_cells"] and recovery is None
+        ):
             action = "HOLD_SOURCE_REVIEW"
-        elif eligible:
+        elif recovery is not None and recovery[0]["state"] == "BACKOFF":
+            # Preserve the original ledger and do not substitute another cell.
+            action = "PAUSED"
+        elif eligible or recovery is not None:
             original = {x["slice"]: x for x in before["cells"]}
 
             def guard(fresh, k):
                 actual = {x["slice"]: x for x in fresh["cells"]}
-                if actual != original or any(unsafe(x) for x in actual.values()):
+                if actual != original:
+                    return False
+                if recovery is not None:
+                    return (
+                        k == recovery[1][0] and actual[ident(k)]["status"] == "PENDING"
+                    )
+                if any(unsafe(x) for x in actual.values()):
                     return False
                 return actual[ident(k)]["status"] in ("MISSING", "PENDING", "READY")
 
@@ -438,14 +495,22 @@ def run(policy, pin, *, collect=False, now=None, executor=tick):
                 queue_pin,
                 key_file=Path(p["key"]),
                 governor_path=governor,
-                batch_size=min(2, maxcap),
+                batch_size=1 if recovery is not None else min(2, maxcap),
                 collect=True,
                 before_dispatch=guard,
+                **({"first_timeout": recovery[1]} if recovery is not None else {}),
             )
             action = (before.get("cycle") or {}).get("status", "NO_WORK")
         proof = summary(before)
-        if proof["review_cells"]:
+        recovery_after = (
+            first_timeout(root, queue_pin, proof, datetime.now(UTC))
+            if recovery_mode == "one-first-sealed-timeout" and proof["review_cells"]
+            else None
+        )
+        if proof["review_cells"] and recovery_after is None:
             action = "HOLD_SOURCE_REVIEW"
+        if recovery_after is not None:
+            proof["classified_recovery"] = recovery_after[0]
         if action.startswith("HOLD") and not os.path.lexists(home / "HOLD"):
             put(
                 home / "HOLD",

@@ -123,6 +123,7 @@ class GenerationQueue:
         batch_size,
         before_request=lambda: True,
         progress=lambda: None,
+        first_timeout_sha256=None,
     ):
         now = clock()
         if now.utcoffset() is None:
@@ -132,6 +133,8 @@ class GenerationQueue:
         queue, s = entries[-1]
         number = len(entries) - 1
         due = self._due(s, number)
+        if first_timeout_sha256 is not None and (number or due is not None):
+            raise CollectionHold("timeout_resume_no_relist")
         if due is not None:
             if now < due or not before_request():
                 return self._combined(entries, now)
@@ -168,6 +171,7 @@ class GenerationQueue:
             batch_size=batch_size,
             before_request=before_request,
             progress=progress,
+            first_timeout_sha256=first_timeout_sha256,
         )
         now = clock()
         return self._combined(self._chain(k, now, progress), now)

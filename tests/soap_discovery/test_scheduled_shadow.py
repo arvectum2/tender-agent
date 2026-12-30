@@ -208,3 +208,97 @@ def test_future_observation_blocks_before_mutation_or_dispatch(staged):
             home / name
         ).read_bytes() == raw
         (home / name).unlink()
+
+
+@pytest.mark.parametrize("enabled", [False, True])
+def test_classified_timeout_backoff_is_opt_in_and_keeps_the_old_hold(
+    staged, monkeypatch, enabled
+):
+    import json
+    from datetime import timedelta
+    from pathlib import Path
+
+    from src.modules.daily_tender_run.soap_discovery.backlog import load_plan
+    from src.modules.daily_tender_run.soap_discovery.failure import Failure, FailureHold
+    from src.modules.daily_tender_run.soap_discovery.resumable import read
+
+    q, home, policy, _ = staged
+    clock = datetime(2026, 12, 28, 12, tzinfo=UTC)
+
+    class TestClock(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return clock if tz is None else clock.astimezone(tz)
+
+    monkeypatch.setattr(m, "datetime", TestClock)
+    data = json.loads(policy.read_bytes())
+    queue_parent = q.parent / "queues"
+    queue_parent.mkdir(mode=0o700)
+    q = q.rename(queue_parent / q.name)
+    data["queue_root"] = str(q)
+    if enabled:
+        data["recovery_mode"] = "one-first-sealed-timeout"
+    gov_path = Path(data["governor"])
+    gov_path.write_bytes(gov(checked_at_utc=clock.isoformat()))
+    keys = Path(data["key"]).parent / "keys"
+    keys.mkdir(mode=0o700)
+    key_file = keys / "file"
+    put(key_file, b"f" * 32)
+    data["key"] = str(key_file)
+    raw = js(data)
+    policy.write_bytes(raw)
+    pin = m.digest(raw)
+    plan = load_plan(q, m.digest(read(q / "plan.json", 16384)), full=True)
+    k = plan.keys()[0]
+
+    class KnownTimeout:
+        def list(self, _):
+            return "completed", ("https://int.zakupki.gov.ru/fixture.zip",)
+
+        def download_to(self, _url, _path):
+            raise FailureHold(Failure.DOWNLOAD_TIMEOUT)
+
+    FullQueue(q / "store").batch(
+        k, KnownTimeout(), key_file=key_file, clock=lambda: clock, batch_size=1
+    )
+
+    def forbidden(*a, **kw):
+        raise AssertionError("waiting or held path attempted dispatch")
+
+    result = m.run(policy, pin, now=clock, collect=True, executor=forbidden)
+    assert result["status"] == ("PAUSED" if enabled else "HOLD_SOURCE_REVIEW")
+    assert (home / "HOLD").exists() is not enabled
+    if not enabled:
+        data["recovery_mode"] = "one-first-sealed-timeout"
+        raw = js(data)
+        policy.write_bytes(raw)
+        assert (
+            m.run(
+                policy,
+                m.digest(raw),
+                now=clock + timedelta(seconds=60),
+                collect=True,
+                executor=forbidden,
+            )["status"]
+            == "STOPPED_OWNER_OR_REVIEW"
+        )
+        return
+
+    clock += timedelta(seconds=60)
+    calls = []
+
+    def exact_child(root, queue_pin, **kw):
+        state, _eligible = m.inspect(
+            root, queue_pin, m.GenerationQueue(root / "store"), clock
+        )
+        assert kw["batch_size"] == 1
+        selected, claim = kw["first_timeout"]
+        assert selected == k and len(claim) == 64
+        assert kw["before_dispatch"](state, selected)
+        assert not kw["before_dispatch"](state, plan.keys()[1])
+        calls.append(selected)
+        return state | {"cycle": {"status": "PAUSED"}}
+
+    result = m.run(policy, pin, now=clock, collect=True, executor=exact_child)
+    assert calls == [k] and result["status"] == "PAUSED"
+    assert not (home / "HOLD").exists()

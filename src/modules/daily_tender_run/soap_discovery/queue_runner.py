@@ -162,6 +162,7 @@ def tick(
     batch_size=2,
     collect=False,
     before_dispatch=None,
+    first_timeout=None,
 ):
     root = Path(root)
     directory(root)
@@ -184,6 +185,12 @@ def tick(
             result["cycle"] = {"status": "PAUSED", "reason": "RESOURCE_HOLD"}
             return result
         k = eligible[0]
+        timeout_pin = None
+        if first_timeout is not None:
+            k, timeout_pin = first_timeout
+            if k not in eligible or batch_size != 1 or type(timeout_pin) is not str:
+                result["cycle"] = {"status": "HOLD", "reason": "TIMEOUT_NOT_DUE"}
+                return result
         # An optional source-defined guard runs after fresh classification and
         # resource admission, under the very lock inherited by the real worker.
         if before_dispatch is not None and not before_dispatch(result, k):
@@ -212,6 +219,8 @@ def tick(
             str(key_file),
             str(min(batch_size, cap)),
         ]
+        if timeout_pin is not None:
+            argv.append(timeout_pin)
         outcome = supervise_progress(argv, lock_fd=fd)
         result, _ = inspect(root, pin, queue, datetime.now(UTC))
         result["cycle"] = {
@@ -228,7 +237,9 @@ def tick(
         return result
 
 
-def worker(root, k, fd, admission, key_file, batch_size, progress_fd):
+def worker(
+    root, k, fd, admission, key_file, batch_size, progress_fd, first_timeout_sha256=None
+):
     from src.modules.tender_operator_agent_demo.settings import (
         get_zakupki_soap_settings,
     )
@@ -287,11 +298,12 @@ def worker(root, k, fd, admission, key_file, batch_size, progress_fd):
         batch_size=batch_size,
         before_request=ready,
         progress=progress,
+        first_timeout_sha256=first_timeout_sha256,
     )
 
 
 def main(args):
-    if len(args) != 16:
+    if len(args) not in (16, 17):
         return 2
     root, sub, region, day, typ, fd, *tail = args
     try:
@@ -303,6 +315,7 @@ def main(args):
             Path(tail[7]),
             int(tail[8]),
             int(tail[9]),
+            tail[10] if len(args) == 17 else None,
         )
         return 0
     except Exception as exc:  # noqa: BLE001 - fixed worker status only
