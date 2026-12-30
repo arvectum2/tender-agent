@@ -25,6 +25,7 @@ from .analysis_prefill_notice import (
     _nodes,
 )
 from .analysis_schemas import ITEM_ID, FactValue
+from .analysis_service import _effective
 
 MAX_XML = 4 * 1024 * 1024
 MAX_FIELDS = 5000
@@ -235,6 +236,24 @@ def _bound_rows(tender, snapshot, catalog, expected_deal_id, checked_at):
         )
         fact = FactValue(state=effective["state"], value=effective["value"])
         spec.validate(fact)
+        # A verified flag in a raw snapshot is not self-authenticating. Require
+        # coherent stock reducer output and nonempty exact stored witnesses.
+        # This checks readback structure, never creates source-admission proof.
+        if effective["verified"] or effective.get("verification") == "VERIFIED":
+            extracted = row["extracted"]
+            _need(
+                effective["verified"] is True
+                and effective.get("verification") == "VERIFIED"
+                and effective.get("origin") == "DECLARED"
+                and spec.canonical_projection is None
+                and row.get("owner_override") is None
+                and row["updated_revision"] > 0
+                and bool(extracted)
+                and all(type(a) is dict and "assertion_id" in a for a in extracted)
+                and len({a["assertion_id"] for a in extracted}) == len(extracted)
+                and _effective(spec, extracted, None) == effective
+                and datetime.fromisoformat(effective["as_of_utc"]) <= checked_at
+            )
         coverage = Coverage.model_validate(row.get("coverage", {}))
         provenance = Provenance.model_validate(row.get("provenance", {}))
         if coverage.reviewed_at_utc is not None:

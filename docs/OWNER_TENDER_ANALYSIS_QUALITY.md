@@ -14,7 +14,9 @@ gets a new mutable tool or permission. No particular model is required.
   coverage/projected provenance is preserved as a separate axis. In the
   absence of that readback, `UNRECORDED` means no coverage metadata received
   by this adapter. The semantic fact state and existing verification are
-  not modified.
+  not modified. A claimed verified flag counts only if its complete stored DECLARED
+  assertion witness and effective projection match the stock reducer; this
+  is a readback coherence check, not independent source admission.
 - For an exact 44-FZ archive, checks the typed card's price (explicit RUB,
   integer kopecks), publication timestamp and deadline against the
   established exact original XML paths. Returns original SHA-256, exact

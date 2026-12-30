@@ -9,6 +9,7 @@ from src.modules.owner_manual_register.analysis_quality import (
     ArchivedNotice,
     audit_analysis,
 )
+from src.modules.owner_manual_register.analysis_service import _effective
 
 CATALOG = load_catalog_version("1.2.0")
 DEAL = "DL-M-EXAMPLE"
@@ -255,6 +256,51 @@ class TestOwnerAnalysisQuality(unittest.TestCase):
         self.assertEqual(
             comparisons(r)["economics.nmc"]["state"], "LOT_PRICE_NOT_ANCHORED"
         )
+
+    def test_verified_flag_requires_stock_coherent_assertion_witness(self):
+        raw = row("backup.required")
+        raw["effective"]["verified"] = True
+        with self.assertRaises(ValueError):
+            audit([raw])
+        raw = row("backup.required", True)
+        raw["effective"].update(
+            verified=True, verification="UNVERIFIED", origin="SOURCE"
+        )
+        with self.assertRaises(ValueError):
+            audit([raw])
+        raw["effective"].update(verified=False, verification="VERIFIED")
+        with self.assertRaises(ValueError):
+            audit([raw])
+
+    def test_legitimate_verified_declared_unknown_and_known_preserved(self):
+        fld = "backup.required"
+        for state, value in (("UNKNOWN", None), ("KNOWN", True)):
+            a = {
+                "assertion_id": "source:1",
+                "origin": "DECLARED",
+                "verification": "VERIFIED",
+                "state": state,
+                "value": value,
+                "source_revision": "a" * 64,
+                "observed_at_utc": "2026-12-30T17:59:00Z",
+                "evidence_refs": [
+                    {
+                        "kind": "SOURCE_DOCUMENT",
+                        "ref_id": "source:ref",
+                        "artifact_sha256": "b" * 64,
+                        "source_revision": "a" * 64,
+                        "locator": "word/document.xml:paragraph[1]",
+                        "observed_at_utc": "2026-12-30T17:58:00Z",
+                    }
+                ],
+            }
+            raw = row(fld, value, state=state)
+            raw["extracted"] = [a]
+            raw["effective"] = _effective(CATALOG.fields[fld], [a], None)
+            self.assertEqual(audit([raw])["existing_verified_count"], 1)
+            raw["effective"]["evidence_refs"] = []
+            with self.assertRaises(ValueError):
+                audit([raw])
 
     def test_wrong_card_revision_or_address_rejected(self):
         case = fixture([])
