@@ -111,7 +111,9 @@ ONE_LISTING_START = datetime(2026, 12, 30, tzinfo=UTC)
 ONE_LISTING_CUTOFF = datetime(2026, 12, 31, tzinfo=UTC)
 
 
-def verify_sealed_source(source, manifest_pin):
+def verify_sealed_source(
+    source, manifest_pin, *, expected_schema="tender.dtr-one-listing-proposal-package/3"
+):
     """Bind the actual extracted source tree, not only its release label."""
     import io
     import json
@@ -123,7 +125,7 @@ def verify_sealed_source(source, manifest_pin):
     if digest(manifest) != manifest_pin:
         raise CollectionHold("trial_source_manifest_pin")
     value = json.loads(manifest)
-    if value["schema"] != "tender.dtr-one-listing-proposal-package/3":
+    if value["schema"] != expected_schema:
         raise CollectionHold("trial_source_manifest_schema")
     raw = read(source.parent / "trial-source.tar", 64 * 1024 * 1024)
     if digest(raw) != value["files"]["trial-source.tar"]:

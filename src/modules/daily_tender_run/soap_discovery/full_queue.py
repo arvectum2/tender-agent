@@ -505,6 +505,7 @@ class FullQueue:
         before_request=lambda: True,
         progress=lambda: None,
         first_timeout_sha256=None,
+        archive_only=None,
     ):
         """Limit only GETs this pass. A pause before intent is resumable.
         Uncertain GETs remain REVIEW; subsequent pending tasks are retained.
@@ -521,6 +522,10 @@ class FullQueue:
                 if first_timeout_sha256 != pin or now < due or batch_size != 1:
                     raise CollectionHold("timeout_resume_claim")
             d = self._cell(k)
+            if archive_only is not None and (
+                first_timeout_sha256 is not None or not os.path.lexists(d)
+            ):
+                raise CollectionHold("archive_only_existing_listing_required")
             if os.path.lexists(d):
                 current = self._status(k, now=now, progress=progress)
                 if current["status"] in ("VERIFIED", "REVIEW") or current.get(
@@ -534,7 +539,47 @@ class FullQueue:
                 d, intent, m, urls = self._capture(k, t, key_file, now, progress)
             attempted = 0
             listing_sha = digest(js(m))
+            archive_indices = None
+            if archive_only is not None:
+                if (
+                    type(archive_only) is not dict
+                    or set(archive_only) != {"slice", "listing_sha256", "indices"}
+                    or archive_only["slice"] != ident(k)
+                    or archive_only["listing_sha256"] != listing_sha
+                    or type(archive_only["indices"]) is not list
+                    or not 1 <= len(archive_only["indices"]) <= 2
+                    or any(
+                        type(i) is not int or i <= 0 for i in archive_only["indices"]
+                    )
+                    or len(set(archive_only["indices"])) != len(archive_only["indices"])
+                    or batch_size != len(archive_only["indices"])
+                    or m["distinct_count"] > 16
+                ):
+                    raise CollectionHold("archive_only_scope")
+                listing_at = datetime.fromisoformat(json.loads(intent)["attempt_utc"])
+                if listing_at.utcoffset() != timedelta(
+                    0
+                ) or not listing_at <= now < listing_at + timedelta(hours=1):
+                    raise CollectionHold("archive_only_scope")
+                entries = list(self._entries(k, d, m, progress=progress))
+                pending = [i for i, status, _ in entries if status == "PENDING"]
+                if (
+                    any(
+                        status not in ("VERIFIED", "PENDING")
+                        for _, status, _ in entries
+                    )
+                    or pending[:batch_size] != archive_only["indices"]
+                ):
+                    raise CollectionHold("archive_only_pending_changed")
+                archive_indices = set(archive_only["indices"])
             for i, status, _e in self._entries(k, d, m, progress=progress):
+                if archive_indices is not None:
+                    if i not in archive_indices:
+                        continue
+                    if status != "PENDING":
+                        raise CollectionHold("archive_only_pending_changed")
+                    if clock() >= listing_at + timedelta(hours=1):
+                        raise CollectionHold("archive_only_scope")
                 if retry_index is not None and (
                     i != retry_index or status != "RETRY_PENDING"
                 ):
@@ -585,7 +630,8 @@ class FullQueue:
                             failure_path, start, exc, clock(), number
                         ):
                             if (
-                                exc.code is Failure.DOWNLOAD_HTTP_RATE_LIMIT
+                                archive_only is not None
+                                or exc.code is Failure.DOWNLOAD_HTTP_RATE_LIMIT
                                 or (exc.access_failure or {}).get(
                                     "retry_not_before_utc"
                                 )
@@ -640,6 +686,8 @@ class FullQueue:
                         }
                     ),
                 )
+                if archive_only is not None and summary["rejected_members"]:
+                    break
             result = self._status(k, now=clock(), progress=progress)
             if result["status"] == "READY":
                 result = self._status(k, verify_blobs=True, progress=progress)

@@ -5,6 +5,7 @@ A batch caps work in this invocation; all remaining tasks stay eligible.
 
 from __future__ import annotations
 
+import json
 import math
 import os
 import re
@@ -172,6 +173,25 @@ def provider_window(cutoff, deadline, *, wall_clock=None, monotonic_clock=None):
     return remaining
 
 
+def archive_scope(value):
+    if (
+        type(value) is not dict
+        or set(value) != {"slice", "listing_sha256", "indices"}
+        or type(value["slice"]) is not str
+        or not re.fullmatch(
+            r"[A-Z0-9-]+-\d{4}-\d{2}-\d{2}-\d{2}(?:-[A-Za-z0-9]+)?", value["slice"]
+        )
+        or type(value["listing_sha256"]) is not str
+        or not re.fullmatch(r"[0-9a-f]{64}", value["listing_sha256"])
+        or type(value["indices"]) is not list
+        or not 1 <= len(value["indices"]) <= 2
+        or any(type(n) is not int or not 1 <= n <= 16 for n in value["indices"])
+        or sorted(set(value["indices"])) != value["indices"]
+    ):
+        raise CollectionHold("archive_only_scope")
+    return value
+
+
 def tick(
     root,
     pin,
@@ -183,6 +203,7 @@ def tick(
     before_dispatch=None,
     first_timeout=None,
     provider_cutoff=None,
+    archive_only=None,
 ):
     root = Path(root)
     directory(root)
@@ -205,6 +226,23 @@ def tick(
             result["cycle"] = {"status": "PAUSED", "reason": "RESOURCE_HOLD"}
             return result
         k = eligible[0]
+        if archive_only is not None:
+            archive_scope(archive_only)
+            if (
+                first_timeout is not None
+                or provider_cutoff is None
+                or batch_size != len(archive_only["indices"])
+            ):
+                raise CollectionHold("archive_only_scope")
+            if cap < batch_size:
+                result["cycle"] = {"status": "PAUSED", "reason": "RESOURCE_HOLD"}
+                return result
+            selected = [z for z in eligible if ident(z) == archive_only["slice"]]
+            cells = [c for c in result["cells"] if c["slice"] == archive_only["slice"]]
+            if len(selected) != 1 or len(cells) != 1 or cells[0]["status"] != "PENDING":
+                result["cycle"] = {"status": "HOLD", "reason": "ARCHIVE_ONLY_NOT_DUE"}
+                return result
+            k = selected[0]
         timeout_pin = None
         if first_timeout is not None:
             k, timeout_pin = first_timeout
@@ -252,7 +290,16 @@ def tick(
         ]
         if timeout_pin is not None:
             argv.append(timeout_pin)
-        if provider_cutoff is not None:
+        if archive_only is not None:
+            argv.append(
+                "archive-only="
+                + json.dumps(
+                    {"scope": archive_only, "cutoff": provider_cutoff.isoformat()},
+                    sort_keys=True,
+                    separators=(",", ":"),
+                )
+            )
+        elif provider_cutoff is not None:
             argv.append("cutoff=" + provider_cutoff.isoformat())
         outcome = supervise_progress(argv, lock_fd=fd)
         result, _ = inspect(root, pin, queue, datetime.now(UTC))
@@ -280,12 +327,22 @@ def worker(
     progress_fd,
     first_timeout_sha256=None,
     provider_cutoff=None,
+    archive_only=None,
 ):
     from src.modules.tender_operator_agent_demo.settings import (
         get_zakupki_soap_settings,
     )
 
     admission_guard(root, k, fd, admission, full=True)
+    if archive_only is not None:
+        archive_scope(archive_only)
+        if (
+            ident(k) != archive_only["slice"]
+            or first_timeout_sha256 is not None
+            or provider_cutoff is None
+            or batch_size != len(archive_only["indices"])
+        ):
+            raise CollectionHold("archive_only_scope")
     from src.modules.daily_tender_run.soap_discovery.streaming import StreamingTransport
 
     checked_key(key_file, root)
@@ -323,6 +380,8 @@ def worker(
         return True
 
     def admit_listing():
+        if archive_only is not None:
+            raise CollectionHold("archive_only_listing_forbidden")
         if not ready():
             raise CollectionHold("governor_hold")
 
@@ -356,6 +415,7 @@ def worker(
         before_request=ready,
         progress=progress,
         first_timeout_sha256=first_timeout_sha256,
+        **({"archive_only": archive_only} if archive_only is not None else {}),
     )
 
 
@@ -368,7 +428,28 @@ def main(args):
         # All optional source-specific pins belong immediately before it.
         extra = tail[-2] if len(args) == 17 else None
         cutoff = None
-        if extra is not None and extra.startswith("cutoff="):
+        archive_only = None
+        if extra is not None and extra.startswith("archive-only="):
+            try:
+                raw = extra[len("archive-only=") :]
+                value = json.loads(raw)
+                if (
+                    type(value) is not dict
+                    or set(value) != {"scope", "cutoff"}
+                    or json.dumps(value, sort_keys=True, separators=(",", ":")) != raw
+                ):
+                    raise ValueError("archive scope")
+                archive_only = archive_scope(value["scope"])
+                cutoff = datetime.fromisoformat(value["cutoff"])
+                if (
+                    cutoff.utcoffset() != timedelta(0)
+                    or cutoff.isoformat() != value["cutoff"]
+                ):
+                    raise ValueError("archive cutoff")
+            except (ValueError, TypeError, KeyError):
+                raise CollectionHold("archive_only_scope") from None
+            extra = None
+        elif extra is not None and extra.startswith("cutoff="):
             try:
                 cutoff = datetime.fromisoformat(extra[7:])
             except ValueError:
@@ -388,6 +469,7 @@ def main(args):
             int(tail[-1]),
             extra,
             **({"provider_cutoff": cutoff} if cutoff is not None else {}),
+            **({"archive_only": archive_only} if archive_only is not None else {}),
         )
         return 0
     except Exception as exc:  # noqa: BLE001 - fixed worker status only

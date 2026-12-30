@@ -72,6 +72,11 @@ ADMISSION = frozenset(
         "disk_admission",
         "future_intent",
         "existing_attempt",
+        "archive_only_scope",
+        "archive_only_existing_listing_required",
+        "archive_only_pending_changed",
+        "archive_only_no_relist",
+        "archive_only_listing_forbidden",
     ]
 )
 EVIDENCE = frozenset(
