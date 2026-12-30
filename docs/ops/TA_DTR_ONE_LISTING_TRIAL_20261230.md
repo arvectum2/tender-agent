@@ -118,3 +118,40 @@ source member against the extracted tree (including no extra files
 or symlinks). The same scope/source/approval is rechecked at dispatch.
 No wider schedule authorization, no provider call in tests, and no
 activation without fresh stock resource and existing native gates.
+
+### R5: real supervisor argument order and retained failure evidence
+
+The exact R4 one-use claim and dispatch were consumed; terminal HOLD
+SHA d6fda25ee18170f568393d8f545b4a5d360e90ebb57c1bd1843f7b76ae3cb58b.
+All eight planned cells remained MISSING; the exact queue cells,
+blobs and scratch remained empty. Stock _capture durably creates
+the cell intent before provider transport, and never removes it.
+Do not interpret the missing source as an empty market result.
+
+An isolated counterexample on exact sealed R4
+a49abfc83e6e59efca930c1cca0608452094686482f306adb5fabefd1fa624e3
+demonstrated the real progress supervisor appends the inherited pipe
+descriptor last, but the optional-pin parser treated it as the optional
+cutoff and tried to parse the cutoff string as an integer FD. The
+worker was never reached; both cutoff and timeout-pin cases returned
+UNCLASSIFIED, ordinary no-optional case remained correct. No provider
+or live queue was accessed by the fixture.
+
+R5 fixes the order (optional penultimate, progress FD last), rejects
+malformed optional pins before worker, retains R3 actual connection/
+HTTP-byte deadline and R4 narrow-only admission, and persists only
+allowlisted supervisor status/reason plus durable cell-intent stage
+in the terminal. It never emits exception text, URLs or credentials.
+Real stock subprocess regressions use a denied socket/DNS fixture:
+the corrected cutoff reaches intentionally denied *local settings*
+and returns SETTINGS_REJECTED before a cell intent, with no POST/GET.
+
+The consumed R4 home, claim, dispatch, terminal, HOLD, original queue
+and source-package evidence are retained and must never be replayed.
+If the owner separately authorizes one fresh attempt, R5 uses a new
+disjoint queue/home, fresh key, exact prior-trial pins and independent
+narrow approval. It validates old no-cell-intent/store state and
+synthetic counterexample, locks the old home with the predecessor,
+and refuses regular scheduled authorization entirely for this
+recovery policy. Without that external owner/reviewer grant and current
+stock gates there is no dispatch. No provider calls in this correction.

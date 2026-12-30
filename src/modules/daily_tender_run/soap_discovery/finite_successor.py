@@ -76,6 +76,8 @@ def preserved(p, home):
 
 def admission(p, home, policy_pin, approval_pin):
     """Separate externally approved native gate; never issued by this module."""
+    if "prior_trial" in p:
+        raise CollectionHold("trial_narrow_authority_only")
     if "successor" not in p:
         if approval_pin is not None:
             raise CollectionHold("unexpected_successor_admission")
@@ -157,6 +159,94 @@ def verify_sealed_source(source, manifest_pin):
         raise CollectionHold("trial_source_roster")
 
 
+def retained_prior_trial(p, home):
+    """A NEW approved attempt may cite an immutable, never reopened R4 failure."""
+    import json
+    import os
+
+    if "prior_trial" not in p:
+        return None
+    v = p["prior_trial"]
+    keys = {
+        "home",
+        "queue_root",
+        "approval_sha256",
+        "claim_sha256",
+        "dispatch_sha256",
+        "terminal_sha256",
+        "hold_sha256",
+        "counterexample_path",
+        "counterexample_sha256",
+        "source_manifest_path",
+        "source_manifest_sha256",
+    }
+    if type(v) is not dict or set(v) != keys:
+        raise CollectionHold("trial_prior_scope")
+    old, queue = Path(v["home"]), Path(v["queue_root"])
+    directory(old)
+    directory(queue)
+    for new, previous in (
+        (home, old),
+        (Path(p["queue_root"]), queue),
+    ):
+        if (
+            new == previous
+            or new.is_relative_to(previous)
+            or previous.is_relative_to(new)
+        ):
+            raise CollectionHold("trial_prior_storage_overlap")
+    for filename, key in (
+        ("ONE-LISTING-ADMISSION.json", "approval_sha256"),
+        ("ONE-LISTING-CLAIM.json", "claim_sha256"),
+        ("ONE-LISTING-DISPATCH.json", "dispatch_sha256"),
+        ("ONE-LISTING-TERMINAL.json", "terminal_sha256"),
+        ("HOLD", "hold_sha256"),
+    ):
+        if digest(read(old / filename, 65536)) != v[key]:
+            raise CollectionHold("trial_prior_receipt_changed")
+    if os.path.lexists(old / "SUCCESSOR-ADMISSION.json"):
+        raise CollectionHold("trial_prior_wider_authority")
+    terminal = json.loads(read(old / "ONE-LISTING-TERMINAL.json", 65536))
+    authority = terminal["authority_scope"]
+    if (
+        terminal["status"] != "HOLD"
+        or terminal["current_market_complete"] is not False
+        or authority["cell"] != ONE_LISTING_CELL
+        or authority["document_type"] != ONE_LISTING_DOC
+        or authority["dispatch_sha256"] != v["dispatch_sha256"]
+        or authority["scheduler_activation"] is not False
+        or terminal["coverage"]["states"] != {"MISSING": 8}
+    ):
+        raise CollectionHold("trial_prior_outcome")
+    for component in ("store/cells", "store/blobs", "scratch"):
+        directory(queue / component)
+        if any((queue / component).iterdir()):
+            raise CollectionHold("trial_prior_source_intent")
+    raw = read(Path(v["counterexample_path"]), 65536)
+    if digest(raw) != v["counterexample_sha256"]:
+        raise CollectionHold("trial_prior_counterexample_pin")
+    fixture = json.loads(raw)
+    if (
+        fixture["fixture_only"] is not True
+        or fixture["provider_calls"] != 0
+        or fixture["live_queue_used"] is not False
+        or not any(
+            c.get("optional_kind") == "cutoff"
+            and c.get("actual_appended_last_is_progress_fd") is True
+            and c.get("worker_called") is False
+            and c.get("worker_exit") == 1
+            for c in fixture["cases"]
+        )
+    ):
+        raise CollectionHold("trial_prior_counterexample_scope")
+    if (
+        digest(read(Path(v["source_manifest_path"]), 65536))
+        != v["source_manifest_sha256"]
+    ):
+        raise CollectionHold("trial_prior_source_pin")
+    return old
+
+
 def one_listing_admission(p, home, policy_pin, grant, now, *, claim_required=False):
     """Only this exact one-use trial, not authority for the full scheduler."""
     import json
@@ -171,6 +261,7 @@ def one_listing_admission(p, home, policy_pin, grant, now, *, claim_required=Fal
     ):
         raise CollectionHold("trial_narrow_scope")
     preserved(p, home)
+    retained_prior_trial(p, home)
     root = Path(p["queue_root"])
     if digest(read(root / "plan.json", 16384)) != grant["plan"]:
         raise CollectionHold("trial_narrow_plan")
@@ -201,6 +292,11 @@ def one_listing_admission(p, home, policy_pin, grant, now, *, claim_required=Fal
         "deadline_utc": ONE_LISTING_CUTOFF.isoformat(),
         "scheduler_activation": False,
         "authority": "EXTERNALLY_REVIEWED_AND_OWNER_APPROVED_EXACT_ONE_LISTING_ONLY",
+        **(
+            {"prior_trial_terminal_sha256": p["prior_trial"]["terminal_sha256"]}
+            if "prior_trial" in p
+            else {}
+        ),
     }:
         raise CollectionHold("trial_external_approval_scope")
     if not claim_required:

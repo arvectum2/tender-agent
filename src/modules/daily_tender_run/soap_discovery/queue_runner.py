@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import math
 import os
+import re
 import sys
 import time
 from collections import defaultdict
@@ -363,13 +364,20 @@ def main(args):
         return 2
     root, sub, region, day, typ, fd, *tail = args
     try:
-        extra = tail[10] if len(args) == 17 else None
+        # The real progress supervisor appends its inherited pipe FD LAST.
+        # All optional source-specific pins belong immediately before it.
+        extra = tail[-2] if len(args) == 17 else None
         cutoff = None
         if extra is not None and extra.startswith("cutoff="):
-            cutoff = datetime.fromisoformat(extra[7:])
+            try:
+                cutoff = datetime.fromisoformat(extra[7:])
+            except ValueError:
+                raise CollectionHold("admission_deadline") from None
             if cutoff.utcoffset() != timedelta(0) or cutoff.isoformat() != extra[7:]:
                 raise CollectionHold("admission_deadline")
             extra = None
+        elif extra is not None and not re.fullmatch(r"[0-9a-f]{64}", extra):
+            raise CollectionHold("admission_changed")
         worker(
             Path(root),
             SliceKey(sub, region, date.fromisoformat(day), typ),
@@ -377,7 +385,7 @@ def main(args):
             tail[:7],
             Path(tail[7]),
             int(tail[8]),
-            int(tail[9]),
+            int(tail[-1]),
             extra,
             **({"provider_cutoff": cutoff} if cutoff is not None else {}),
         )

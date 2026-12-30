@@ -116,8 +116,8 @@ def test_child_cli_receives_absolute_trial_pin(monkeypatch):
         "1",
         "/key",
         "1",
-        "4",
         "cutoff=" + CUT.isoformat(),
+        "4",
     ]
     assert queue_runner.main(args) == 0
     assert observed == [{"provider_cutoff": CUT}]
@@ -310,3 +310,165 @@ def test_trial_post_separate_body_cannot_send_after_header_cutoff(monkeypatch):
     with pytest.raises(CollectionHold, match="admission_deadline"):
         conn.send(b"body")
     assert sent == [b"header"]
+
+
+@pytest.mark.parametrize("extra", [None, "cutoff=" + CUT.isoformat(), "a" * 64])
+def test_actual_supervisor_appends_progress_fd_last(monkeypatch, extra):
+    """Use real supervisor argv construction, intercept only Popen; no transport."""
+    import os
+    import sys
+    from pathlib import Path
+
+    from src.modules.daily_tender_run.soap_discovery import progress_supervisor
+
+    observed = []
+    monkeypatch.setattr(
+        queue_runner, "worker", lambda *a, **kw: observed.append((a, kw))
+    )
+
+    def fake_popen(argv, **kwargs):
+        assert argv[-1].isdigit()
+        assert kwargs["cwd"] == Path(queue_runner.__file__).resolve().parents[4]
+        assert int(argv[-1]) in kwargs["pass_fds"]
+        if extra is not None:
+            assert argv[-2] == extra
+        rc = queue_runner.main(argv[4:])
+        return SimpleNamespace(returncode=rc, poll=lambda: rc, pid=-1)
+
+    monkeypatch.setattr(progress_supervisor.subprocess, "Popen", fake_popen)
+    fd = os.open("/dev/null", os.O_RDONLY)
+    try:
+        argv = [
+            sys.executable,
+            "-B",
+            "-m",
+            queue_runner.MODULE,
+            "/fixture",
+            "PRIZ",
+            "77",
+            "2026-12-29",
+            "epNotificationEF2020",
+            str(fd),
+            "a" * 64,
+            "/fixture-gov",
+            "2",
+            "1",
+            "2",
+            "11",
+            "1",
+            "/fixture-key",
+            "2",
+        ]
+        if extra is not None:
+            argv.append(extra)
+        assert progress_supervisor.supervise_progress(argv, lock_fd=fd) == "EXIT_OK"
+    finally:
+        os.close(fd)
+    assert len(observed) == 1
+    args, kw = observed[0]
+    assert type(args[6]) is int
+    if extra and extra.startswith("cutoff="):
+        assert kw == {"provider_cutoff": CUT} and args[7] is None
+    else:
+        assert not kw and args[7] == extra
+
+
+def test_real_subprocess_optional_cutoff_reaches_denied_local_settings(
+    tmp_path, monkeypatch
+):
+    """Real stock Popen + inherited pipe + actual worker; socket denied."""
+    import json
+    import os
+    from datetime import UTC, datetime, timedelta
+
+    from src.modules.daily_tender_run.soap_discovery.full_queue import FullQueue
+    from src.modules.daily_tender_run.soap_discovery.resumable import js, put
+    from src.modules.daily_tender_run.soap_discovery.soap_projection import digest
+
+    from .test_admission_cli_chain import HOOK, SOURCE, write_fixture_hook
+    from .test_runner import gov
+
+    root = tmp_path.resolve() / "queue"
+    root.mkdir(mode=0o700)
+    (root / "scratch").mkdir(mode=0o700)
+    FullQueue.create(root / "store")
+    put(root / "cycle.lock", b"")
+    keys = tmp_path.resolve() / "keys"
+    keys.mkdir(mode=0o700)
+    key = keys / "queue-key"
+    put(key, b"Q" * 32)
+    now = datetime.now(UTC)
+    day = now.date() - timedelta(days=1)
+    raw = js(
+        {
+            "schema": 2,
+            "first_day": day.isoformat(),
+            "last_day": day.isoformat(),
+            "regions": ["77"],
+            "document_types": ["epNotificationEF2020"],
+        }
+    )
+    put(root / "plan.json", raw)
+    g = tmp_path.resolve() / "gov"
+    put(g, gov(checked_at_utc=now.isoformat()))
+    hook = tmp_path.resolve() / "hook"
+    hook.mkdir(mode=0o700)
+    # All real sockets are blocked by the fixture startup. Stop deliberately
+    # at settings before the stock capture intent; no synthetic POST either.
+    code = HOOK.replace(
+        "        return settings.ZakupkiSoapSettings(",
+        "        raise RuntimeError('fixture denied settings before provider')\n        return settings.ZakupkiSoapSettings(",
+        1,
+    )
+    assert code != HOOK
+    write_fixture_hook(hook, code)
+    monkeypatch.setenv("PYTHONPATH", os.pathsep.join((str(hook), str(SOURCE))))
+    monkeypatch.setenv("SOAP_TEST_ROOT", str(root))
+    monkeypatch.setenv("SOAP_TEST_DAY", day.isoformat())
+    result = queue_runner.tick(
+        root,
+        digest(raw),
+        collect=True,
+        key_file=key,
+        governor_path=g,
+        provider_cutoff=now + timedelta(seconds=30),
+    )
+    assert result["cycle"]["status"] == "HOLD"
+    assert result["cycle"]["reason"] == "SETTINGS_REJECTED"
+    calls = [
+        json.loads(l)["kind"] for l in (hook / "calls.jsonl").read_text().splitlines()
+    ]
+    assert calls == ["settings"]
+    assert not list((root / "store/cells").iterdir())
+
+
+@pytest.mark.parametrize(
+    "extra",
+    ["cutoff=malformed", "cutoff=2026-12-31T00:00:00", "not-a-valid-pin", "a" * 63],
+)
+def test_malformed_optional_denied_before_worker(monkeypatch, extra):
+    from src.modules.daily_tender_run.soap_discovery.failure import Failure
+
+    monkeypatch.setattr(
+        queue_runner, "worker", lambda *_a, **_kw: pytest.fail("worker reached")
+    )
+    args = [
+        "/fixture",
+        "PRIZ",
+        "77",
+        "2026-12-29",
+        "epNotificationEF2020",
+        "3",
+        "pin",
+        "/gov",
+        "2",
+        "1",
+        "2",
+        "11",
+        "1",
+        "/key",
+        "1",
+        extra,
+        "4",
+    ]
+    assert queue_runner.main(args) == int(Failure.ADMISSION_REJECTED)

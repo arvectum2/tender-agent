@@ -271,3 +271,131 @@ def test_cutoff_and_source_pin_fail_closed(admitted):
     assert not (home / "ONE-LISTING-CLAIM.json").exists()
     assert not (home / "ONE-LISTING-DISPATCH.json").exists()
     assert not list((home / "journal").iterdir())
+
+
+def test_terminal_categorical_diagnostic_no_exception_text(tmp_path):
+    root = tmp_path
+    assert (
+        shadow.narrow_dispatch_diagnostic(
+            {"status": "HOLD", "reason": "UNCLASSIFIED"}, root
+        )["capture_stage"]
+        == "NO_DURABLE_CELL_INTENT"
+    )
+    result = shadow.narrow_dispatch_diagnostic(
+        {"status": "HOLD", "reason": "fixture private transport marker"}, root
+    )
+    assert result["supervisor_reason"] == "UNCLASSIFIED"
+    assert "fixture" not in json.dumps(result)
+    (root / "store/cells" / fs.ONE_LISTING_CELL).mkdir(parents=True)
+    assert (
+        shadow.narrow_dispatch_diagnostic(
+            {"status": "HOLD", "reason": "SETTINGS_REJECTED"}, root
+        )["supervisor_reason"]
+        == "SETTINGS_REJECTED"
+    )
+    assert (
+        shadow.narrow_dispatch_diagnostic(
+            {"status": "HOLD", "reason": "ADMISSION_REJECTED"}, root
+        )["capture_stage"]
+        == "CELL_INTENT_PRESENT_OR_UNCERTAIN"
+    )
+
+
+def test_fresh_retry_policy_pins_prior_consumed_no_intent_and_never_schedule(admitted):
+    q, home, policy, p, pin, grant, _, _ = admitted
+    prior = q.parent / "prior-consumed"
+    prior.mkdir(mode=0o700)
+    pc = q.parent / "prior-queue"
+    pc.mkdir(mode=0o700)
+    (pc / "store").mkdir(mode=0o700)
+    for n in ("store/cells", "store/blobs", "scratch"):
+        (pc / n).mkdir(mode=0o700)
+    put(prior / "pilot.lock", b"")
+    records = {
+        "ONE-LISTING-ADMISSION.json": b"prior approval",
+        "ONE-LISTING-CLAIM.json": b"prior claim",
+        "ONE-LISTING-DISPATCH.json": b"prior dispatch",
+        "HOLD": b"prior hold",
+    }
+    dp = shadow.digest(records["ONE-LISTING-DISPATCH.json"])
+    records["ONE-LISTING-TERMINAL.json"] = js(
+        {
+            "status": "HOLD",
+            "current_market_complete": False,
+            "authority_scope": {
+                "cell": fs.ONE_LISTING_CELL,
+                "document_type": fs.ONE_LISTING_DOC,
+                "dispatch_sha256": dp,
+                "scheduler_activation": False,
+            },
+            "coverage": {"states": {"MISSING": 8}},
+        }
+    )
+    for n, raw in records.items():
+        put(prior / n, raw)
+    counter = q.parent / "counterexample.json"
+    put(
+        counter,
+        js(
+            {
+                "fixture_only": True,
+                "provider_calls": 0,
+                "live_queue_used": False,
+                "cases": [
+                    {
+                        "optional_kind": "cutoff",
+                        "actual_appended_last_is_progress_fd": True,
+                        "worker_called": False,
+                        "worker_exit": 1,
+                    }
+                ],
+            }
+        ),
+    )
+    manifest = q.parent / "prior-source-manifest.json"
+    put(manifest, b"prior sealed source")
+    p["prior_trial"] = {
+        "home": str(prior),
+        "queue_root": str(pc),
+        "approval_sha256": shadow.digest(records["ONE-LISTING-ADMISSION.json"]),
+        "claim_sha256": shadow.digest(records["ONE-LISTING-CLAIM.json"]),
+        "dispatch_sha256": dp,
+        "terminal_sha256": shadow.digest(records["ONE-LISTING-TERMINAL.json"]),
+        "hold_sha256": shadow.digest(records["HOLD"]),
+        "counterexample_path": str(counter),
+        "counterexample_sha256": shadow.digest(counter.read_bytes()),
+        "source_manifest_path": str(manifest),
+        "source_manifest_sha256": shadow.digest(manifest.read_bytes()),
+    }
+    assert fs.retained_prior_trial(p, home) == prior
+    with pytest.raises(CollectionHold, match="trial_narrow_authority_only"):
+        fs.admission(p, home, pin, grant["approval"])
+    policy.write_bytes(js(p))
+    pin = shadow.digest(policy.read_bytes())
+    m = home.parent / "MANIFEST.json"
+    m.write_bytes(
+        js(
+            {
+                "files": {
+                    "home/policy.json": pin,
+                    "queues/queue/plan.json": grant["plan"],
+                }
+            }
+        )
+    )
+    mp = shadow.digest(m.read_bytes())
+    path = home / "ONE-LISTING-ADMISSION.json"
+    r = json.loads(path.read_bytes())
+    r["policy_sha256"] = pin
+    r["candidate_manifest_sha256"] = mp
+    path.write_bytes(js(r))
+    g = grant | {"finite_manifest": mp, "approval": shadow.digest(path.read_bytes())}
+    with pytest.raises(CollectionHold, match="trial_external_approval_scope"):
+        fs.one_listing_admission(p, home, pin, g, NOW)
+    r["prior_trial_terminal_sha256"] = p["prior_trial"]["terminal_sha256"]
+    path.write_bytes(js(r))
+    g["approval"] = shadow.digest(path.read_bytes())
+    assert fs.one_listing_admission(p, home, pin, g, NOW) is None
+    (pc / "store/cells" / fs.ONE_LISTING_CELL).mkdir(mode=0o700)
+    with pytest.raises(CollectionHold, match="trial_prior_source_intent"):
+        fs.one_listing_admission(p, home, pin, g, NOW)
