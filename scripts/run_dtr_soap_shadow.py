@@ -19,6 +19,7 @@ if str(ROOT) not in sys.path:
 
 from scripts.advance_soap_queue_daily_plan import extend
 from scripts.run_soap_full_queue_pilot import pilot_lock
+from src.modules.daily_tender_run.soap_discovery import finite_successor
 from src.modules.daily_tender_run.soap_discovery.backlog import load_plan
 from src.modules.daily_tender_run.soap_discovery.full_screen import export_screened
 from src.modules.daily_tender_run.soap_discovery.generations import GenerationQueue
@@ -87,18 +88,19 @@ def unsafe(c):
     )
 
 
-def fresh_plan(root, now, *, mutate):
+def fresh_plan(root, now, *, mutate, dates=(START, END, END_UTC)):
+    start, end, _ = dates
     pin = digest(read(root / "plan.json", 16384))
     old = load_plan(root, pin, full=True)
     if (
-        old.first_day != START
-        or not START <= old.last_day <= END
+        old.first_day != start
+        or not start <= old.last_day <= end
         or old.regions != REGIONS
         or set(old.document_types) != set(DOCS)
     ):
         raise CollectionHold("shadow_scope_changed")
     nextday = old.last_day + timedelta(days=1)
-    if nextday <= min(END, closed_day(now)):
+    if nextday <= min(end, closed_day(now)):
         a = extend(root, pin, nextday, now=now, apply=mutate)
         return (a["next_sha256"] if mutate else pin), a
     return pin, None
@@ -136,11 +138,13 @@ def historical(root, key, item, now):
 
 
 def history_export(root, pin, policy, *, now, destination=None):
+    start, _, _ = finite_successor.scope(policy, (START, END, END_UTC))
     with ExitStack() as locks:
         locks.enter_context(cycle_lock(root))
         plan = load_plan(root, pin, full=True)
         q = GenerationQueue(root / "store")
         known = {}
+        locked_roots = {root}
         for item in policy["history"]:
             r = Path(item["root"])
             directory(r)
@@ -150,9 +154,11 @@ def history_export(root, pin, policy, *, now, destination=None):
                 date.fromisoformat(item["day"]),
                 item["document_type"],
             )
-            if k.day >= START or k in known:
+            if k.day >= start or k in known or r == root:
                 raise CollectionHold("history_scope")
-            locks.enter_context(cycle_lock(r))
+            if r not in locked_roots:
+                locks.enter_context(cycle_lock(r))
+                locked_roots.add(r)
             known[k] = historical(r, k, item, now)
         planned = plan.keys()
         newkeys = tuple(k for k in planned if k.day <= closed_day(now))
@@ -387,7 +393,9 @@ def first_timeout(root, pin, proof, now):
     }, (k, claim)
 
 
-def run(policy, pin, *, collect=False, now=None, executor=tick):
+def run(
+    policy, pin, *, collect=False, now=None, executor=tick, successor_approval=None
+):
     raw = read(policy, 65536)
     if digest(raw) != pin:
         raise CollectionHold("policy_pin")
@@ -403,8 +411,16 @@ def run(policy, pin, *, collect=False, now=None, executor=tick):
     governor = Path(p["governor"])
     for d in (root, home, journal, reports):
         directory(d)
-    with pilot_lock(home):
+    dates = finite_successor.scope(p, (START, END, END_UTC))
+    start, end, cutoff = dates
+    ancestor = finite_successor.predecessor(p, home)
+    with ExitStack() as locks:
+        if ancestor is not None:
+            locks.enter_context(pilot_lock(ancestor))
+        locks.enter_context(pilot_lock(home))
+        finite_successor.preserved(p, home)
         if collect:
+            finite_successor.admission(p, home, pin, successor_approval)
             try:
                 preflight_publication_clock(home, now)
             except (
@@ -423,7 +439,7 @@ def run(policy, pin, *, collect=False, now=None, executor=tick):
             os.path.lexists(home / "STOP") or os.path.lexists(home / "HOLD")
         ):
             return attempt_status(home, "STOPPED_OWNER_OR_REVIEW", now)
-        if collect and now >= END_UTC:
+        if collect and now >= cutoff:
             return attempt_status(home, "PILOT_EXPIRED", now)
         if collect and any(
             not journal_complete(e, reports, now=now)
@@ -431,7 +447,7 @@ def run(policy, pin, *, collect=False, now=None, executor=tick):
             if e.name.startswith("tick-")
         ):
             return attempt_status(home, "HOLD_PREVIOUS_INCOMPLETE_TICK", now)
-        queue_pin, roll = fresh_plan(root, now, mutate=collect)
+        queue_pin, roll = fresh_plan(root, now, mutate=collect, dates=dates)
         with cycle_lock(root):
             before, eligible = inspect(
                 root, queue_pin, GenerationQueue(root / "store"), now
@@ -440,6 +456,11 @@ def run(policy, pin, *, collect=False, now=None, executor=tick):
         if not collect:
             return {
                 "status": "DRY",
+                **(
+                    {"predecessor_latest_sha256": p["successor"]["latest_sha256"]}
+                    if ancestor
+                    else {}
+                ),
                 "plan_sha256": queue_pin,
                 "plan_roll": roll,
                 "history": history_export(root, queue_pin, p, now=now),
@@ -479,6 +500,8 @@ def run(policy, pin, *, collect=False, now=None, executor=tick):
             original = {x["slice"]: x for x in before["cells"]}
 
             def guard(fresh, k):
+                if ancestor is not None:
+                    finite_successor.admission(p, home, pin, successor_approval)
                 actual = {x["slice"]: x for x in fresh["cells"]}
                 if actual != original:
                     return False
@@ -532,6 +555,11 @@ def run(policy, pin, *, collect=False, now=None, executor=tick):
         )
         result = {
             "schema": "tender.dtr-soap-owner-latest/1",
+            **(
+                {"predecessor_latest_sha256": p["successor"]["latest_sha256"]}
+                if ancestor
+                else {}
+            ),
             "tick_intent_sha256": digest(intent),
             "tick_at_utc": now.isoformat(),
             "publication_utc": datetime.now(UTC).isoformat(),
@@ -539,11 +567,11 @@ def run(policy, pin, *, collect=False, now=None, executor=tick):
             "scope": {
                 "regions": list(REGIONS),
                 "document_types": list(DOCS),
-                "first_day": START.isoformat(),
-                "last_allowed_day": END.isoformat(),
-                "vendor_cutoff_utc": END_UTC.isoformat(),
+                "first_day": start.isoformat(),
+                "last_allowed_day": end.isoformat(),
+                "vendor_cutoff_utc": cutoff.isoformat(),
                 "planned_cells_per_day": 8,
-                "max_listing_cells": 24,
+                "max_listing_cells": 8 * ((end - start).days + 1),
             },
             "started_cells_not_exact_post_counts": dict(started_by_day),
             "status": action,
@@ -584,9 +612,15 @@ def main():
     p.add_argument("--policy", type=Path, required=True)
     p.add_argument("--policy-sha256", required=True)
     p.add_argument("--owner-approved-scheduled-run", action="store_true")
+    p.add_argument("--successor-approval-sha256")
     a = p.parse_args()
     try:
-        result = run(a.policy, a.policy_sha256, collect=a.owner_approved_scheduled_run)
+        result = run(
+            a.policy,
+            a.policy_sha256,
+            collect=a.owner_approved_scheduled_run,
+            successor_approval=a.successor_approval_sha256,
+        )
     except (CollectionHold, OSError, ValueError, TypeError, KeyError, OverflowError):
         if a.owner_approved_scheduled_run:
             try:
