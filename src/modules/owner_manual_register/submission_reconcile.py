@@ -6,6 +6,7 @@ readbacks via the authenticated owner ARC tools and separately verify that
 the evidence is the owner explicitly reporting submission of that procedure.
 """
 
+import re
 from typing import Literal
 
 from pydantic import ConfigDict, Field
@@ -56,6 +57,9 @@ def _check_row(row, a):
     }
     if (
         numbers != {a.procedure_id}
+        or identity.get("lot_confirmed") is not False
+        or identity.get("lot_id") is not None
+        or row.get("reported_lot") is not None
         or row.get("deal_id") != a.deal_id
         or row.get("law") != a.law
         or row.get("archived") is not False
@@ -137,18 +141,57 @@ def plan_owner_submission(search, readback, attestation, *, correlation_id):
     return request.model_dump(mode="json", exclude_unset=True)
 
 
-def verify_owner_submission(readback, draft, result, independent_readback):
-    """Verify exact committed event, server backup, and a separate fresh get."""
+def verify_owner_submission(
+    readback,
+    draft,
+    result,
+    independent_readback,
+    *,
+    reviewed_request_sha256,
+    reviewed_readback_sha256,
+    readback_correlation_id,
+):
+    """Verify a receipt against independently held request and preimage pins.
+
+    The caller saves both digests *before* approval and fixes a separate
+    get correlation before invoking the independent authenticated read. The
+    service response does not itself expose an authenticated request digest.
+    """
     before = _data(readback, "tender_get", "READBACK_PASS").get("tender")
     after = _data(independent_readback, "tender_get", "READBACK_PASS").get("tender")
     committed = _data(result, "tender_update", "COMMITTED_READBACK_PASS")
     if type(before) is not dict or type(after) is not dict or type(draft) is not dict:
         raise ReconciliationHold("preimage or independent readback missing")
+    if (
+        type(reviewed_request_sha256) is not str
+        or re.fullmatch(r"[0-9a-f]{64}", reviewed_request_sha256) is None
+        or _sha(draft) != reviewed_request_sha256
+        or type(reviewed_readback_sha256) is not str
+        or re.fullmatch(r"[0-9a-f]{64}", reviewed_readback_sha256) is None
+        or _sha(readback) != reviewed_readback_sha256
+        or type(readback_correlation_id) is not str
+        or re.fullmatch(r"[A-Za-z0-9:_-]{1,128}", readback_correlation_id) is None
+        or independent_readback.get("correlation_id") != readback_correlation_id
+        or len(
+            {
+                readback.get("correlation_id"),
+                draft.get("correlation_id"),
+                readback_correlation_id,
+            }
+        )
+        != 3
+        or type(readback.get("correlation_id")) is not str
+        or re.fullmatch(r"[A-Za-z0-9:_-]{1,128}", readback["correlation_id"]) is None
+    ):
+        raise ReconciliationHold(
+            "independently held request, preimage or readback binding mismatch"
+        )
     command = UpdateRequest.model_validate_json(_json_bytes(draft)).command
     if (
         command.operation != "RECORD_SUBMITTED"
         or command.submit.model_fields_set
         or before.get("submitted") is not False
+        or type(before.get("revision")) is not int
         or command.expected_revision != before.get("revision")
         or command.deal_id != before.get("deal_id")
         or result.get("correlation_id") != draft["correlation_id"]

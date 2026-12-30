@@ -11,6 +11,7 @@ the timestamp of a chat message.
    archived matches, and a separate `tender_get` of the unique identified deal.
    Compare organization, law, number, stable deal ID, revision and lot/identity;
    reject partial results, historical/cross-tenant ambiguity or conflicting facts.
+   Explicit lot identifications are out of scope for this procedure-only helper.
 2. Bind a reviewed owner's statement and immutable evidence pin using
    `OwnerSubmissionAttestation`. This is review data, not a grant. Keep any
    transcript, exact artifacts and preimage private. Preserve date/time, known
@@ -23,7 +24,9 @@ the timestamp of a chat message.
    approval gate. No substitution of role, approval, tool or operation.
 4. The admitted protected service stages the full recoverable preimage and
    immutable audit event before commit and independently reads both back. Use
-   a fresh canonical `tender_get` plus `verify_owner_submission` to confirm
+   an independently held request SHA-256 and preimage-readback SHA-256,
+   captured before approval, and pin a new correlation ID before issuing the
+   fresh canonical `tender_get`. Use `verify_owner_submission` to confirm
    one event, exact next revision, verified preimage receipt and no other
    changed field. If missing/different/uncertain, stop and reconcile with
    `tender_get`/`tender_history`; never retry a mutation automatically.

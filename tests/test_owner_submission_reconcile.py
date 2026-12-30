@@ -29,7 +29,12 @@ def fixture():
         "source": "OWNER_REPORTED",
         "law": "44",
         "archived": False,
-        "identity": {"native_id": None, "manual_id": "fixture:test"},
+        "identity": {
+            "native_id": None,
+            "manual_id": "fixture:test",
+            "lot_confirmed": False,
+            "lot_id": None,
+        },
         "reported_procedure_id": "REF-001",
         "offer_kopecks": None,
         "submitted": False,
@@ -120,6 +125,11 @@ def test_owner_already_submitted_no_op_and_not_new_revision():
             for r in (s["data"]["rows"][0], g["data"]["tender"])
         ],
         lambda s, g: g["data"]["tender"].update(identity={"native_id": "REF-002"}),
+        lambda s, g: [
+            r["identity"].update(lot_confirmed=True, lot_id="lot-two")
+            for r in (s["data"]["rows"][0], g["data"]["tender"])
+        ],
+        lambda s, g: g["data"]["tender"].update(reported_lot="lot-two"),
     ],
 )
 def test_draft_holds_on_incomplete_ambiguous_stale_or_contradictory(change):
@@ -157,11 +167,17 @@ def committed_fixture():
         event_pins=[_sha(after_row)],
         tender=deepcopy(after_row),
     )
-    return before, draft, response, after
+    pins = {
+        "reviewed_request_sha256": _sha(draft),
+        "reviewed_readback_sha256": _sha(before),
+        "readback_correlation_id": after["correlation_id"],
+    }
+    return before, draft, response, after, pins
 
 
 def test_committed_receipt_verifies_exact_new_row_with_older_recoverable_preimage():
-    assert verify_owner_submission(*committed_fixture()) == 7
+    before, draft, response, after, pins = committed_fixture()
+    assert verify_owner_submission(before, draft, response, after, **pins) == 7
 
 
 @pytest.mark.parametrize(
@@ -183,10 +199,10 @@ def test_committed_receipt_verifies_exact_new_row_with_older_recoverable_preimag
     ],
 )
 def test_bad_receipts_or_changed_fields_cannot_be_declared_complete(change):
-    before, draft, r, after = committed_fixture()
+    before, draft, r, after, pins = committed_fixture()
     change(r, after)
     with pytest.raises(ReconciliationHold):
-        verify_owner_submission(before, draft, r, after)
+        verify_owner_submission(before, draft, r, after, **pins)
 
 
 def test_canonical_protected_service_fixture_end_to_end():
@@ -299,11 +315,16 @@ def test_canonical_protected_service_fixture_end_to_end():
         after = do(
             "tender_get", {"correlation_id": "fixture:after", "deal_id": row["deal_id"]}
         )
-        assert verify_owner_submission(get, draft, committed, after) == 2
+        pins = {
+            "reviewed_request_sha256": _sha(draft),
+            "reviewed_readback_sha256": _sha(get),
+            "readback_correlation_id": "fixture:after",
+        }
+        assert verify_owner_submission(get, draft, committed, after, **pins) == 2
         # Exact transport-approved replay certifies the same original operation.
         replay = do("tender_update", draft, True)
         assert replay["data"]["replayed"] is True
-        assert verify_owner_submission(get, draft, replay, after) == 2
+        assert verify_owner_submission(get, draft, replay, after, **pins) == 2
         with sessions() as session:
             assert (
                 session.scalar(select(func.count()).select_from(OwnerMutationPreimage))
@@ -322,3 +343,24 @@ def test_canonical_protected_service_fixture_end_to_end():
             assert backup.snapshot["registry"]["facts"]["offer_kopecks"] == 120000
     finally:
         engine.dispose()
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        lambda b, d, a, p: d["command"].update(evidence_ref="owner-chat:swapped"),
+        lambda b, d, a, p: d["command"].update(idempotency_key="swapped"),
+        lambda b, d, a, p: b.update(correlation_id="fixture:alternate-before"),
+        lambda b, d, a, p: a.update(correlation_id=b["correlation_id"]),
+        lambda b, d, a, p: (
+            a.update(correlation_id=b["correlation_id"]),
+            p.update(readback_correlation_id=b["correlation_id"]),
+        ),
+        lambda b, d, a, p: p.update(reviewed_request_sha256="x" * 64),
+    ],
+)
+def test_held_digest_and_distinct_correlation_prevent_receipt_substitution(change):
+    before, draft, response, after, pins = committed_fixture()
+    change(before, draft, after, pins)
+    with pytest.raises(ReconciliationHold):
+        verify_owner_submission(before, draft, response, after, **pins)
