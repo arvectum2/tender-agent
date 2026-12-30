@@ -232,11 +232,16 @@ def prepare_inventory(
         code = label = None
         if kinds:
             code = _text(kinds[0], "code", BASE_NS)
-            label = _text(kinds[0], "name", BASE_NS)
+            labels = _matches(kinds[0], "name", BASE_NS)
+            _need(len(labels) <= 1)
+            # A published kind code may have no human label. This is not
+            # absence of the UID, original name, size or exact official URL.
+            label = _text(kinds[0], "name", BASE_NS) if labels else None
             _need(
                 re.fullmatch(r"[A-Za-z0-9_-]{1,32}", code)
-                and len(label) <= 300
-                and not any(unicodedata.category(c).startswith("C") for c in label)
+                and (label is None or (len(label) <= 300 and not any(
+                    unicodedata.category(c).startswith("C") for c in label
+                )))
             )
         signatures = _matches(child, "cryptoSigns", COMMON_NS)
         _need(len(signatures) <= 1)
