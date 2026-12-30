@@ -21,6 +21,7 @@ from scripts.advance_soap_queue_daily_plan import extend
 from scripts.run_soap_full_queue_pilot import pilot_lock
 from src.modules.daily_tender_run.soap_discovery import finite_successor
 from src.modules.daily_tender_run.soap_discovery.backlog import load_plan
+from src.modules.daily_tender_run.soap_discovery.failure import Failure
 from src.modules.daily_tender_run.soap_discovery.full_screen import export_screened
 from src.modules.daily_tender_run.soap_discovery.generations import GenerationQueue
 from src.modules.daily_tender_run.soap_discovery.queue_runner import (
@@ -393,6 +394,40 @@ def first_timeout(root, pin, proof, now):
     }, (k, claim)
 
 
+def narrow_dispatch_diagnostic(cycle, root):
+    """Only bounded categorical supervisor evidence, never exception or URL."""
+    allowed = {
+        "RESOURCE_HOLD",
+        "TIMEOUT_NOT_DUE",
+        "CALLER_STATE_CHANGED",
+        "SUPERVISOR_TIMEOUT",
+        "UNCLASSIFIED",
+        *(f.name for f in Failure),
+    }
+    if type(cycle) is not dict:
+        cycle = {}
+    status = cycle.get("status")
+    reason = cycle.get("reason")
+    if status not in {"PASS", "HOLD", "PAUSED"}:
+        status = "UNCONFIRMED"
+    if reason is not None and (type(reason) is not str or reason not in allowed):
+        reason = "UNCLASSIFIED"
+    if status != "PASS" and reason is None:
+        reason = "UNCLASSIFIED"
+    path = root / "store/cells" / finite_successor.ONE_LISTING_CELL
+    if os.path.lexists(path):
+        stage = "CELL_INTENT_PRESENT_OR_UNCERTAIN"
+    else:
+        stage = "NO_DURABLE_CELL_INTENT"
+    return {
+        "schema": "tender.dtr-one-listing-diagnostic/1",
+        "supervisor_status": status,
+        "supervisor_reason": reason,
+        "capture_stage": stage,
+        "http_result_confirmed": False,
+    }
+
+
 def run(
     policy,
     pin,
@@ -423,10 +458,15 @@ def run(
     dates = finite_successor.scope(p, (START, END, END_UTC))
     start, end, cutoff = dates
     ancestor = finite_successor.predecessor(p, home)
+    prior_trial = finite_successor.retained_prior_trial(p, home)
     with ExitStack() as locks:
         if ancestor is not None:
             locks.enter_context(pilot_lock(ancestor))
+        if prior_trial is not None:
+            locks.enter_context(pilot_lock(prior_trial))
         locks.enter_context(pilot_lock(home))
+        if prior_trial is not None:
+            finite_successor.retained_prior_trial(p, home)
         finite_successor.preserved(p, home)
         claim_pin = None
         dispatch_pin = None
@@ -529,6 +569,7 @@ def run(
         intent = js({"plan_sha256": queue_pin, "at_utc": now.isoformat()})
         put(d / "intent.json", intent)
         action = "NO_WORK"
+        cycle = None
         recovery = (
             first_timeout(root, queue_pin, proof, now)
             if recovery_mode == "one-first-sealed-timeout" and one_listing is None
@@ -597,7 +638,8 @@ def run(
                     else {}
                 ),
             )
-            action = (before.get("cycle") or {}).get("status", "NO_WORK")
+            cycle = before.get("cycle")
+            action = (cycle or {}).get("status", "NO_WORK")
         proof = summary(before)
         recovery_after = (
             first_timeout(root, queue_pin, proof, datetime.now(UTC))
@@ -651,6 +693,7 @@ def run(
             },
             **(
                 {
+                    "dispatch_diagnostic": narrow_dispatch_diagnostic(cycle, root),
                     "authority_scope": {
                         "one_listing_only": True,
                         "cell": finite_successor.ONE_LISTING_CELL,
@@ -660,7 +703,7 @@ def run(
                         "deadline_utc": finite_successor.ONE_LISTING_CUTOFF.isoformat(),
                         "dispatch_sha256": dispatch_pin,
                         "scheduler_activation": False,
-                    }
+                    },
                 }
                 if one_listing is not None
                 else {}
