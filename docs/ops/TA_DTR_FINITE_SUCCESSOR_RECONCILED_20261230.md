@@ -137,3 +137,11 @@ the exact UTC window. The normal successor path cannot consume this
 separate authorization, nor can a copied policy change its path/inode.
 The historical 28 December gaps, old frozen predecessor, R5/R2 terminals,
 and existing production DB remain unchanged.
+
+R2 hardening keeps the first dormant proposal and its exact manifest
+unchanged and binds its canonical home + absence of authority/journal
+to the new disjoint candidate. The real strict child checks the exact
+16-cell plan digest, rejects a clock regression below the finite START
+at every actual transport byte window, and preserves the original
+recorded Failure enum on its first failed archive (without another GET).
+The legacy-stop recovery policy remains mandatory.

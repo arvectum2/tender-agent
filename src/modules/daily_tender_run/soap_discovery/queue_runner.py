@@ -173,6 +173,18 @@ def provider_window(cutoff, deadline, *, wall_clock=None, monotonic_clock=None):
     return remaining
 
 
+def group_provider_window(cutoff, deadline, *, wall_clock=None, monotonic_clock=None):
+    """Exact group time window at every real transport byte boundary."""
+    from src.modules.daily_tender_run.soap_discovery import finite_group
+
+    wall = (wall_clock or (lambda: datetime.now(UTC)))()
+    if cutoff != finite_group.CUTOFF or wall < finite_group.START:
+        raise CollectionHold("admission_deadline")
+    return provider_window(
+        cutoff, deadline, wall_clock=lambda: wall, monotonic_clock=monotonic_clock
+    )
+
+
 def archive_scope(value):
     if (
         type(value) is not dict
@@ -351,6 +363,7 @@ def worker(
 
         if (
             provider_cutoff != finite_group.CUTOFF
+            or admission[0] != finite_group.PLAN_PIN
             or not finite_group.START <= datetime.now(UTC) < finite_group.CUTOFF
             or not date(2026, 12, 29) <= k.day <= date(2026, 12, 30)
             or k.region not in ("77", "78")
@@ -380,7 +393,8 @@ def worker(
     parent = int(admission[2])
 
     def source_window():
-        return provider_window(provider_cutoff, float(admission[5]))
+        gate = group_provider_window if strict_first else provider_window
+        return gate(provider_cutoff, float(admission[5]))
 
     window = source_window if provider_cutoff is not None else None
     if window is not None:

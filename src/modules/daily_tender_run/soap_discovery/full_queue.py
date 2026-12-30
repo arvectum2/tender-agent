@@ -645,7 +645,7 @@ class FullQueue:
                             failure_path, start, exc, clock(), number
                         ):
                             if strict_first:
-                                raise CollectionHold("group_first_error") from None
+                                raise
                             if (
                                 archive_only is not None
                                 or exc.code is Failure.DOWNLOAD_HTTP_RATE_LIMIT
