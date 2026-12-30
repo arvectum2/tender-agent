@@ -1,4 +1,4 @@
-"""Immutable bounded 223-FZ HTML evidence; no new revision authority."""
+"""Immutable bounded EIS HTML evidence; no new revision authority."""
 from __future__ import annotations
 
 import hashlib
@@ -13,6 +13,8 @@ from src.tender_research.models import ProcurementRawArtifact
 
 MAX_PAGE_BYTES = 8 * 1024**2
 SOURCE = "external_public_223fz"
+PUBLIC_44_SOURCE = "external_public_44fz"
+PAGE_TYPES = {"public_detail_common_info", "public_detail_documents"}
 
 
 def _verify(path: Path, data: bytes, directory: Path) -> None:
@@ -31,10 +33,21 @@ def _verify(path: Path, data: bytes, directory: Path) -> None:
             raise ValueError("Retained public page changed during verification")
 
 
+def public_page_name(artifact_type: str, digest: str) -> str:
+    return f"{artifact_type}-{digest}.html"
+
+
 def store_public_223_page(repo, root: Path, directory: Path, *, tender_id: str,
                           artifact_type: str, data: bytes, raw_meta: dict):
+    return store_public_page(repo, root, directory, tender_id=tender_id,
+                             artifact_type=artifact_type, data=data, raw_meta=raw_meta,
+                             source=SOURCE)
+
+
+def store_public_page(repo, root: Path, directory: Path, *, tender_id: str,
+                      artifact_type: str, data: bytes, raw_meta: dict, source: str):
     if (not 0 < len(data) <= MAX_PAGE_BYTES or not directory.is_relative_to(root)
-            or artifact_type not in {"public_detail_common_info", "public_detail_documents"}):
+            or artifact_type not in PAGE_TYPES or source not in {SOURCE, PUBLIC_44_SOURCE}):
         raise ValueError("Public page evidence scope or byte bound")
     # Boundary checks do not eliminate races with privileged ancestor replacement.
     root.mkdir(parents=True, exist_ok=True)
@@ -45,15 +58,19 @@ def store_public_223_page(repo, root: Path, directory: Path, *, tender_id: str,
         if current.is_symlink() or current.resolve() != current or not current.is_dir():
             raise ValueError("Public page evidence directory unsafe")
     digest = hashlib.sha256(data).hexdigest()
-    path = directory / f"{artifact_type}-{digest}.html"
+    path = directory / public_page_name(artifact_type, digest)
+    legacy = directory / (artifact_type + ".html")
 
     def verify_artifact(existing):
         if (existing.tender_id != tender_id or existing.artifact_type != artifact_type
-                or existing.source != SOURCE or existing.raw_meta != raw_meta
+                or existing.source != source or existing.raw_meta != raw_meta
                 or existing.size_bytes != len(data) or existing.content_type != "text/html"):
             # Global SHA uniqueness is inherited. Never silently alias scopes.
             raise ValueError("Public page provenance conflict")
-        _verify(Path(existing.local_path), data, directory)
+        retained = Path(existing.local_path)
+        if retained != path and not (source == PUBLIC_44_SOURCE and retained == legacy):
+            raise ValueError("Public page path is not bound to evidence")
+        _verify(retained, data, directory)
         return existing
 
     existing = repo._session.scalars(select(ProcurementRawArtifact).where(
@@ -85,6 +102,6 @@ def store_public_223_page(repo, root: Path, directory: Path, *, tender_id: str,
     finally:
         os.close(fd)
     artifact = repo.upsert_artifact({"tender_id": tender_id, "artifact_type": artifact_type,
-        "source": SOURCE, "local_path": str(path), "sha256": digest, "size_bytes": len(data),
+        "source": source, "local_path": str(path), "sha256": digest, "size_bytes": len(data),
         "content_type": "text/html", "raw_meta": raw_meta})
     return verify_artifact(artifact)

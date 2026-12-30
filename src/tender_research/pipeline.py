@@ -824,49 +824,30 @@ class TenderResearchPipeline:
         return payload
 
     def _save_public_detail_artifacts(self, tender, detail: PublicTenderDetail) -> None:
-        raw_dir = (
-            Path(self._config.data_dir)
-            / "tenders"
-            / "eis"
-            / _safe_dirname(tender.external_id)
-            / "raw"
+        from src.tender_research.retained_public_page import (
+            PUBLIC_44_SOURCE,
+            SOURCE,
+            store_public_page,
         )
-        if detail.law_type != "223fz":
-            raw_dir.mkdir(parents=True, exist_ok=True)
-        artifacts = [
-            ("public_detail_common_info", detail.common_info_html, "public_detail_common_info.html"),
-            ("public_detail_documents", detail.documents_html, "public_detail_documents.html"),
-        ]
-        for artifact_type, html_content, file_name in artifacts:
-            if not html_content:
-                continue
-            if detail.law_type == "223fz":
-                from src.tender_research.retained_public_page import store_public_223_page
 
-                root = Path(self._config.data_dir).resolve()
-                directory = root / "tenders" / "eis" / _safe_dirname(tender.external_id) / "raw"
-                store_public_223_page(self._repo, root, directory, tender_id=tender.id,
-                    artifact_type=artifact_type, data=html_content.encode("utf-8"), raw_meta={
-                        "registry_number": detail.registry_number, "card_url": detail.card_url,
-                        "source_url": detail.source_url,
-                    })
+        root = Path(self._config.data_dir).resolve()
+        directory = root / "tenders" / "eis" / _safe_dirname(tender.external_id) / "raw"
+        source = SOURCE if detail.law_type == "223fz" else PUBLIC_44_SOURCE
+        for kind, content in (
+            ("public_detail_common_info", detail.common_info_html),
+            ("public_detail_documents", detail.documents_html),
+        ):
+            if not content:
                 continue
-            local_path = raw_dir / file_name
-            local_path.write_text(html_content, encoding="utf-8")
-            self._repo.upsert_artifact({
-                "tender_id": tender.id,
-                "artifact_type": artifact_type,
-                "source": "external_public_223fz" if detail.law_type == "223fz" else "external_public_44fz",
-                "local_path": str(local_path),
-                "sha256": hashlib.sha256(html_content.encode("utf-8")).hexdigest(),
-                "size_bytes": local_path.stat().st_size,
-                "content_type": "text/html",
-                "raw_meta": {
+            store_public_page(
+                self._repo, root, directory, tender_id=tender.id, artifact_type=kind,
+                data=content.encode("utf-8"), source=source,
+                raw_meta={
                     "registry_number": detail.registry_number,
                     "card_url": detail.card_url,
                     "source_url": detail.source_url,
                 },
-            })
+            )
 
     # ── Step 2: Download documents ──
 

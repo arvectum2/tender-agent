@@ -431,6 +431,21 @@ def test_revision_selector_does_not_treat_active_clarification_as_notice_revisio
     }
     assert "CLARIFICATION" not in {item.raw["uid"] for item in links}
 
+    # The full provider must bind the parser's selected notice even when an
+    # active auxiliary clarification is placed before it in the source.
+    card = page_url.replace("/documents.html", "/common-info.html")
+    cut = page_html.rfind('<div class="notice-documents">')
+    auxiliary_first = page_html[cut:] + page_html[:cut]
+    provider = FakeProvider({
+        card: {"status": PublicSearchStatus.SUCCESS, "html": DETAIL_HTML},
+        page_url: {"status": PublicSearchStatus.SUCCESS, "html": auxiliary_first},
+    })
+    detail = provider.fetch_detail(card_url=card, registry_number="0348200027326000071")
+    assert detail.document_revisions[0].revision is None
+    assert detail.active_revision.revision == 2
+    assert detail.document_links == detail.active_revision.document_links
+
+
 
 def test_detail_prefers_exact_section_deadline_with_eis_moscow_offset():
     card_url = "https://zakupki.gov.ru/epz/order/notice/ea20/view/common-info.html?regNumber=0351100020326000084"

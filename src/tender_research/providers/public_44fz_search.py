@@ -572,8 +572,10 @@ class Public44FzSearchProvider:
                 )
                 detail.document_links = links
                 detail.document_revisions = revisions
+                selected = selection.get("active_revision")
                 detail.active_revision = next(
-                    (item for item in revisions if item.active is True),
+                    (item for item in revisions
+                     if item.provenance() == selected and item.document_links == links),
                     None,
                 ) if selection.get("status") == "active_revision_selected" else None
                 detail.raw["document_revision_selection"] = selection

@@ -23,6 +23,8 @@ from src.modules.daily_tender_run.eis_detail_deadline import (
     parse_official_detail,
 )
 
+from src.tender_research.retained_public_page import public_page_name
+
 SHA_RE = re.compile(r"^[a-f0-9]{64}$")
 RAW_NAME = "public_detail_common_info.html"
 
@@ -42,12 +44,12 @@ class ArchivedDeadline:
     current_revision_verified: bool = False
 
 
-def _trusted_snapshot_bytes(root: Path, registry: str, expected_size: int) -> bytes:
+def _trusted_snapshot_bytes(root: Path, registry: str, name: str, expected_size: int) -> bytes:
     if not root.is_absolute() or root.is_symlink():
         raise ArchivedDeadlineError("archive_unverified")
     case = root / registry
     raw = case / "raw"
-    file = raw / RAW_NAME
+    file = raw / name
     if any(p.is_symlink() for p in (case, raw, file)):
         raise ArchivedDeadlineError("archive_unverified")
     if not (root.is_dir() and case.is_dir() and raw.is_dir()):
@@ -97,13 +99,16 @@ def verify_archived_deadline(
         _official_url(meta.get("source_url"), registry_number)
         if not isinstance(root, Path):
             raise ArchivedDeadlineError("archive_unverified")
-        expected_file = root / registry_number / "raw" / RAW_NAME
-        if artifact.get("local_path") != str(expected_file):
-            raise ArchivedDeadlineError("archive_unverified")
         size = artifact["size_bytes"]
         digest = artifact["sha256"]
         if (type(size) is not int or not 0 < size <= MAX_HTML_BYTES
                 or not isinstance(digest, str) or not SHA_RE.fullmatch(digest)):
+            raise ArchivedDeadlineError("archive_unverified")
+        artifact_dir = root / registry_number / "raw"
+        allowed_files = (RAW_NAME, public_page_name("public_detail_common_info", digest))
+        filename = next((name for name in allowed_files
+                         if str(artifact_dir / name) == artifact.get("local_path")), None)
+        if filename is None:
             raise ArchivedDeadlineError("archive_unverified")
         registered = artifact["created_at"]
         clock = now if now is not None else datetime.now(UTC)
@@ -112,7 +117,7 @@ def verify_archived_deadline(
                 or clock.tzinfo is None or clock.utcoffset() is None
                 or registered > clock):
             raise ArchivedDeadlineError("archive_unverified")
-        data = _trusted_snapshot_bytes(root, registry_number, size)
+        data = _trusted_snapshot_bytes(root, registry_number, filename, size)
         if hashlib.sha256(data).hexdigest() != digest:
             raise ArchivedDeadlineError("archive_unverified")
         exact, zone = parse_official_detail(data.decode("utf-8", "strict"), registry_number)
