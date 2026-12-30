@@ -26,7 +26,12 @@ from .analysis_models import OwnerTenderAnalysisEvent
 from .analysis_prefill_batch import apply_prefill_batch, command_payloads
 from .analysis_schemas import AnalysisCommand
 from .chat_interpretation import prepare_interpretation
-from .chat_schemas import REQUEST_TYPES, WRITES, SearchRequest
+from .chat_schemas import (
+    COVERAGE_RECEIPT_READ_OPERATION,
+    REQUEST_TYPES,
+    WRITES,
+    SearchRequest,
+)
 from .chat_source import market_candidates
 from .models import OwnerManualTender, OwnerManualTenderEvent
 from .schemas import Command, Facts, SourceIdentity
@@ -519,6 +524,7 @@ class ChatTenderService:
         source_documents=None,
         read_only_fallback=False,
         require_preimage_backup=False,
+        coverage_receipt_read_enabled=False,
     ):
         if type(binding) is not OwnerBinding or not all(
             (binding.subject, binding.organization_id, binding.actor_id)
@@ -545,6 +551,12 @@ class ChatTenderService:
         ):
             raise ValueError("exact protected backup mode required")
         self.require_preimage_backup = require_preimage_backup
+        if type(coverage_receipt_read_enabled) is not bool or (
+            coverage_receipt_read_enabled
+            and (read_only_fallback or self.catalog.sha256 != V12_SHA)
+        ):
+            raise ValueError("exact native coverage receipt admission required")
+        self._coverage_receipt_read_enabled = coverage_receipt_read_enabled
         self.clock = clock or (lambda: datetime.now(UTC))
         self.authorize_write = authorize_write
         self.authorize_source_identity = authorize_source_identity
@@ -556,13 +568,19 @@ class ChatTenderService:
     def read_only_fallback(self):
         return self._read_only_fallback
 
-    def _require_read_only_transaction(self, session):
+    @property
+    def coverage_receipt_read_enabled(self):
+        return self._coverage_receipt_read_enabled
+
+    def _require_read_only_transaction(self, session, *, force=False):
         """Defence in depth on the actual connection, not a DB role change."""
-        if not self.read_only_fallback:
+        if type(force) is not bool:
+            raise PermissionError("invalid transaction mode")
+        if not self.read_only_fallback and not force:
             return
         connection = session.connection()
         if connection.dialect.name != "postgresql":
-            raise PermissionError("fallback requires PostgreSQL")
+            raise PermissionError("native read-only transaction requires PostgreSQL")
         connection.exec_driver_sql("SET TRANSACTION READ ONLY")
         if (
             connection.exec_driver_sql("SHOW transaction_read_only").scalar_one()
@@ -585,6 +603,14 @@ class ChatTenderService:
         return p
 
     def _read(self, session, principal, operation, request):
+        if operation == COVERAGE_RECEIPT_READ_OPERATION:
+            if not self._coverage_receipt_read_enabled:
+                raise PermissionError("coverage receipt read not admitted")
+            from .coverage_receipt_readback import get_coverage_receipt_readback
+
+            return get_coverage_receipt_readback(
+                session, principal, request, catalog=self.catalog, now=self.clock()
+            )
         if operation in {"tender_list", "tender_search"}:
             return _list(session, principal, request, self.catalog)
         if operation == "tender_get":
@@ -1027,6 +1053,10 @@ class ChatTenderService:
             # DB session, even if a cached tool has an otherwise valid grant.
             if self.read_only_fallback and operation in WRITES:
                 return _response(operation, correlation, "DENIED")
+            if operation == COVERAGE_RECEIPT_READ_OPERATION and (
+                not self._coverage_receipt_read_enabled or approval is not None
+            ):
+                return _response(operation, correlation, "DENIED")
             raw = _json_bytes(request)
             if not 0 < len(raw) <= MAX_REQUEST_BYTES:
                 return _response(operation, correlation, "INVALID_REQUEST")
@@ -1069,7 +1099,10 @@ class ChatTenderService:
                 )
             if operation not in WRITES:
                 with self.sessions() as session, session.begin():
-                    self._require_read_only_transaction(session)
+                    if operation == COVERAGE_RECEIPT_READ_OPERATION:
+                        self._require_read_only_transaction(session, force=True)
+                    else:
+                        self._require_read_only_transaction(session)
                     data = self._read(session, owner, operation, req)
                 return _response(operation, correlation, "READBACK_PASS", data)
             # Trusted adapter independently verifies exact operation/request approval.

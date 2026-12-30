@@ -317,6 +317,31 @@ class HistoryRequest(GetRequest):
     limit: Annotated[int, Field(ge=1, le=100)] = 50
 
 
+# Bounded internal receipt-read extension; separately admitted deployment only.
+COVERAGE_RECEIPT_READ_OPERATION = "tender_coverage_receipt_readback"
+MAX_COVERAGE_READBACK_RECEIPTS = 4096
+CoverageReceiptCount = Annotated[int, Field(ge=0, le=MAX_COVERAGE_READBACK_RECEIPTS)]
+
+
+class CoverageReceiptExpectation(StrictModel):
+    registry_revision: Annotated[int, Field(ge=1)]
+    analysis_revision: Revision
+    coverage_revision: CoverageReceiptCount
+    receipt_count: CoverageReceiptCount
+    ordered_receipt_chain_sha256: Digest
+
+    @model_validator(mode="after")
+    def shape(self):
+        if self.coverage_revision > self.receipt_count:
+            raise ValueError("coverage revision cannot exceed receipt count")
+        return self
+
+
+class CoverageReceiptReadRequest(Request):
+    deal_id: DealID
+    expectation: CoverageReceiptExpectation | None = None
+
+
 REQUEST_TYPES = {
     "tender_search": SearchRequest,
     "tender_list": ListRequest,
@@ -331,6 +356,7 @@ REQUEST_TYPES = {
     "tender_restore": ArchiveRequest,
     "tender_market_candidates": MarketCandidatesRequest,
     "tender_source_documents": SourceDocumentsRequest,
+    COVERAGE_RECEIPT_READ_OPERATION: CoverageReceiptReadRequest,
 }
 
 WRITES = frozenset(
@@ -358,11 +384,14 @@ _DESCRIPTIONS = {
     "tender_restore": "Restore an archived owner tender with reason and revision.",
     "tender_market_candidates": "Read only admitted DTR market candidates, with dated finite coverage; no new source request.",
     "tender_source_documents": "Read the inventory or bounded public-source extracts for an exact admitted procedure and source revision; no arbitrary paths or downloads.",
+    COVERAGE_RECEIPT_READ_OPERATION: "Read exact authenticated owner/card coverage stream count, revisions, hash commitments and actor equality; no receipt bodies, actor IDs, or writes.",
 }
 
 
-def tool_catalog():
-    """Public request schemas only; actor, organization and grants are server-held."""
+def tool_catalog(*, include_coverage_receipt_readback=False):
+    """Default exact legacy catalogue; future read extension separately admitted."""
+    if type(include_coverage_receipt_readback) is not bool:
+        raise ValueError("exact coverage readback catalogue mode required")
     return [
         {
             "name": name,
@@ -370,4 +399,5 @@ def tool_catalog():
             "inputSchema": model.model_json_schema(),
         }
         for name, model in REQUEST_TYPES.items()
+        if include_coverage_receipt_readback or name != COVERAGE_RECEIPT_READ_OPERATION
     ]

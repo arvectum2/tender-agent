@@ -21,7 +21,7 @@ from dataclasses import dataclass
 from http.server import BaseHTTPRequestHandler
 from pathlib import Path
 
-from .chat_schemas import REQUEST_TYPES, WRITES
+from .chat_schemas import COVERAGE_RECEIPT_READ_OPERATION, REQUEST_TYPES, WRITES
 from .chat_service import (
     ChatTenderService,
     VerifiedTransportPrincipal,
@@ -221,7 +221,14 @@ def authorize_ipc_write(principal, operation, request_sha, grant):
     )
 
 
-def _admitted(raw, *, expected_subject, now_ms, read_only_fallback=False):
+def _admitted(
+    raw,
+    *,
+    expected_subject,
+    now_ms,
+    read_only_fallback=False,
+    coverage_receipt_read_enabled=False,
+):
     data = parse_wire(raw)
     if (
         type(data) is not dict
@@ -239,6 +246,10 @@ def _admitted(raw, *, expected_subject, now_ms, read_only_fallback=False):
     # The server's fallback mode is selected by trusted deployment, never wire.
     if read_only_fallback and op in WRITES:
         raise PermissionError("fallback write denied")
+    if op == COVERAGE_RECEIPT_READ_OPERATION and (
+        coverage_receipt_read_enabled is not True or read_only_fallback
+    ):
+        raise PermissionError("native coverage receipt read not admitted")
     scope = "arc:write" if op in WRITES else "arc:read"
     if data["scopes"] != [scope]:
         raise PermissionError("IPC scope denied")
@@ -348,6 +359,7 @@ class _Handler(BaseHTTPRequestHandler):
                 expected_subject=self.server.owner_service.binding.subject,
                 now_ms=_now_ms(),
                 read_only_fallback=self.server.read_only_fallback,
+                coverage_receipt_read_enabled=self.server.coverage_receipt_read_enabled,
             )
             if abs(int(timestamp) - _now_ms()) > SKEW_MS:
                 raise PermissionError("request expired")
@@ -406,6 +418,7 @@ class OwnerIPCServer(socketserver.UnixStreamServer):
             raise PermissionError("private exact service socket binding required")
         self.owner_service = owner_service
         self.read_only_fallback = owner_service.read_only_fallback
+        self.coverage_receipt_read_enabled = owner_service.coverage_receipt_read_enabled
         self.key = key
         self._path = sock
         self._socket_identity = None

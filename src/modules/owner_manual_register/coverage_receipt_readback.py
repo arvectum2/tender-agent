@@ -14,35 +14,33 @@ from sqlalchemy import select
 from . import analysis_service as analysis
 from .analysis_catalog import Catalog
 from .analysis_schemas import SHA, utc_text
-from .chat_schemas import DealID, Request, TraceID
+from .chat_schemas import (
+    MAX_COVERAGE_READBACK_RECEIPTS,
+    CoverageReceiptExpectation,
+    CoverageReceiptReadRequest,
+    DealID,
+    TraceID,
+)
 from .chat_service import _sha
 from .coverage_models import OwnerCoverageReceipt
 from .coverage_service import MAX_RECEIPTS, _stream
 from .schemas import StrictModel
 from .service import RegisterConflict, _authorized
 
+__all__ = [
+    "CoverageReceiptExpectation",
+    "CoverageReceiptReadRequest",
+    "CoverageReceiptReadback",
+    "get_coverage_receipt_readback",
+    "ordered_coverage_receipt_digest",
+]
+
+if MAX_COVERAGE_READBACK_RECEIPTS != MAX_RECEIPTS:
+    raise RuntimeError("coverage stream and readback limits differ")
+
 Count = Annotated[int, Field(ge=0, le=MAX_RECEIPTS)]
 Revision = Annotated[int, Field(ge=0)]
 RegistryRevision = Annotated[int, Field(ge=1)]
-
-
-class CoverageReceiptExpectation(StrictModel):
-    registry_revision: RegistryRevision
-    analysis_revision: Revision
-    coverage_revision: Count
-    receipt_count: Count
-    ordered_receipt_chain_sha256: SHA
-
-    @model_validator(mode="after")
-    def shape(self):
-        if self.coverage_revision > self.receipt_count:
-            raise ValueError("coverage revision cannot exceed receipt count")
-        return self
-
-
-class CoverageReceiptReadRequest(Request):
-    deal_id: DealID
-    expectation: CoverageReceiptExpectation | None = None
 
 
 class CoverageReceiptReadback(StrictModel):
