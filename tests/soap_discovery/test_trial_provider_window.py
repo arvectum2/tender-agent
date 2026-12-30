@@ -68,6 +68,7 @@ def test_worker_actual_opener_after_parent_admission_cannot_cross_cutoff(
 
     monkeypatch.setattr(module, "create_urllib_context", context)
     monkeypatch.setattr(module, "HTTPSHandler", lambda **_: object())
+    monkeypatch.setattr(module, "DeadlineHTTPSHandler", lambda **_: object())
     monkeypatch.setattr(
         module, "build_opener", lambda *_: SimpleNamespace(open=open_remote)
     )
@@ -196,3 +197,116 @@ def test_parent_tick_anchors_child_deadline_and_transmits_utc_pin(
     )
     assert args[-1] == "cutoff=" + CUT.isoformat()
     assert float(args[15]) == 11.0
+
+
+@pytest.mark.parametrize("method", ["POST", "GET"])
+@pytest.mark.parametrize("expired_by", ["absolute", "monotonic"])
+def test_actual_urllib_connection_checks_after_tcp_tls_before_http_bytes(
+    tmp_path, monkeypatch, method, expired_by
+):
+    """Real urllib HTTPSHandler and HTTPConnection send, fake connect only."""
+    import http.client
+
+    tick = {"wall": CUT - timedelta(seconds=1), "mono": 10.0}
+    sent = []
+    closed = []
+    connected = []
+
+    def window():
+        return queue_runner.provider_window(
+            CUT,
+            11,
+            wall_clock=lambda: tick["wall"],
+            monotonic_clock=lambda: tick["mono"],
+        )
+
+    class Socket:
+        def settimeout(self, timeout):
+            assert timeout > 0
+
+        def sendall(self, data):
+            sent.append(data)
+
+        def close(self):
+            closed.append(True)
+
+    def connect(self):
+        connected.append(True)
+        self.sock = Socket()
+        if expired_by == "absolute":
+            tick["wall"] = CUT
+        else:
+            tick["mono"] = 11.0
+
+    monkeypatch.setattr(http.client.HTTPSConnection, "connect", connect)
+    mod = soap_listing if method == "POST" else streaming
+    monkeypatch.setattr(
+        mod,
+        "create_urllib_context",
+        lambda _: (ssl.create_default_context(), None),
+    )
+    with pytest.raises(CollectionHold, match="admission_deadline"):
+        if method == "POST":
+            list(
+                mod.stream_post(
+                    URL,
+                    {},
+                    b"fixture",
+                    space=lambda: True,
+                    progress=lambda: None,
+                    provider_window=window,
+                )
+            )
+        else:
+            tmp_path.chmod(0o700)
+            mod.stream_get(
+                URL,
+                {},
+                tmp_path / "archive.part",
+                space=lambda: True,
+                progress=lambda: None,
+                provider_window=window,
+            )
+    assert connected == [True]
+    assert sent == []
+    assert closed
+
+
+def test_trial_post_separate_body_cannot_send_after_header_cutoff(monkeypatch):
+    import http.client
+
+    from src.modules.daily_tender_run.soap_discovery.deadline_https import (
+        DeadlineHTTPSConnection,
+    )
+
+    state = {"monotonic": 10.0}
+    sent = []
+
+    def window():
+        return queue_runner.provider_window(
+            CUT,
+            11,
+            wall_clock=lambda: CUT - timedelta(seconds=1),
+            monotonic_clock=lambda: state["monotonic"],
+        )
+
+    class Socket:
+        def settimeout(self, timeout):
+            assert timeout == 1
+
+        def sendall(self, data):
+            sent.append(data)
+            state["monotonic"] = 11.0
+
+        def close(self):
+            pass
+
+    def connect(self):
+        self.sock = Socket()
+
+    monkeypatch.setattr(http.client.HTTPSConnection, "connect", connect)
+    conn = DeadlineHTTPSConnection("example.invalid", provider_window=window)
+    conn.send(b"header")
+    with pytest.raises(CollectionHold, match="admission_deadline"):
+        conn.send(b"body")
+    assert sent == [b"header"]
