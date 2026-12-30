@@ -56,6 +56,7 @@ def guarded_tick(plan_pin, worker, clock=lambda: datetime.now(UTC)):
             )
 
         kw["before_dispatch"] = exact
+        kw["provider_cutoff"] = DEADLINE
         return worker(root, pin, **kw)
 
     return invoke

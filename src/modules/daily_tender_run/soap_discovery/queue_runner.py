@@ -5,6 +5,7 @@ A batch caps work in this invocation; all remaining tasks stay eligible.
 
 from __future__ import annotations
 
+import math
 import os
 import sys
 import time
@@ -153,6 +154,23 @@ def inspect(root, pin, queue, now):
     }, eligible
 
 
+def provider_window(cutoff, deadline, *, wall_clock=None, monotonic_clock=None):
+    """Seconds of the intersection of the absolute UTC and monotonic allowances."""
+    wall = (wall_clock or (lambda: datetime.now(UTC)))()
+    mono = (monotonic_clock or time.monotonic)()
+    if (
+        type(cutoff) is not datetime
+        or cutoff.utcoffset() != timedelta(0)
+        or wall.utcoffset() != timedelta(0)
+        or not math.isfinite(deadline)
+    ):
+        raise CollectionHold("admission_deadline")
+    remaining = min((cutoff - wall).total_seconds(), deadline - mono)
+    if not math.isfinite(remaining) or remaining <= 0:
+        raise CollectionHold("admission_deadline")
+    return remaining
+
+
 def tick(
     root,
     pin,
@@ -163,6 +181,7 @@ def tick(
     collect=False,
     before_dispatch=None,
     first_timeout=None,
+    provider_cutoff=None,
 ):
     root = Path(root)
     directory(root)
@@ -197,7 +216,18 @@ def tick(
             result["cycle"] = {"status": "HOLD", "reason": "CALLER_STATE_CHANGED"}
             return result
         dev, ino = marker_identity(root)
-        deadline = time.monotonic() + 30
+        mono = time.monotonic()
+        deadline = mono + 30
+        if provider_cutoff is not None:
+            if first_timeout is not None:
+                raise CollectionHold("admission_deadline")
+            deadline = mono + min(
+                30,
+                provider_window(
+                    provider_cutoff, deadline, monotonic_clock=lambda: mono
+                ),
+            )
+            provider_window(provider_cutoff, deadline)
         argv = [
             sys.executable,
             "-B",
@@ -221,6 +251,8 @@ def tick(
         ]
         if timeout_pin is not None:
             argv.append(timeout_pin)
+        if provider_cutoff is not None:
+            argv.append("cutoff=" + provider_cutoff.isoformat())
         outcome = supervise_progress(argv, lock_fd=fd)
         result, _ = inspect(root, pin, queue, datetime.now(UTC))
         result["cycle"] = {
@@ -238,7 +270,15 @@ def tick(
 
 
 def worker(
-    root, k, fd, admission, key_file, batch_size, progress_fd, first_timeout_sha256=None
+    root,
+    k,
+    fd,
+    admission,
+    key_file,
+    batch_size,
+    progress_fd,
+    first_timeout_sha256=None,
+    provider_cutoff=None,
 ):
     from src.modules.tender_operator_agent_demo.settings import (
         get_zakupki_soap_settings,
@@ -255,17 +295,30 @@ def worker(
     g = Path(admission[1])
     parent = int(admission[2])
 
+    def source_window():
+        return provider_window(provider_cutoff, float(admission[5]))
+
+    window = source_window if provider_cutoff is not None else None
+    if window is not None:
+        window()
+
     def progress():
+        if window is not None:
+            window()
         if os.getppid() != parent:
             raise ProgressStopped("parent_changed")
         notify(progress_fd)
 
     def ready():
+        if window is not None:
+            window()
         if gets >= governor_limit(
             read(g, 65536), datetime.now(UTC)
         ) or not queue_disk_admitted(root):
             return False
         admission_guard(root, k, fd, admission, full=True, continuing=True)
+        if window is not None:
+            window()
         return True
 
     def admit_listing():
@@ -277,6 +330,8 @@ def worker(
         admission_guard(root, k, fd, admission, full=True, continuing=True)
         if gets >= governor_limit(read(g, 65536), datetime.now(UTC)):
             raise CollectionHold("governor_hold")
+        if window is not None:
+            window()
         gets += 1
 
     try:
@@ -287,6 +342,7 @@ def worker(
             space=lambda: queue_disk_admitted(root),
             progress=progress,
             admit=admit_get,
+            **({"provider_window": window} if window is not None else {}),
         )
     except Exception:  # noqa: BLE001 - private settings boundary
         raise FailureHold(Failure.SETTINGS_REJECTED) from None
@@ -307,6 +363,13 @@ def main(args):
         return 2
     root, sub, region, day, typ, fd, *tail = args
     try:
+        extra = tail[10] if len(args) == 17 else None
+        cutoff = None
+        if extra is not None and extra.startswith("cutoff="):
+            cutoff = datetime.fromisoformat(extra[7:])
+            if cutoff.utcoffset() != timedelta(0) or cutoff.isoformat() != extra[7:]:
+                raise CollectionHold("admission_deadline")
+            extra = None
         worker(
             Path(root),
             SliceKey(sub, region, date.fromisoformat(day), typ),
@@ -315,7 +378,8 @@ def main(args):
             Path(tail[7]),
             int(tail[8]),
             int(tail[9]),
-            tail[10] if len(args) == 17 else None,
+            extra,
+            **({"provider_cutoff": cutoff} if cutoff is not None else {}),
         )
         return 0
     except Exception as exc:  # noqa: BLE001 - fixed worker status only
