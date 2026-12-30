@@ -6,7 +6,7 @@ import hashlib
 import json
 import os
 import re
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from src.modules.daily_tender_run.soap_discovery import listing_index, retry_journal
@@ -438,6 +438,62 @@ class FullQueue:
         with self.store.locked():
             return self._status(k, verify_blobs=True, now=now, progress=progress)
 
+    def _first_timeout_claim(self, k, now):
+        """One first timed-out GET from the sealed listing, never a relist.
+
+        Requires the enclosing Store lock. Claim is derived from validated
+        immutable history, not caller-supplied metadata or a URL.
+        """
+        d, raw_intent, listing, _ = self._listing(k)
+        at = datetime.fromisoformat(json.loads(raw_intent)["attempt_utc"])
+        if (
+            at.utcoffset() != timedelta(0)
+            or now.utcoffset() is None
+            or not at <= now <= at + timedelta(hours=1)
+        ):
+            raise CollectionHold("timeout_resume_window")
+        if listing["distinct_count"] > 16:
+            raise CollectionHold("timeout_resume_scope")
+        listing_sha = digest(js(listing))
+        candidates = []
+        for i, status, _ in self._entries(k, d, listing):
+            if status in {"REVIEW", "EXPIRED", "PARTIAL", "LOCAL_PENDING"}:
+                raise CollectionHold("timeout_resume_integrity")
+            if status != "RETRY_PENDING":
+                continue
+            expected = self._expected(d, i, listing_sha)
+            r = retry_journal.state(d, i, expected, record)
+            if (
+                r["number"] != 0
+                or r["reason"] != Failure.DOWNLOAD_TIMEOUT.name
+                or r["provider_pause"]
+                or not at <= datetime.fromisoformat(r["failed_at"]) <= now
+            ):
+                raise CollectionHold("timeout_resume_not_first")
+            candidates.append(
+                (
+                    i,
+                    r["due"],
+                    digest(
+                        js(
+                            {
+                                "slice": ident(k),
+                                "index": i,
+                                "listing_sha256": listing_sha,
+                                "previous_failure_sha256": r["previous"],
+                            }
+                        )
+                    ),
+                )
+            )
+        if len(candidates) != 1:
+            raise CollectionHold("timeout_resume_ambiguous")
+        return candidates[0]
+
+    def first_timeout_claim(self, k, now):
+        with self.store.locked():
+            return self._first_timeout_claim(k, now)
+
     def batch(
         self,
         k,
@@ -448,6 +504,7 @@ class FullQueue:
         batch_size,
         before_request=lambda: True,
         progress=lambda: None,
+        first_timeout_sha256=None,
     ):
         """Limit only GETs this pass. A pause before intent is resumable.
         Uncertain GETs remain REVIEW; subsequent pending tasks are retained.
@@ -458,6 +515,11 @@ class FullQueue:
         if now.utcoffset() is None or k.day >= now.date():
             raise ValueError("scope_or_clock")
         with self.store.locked():
+            retry_index = None
+            if first_timeout_sha256 is not None:
+                retry_index, due, pin = self._first_timeout_claim(k, now)
+                if first_timeout_sha256 != pin or now < due or batch_size != 1:
+                    raise CollectionHold("timeout_resume_claim")
             d = self._cell(k)
             if os.path.lexists(d):
                 current = self._status(k, now=now, progress=progress)
@@ -473,6 +535,10 @@ class FullQueue:
             attempted = 0
             listing_sha = digest(js(m))
             for i, status, _e in self._entries(k, d, m, progress=progress):
+                if retry_index is not None and (
+                    i != retry_index or status != "RETRY_PENDING"
+                ):
+                    continue
                 if status not in ("PENDING", "LOCAL_PENDING", "RETRY_PENDING"):
                     continue
                 retry = retry_journal.state(
