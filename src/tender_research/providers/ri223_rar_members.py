@@ -172,13 +172,22 @@ def _extract_bounded_members(archive: Path, *, archive_type: str) -> tuple[Ri223
             raise Ri223RarError("Duplicate archive member path")
         seen.add(key)
         mode = metadata[:1]
+        # Be conservative about verbose link markers even if the backend
+        # reports a regular-file mode. Verify both listings refer to the
+        # same literal path before reading any member.
+        if " link to " in metadata or " -> " in metadata:
+            raise Ri223RarError("RAR special files/links are forbidden")
+        tokens = metadata.split(maxsplit=8)
+        if len(tokens) != 9 or not tokens[4].isdigit():
+            raise Ri223RarError("Cannot validate declared RAR member size")
+        listed_name = tokens[8]
+        if (listed_name.rstrip("/") != path_string.rstrip("/") if mode == "d"
+                else listed_name != path_string):
+            raise Ri223RarError("RAR member listing identity mismatch")
         if mode == "d":
             continue
         if mode != "-":
             raise Ri223RarError("RAR special files/links are forbidden")
-        tokens = metadata.split(maxsplit=5)
-        if len(tokens) < 6 or not tokens[4].isdigit():
-            raise Ri223RarError("Cannot validate declared RAR member size")
         size = int(tokens[4])
         expanded_total += size
         if size <= 0 or size > MAX_MEMBER_BYTES or expanded_total > MAX_TOTAL_BYTES:
