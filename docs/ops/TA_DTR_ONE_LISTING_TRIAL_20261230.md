@@ -1,0 +1,52 @@
+# Exact one-listing successor trial, proposal only
+
+Office scope: EIS official source PRIZ / 77 / 29 December 2026 /
+epNotificationEF2020, **one** listing POST and stock maximum two
+archive GETs subject to the existing shared Governor lower cap.
+Window: through 2026-12-30 UTC, before 31 December 03:00 Moscow.
+No changes to daily DTR, scheduler, DB schemas, canonical register,
+AMC status, or source credentials. Only private new queue archive
+material, immutable intent/terminal and one exact trial claim may
+be written if independently accepted and explicitly owner-approved.
+No production call made by this proposal.
+
+The adapter binds the sealed successor policy and exact plan manifest,
+checks the whole 8-cell initial state is MISSING, chooses only the
+first exact Moscow EF cell under the same stock worker and resource
+guard, rejects a changed/preexisting state, another cell, any retry
+path and a closed trial time. Externally accepted successor activation
+receipt and separate exact one-listing admission receipt are both
+required; the staging process creates neither. A private exclusive
+claim is committed before dispatch, never deleted or retried if the
+outcome is uncertain. Stock timeout/review/HOLD remains applicable;
+success means only the observed finite receipt, not coverage of a
+whole day or market.
+
+Trial proposal uses current exact active 41d24ddf native CP315
+environment and preexisting mode600 SOAP configuration; metadata
+presence is verified without reading credential values. Authentication
+cannot be verified absent approved source request. No extra network,
+proxy, token change, repeated POST or nationwide enrollment. Do not
+start a second launchd job; the old producer remains frozen at its
+exact HOLD, common predecessor pilot lock prevents concurrent
+dispatch. A full successor schedule is a separate later approval.
+
+### Old Dec28 recovery
+
+The earlier Moscow EZK cell 28 December had two verified archives
+and one timed-out archive. The local retry time ceiling has elapsed,
+not proof that the provider formally revoked the URL. Do not use the
+old URL or rerun the old queue. A separate, non-overlapping proposed
+one-cell fresh official listing is region 77, PRIZ, date 28 December,
+epNotificationEZK2020, after the first trial is assessed and
+separately accepted scope. First request would be listing only
+(no archive GET), preserve prior receipts and verified originals,
+validate new source listing, compare old and new URL identity
+**hashes** without exposing values. No reuse of identical failed URL
+nor automatic duplicate download of previously verified archives.
+A new approved archive phase would keep both immutable histories,
+select only independently verified permitted new references under the
+same budget, and never overwrite old partial receipts or assert that
+a new edition completed the old observation. Unknown/conflict remains
+review. The other historical pending/unstarted cells stay explicitly
+unresolved. No executable historical recovery configuration included.
