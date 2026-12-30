@@ -116,3 +116,31 @@ must be generated only under the actual established sanctioned approval,
 then independent fresh post-commit exact readback and separately admitted
 AMC current coverage projection validate stream revision/count and new rows.
 No automatic fact/lifecycle update and no blanket VERIFIED or absence claim.
+
+## Confirmed AMC compatibility HOLD (before any activation)
+
+The currently admitted schema133 AMC launcher verifies an exact TA readiness
+schema3 field set, pinned source/tree/manifest, old deployment package,
+normal generation9 (fallback generation9/10), source tool count13, actual
+PID and socket. It also verifies exact current ARC readiness, linkage to
+that TA readiness, gateway launcher/plist/runtime files and actual PID/socket.
+The V4 R1 launcher invokes this original admitted startup path. A new TA
+source/extension and readiness generation would therefore invalidate the
+old read-side admission at startup. Merely leaving the existing AMC process
+running is not an operational rollback or restart proof. A5 independently
+confirmed this source dependency; no launcher or deployment was changed.
+
+The release cannot be activated as TA/ARC-only under the requirement that
+AMC V4 and previous runtime remain restartable. A future admitted package
+must contain a narrowly changed AMC readiness compatibility/preflight
+contract that records the old historical activation and Positive19 separately
+from fresh current TA/ARC readiness, checks all new exact pins, owner scope
+and live PID/socket bindings, and preserves existing V4 UI and all canonical
+registry/analysis/coverage readers. The old startup pin is never waived or
+rewritten in place. Establish bounded inactive candidate/rollback of all
+three native registrations and prove restart/rebind with original retained
+source, launcher/config and independent acceptance; no schema migration,
+new write, new review grant, provider call or V4 semantic change. Until this
+is feasible, do not generate a substitute readiness claim or a production
+activation package. Current owner approval would not cure missing
+technical restart compatibility; no approval is requested at this stage.
