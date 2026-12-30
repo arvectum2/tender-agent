@@ -50,3 +50,20 @@ same budget, and never overwrite old partial receipts or assert that
 a new edition completed the old observation. Unknown/conflict remains
 review. The other historical pending/unstarted cells stay explicitly
 unresolved. No executable historical recovery configuration included.
+
+### R2: binding the admission deadline at the actual transport boundary
+
+The R1 source/proposal is superseded for live admission because the
+parent-only UTC check did not prevent a delayed child from opening
+a provider request after the end of the approved day. R2 passes the
+canonical UTC cutoff to the existing child and clips its monotonic
+deadline to the remaining UTC window, never renewing it. Continuing
+stock admissions check the same intersection, and both streaming
+POST and GET check again immediately before opening the HTTP request
+after TLS/opener construction, limiting the request timeout to the
+remaining seconds. The ordinary stock path is unchanged when no trial
+cutoff is supplied. No relaxation of the governor, source pin, stock
+budget, prior HOLD, credentials, or one-use claim. Regression tests
+use a fake opener: a parent admitted at 23:59:59, then elapsed UTC or
+monotonic time during child TLS preparation, must yield zero opens.
+A distinct sealed R2 package and renewed exact acceptance are required.

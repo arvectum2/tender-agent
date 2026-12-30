@@ -121,7 +121,7 @@ def http_failure(status, retry_after=None):
     )
 
 
-def stream_get(url, headers, path, *, space, progress):
+def stream_get(url, headers, path, *, space, progress, provider_window=None):
     origin(url)
     directory(path.parent)
     ctx, _ = create_urllib_context(url)
@@ -129,7 +129,9 @@ def stream_get(url, headers, path, *, space, progress):
         raise CollectionHold("tls_policy")
     opener = build_opener(ProxyHandler({}), HTTPSHandler(context=ctx), NoRedirect())
     try:
-        with opener.open(Request(url, headers=headers, method="GET"), timeout=8) as r:
+        request = Request(url, headers=headers, method="GET")
+        timeout = min(8, provider_window()) if provider_window is not None else 8
+        with opener.open(request, timeout=timeout) as r:
             if r.status != 200:
                 raise http_failure(r.status, r.headers.get("Retry-After"))
             size = r.headers.get("Content-Length")
@@ -194,12 +196,22 @@ def stream_get(url, headers, path, *, space, progress):
 
 
 class StreamingTransport(OfficialTransport):
-    def __init__(self, *args, space, progress, admit, admit_listing, **kwargs):
+    def __init__(
+        self,
+        *args,
+        space,
+        progress,
+        admit,
+        admit_listing,
+        provider_window=None,
+        **kwargs,
+    ):
         super().__init__(*args, **kwargs)
         self.space = space
         self.progress = progress
         self.admit = admit
         self.admit_listing = admit_listing
+        self.provider_window = provider_window
 
     def list_into(self, key, append):
         from src.modules.daily_tender_run.soap_discovery.soap_listing import collect
@@ -236,6 +248,11 @@ class StreamingTransport(OfficialTransport):
                 append,
                 space=self.space,
                 progress=self.progress,
+                **(
+                    {"provider_window": self.provider_window}
+                    if self.provider_window is not None
+                    else {}
+                ),
             )
         except Exception as exc:  # noqa: BLE001 - fixed private diagnostics
             raise FailureHold(transport_code(exc, listing=True)) from None
@@ -257,6 +274,11 @@ class StreamingTransport(OfficialTransport):
                 path,
                 space=self.space,
                 progress=self.progress,
+                **(
+                    {"provider_window": self.provider_window}
+                    if self.provider_window is not None
+                    else {}
+                ),
             )
         except FailureHold as exc:
             raise FailureHold(exc.code, access_failure=exc.access_failure) from None

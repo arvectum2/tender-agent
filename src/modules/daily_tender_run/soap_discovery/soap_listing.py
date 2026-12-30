@@ -31,16 +31,16 @@ def http_reason(status):
     )
 
 
-def stream_post(url, headers, body, *, space, progress):
+def stream_post(url, headers, body, *, space, progress, provider_window=None):
     origin(url)
     ctx, _ = create_urllib_context(url)
     if ctx.verify_mode != ssl.CERT_REQUIRED or not ctx.check_hostname:
         raise CollectionHold("tls_policy")
     opener = build_opener(ProxyHandler({}), HTTPSHandler(context=ctx), NoRedirect())
     try:
-        with opener.open(
-            Request(url, headers=headers, data=body, method="POST"), timeout=8
-        ) as r:
+        request = Request(url, headers=headers, data=body, method="POST")
+        timeout = min(8, provider_window()) if provider_window is not None else 8
+        with opener.open(request, timeout=timeout) as r:
             if r.status != 200:
                 raise CollectionHold(http_reason(r.status))
             size = r.headers.get("Content-Length")
@@ -238,8 +238,19 @@ def parse_listing(chunks, append):
     return "completed"
 
 
-def collect(url, headers, body, append, *, space, progress):
+def collect(url, headers, body, append, *, space, progress, provider_window=None):
     with closing(
-        stream_post(url, headers, body, space=space, progress=progress)
+        stream_post(
+            url,
+            headers,
+            body,
+            space=space,
+            progress=progress,
+            **(
+                {"provider_window": provider_window}
+                if provider_window is not None
+                else {}
+            ),
+        )
     ) as chunks:
         return parse_listing(chunks, append)
