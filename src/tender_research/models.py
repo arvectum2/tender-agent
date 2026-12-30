@@ -5,9 +5,11 @@ from datetime import datetime
 from sqlalchemy import (
     JSON,
     Boolean,
+    CheckConstraint,
     DateTime,
     Float,
     ForeignKey,
+    ForeignKeyConstraint,
     Index,
     Integer,
     String,
@@ -112,6 +114,37 @@ class ProcurementTenderDocument(UUIDPrimaryKeyMixin, Base):
         Index("ix_procurement_tender_documents_download_status", "download_status"),
         Index("ix_procurement_tender_documents_text_extraction_status", "text_extraction_status"),
         Index("ix_procurement_tender_documents_identity_hash", "tender_id", "document_identity_hash"),
+    )
+
+
+class ProcurementDocumentEditionLink(UUIDPrimaryKeyMixin, Base):
+    """Immutable attachment observation pointing to an existing canonical original."""
+
+    __tablename__ = "procurement_document_edition_links"
+
+    tender_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    edition_key: Mapped[str] = mapped_column(String(64), nullable=False)
+    attachment_key: Mapped[str] = mapped_column(String(64), nullable=False)
+    original_sha256: Mapped[str] = mapped_column(String(64), nullable=False)
+    original_size: Mapped[int] = mapped_column(Integer, nullable=False)
+    source_page_sha256: Mapped[str] = mapped_column(
+        String(64), ForeignKey("procurement_raw_artifacts.sha256", ondelete="RESTRICT"), nullable=False,
+    )
+    receipt_sha256: Mapped[str] = mapped_column(String(64), nullable=False)
+    manifest_sha256: Mapped[str] = mapped_column(String(64), nullable=False)
+    observation: Mapped[dict] = mapped_column(JSON, nullable=False)
+    observed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ("tender_id", "original_sha256"),
+            ("procurement_tender_documents.tender_id", "procurement_tender_documents.sha256"),
+            ondelete="RESTRICT", onupdate="RESTRICT",
+            name="fk_pdel_canonical_original",
+        ),
+        UniqueConstraint("tender_id", "edition_key", "attachment_key", name="uq_pdel_edition_attachment"),
+        CheckConstraint("original_size > 0", name="ck_pdel_original_size"),
+        Index("ix_pdel_original", "tender_id", "original_sha256"),
     )
 
 
