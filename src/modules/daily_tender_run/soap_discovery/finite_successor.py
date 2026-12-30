@@ -78,6 +78,8 @@ def admission(p, home, policy_pin, approval_pin):
     """Separate externally approved native gate; never issued by this module."""
     if "prior_trial" in p:
         raise CollectionHold("trial_narrow_authority_only")
+    if "finite_group" in p:
+        raise CollectionHold("group_separate_authority_only")
     if "successor" not in p:
         if approval_pin is not None:
             raise CollectionHold("unexpected_successor_admission")
@@ -256,6 +258,7 @@ def one_listing_admission(p, home, policy_pin, grant, now, *, claim_required=Fal
 
     if (
         "successor" not in p
+        or "finite_group" in p
         or type(grant) is not dict
         or set(grant) != {"plan", "finite_manifest", "source_manifest", "approval"}
         or not ONE_LISTING_START <= now < ONE_LISTING_CUTOFF

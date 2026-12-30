@@ -7,6 +7,7 @@ import os
 import ssl
 import stat
 from contextlib import contextmanager
+from datetime import UTC, datetime
 from http.client import IncompleteRead
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
@@ -212,6 +213,7 @@ class StreamingTransport(OfficialTransport):
         admit,
         admit_listing,
         provider_window=None,
+        strict_first=False,
         **kwargs,
     ):
         super().__init__(*args, **kwargs)
@@ -220,6 +222,7 @@ class StreamingTransport(OfficialTransport):
         self.admit = admit
         self.admit_listing = admit_listing
         self.provider_window = provider_window
+        self.strict_first = strict_first
 
     def list_into(self, key, append):
         from src.modules.daily_tender_run.soap_discovery.soap_listing import collect
@@ -272,6 +275,27 @@ class StreamingTransport(OfficialTransport):
                 urlsplit(url).hostname or "", self.settings.allowed_hosts
             ):
                 raise CollectionHold("origin_rejected")
+            window = self.provider_window
+            if self.strict_first:
+                from src.modules.daily_tender_run.soap_discovery.signed_expiry import (
+                    declared_expiries,
+                )
+
+                if window is None:
+                    raise CollectionHold("admission_deadline")
+                expires = declared_expiries(url)
+                if expires:
+                    cutoff = min(expires)
+                    parent_window = window
+
+                    def expiry_window():
+                        left = (cutoff - datetime.now(UTC)).total_seconds()
+                        if left <= 0:
+                            raise CollectionHold("archive_declared_expired")
+                        return min(left, parent_window())
+
+                    window = expiry_window
+                window()
             self.admit()
             return stream_get(
                 url,
@@ -282,11 +306,7 @@ class StreamingTransport(OfficialTransport):
                 path,
                 space=self.space,
                 progress=self.progress,
-                **(
-                    {"provider_window": self.provider_window}
-                    if self.provider_window is not None
-                    else {}
-                ),
+                **({"provider_window": window} if window is not None else {}),
             )
         except FailureHold as exc:
             raise FailureHold(exc.code, access_failure=exc.access_failure) from None

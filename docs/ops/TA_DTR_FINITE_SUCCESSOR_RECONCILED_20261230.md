@@ -100,3 +100,40 @@ GO and rollback are ready. It should explicitly identify the finite
 dates/regions/types/cutoff and maximum stock rate; not ask separately
 for every ordinary tick within an admitted plan. Actual progress can
 then be monitored by native per-cell receipts and stop reasons.
+
+## Exact source candidate implementation (not active)
+
+The finite group has a distinct canonical home/queue inode, explicit
+finite-group-only admission and a separate sealed source identity. Its
+plan contains both dates statically; the stock closed-day selector
+keeps the latter eight NOT_DUE before 03:00 MSK. No mutation of the
+original 8-cell plan or replay of the already complete Moscow listing.
+A complete private seed is checked against original R5/R2 listing,
+commit, receipt and blob hashes, with fresh stock full verification
+when constructing the separate stage; every later admission rehashes
+the exact immutable roster of both source and target. The original
+listing-decryption key is not copied. A new private key is generated
+only for the candidate's new listings.
+
+The grouped source verifies the scope, control identity, approval pin,
+sealed source and complete seed on every dispatch, shares the historical
+predecessor lock, and checks a compact exact ledger of every previously
+started cell against the latest journal before a new tick. An unfinished
+journal or vanished/changed cell holds rather than silently relisting.
+The minimum interval is 30 minutes and maximum 48 attempted ticks per
+UTC day. The child receives the actual absolute vendor cutoff and
+monotonic cutoff through the existing supervisor; direct transport
+checks both before request bytes. The group-only strict-first path rejects
+generation and retry authority, archives beyond the stock 16 cap before
+GET, and stops immediately after a recorded first failure or partial
+member. Recognizable signed expiry is checked at GET admission and
+again before request bytes; unknown metadata is not proof of validity
+and can only be covered by the explicit grouped first-attempt decision
+for original official listing references. No replay or alternate source.
+
+No admission has been issued and no launchd job has been installed.
+The proposed schedule has no RunAtLoad and no provider work outside
+the exact UTC window. The normal successor path cannot consume this
+separate authorization, nor can a copied policy change its path/inode.
+The historical 28 December gaps, old frozen predecessor, R5/R2 terminals,
+and existing production DB remain unchanged.

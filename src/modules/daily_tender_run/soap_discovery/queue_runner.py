@@ -204,6 +204,7 @@ def tick(
     first_timeout=None,
     provider_cutoff=None,
     archive_only=None,
+    strict_first=False,
 ):
     root = Path(root)
     directory(root)
@@ -226,6 +227,13 @@ def tick(
             result["cycle"] = {"status": "PAUSED", "reason": "RESOURCE_HOLD"}
             return result
         k = eligible[0]
+        if strict_first and (
+            archive_only is not None
+            or first_timeout is not None
+            or provider_cutoff is None
+            or batch_size > 2
+        ):
+            raise CollectionHold("group_first_scope")
         if archive_only is not None:
             archive_scope(archive_only)
             if (
@@ -300,7 +308,10 @@ def tick(
                 )
             )
         elif provider_cutoff is not None:
-            argv.append("cutoff=" + provider_cutoff.isoformat())
+            argv.append(
+                ("group-cutoff=" if strict_first else "cutoff=")
+                + provider_cutoff.isoformat()
+            )
         outcome = supervise_progress(argv, lock_fd=fd)
         result, _ = inspect(root, pin, queue, datetime.now(UTC))
         result["cycle"] = {
@@ -328,12 +339,27 @@ def worker(
     first_timeout_sha256=None,
     provider_cutoff=None,
     archive_only=None,
+    strict_first=False,
 ):
     from src.modules.tender_operator_agent_demo.settings import (
         get_zakupki_soap_settings,
     )
 
     admission_guard(root, k, fd, admission, full=True)
+    if strict_first:
+        from src.modules.daily_tender_run.soap_discovery import finite_group
+
+        if (
+            provider_cutoff != finite_group.CUTOFF
+            or not finite_group.START <= datetime.now(UTC) < finite_group.CUTOFF
+            or not date(2026, 12, 29) <= k.day <= date(2026, 12, 30)
+            or k.region not in ("77", "78")
+            or ident(k) == finite_group.CELL
+            or archive_only is not None
+            or first_timeout_sha256 is not None
+            or not 1 <= batch_size <= 2
+        ):
+            raise CollectionHold("group_first_scope")
     if archive_only is not None:
         archive_scope(archive_only)
         if (
@@ -403,6 +429,7 @@ def worker(
             progress=progress,
             admit=admit_get,
             **({"provider_window": window} if window is not None else {}),
+            **({"strict_first": True} if strict_first else {}),
         )
     except Exception:  # noqa: BLE001 - private settings boundary
         raise FailureHold(Failure.SETTINGS_REJECTED) from None
@@ -416,6 +443,7 @@ def worker(
         progress=progress,
         first_timeout_sha256=first_timeout_sha256,
         **({"archive_only": archive_only} if archive_only is not None else {}),
+        **({"strict_first": True} if strict_first else {}),
     )
 
 
@@ -429,6 +457,7 @@ def main(args):
         extra = tail[-2] if len(args) == 17 else None
         cutoff = None
         archive_only = None
+        strict_first = False
         if extra is not None and extra.startswith("archive-only="):
             try:
                 raw = extra[len("archive-only=") :]
@@ -449,12 +478,14 @@ def main(args):
             except (ValueError, TypeError, KeyError):
                 raise CollectionHold("archive_only_scope") from None
             extra = None
-        elif extra is not None and extra.startswith("cutoff="):
+        elif extra is not None and extra.startswith(("cutoff=", "group-cutoff=")):
             try:
-                cutoff = datetime.fromisoformat(extra[7:])
+                strict_first = extra.startswith("group-cutoff=")
+                value = extra.split("=", 1)[1]
+                cutoff = datetime.fromisoformat(value)
             except ValueError:
                 raise CollectionHold("admission_deadline") from None
-            if cutoff.utcoffset() != timedelta(0) or cutoff.isoformat() != extra[7:]:
+            if cutoff.utcoffset() != timedelta(0) or cutoff.isoformat() != value:
                 raise CollectionHold("admission_deadline")
             extra = None
         elif extra is not None and not re.fullmatch(r"[0-9a-f]{64}", extra):
@@ -470,6 +501,7 @@ def main(args):
             extra,
             **({"provider_cutoff": cutoff} if cutoff is not None else {}),
             **({"archive_only": archive_only} if archive_only is not None else {}),
+            **({"strict_first": True} if strict_first else {}),
         )
         return 0
     except Exception as exc:  # noqa: BLE001 - fixed worker status only

@@ -19,7 +19,7 @@ if str(ROOT) not in sys.path:
 
 from scripts.advance_soap_queue_daily_plan import extend
 from scripts.run_soap_full_queue_pilot import pilot_lock
-from src.modules.daily_tender_run.soap_discovery import finite_successor
+from src.modules.daily_tender_run.soap_discovery import finite_group, finite_successor
 from src.modules.daily_tender_run.soap_discovery.backlog import load_plan
 from src.modules.daily_tender_run.soap_discovery.failure import Failure
 from src.modules.daily_tender_run.soap_discovery.full_screen import export_screened
@@ -437,6 +437,8 @@ def run(
     executor=tick,
     successor_approval=None,
     one_listing=None,
+    group_approval=None,
+    group_source=None,
 ):
     if one_listing is not None and (not collect or successor_approval is not None):
         raise CollectionHold("trial_narrow_authority_only")
@@ -444,6 +446,13 @@ def run(
     if digest(raw) != pin:
         raise CollectionHold("policy_pin")
     p = json.loads(raw)
+    grouped = "finite_group" in p
+    if (
+        (not grouped and (group_approval is not None or group_source is not None))
+        or (grouped and (one_listing is not None or successor_approval is not None))
+        or (not collect and (group_approval is not None or group_source is not None))
+    ):
+        raise CollectionHold("group_separate_authority_only")
     recovery_mode = p.get("recovery_mode", "legacy-stop")
     if recovery_mode not in ("legacy-stop", "one-first-sealed-timeout"):
         raise CollectionHold("shadow_recovery_policy")
@@ -468,10 +477,14 @@ def run(
         if prior_trial is not None:
             finite_successor.retained_prior_trial(p, home)
         finite_successor.preserved(p, home)
+        if grouped and not collect:
+            finite_group.validate(p, home)
         claim_pin = None
         dispatch_pin = None
         if collect:
-            if one_listing is None:
+            if grouped:
+                finite_group.admission(p, home, pin, group_source, group_approval, now)
+            elif one_listing is None:
                 finite_successor.admission(p, home, pin, successor_approval)
             else:
                 if (
@@ -532,6 +545,15 @@ def run(
                 "provider_calls": 0,
                 "current_market_complete": False,
             }
+        before_ledger = None
+        if grouped:
+            before_ledger = finite_group.ledger(root, before["cells"])
+            if not finite_group.prior_ledger(home, now, before_ledger):
+                return {
+                    "status": "PAUSED_CADENCE",
+                    "current_market_complete": False,
+                    "provider_calls": 0,
+                }
         if one_listing is not None:
             if (
                 queue_pin != one_listing["plan"]
@@ -610,6 +632,15 @@ def run(
                         or not all(c["status"] == "MISSING" for c in fresh["cells"])
                     ):
                         return False
+                elif grouped:
+                    finite_group.admission(
+                        p, home, pin, group_source, group_approval, datetime.now(UTC)
+                    )
+                    if (
+                        ident(k) == finite_group.CELL
+                        or finite_group.ledger(root, fresh["cells"]) != before_ledger
+                    ):
+                        return False
                 elif ancestor is not None:
                     finite_successor.admission(p, home, pin, successor_approval)
                 actual = {x["slice"]: x for x in fresh["cells"]}
@@ -635,6 +666,8 @@ def run(
                 **(
                     {"provider_cutoff": finite_successor.ONE_LISTING_CUTOFF}
                     if one_listing is not None
+                    else {"provider_cutoff": finite_group.CUTOFF, "strict_first": True}
+                    if grouped
                     else {}
                 ),
             )
@@ -708,6 +741,15 @@ def run(
                 if one_listing is not None
                 else {}
             ),
+            **(
+                {
+                    "finite_group_ledger": finite_group.ledger(root, before["cells"]),
+                    "finite_group_admission_sha256": group_approval,
+                    "finite_group_source_manifest_sha256": group_source,
+                }
+                if grouped
+                else {}
+            ),
             "started_cells_not_exact_post_counts": dict(started_by_day),
             "status": action,
             "closed_through": closed_day(now).isoformat(),
@@ -748,19 +790,52 @@ def main():
     p.add_argument("--policy-sha256", required=True)
     p.add_argument("--owner-approved-scheduled-run", action="store_true")
     p.add_argument("--successor-approval-sha256")
+    p.add_argument("--finite-group-approval-sha256")
+    p.add_argument("--finite-group-source-manifest-sha256")
     a = p.parse_args()
     try:
+        if a.finite_group_approval_sha256 is not None:
+            now = datetime.now(UTC)
+            if not finite_group.START <= now < finite_group.CUTOFF:
+                print(
+                    json.dumps(
+                        {
+                            "status": "NO_GROUP_WINDOW",
+                            "current_market_complete": False,
+                            "provider_calls": 0,
+                        }
+                    )
+                )
+                return 0
         result = run(
             a.policy,
             a.policy_sha256,
             collect=a.owner_approved_scheduled_run,
             successor_approval=a.successor_approval_sha256,
+            group_approval=a.finite_group_approval_sha256,
+            group_source=a.finite_group_source_manifest_sha256,
         )
     except (CollectionHold, OSError, ValueError, TypeError, KeyError, OverflowError):
         if a.owner_approved_scheduled_run:
             try:
                 if digest(read(a.policy, 65536)) == a.policy_sha256:
                     with pilot_lock(a.policy.parent):
+                        if a.finite_group_approval_sha256 is not None:
+                            v = json.loads(read(a.policy, 65536))
+                            if v.get("finite_group", {}).get(
+                                "home_identity"
+                            ) == finite_group.identity(a.policy.parent):
+                                hold = a.policy.parent / "HOLD"
+                                if not os.path.lexists(hold):
+                                    put(
+                                        hold,
+                                        js(
+                                            {
+                                                "reason": "GROUP_INPUT_OR_EVIDENCE_REVIEW_REQUIRED",
+                                                "at_utc": datetime.now(UTC).isoformat(),
+                                            }
+                                        ),
+                                    )
                         attempt_status(
                             a.policy.parent, "HOLD_INPUT_OR_EVIDENCE", datetime.now(UTC)
                         )
