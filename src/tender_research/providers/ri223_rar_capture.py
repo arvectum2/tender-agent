@@ -12,6 +12,7 @@ import tempfile
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path, PurePosixPath
+from threading import Lock
 
 from src.modules.daily_tender_run.soap_discovery.archive_document_inventory import (
     HEX,
@@ -73,8 +74,13 @@ class PreparedRarCapture:
     request_url: str = field(repr=False)
     maximum_bytes: int
     plan_sha256: str
-    attempted: bool = field(default=False, init=False)
-    result: RarObservation | None = field(default=None, init=False, repr=False)
+    attempted: bool = field(default=False, init=False, compare=False)
+    _claim_lock: Lock = field(
+        default_factory=Lock, init=False, repr=False, compare=False
+    )
+    result: RarObservation | None = field(
+        default=None, init=False, repr=False, compare=False
+    )
 
     def observe_verified_direct(
         self,
@@ -95,9 +101,13 @@ class PreparedRarCapture:
         these typed arguments are bindings, not authentication substitutes.
         A failed attempt is not reusable through this receiver.
         """
-        if self.attempted or independently_admitted_plan_sha256 != self.plan_sha256:
-            raise ValueError("RAR receiver repeated or plan unadmitted")
-        object.__setattr__(self, "attempted", True)
+        # Reserve the one-shot before inspection. Concurrent callbacks
+        # must not both see an unused receiver; a failed reservation is
+        # never reset. No long-running work is done under this lock.
+        with self._claim_lock:
+            if self.attempted or independently_admitted_plan_sha256 != self.plan_sha256:
+                raise ValueError("RAR receiver repeated or plan unadmitted")
+            object.__setattr__(self, "attempted", True)
         if (
             type(status) is not int
             or status != 200

@@ -1,5 +1,7 @@
 import json
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
+from threading import Event, Lock
 
 import pytest
 
@@ -181,3 +183,57 @@ def test_aware_notice_publication_requires_valid_chronology():
             maximum_bytes=1000,
             enabled=True,
         )
+
+
+def test_concurrent_receipts_must_claim_once_before_processing(monkeypatch):
+    receiver = prepare()
+    first_read = Event()
+    second_lock_wait = Event()
+    allow_first_claim = Event()
+    lock = Lock()
+    lock_entries = []
+    calls = []
+    original_getattribute = capture.PreparedRarCapture.__getattribute__
+
+    class TracedLock:
+        def __enter__(self):
+            lock_entries.append(True)
+            if len(lock_entries) == 2:
+                second_lock_wait.set()
+            lock.acquire()
+
+        def __exit__(self, *args):
+            lock.release()
+
+    def read(self, name):
+        value = original_getattribute(self, name)
+        if self is receiver and name == "attempted" and not value:
+            first_read.set()
+            assert allow_first_claim.wait(5)
+        return value
+
+    def inspect(path):
+        calls.append(path.read_bytes())
+        return (rar.Ri223RarMember("spec.pdf", "spec.pdf", b"fixture"),)
+
+    object.__setattr__(receiver, "_claim_lock", TracedLock())
+    monkeypatch.setattr(capture.PreparedRarCapture, "__getattribute__", read)
+    monkeypatch.setattr(capture, "extract_ri223_rar_members", inspect)
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        first = pool.submit(observe, receiver, content=ORIGINAL + b"first")
+        try:
+            assert first_read.wait(5)
+            second = pool.submit(observe, receiver, content=ORIGINAL + b"second")
+            # Deterministically pause at the previously racy first read;
+            # second callback must be waiting for the same atomic claim.
+            assert second_lock_wait.wait(5)
+        finally:
+            allow_first_claim.set()
+        out = first.result(timeout=5)
+        with pytest.raises(ValueError, match="repeated"):
+            second.result(timeout=5)
+    assert calls == [ORIGINAL + b"first"]
+    assert out is receiver.result
+    assert out.original == ORIGINAL + b"first"
+    assert prepare()._claim_lock is not receiver._claim_lock
