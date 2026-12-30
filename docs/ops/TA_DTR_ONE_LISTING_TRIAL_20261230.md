@@ -83,3 +83,38 @@ iterator send paths are not admitted. An expired connection is closed.
 Actual urllib POST/GET regressions replace only connect and socket with
 a synthetic delayed connection and assert zero bytes sent after either
 UTC or monotonic expiry; no DNS/network/provider action occurs in tests.
+
+### R4: exact one listing means no scheduled successor authority
+
+The owner approved the first isolated 44-FZ Moscow segment only. R3's
+separate SUCCESSOR-ADMISSION.json represents the broader finite 77/78
+schedule; do not issue that receipt solely to support one listing.
+
+R4 retains the unchanged broad scheduled gate and introduces the
+separate ONE-LISTING-ADMISSION.json v2. It binds the same predecessor
+HOLD, exact finite plan and manifest, exact R4 source package manifest,
+PRIZ/77/2026-12-29/epNotificationEF2020 only, maximum one POST and two
+GET, absolute UTC cutoff 2026-12-31T00:00:00Z, and explicitly
+scheduler_activation=false. The ordinary stock scheduled CLI cannot
+consume this receipt or its pin; even renaming it to the broader
+receipt filename fails the broad schema and the narrow gate rejects
+coexistence of a broad admission.
+
+The trial now carries the narrow grant into the existing stock run.
+Under both predecessor and successor pilot locks the stock run
+validates its exact external approval and claim, rejects any prior
+dispatch/terminal/journal, refuses plan roll or retries, and durably
+consumes the one dispatch before the tick intent. At the existing
+child admission boundary it verifies claim and dispatch again, exact
+initial eight missing cells, exact selected cell/type, and fixed UTC
+cutoff; R3's actual post-connect per-byte deadline remains unchanged.
+Any uncertain completion consumes both claim and dispatch, not
+permission to replay. The produced receipt explicitly distinguishes
+one authorized source cell from the finite *planned* coverage.
+
+The R4 source package itself is pinned: the exact manifest pins the
+archived source, and the trial independently reconciles every regular
+source member against the extracted tree (including no extra files
+or symlinks). The same scope/source/approval is rechecked at dispatch.
+No wider schedule authorization, no provider call in tests, and no
+activation without fresh stock resource and existing native gates.
