@@ -506,12 +506,19 @@ class FullQueue:
         progress=lambda: None,
         first_timeout_sha256=None,
         archive_only=None,
+        strict_first=False,
     ):
         """Limit only GETs this pass. A pause before intent is resumable.
         Uncertain GETs remain REVIEW; subsequent pending tasks are retained.
         """
         if type(batch_size) is not int or batch_size < 1:
             raise ValueError("batch_size")
+        if strict_first and (
+            archive_only is not None
+            or first_timeout_sha256 is not None
+            or batch_size > 2
+        ):
+            raise CollectionHold("group_first_scope")
         now = clock()
         if now.utcoffset() is None or k.day >= now.date():
             raise ValueError("scope_or_clock")
@@ -537,6 +544,14 @@ class FullQueue:
                 if not before_request():
                     return self._status(k)
                 d, intent, m, urls = self._capture(k, t, key_file, now, progress)
+            if strict_first and (
+                m["distinct_count"] > 16
+                or any(
+                    st not in ("VERIFIED", "PENDING")
+                    for _, st, _ in self._entries(k, d, m, progress=progress)
+                )
+            ):
+                raise CollectionHold("group_first_archive_or_review")
             attempted = 0
             listing_sha = digest(js(m))
             archive_indices = None
@@ -629,6 +644,8 @@ class FullQueue:
                         if retry_journal.failure_record(
                             failure_path, start, exc, clock(), number
                         ):
+                            if strict_first:
+                                raise CollectionHold("group_first_error") from None
                             if (
                                 archive_only is not None
                                 or exc.code is Failure.DOWNLOAD_HTTP_RATE_LIMIT
@@ -686,6 +703,8 @@ class FullQueue:
                         }
                     ),
                 )
+                if strict_first and summary["rejected_members"]:
+                    raise CollectionHold("group_first_partial")
                 if archive_only is not None and summary["rejected_members"]:
                     break
             result = self._status(k, now=clock(), progress=progress)
