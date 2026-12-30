@@ -110,7 +110,7 @@ def archive_acquisition_plan(controls, *, seed_sha256, availability_sha256):
         current_batch = []
         current_bytes = 0
 
-        def flush():
+        def flush(inv=inv):
             nonlocal current_batch, current_bytes
             if current_batch:
                 batches.append({
