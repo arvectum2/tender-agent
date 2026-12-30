@@ -216,3 +216,30 @@ def test_attempt_pin_cannot_move_to_new_stage(tmp_path):
             independently_admitted_attempt_sha256=pin,
         )
     assert not list(two.iterdir())
+
+
+@pytest.mark.parametrize(
+    "markup",
+    [
+        '<div style="visibility: hidden !important">{}</div>',
+        '<div style="content-visibility:hidden">{}</div>',
+        '<div style="opacity: 0.00">{}</div>',
+        "<noscript>{}</noscript>",
+        "<div inert>{}</div>",
+        '<div aria-hidden="TRUE">{}</div>',
+        '<div class="d-none">{}</div>',
+    ],
+)
+def test_hidden_open_status_is_not_current_evidence(tmp_path, markup):
+    body = common().decode()
+    hidden = markup.format(header())
+    raw = body.replace(header(), hidden, 1).encode()
+    calls = []
+
+    def transport(url):
+        calls.append(url)
+        return cur.PageResponse(200, url, "text/html", raw)
+
+    result = run(tmp_path, transport)
+    assert result["state"] == "HOLD" and len(calls) == 1
+    assert not result["current_public_open_revision_observed"]

@@ -141,7 +141,7 @@ def prepare_candidate(
 
 
 class _Header(HTMLParser):
-    """Explicit visible card header spans, not arbitrary status words."""
+    """Explicit non-hidden HTML card header spans, not rendered visibility proof."""
 
     def __init__(self):
         super().__init__(convert_charrefs=True)
@@ -155,11 +155,34 @@ class _Header(HTMLParser):
 
     def handle_starttag(self, tag, attrs):
         attrs = dict(attrs)
+        # This is source HTML, not a rendered browser. Reject explicit
+        # hidden ancestors conservatively; never infer an ambiguous badge.
+        style = re.sub(r"\s+", "", (attrs.get("style") or "").casefold()).replace(
+            "!important", ""
+        )
+        classes = set((attrs.get("class") or "").casefold().split())
         hidden = (
-            tag in {"script", "style", "template"}
+            tag in {"script", "style", "template", "noscript"}
             or "hidden" in attrs
-            or attrs.get("aria-hidden") == "true"
-            or "display:none" in (attrs.get("style") or "").replace(" ", "").lower()
+            or "inert" in attrs
+            or (attrs.get("aria-hidden") or "").strip().casefold() == "true"
+            or re.search(r"(?:^|;)display:none(?:;|$)", style) is not None
+            or re.search(r"(?:^|;)visibility:(?:hidden|collapse)(?:;|$)", style)
+            is not None
+            or re.search(r"(?:^|;)content-visibility:hidden(?:;|$)", style) is not None
+            or re.search(r"(?:^|;)opacity:(?:0(?:\.0*)?|\.0+)%?(?:;|$)", style)
+            is not None
+            or bool(
+                classes
+                & {
+                    "hidden",
+                    "d-none",
+                    "display-none",
+                    "invisible",
+                    "sr-only",
+                    "visually-hidden",
+                }
+            )
         )
         if tag in {
             "area",
