@@ -93,3 +93,21 @@ possible; never remove the existing HOLD or replay the old timeout
 to unstick the panel. Stationary status readback and any AMC
 writeback remain separate. Continue only with authorized source calls
 and measure actual throughput and coverage before expansion.
+
+### Source inventory projection
+
+scripts/ops/review_dtr_regional_registry.py recomputes the descriptor
+availability flags from the retained exact ZIP and binds the separate
+historical registry Git blob, native report, plan and policy digests.
+Both historical and descriptor-only entries have zero finite scheduled
+cells; historical selectors remain diagnostics, not permission. The
+finite lane registry splits exact scope by law and document type, with
+an expiry and a separately displayed interlock: retain verified,
+reconcile attempted/unknown, and do not convert an unrolled day into a
+provider operation. Any future preview queue is non-dispatchable,
+prioritizes recent closed days with distinct-law balance, and shows the
+bounded budget and non-listing reserve (16 of 48 ticks used only for
+this planning scenario; no new rate or time granted). No new scheduler
+or automatic registry inclusion. A new narrow type/region cohort from
+TA-013 is still a candidate, not proved eligible merely because the
+same two-digit code appears in the historical measurement.
