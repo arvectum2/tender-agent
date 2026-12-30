@@ -47,3 +47,12 @@ an official deadline. The admitted DTR observation for 0372200119126000028
 is dated archive only (11 January 2027 10:00 UTC); that row was still recorded
 unsubmitted at this readback, so legitimately absent from the result queue.
 There was no provider contact or production mutation in this check.
+
+### R2 detail qualification
+The deployed tender_list summary omits the manual reported_lot. The queue still
+counts submitted pending records without details, but attaches no official
+source or protocol (including archived notice) unless an authenticated exact
+tender_get agrees with all summary fields and explicitly contains
+reported_lot=null. The collector holds the matching read requests and distinct
+correlations outside this helper; missing, stale, conflicting or lotted detail
+fails closed to IDENTITY_REVIEW. No public interface or production write added.

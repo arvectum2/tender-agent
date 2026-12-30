@@ -228,7 +228,11 @@ def _identity(row):
     }
     if len(numbers) != 1 or len(_numbers(row)) != 1:
         return None
-    if i.get("lot_confirmed") is not False or i.get("lot_id") is not None:
+    if (
+        i.get("lot_confirmed") is not False
+        or i.get("lot_id") is not None
+        or row.get("reported_lot") is not None
+    ):
         return None
     return row["law"], next(iter(numbers))
 
@@ -286,15 +290,52 @@ def _project(item, records, now):
         item["state"] = "MONITOR_BEFORE_DEADLINE"
 
 
-def build_result_watch(pages, observations, *, now):
+def _detail_rows(readbacks):
+    # Authenticated exact get responses are required for any source attachment:
+    # tender_list summary omits reported_lot. No reconstruction from summary.
+    need(type(readbacks) in {tuple, list} and len(readbacks) <= 5000)
+    out, correlations = {}, set()
+    for envelope in readbacks:
+        need(
+            type(envelope) is dict
+            and envelope.get("schema") == SCHEMA
+            and envelope.get("operation") == "tender_get"
+            and envelope.get("state") == "READBACK_PASS"
+            and text(envelope.get("correlation_id"))
+            and envelope["correlation_id"] not in correlations
+            and type(envelope.get("data")) is dict
+        )
+        row = envelope["data"].get("tender")
+        need(
+            type(row) is dict and text(row.get("deal_id")) and row["deal_id"] not in out
+        )
+        out[row["deal_id"]] = row
+        correlations.add(envelope["correlation_id"])
+    return out
+
+
+def _detail_matches(summary, detail):
+    return (
+        type(detail) is dict
+        and "reported_lot" in detail
+        and detail["reported_lot"] is None
+        and all(k in detail and detail[k] == v for k, v in summary.items())
+        and _identity(detail) == _identity(summary)
+    )
+
+
+def build_result_watch(pages, observations, *, now, exact_readbacks=()):
     """Pending submitted -> review queue; other pending -> separate count.
 
     Does not change decisions, infer outcome from price, apply records, or
     imply complete/current official coverage. Lot binding and participant
     identity remain a separate task even after correct procedure mapping.
+    Exact authenticated get with explicit null reported_lot must match the
+    list summary at the same revision before any official source attachment.
     """
     now = utc(now)
     rows = _rows(pages)
+    details = _detail_rows(exact_readbacks)
     need(type(observations) in {tuple, list} and len(observations) <= 10000)
     by_procedure = defaultdict(list)
     for obs in observations:
@@ -332,7 +373,9 @@ def build_result_watch(pages, observations, *, now):
             "owner_participant_match": "NOT_ESTABLISHED",
         }
         if identity is not None and multiplicity[identity] == 1:
-            _project(item, by_procedure[identity], now)
+            records = by_procedure[identity]
+            if not records or _detail_matches(row, details.get(row["deal_id"])):
+                _project(item, records, now)
         queue.append(item)
     rank = {
         "OFFICIAL_RESULT_REVIEW": 0,

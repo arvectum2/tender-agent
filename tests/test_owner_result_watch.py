@@ -59,8 +59,23 @@ def obs(proc=PROC, **kw):
     return replace(base, **kw)
 
 
+def detail(r, **kw):
+    return {
+        "schema": SCHEMA,
+        "operation": "tender_get",
+        "state": "READBACK_PASS",
+        "correlation_id": "get:" + r["deal_id"],
+        "data": {"tender": {"reported_lot": None, **deepcopy(r), **kw}},
+    }
+
+
 def plan(rows, observations=()):
-    return build_result_watch([page(rows)], observations, now=NOW)
+    return build_result_watch(
+        [page(rows)],
+        observations,
+        now=NOW,
+        exact_readbacks=[detail(r) for r in rows],
+    )
 
 
 def test_pending_submitted_distinguished_from_reviewed_archived_and_recorded():
@@ -228,3 +243,33 @@ def test_admitted_dtr_adapter_validated_archive_without_current_inference():
     )
     with pytest.raises(WatchHold):
         archived_notice_rows(invalid)
+
+
+@pytest.mark.parametrize("case", ["absent", "lot", "missing", "stale", "other"])
+def test_official_attachment_requires_exact_detail_with_explicit_no_reported_lot(case):
+    r = row()
+    d = detail(r)
+    if case == "lot":
+        d["data"]["tender"]["reported_lot"] = "lot-2"
+    elif case == "missing":
+        del d["data"]["tender"]["reported_lot"]
+    elif case == "stale":
+        d["data"]["tender"]["revision"] = 2
+    elif case == "other":
+        d["data"]["tender"]["deal_id"] = "b"
+    result = build_result_watch(
+        [page([r])],
+        [obs(stage="FINAL_PROTOCOL", result_id="official-id")],
+        now=NOW,
+        exact_readbacks=[] if case == "absent" else [d],
+    )
+    item = result["rows"][0]
+    assert item["state"] == "IDENTITY_REVIEW"
+    assert not item["current_verified"] and item["official_result_id"] is None
+    assert result["counts"]["pending_submitted"] == 1
+
+
+def test_summary_explicit_reported_lot_never_maps():
+    r = row(reported_lot="lot-2")
+    item = plan([r], [obs(stage="FINAL_PROTOCOL", result_id="official-id")])["rows"][0]
+    assert item["state"] == "IDENTITY_REVIEW" and item["official_result_id"] is None
