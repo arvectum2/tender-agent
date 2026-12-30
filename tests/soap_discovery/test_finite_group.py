@@ -34,8 +34,9 @@ def test_group_first_halts_after_recorded_error(setup):  # noqa: F811
         raise FailureHold(Failure.DOWNLOAD_TIMEOUT)
 
     t.download = fail
-    with pytest.raises(CollectionHold, match="group_first_error"):
+    with pytest.raises(FailureHold) as caught:
         first(q, key, t)
+    assert caught.value.code is Failure.DOWNLOAD_TIMEOUT
     assert t.calls == ["LIST", t.urls[0]]
     with pytest.raises(CollectionHold, match="group_first_archive_or_review"):
         first(q, key, t)
@@ -256,6 +257,7 @@ def test_group_real_child_reaches_denied_settings_without_source(tmp_path, monke
     from src.modules.daily_tender_run.soap_discovery import finite_group
     finite_group.START=datetime.now(UTC)-timedelta(minutes=1)
     finite_group.CUTOFF=datetime.fromisoformat(os.environ['GROUP_TEST_CUTOFF'])
+    finite_group.PLAN_PIN=os.environ['GROUP_TEST_PLAN']
 """
     code = code.replace("except BaseException:\n", extra + "except BaseException:\n", 1)
     write_fixture_hook(hook, code)
@@ -263,6 +265,7 @@ def test_group_real_child_reaches_denied_settings_without_source(tmp_path, monke
     monkeypatch.setenv("SOAP_TEST_ROOT", str(root))
     monkeypatch.setenv("SOAP_TEST_DAY", "2026-12-29")
     monkeypatch.setenv("GROUP_TEST_CUTOFF", cutoff.isoformat())
+    monkeypatch.setenv("GROUP_TEST_PLAN", shadow.digest(raw))
     result = queue_runner.tick(
         root,
         shadow.digest(raw),
@@ -322,3 +325,97 @@ def test_strict_group_expiry_before_and_during_transport(monkeypatch, tmp_path):
     with pytest.raises(FailureHold):
         t.download_to(base + "?expires=2026-12-31T00%3A00%3A01Z", tmp_path / "local")
     assert calls == ["admit", "connected"]
+
+
+@pytest.mark.parametrize("method", ["POST", "GET"])
+def test_group_clock_regression_after_connection_before_bytes(
+    tmp_path, monkeypatch, method
+):
+    """Actual urllib connection path: regression across child START denies bytes."""
+    import http.client
+    import ssl
+
+    from src.modules.daily_tender_run.soap_discovery import soap_listing, streaming
+
+    clock = [group.START + timedelta(seconds=1)]
+    connected, sent, closed = [], [], []
+
+    def window():
+        return queue_runner.group_provider_window(
+            group.CUTOFF, 20, wall_clock=lambda: clock[0], monotonic_clock=lambda: 10
+        )
+
+    class Socket:
+        def settimeout(self, _):
+            pass
+
+        def sendall(self, data):
+            sent.append(data)
+
+        def close(self):
+            closed.append(True)
+
+    def connect(self):
+        connected.append(True)
+        self.sock = Socket()
+        clock[0] = group.START - timedelta(microseconds=1)
+
+    monkeypatch.setattr(http.client.HTTPSConnection, "connect", connect)
+    mod = soap_listing if method == "POST" else streaming
+    monkeypatch.setattr(
+        mod, "create_urllib_context", lambda _: (ssl.create_default_context(), None)
+    )
+    url = "https://int.zakupki.gov.ru/a.zip"
+    with pytest.raises(CollectionHold, match="admission_deadline"):
+        if method == "POST":
+            list(
+                mod.stream_post(
+                    url,
+                    {},
+                    b"fixture",
+                    space=lambda: True,
+                    progress=lambda: None,
+                    provider_window=window,
+                )
+            )
+        else:
+            tmp_path.chmod(0o700)
+            mod.stream_get(
+                url,
+                {},
+                tmp_path / "a.part",
+                space=lambda: True,
+                progress=lambda: None,
+                provider_window=window,
+            )
+    assert connected == [True] and sent == [] and closed
+
+
+def test_group_rejects_nondormant_prior_candidate(tmp_path, monkeypatch):
+    base = tmp_path.resolve()
+    home, q, prior = base / "home", base / "q", base / "prior/home"
+    for p in (home, q, prior.parent, prior, prior / "journal"):
+        p.mkdir(mode=0o700)
+    raw = js({"fixture": True})
+    put(prior.parent / "MANIFEST.json", raw)
+    monkeypatch.setattr(group, "R1_STAGE_PIN", shadow.digest(raw))
+    policy = {
+        "queue_root": str(q),
+        "recovery_mode": "legacy-stop",
+        "successor": {},
+        "finite_group": {
+            "schema": "tender.dtr-finite-group-policy/1",
+            "home_identity": group.identity(home),
+            "queue_identity": group.identity(q),
+            "r5_home": "unused",
+            "r2_control": "unused",
+            "seed_manifest_sha256": "x",
+            "prior_draft": {
+                "home_identity": group.identity(prior),
+                "manifest_sha256": shadow.digest(raw),
+            },
+        },
+    }
+    put(prior / "FINITE-GROUP-ADMISSION.json", b"fixture")
+    with pytest.raises(CollectionHold, match="group_prior_draft_not_dormant"):
+        group.validate(policy, home)

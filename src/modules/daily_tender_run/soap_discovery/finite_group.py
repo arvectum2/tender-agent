@@ -26,7 +26,8 @@ from src.modules.daily_tender_run.soap_discovery.streaming import hash_stream, o
 START = datetime(2026, 12, 31, tzinfo=UTC)
 CUTOFF = datetime(2027, 1, 2, tzinfo=UTC)
 PLAN_PIN = "a900930b834c5773314e6b8d04a1a443102f7d18e5dca6ad0fcc868783aee005"
-SCHEMA = "tender.dtr-finite-group-sealed/1"
+SCHEMA = "tender.dtr-finite-group-sealed/2"
+R1_STAGE_PIN = "309a37e75f9000e449ff32ff49e8b713f55eb8522f01d7120892db3893519aec"
 KEY = SliceKey("PRIZ", "77", date(2026, 12, 29), "epNotificationEF2020")
 CELL = ident(KEY)
 R5_POLICY = "e97930a405b7918c65b5b7db5cb9f7c63198ae1d1cc1277519f91d3b91f297d4"
@@ -109,6 +110,7 @@ def validate(p, home):
             "r5_home",
             "r2_control",
             "seed_manifest_sha256",
+            "prior_draft",
         }
         and group["schema"] == "tender.dtr-finite-group-policy/1"
         and group["home_identity"] == identity(home)
@@ -119,6 +121,44 @@ def validate(p, home):
         "group_scope_identity",
     )
     root = Path(p["queue_root"])
+    draft = group["prior_draft"]
+    need(
+        type(draft) is dict
+        and set(draft) == {"home_identity", "manifest_sha256"}
+        and type(draft["home_identity"]) is list
+        and len(draft["home_identity"]) == 5
+        and type(draft["home_identity"][0]) is str,
+        "group_prior_draft_identity",
+    )
+    prior_home = Path(draft["home_identity"][0])
+    need(
+        draft["home_identity"] == identity(prior_home)
+        and draft["manifest_sha256"] == R1_STAGE_PIN
+        and digest(read(prior_home.parent / "MANIFEST.json", 65536)) == R1_STAGE_PIN
+        and not any(
+            a == prior_home
+            or a.is_relative_to(prior_home)
+            or prior_home.is_relative_to(a)
+            for a in (home, root)
+        ),
+        "group_prior_draft_identity",
+    )
+    directory(prior_home / "journal")
+    need(
+        not any((prior_home / "journal").iterdir())
+        and not any(
+            os.path.lexists(prior_home / n)
+            for n in (
+                "FINITE-GROUP-ADMISSION.json",
+                "SUCCESSOR-ADMISSION.json",
+                "latest.json",
+                "attempt-status.json",
+                "HOLD",
+                "STOP",
+            )
+        ),
+        "group_prior_draft_not_dormant",
+    )
     need(digest(read(root / "plan.json", 16384)) == PLAN_PIN, "group_plan_pin")
     old = Path(group["r5_home"])
     control = Path(group["r2_control"])
