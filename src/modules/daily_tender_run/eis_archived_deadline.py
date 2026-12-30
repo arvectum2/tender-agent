@@ -22,7 +22,6 @@ from src.modules.daily_tender_run.eis_detail_deadline import (
     _official_url,
     parse_official_detail,
 )
-
 from src.tender_research.retained_public_page import public_page_name
 
 SHA_RE = re.compile(r"^[a-f0-9]{64}$")

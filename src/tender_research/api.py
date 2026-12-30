@@ -102,6 +102,7 @@ class PrepareResponse(BaseModel):
     status: str
     registry_number: str
     ready_for_analysis: bool
+    document_coverage: dict | None = None
     steps: list[PreparationStepSchema] = []
     tender_found: bool = False
     documents_total: int = 0
@@ -124,6 +125,7 @@ class PreparationStatusResponse(BaseModel):
     chunks_total: int = 0
     embeddings_total: int = 0
     ready_for_analysis: bool = False
+    document_coverage: dict | None = None
     missing: list[str] = []
 
 
@@ -252,6 +254,7 @@ def _to_prepare_response(result) -> PrepareResponse:
         status=result.status,
         registry_number=result.registry_number,
         ready_for_analysis=result.ready_for_analysis,
+        document_coverage=getattr(result, "document_coverage", None),
         steps=steps,
         tender_found=result.tender_found,
         documents_total=result.documents_total,

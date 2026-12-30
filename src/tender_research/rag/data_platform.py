@@ -7,6 +7,7 @@ from pathlib import Path
 
 from src.shared.data_platform import DataPlatformError, DataPlatformHttpClient
 from src.tender_research.providers.ri223_rar_members import is_ri223_rar_document
+from src.tender_research.rag.document_coverage import processing_gap
 from src.tender_research.rag.presets import (
     TENDER_SEARCH_PROFILE,
     legacy_tender_collection_id,
@@ -43,6 +44,16 @@ def _ocr_review_projection(metadata: dict | None) -> dict:
         }
 
     ocr = metadata.get("ocr")
+    gap = processing_gap(metadata)
+    if gap:
+        return {
+            "ocr_used": True if gap == "ocr_pages_unresolved" else None,
+            "requires_review": True,
+            "reason": gap,
+            "provider": None,
+            "mean_confidence": None,
+            "review_below_confidence": _OCR_REVIEW_CONFIDENCE_THRESHOLD,
+        }
     if not isinstance(ocr, dict):
         return {
             "ocr_used": False,
@@ -70,7 +81,7 @@ def _ocr_review_projection(metadata: dict | None) -> dict:
     raw_confidence = ocr.get("mean_confidence")
     confidence = (
         float(raw_confidence)
-        if isinstance(raw_confidence, (int, float)) and not isinstance(raw_confidence, bool)
+        if type(raw_confidence) in {int, float} and 0 <= raw_confidence <= 100
         else None
     )
     if confidence is None:

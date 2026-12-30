@@ -22,6 +22,7 @@ from src.tender_research.rag.data_platform import (
     resolve_tender_collection_id,
     retrieval_backend_name,
 )
+from src.tender_research.rag.document_coverage import registered_document_coverage
 from src.tender_research.rag.missing_attachments import recover_missing_attachments
 from src.tender_research.repository import TenderRepository
 
@@ -83,6 +84,7 @@ class TenderPreparationResult:
         warnings: list | None = None,
         errors: list | None = None,
         tender_id: str | None = None,
+        document_coverage: dict | None = None,
     ):
         self.status = status
         self.registry_number = registry_number
@@ -99,6 +101,7 @@ class TenderPreparationResult:
         self.warnings = warnings or []
         self.errors = errors or []
         self.tender_id = tender_id
+        self.document_coverage = document_coverage
 
 
 _DEFAULT_HASH_PROVIDER_NAMES = {"hash", "hashing", "local_hash"}
@@ -338,6 +341,7 @@ def prepare_tender_for_analysis(
                 warnings=warnings,
                 errors=errors,
                 tender_id=tender.id,
+                document_coverage=registered_document_coverage(tender.documents),
             )
 
         platform_projection = None
@@ -376,6 +380,7 @@ def prepare_tender_for_analysis(
                 warnings=warnings,
                 errors=errors,
                 tender_id=tender.id,
+                document_coverage=registered_document_coverage(tender.documents),
             )
 
         step = TenderPreparationStep("extract_text", "in_progress", "Checking extracted text...")
@@ -603,6 +608,7 @@ def prepare_tender_for_analysis(
             warnings=warnings,
             errors=errors,
             tender_id=tender.id,
+            document_coverage=registered_document_coverage(tender.documents),
         )
     finally:
         if own_session:
@@ -715,6 +721,7 @@ def check_preparation_status(
             "chunks_total": chunks_total,
             "embeddings_total": embeddings_total,
             "ready_for_analysis": ready,
+            "document_coverage": registered_document_coverage(tender.documents),
             "missing": missing,
             "retrieval_backend": "data_platform",
             "data_platform_collection_id": platform_collection_id,

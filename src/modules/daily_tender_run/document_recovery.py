@@ -28,6 +28,7 @@ from src.tender_research.eis_access import (
     http_reason,
     observe,
 )
+from src.tender_research.rag.document_coverage import processing_gap
 from src.tender_research.rag.missing_attachments import _official_url
 from src.tender_research.rag.signed_zip import MAX_ENVELOPE, unwrap_signed_office
 
@@ -520,9 +521,13 @@ def next_document_stage(repo, tender, folder):
                 text = p.read_text(encoding="utf-8")
                 if len(text) != d.extracted_text_chars:
                     raise ValueError("extracted text length mismatch")
-                if (d.raw_meta or {}).get("data_platform_processing", {}).get(
-                    "ocr_review", {}
-                ).get("requires_review") is not False:
+                raw = d.raw_meta if isinstance(d.raw_meta, dict) else {}
+                processing = raw.get("data_platform_processing")
+                meta = processing.get("metadata") if isinstance(processing, dict) else None
+                review = processing.get("ocr_review") if isinstance(processing, dict) else None
+                companion = meta.get("pdf_companion_metadata") if isinstance(meta, dict) else None
+                if (not isinstance(review, dict) or review.get("requires_review") is not False
+                        or processing_gap(meta) or processing_gap(companion)):
                     raise ValueError("extracted evidence needs review")
                 for c in chunks:
                     meta = c.raw_meta or {}

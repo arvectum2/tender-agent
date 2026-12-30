@@ -198,6 +198,9 @@ def test_prepare_routes_low_confidence_ocr_to_human_review_warning(mock_tender) 
     assert result.ready_for_analysis is True
     assert result.status == "completed_with_warnings"
     assert result.warnings == ["1 OCR document(s) require human review: scan.pdf"]
+    assert result.document_coverage["state"] == "REGISTERED_DOCUMENT_GAPS"
+    assert result.document_coverage["source_inventory_completeness_verified"] is False
+
 
 
 def test_status_requires_complete_data_platform_collection(mock_tender) -> None:

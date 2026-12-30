@@ -167,6 +167,7 @@ def _prepare_result_payload(result) -> dict:
         "status": result.status,
         "registry_number": result.registry_number,
         "ready_for_analysis": result.ready_for_analysis,
+        "document_coverage": getattr(result, "document_coverage", None),
         "tender_found": result.tender_found,
         "documents_total": result.documents_total,
         "documents_downloaded": result.documents_downloaded,
