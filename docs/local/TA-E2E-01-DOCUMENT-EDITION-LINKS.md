@@ -67,5 +67,13 @@ edition, SHA/length, malformed or unbound receipt, missing source page,
 tampered original, migration from representative predecessor tables,
 composite FK isolation, no source cascade, and refusal of offline/SQLite
 downgrade. PostgreSQL SQL generation was executed in offline dialect mode.
-Local PG19 client tools exist, but no disposable server binary or local
-PostgreSQL Docker image was found; native PG19 execution remains open.
+A local pre-existing test-runner image was subsequently located.
+Native PostgreSQL 19.0 disposable migration smoke passed, using
+`scripts/acceptance/check_document_edition_links_pg19.sh`; no network,
+no host ports, read-only image and migration bind, tmpfs cluster only.
+Representative previous rows unchanged. Actual PostgreSQL composite FK
+and uniqueness, RESTRICT deletion on both referenced sources, allowed
+empty downgrade, and nonempty downgrade refusal verified. The runner's
+Python is 3.12.16 (host application tests use 3.15.3). This is a focused
+migration smoke, not a full production schema or concurrent integration
+test.

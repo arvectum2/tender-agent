@@ -8,7 +8,7 @@ import os
 import re
 import stat
 import zipfile
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from urllib.error import HTTPError
 from urllib.request import (
@@ -75,7 +75,13 @@ def _validate_office(content, extension):
 
 
 class OfficialRedirect(HTTPRedirectHandler):
+    def __init__(self, *, reject: bool = False):
+        super().__init__()
+        self.reject = reject
+
     def redirect_request(self, req, fp, code, msg, headers, newurl):
+        if self.reject:
+            return None
         if not _official_url(newurl):
             raise ValueError("off-source document redirect")
         return super().redirect_request(req, fp, code, msg, headers, newurl)
@@ -103,20 +109,29 @@ def _http_attachment_failure(status, headers):
     )
 
 
-def fetch_docx(url, config):
+def fetch_docx(url, config, *, capture=None):
+    if capture is not None:
+        from src.tender_research.edition_capture import PreparedEditionCapture
+        if type(capture) is not PreparedEditionCapture or capture.request_url != url or capture.result is not None:
+            raise ValueError("unbound prepared capture")
     if not _official_url(url):
         raise ValueError("unbound official document URL")
     limit = min(MAX_ENVELOPE, config.document_download_max_size_mb * 1024**2)
+    if capture is not None:
+        limit = min(limit, capture.maximum_original_bytes)
     try:
         ssl_ctx, bypass = create_urllib_context(url)
-        handlers = [HTTPSHandler(context=ssl_ctx), OfficialRedirect()]
+        if capture is not None and not bypass:
+            raise ValueError("prepared capture requires existing authorized direct route")
+        handlers = [HTTPSHandler(context=ssl_ctx), OfficialRedirect(reject=capture is not None)]
         if bypass:
             handlers.append(ProxyHandler({}))
         with build_opener(*handlers).open(
             Request(url, headers={"User-Agent": "ArvectumTenderResearch/0.1"}),
             timeout=30,
         ) as response:
-            if not _official_url(response.geturl()):
+            final_url = response.geturl()
+            if not _official_url(final_url) or (capture is not None and final_url != url):
                 raise ValueError("unbound final document URL")
             status = getattr(response, "status", None)
             if type(status) is not int or status != 200:
@@ -148,6 +163,8 @@ def fetch_docx(url, config):
         raise _attachment_failure(
             AccessReason.UNVERIFIED_FORMAT, status=200, body=content
         ) from None
+    if capture is not None:
+        capture.observe_verified_direct(final_url=final_url, content=content, observed_at=datetime.now(UTC))
     return content
 
 
