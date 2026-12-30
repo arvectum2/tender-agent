@@ -44,3 +44,16 @@ No real continuation receipt or dispatch was created in development.
 Synthetic regressions use actual stock child subprocess with network
 denied and local verified responses (exact two GETs, no POST), and
 prove missing/relist/alternate/retry scope rejection and stop-on-error.
+
+### R2: fixed one-use control identity
+
+Independent R1 review found the plan pin did not bind its canonical
+control parent: a copy of the exact plan and admission in a disjoint
+private directory could bypass a consumed claim after a pre-intent
+failure. No R1 receipt or source action occurred. R2 binds the exact
+absolute canonical control path and its device/inode/owner/mode in
+the externally approved plan bytes. The reader rejects copied or
+moved plans, and the same identity is verified under the control
+pilot lock, before claim, for each batch and at dispatch. R1 dry
+plan/stage are retained, not reused. A synthetic copied-plan
+counterexample now rejects before any worker or claim action.
