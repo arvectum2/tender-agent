@@ -36,6 +36,7 @@ from src.tender_research.providers.public_44fz_search import (
     _extract_revision_title,
     _extract_revision_value,
     _parse_detail_metadata,
+    _parse_document_links,
     _select_current_revision_document_links,
 )
 
@@ -341,13 +342,28 @@ def qualify_documents(raw, candidate):
     )
     _need(source_link, "current_revision_source_unbound")
     exact_states = []
+    raw_active_links = []
     for block in _extract_div_blocks_by_class(page, "notice-documents"):
         if (
             _extract_revision_number(block, _extract_revision_title(block))
             == candidate.edition
         ):
             exact_states.append(_text(_extract_revision_value(block, "Редакция") or ""))
+            raw_active_links.extend(
+                _parse_document_links(block, candidate.documents_url)
+            )
     _need(exact_states == ["Действующая"], "current_revision_state_not_exact")
+    # The stock selector de-duplicates URLs for its historical consumers.
+    # Here no repeated active reference may conceal a conflicting name.
+    _need(
+        len(raw_active_links) == len(links)
+        and [
+            (x.url, (x.raw or {}).get("uid"), x.file_name or x.title)
+            for x in raw_active_links
+        ]
+        == [(x.url, (x.raw or {}).get("uid"), x.file_name or x.title) for x in links],
+        "current_attachment_duplicate_or_identity_unbound",
+    )
     observed = {}
     for link in links:
         uid = (link.raw or {}).get("uid")

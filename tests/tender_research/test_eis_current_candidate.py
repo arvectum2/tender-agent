@@ -243,3 +243,30 @@ def test_hidden_open_status_is_not_current_evidence(tmp_path, markup):
     result = run(tmp_path, transport)
     assert result["state"] == "HOLD" and len(calls) == 1
     assert not result["current_public_open_revision_observed"]
+
+
+@pytest.mark.parametrize("second_name", ["scope.pdf", "different.pdf"])
+def test_duplicate_active_attachment_not_silently_deduped(tmp_path, second_name):
+    raw = (
+        header()
+        + _revision_block(
+            version=1,
+            state="Действующая",
+            published="06.12.2026 10:00",
+            attachments=[("scope.pdf", UID), (second_name, UID)],
+        )
+    ).encode()
+    calls = []
+
+    def transport(url):
+        calls.append(url)
+        return cur.PageResponse(
+            200, url, "text/html", common() if len(calls) == 1 else raw
+        )
+
+    out = run(tmp_path, transport)
+    assert (
+        out["state"] == "HOLD"
+        and out["reason"] == "current_attachment_duplicate_or_identity_unbound"
+    )
+    assert len(calls) == 2 and not out["current_public_open_revision_observed"]
