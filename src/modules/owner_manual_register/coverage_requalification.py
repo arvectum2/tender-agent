@@ -7,6 +7,7 @@ only a proposed new target for a separately approved review receipt.
 """
 
 import hashlib
+from dataclasses import asdict, dataclass
 from datetime import datetime
 
 from .analysis_coverage import exact_line_ref_verifier
@@ -287,6 +288,40 @@ def verify_committed_historical_review(
     return True
 
 
+@dataclass(frozen=True, slots=True)
+class ReadbackPreimagePins:
+    """Exact typed readback projection commitments for a trusted verifier.
+
+    Ordered addresses bind each supplied projection; the verifier must match
+    its independently held historical authenticated readback and perform a
+    fresh canonical current read, not merely check these digests' syntax.
+    """
+
+    old_tender_sha256: str
+    current_tender_sha256: str
+    old_snapshot_sha256: str
+    current_snapshot_sha256: str
+    old_field_sha256: str
+    current_field_sha256: str
+    old_addresses: tuple[tuple[str, str | None], ...]
+    current_addresses: tuple[tuple[str, str | None], ...]
+
+
+def _readback_pins(
+    old_tender, old_snapshot, current_tender, current_snapshot, old_field, current_field
+):
+    return ReadbackPreimagePins(
+        _sha(old_tender),
+        _sha(current_tender),
+        _sha(old_snapshot),
+        _sha(current_snapshot),
+        _sha(old_field),
+        _sha(current_field),
+        tuple((row["field_id"], row["item_id"]) for row in old_snapshot["fields"]),
+        tuple((row["field_id"], row["item_id"]) for row in current_snapshot["fields"]),
+    )
+
+
 def plan_authorized_requalification(
     *,
     owner,
@@ -300,6 +335,7 @@ def plan_authorized_requalification(
     catalog,
     now,
     historical_commit_verified,
+    verify_readback_preimages,
     source_current,
     source_index,
 ):
@@ -307,9 +343,12 @@ def plan_authorized_requalification(
 
     historical_commit_verified is composed over the canonical coverage
     service (see verify_committed_historical_review) and independently pinned
-    historical owner/semantic authority. source_current/index must bind the
-    actual fresh target, new registry revision, and same admitted source.
-    Neither callback grants permission to register a new receipt.
+    historical owner/semantic authority. verify_readback_preimages MUST
+    independently verify the exact old retained/current canonical typed
+    readback bytes, target rows and ordered projection addresses for the
+    authenticated principal, not trust caller-supplied snapshots. The
+    source_current/index callbacks bind the actual fresh target and source.
+    No callback grants permission to register a new receipt.
     """
     from .service import _authorized
 
@@ -322,15 +361,37 @@ def plan_authorized_requalification(
         and now.utcoffset() is not None
         and all(
             callable(c)
-            for c in (historical_commit_verified, source_current, source_index)
+            for c in (
+                historical_commit_verified,
+                verify_readback_preimages,
+                source_current,
+                source_index,
+            )
         )
         and historical_commit_verified(
             owner, item, receipt_sha256, historical_coverage_receipt_sha256, now
         )
         is True
     )
-    _, fresh = _field(current_tender, current_snapshot, catalog, item, now)
-    _need(source_current(owner, fresh, item.source_revision, now) is True)
+    old_field, old_target = _field(old_tender, old_snapshot, catalog, item, now)
+    current_field, fresh = _field(current_tender, current_snapshot, catalog, item, now)
+    _need(old_target == item.target)
+    target_pins = (
+        _sha(old_target.model_dump(mode="json")),
+        _sha(fresh.model_dump(mode="json")),
+    )
+    pins = _readback_pins(
+        old_tender,
+        old_snapshot,
+        current_tender,
+        current_snapshot,
+        old_field,
+        current_field,
+    )
+    _need(
+        verify_readback_preimages(owner, old_target, fresh, pins, now) is True
+        and source_current(owner, fresh, item.source_revision, now) is True
+    )
     index = source_index(owner, fresh, item.source_revision, now)
     result = compare_historical_positive(
         receipt_raw=receipt_raw,
@@ -350,7 +411,27 @@ def plan_authorized_requalification(
             owner, item, receipt_sha256, historical_coverage_receipt_sha256, now
         )
         is True
+        and verify_readback_preimages(owner, old_target, fresh, pins, now) is True
+        and pins
+        == _readback_pins(
+            old_tender,
+            old_snapshot,
+            current_tender,
+            current_snapshot,
+            old_field,
+            current_field,
+        )
+        and result["old_field_sha256"] == pins.old_field_sha256
+        and result["current_field_sha256"] == pins.current_field_sha256
+        and target_pins
+        == (
+            _sha(old_target.model_dump(mode="json")),
+            _sha(fresh.model_dump(mode="json")),
+        )
+        and item == _record(receipt_raw, receipt_sha256)
     )
+    result["readback_preimages_verified"] = True
+    result["readback_preimage_commitment_sha256"] = _sha(asdict(pins))
     result["historical_authorization_verified"] = True
     result["scope"] = "CANONICAL_OWNER_HISTORICAL_COMMIT_AND_CURRENT_SOURCE_PLAN_ONLY"
     if result["proposed_target"] is not None:

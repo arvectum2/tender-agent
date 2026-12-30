@@ -91,3 +91,28 @@ owner/custody composition are prerequisites for further admission. Tests
 verification, source and actor revocation, changed preimages, unchanged
 same-registry compatibility, missing lot proof, NMC/title/customer/source
 scope changes, prior authorization reuse, and changed semantic content.
+
+## Explicit readback provenance guard (R2)
+
+The trusted server planner now additionally requires a
+`verify_readback_preimages` callback. It receives immutable exact old/current
+tender, snapshot projection and target-field digests plus ordered projection
+addresses and both typed targets under the canonical authenticated principal.
+The callback must independently match historical retained authenticated bytes
+and perform a fresh canonical current read. Syntax-only comparison or caller
+flags are not sufficient. The planner verifies this both before and after
+source/historical checks and rejects changed input bytes, targets or record.
+The successful server planner records the verified readback commitment;
+offline comparison cannot claim that verification.
+
+The exact per-field proposed plan commitment formula is unchanged. The
+previously sealed **inactive** 18-field plan (SHA-256
+`a889206f57b52c25666c54517b781d7ae72906602531d14147654fc80c0219ff`)
+remains byte-for-byte intact; it binds the 18 old/new field hashes and old
+and current projection commitments, 19 historical receipt hashes/stream
+guard, and invalid new templates. It does not authorize deployment of the
+R2 source. Independent R2 source acceptance and current canonical readback
+verification are separate prerequisites before any new owner admission.
+
+R2 related test suite: 157 PASS plus eight subtests, including missing,
+negative/revoked, altered snapshot and input-mutating callback cases.

@@ -141,6 +141,7 @@ def authorized_fixture():
     idx = f.pop("source_index")
     authorization = {
         "historical_commit_verified": lambda *args: True,
+        "verify_readback_preimages": lambda *args: True,
         "source_current": lambda *args: True,
         "source_index": lambda *args: idx,
     }
@@ -150,7 +151,10 @@ def authorized_fixture():
 def test_canonical_owner_and_current_source_rechecked():
     f = authorized_fixture()
     out = plan_authorized_requalification(**f)
-    assert out["historical_authorization_verified"] and not out["new_review_authorized"]
+    assert (
+        out["historical_authorization_verified"] and out["readback_preimages_verified"]
+    )
+    assert not out["new_review_authorized"]
     for owner in (
         replace(OWNER, actor_id="wrong"),
         replace(OWNER, organization_id="sionika"),
@@ -158,7 +162,11 @@ def test_canonical_owner_and_current_source_rechecked():
     ):
         with pytest.raises(PermissionError):
             plan_authorized_requalification(**{**f, "owner": owner})
-    for key in ("historical_commit_verified", "source_current"):
+    for key in (
+        "historical_commit_verified",
+        "verify_readback_preimages",
+        "source_current",
+    ):
         calls = []
 
         def revoke(*args, calls=calls):
@@ -361,3 +369,52 @@ def test_source_sensitive_registry_change_holds_even_for_identical_field(key, va
     f["current_tender"][key] = value
     with pytest.raises(PermissionError):
         compare_historical_positive(**f)
+
+
+def test_required_independent_exact_readback_preimage_callback():
+    from src.modules.owner_manual_register.chat_service import _sha
+
+    f = authorized_fixture()
+    expected_old = _sha(f["old_snapshot"])
+    expected_current = _sha(f["current_snapshot"])
+    calls = []
+
+    def verifier(owner, old, fresh, pins, now):
+        calls.append(pins)
+        assert (
+            owner == OWNER
+            and old.registry_revision == 1
+            and fresh.registry_revision == 2
+        )
+        assert pins.old_tender_sha256 == _sha(f["old_tender"])
+        assert pins.current_tender_sha256 == _sha(f["current_tender"])
+        assert (
+            pins.old_addresses == pins.current_addresses == (("domain.required", None),)
+        )
+        return (
+            pins.old_snapshot_sha256 == expected_old
+            and pins.current_snapshot_sha256 == expected_current
+        )
+
+    f["verify_readback_preimages"] = verifier
+    out = plan_authorized_requalification(**f)
+    assert len(calls) == 2 and calls[0] == calls[1]
+    assert out["readback_preimages_verified"]
+    f["current_snapshot"]["untrusted_extra"] = "tampered"
+    with pytest.raises(PermissionError):
+        plan_authorized_requalification(**f)
+    f.pop("verify_readback_preimages")
+    with pytest.raises(TypeError):
+        plan_authorized_requalification(**f)
+
+
+def test_readback_mutation_by_callback_held_even_if_callback_true():
+    f = authorized_fixture()
+
+    def mutate(*args):
+        f["current_snapshot"]["untrusted_extra"] = "callback modified"
+        return True
+
+    f["verify_readback_preimages"] = mutate
+    with pytest.raises(PermissionError):
+        plan_authorized_requalification(**f)
