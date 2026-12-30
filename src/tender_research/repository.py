@@ -333,9 +333,11 @@ class TenderRepository:
                     "refusing to merge distinct or ambiguous source revisions"
                 )
             if existing_by_sha is not None:
+                self._exact_public_44_metadata_replay(existing_by_sha, data)
                 _require_bound_provenance(existing_by_sha, data, content_update=True)
             existing = existing_by_sha
         elif existing and sha256:
+            self._exact_public_44_metadata_replay(existing, data)
             if existing.sha256 and existing.sha256 != sha256:
                 raise DocumentIdentityConflictError(
                     "Stable document identity produced a different content hash; explicit reconciliation is required"
@@ -347,6 +349,7 @@ class TenderRepository:
                 )
             ).scalar_one_or_none()
             if existing_by_sha and existing_by_sha.id != existing.id:
+                self._exact_public_44_metadata_replay(existing_by_sha, data)
                 if _bound_public_meta(existing.raw_meta) or _bound_public_meta(existing_by_sha.raw_meta) or _bound_public_meta(data.get("raw_meta")):
                     raise DocumentIdentityConflictError("Bound public document provenance refuses implicit merge")
                 if not _revision_scopes_equivalent(existing_by_sha.raw_meta, data.get("raw_meta")):

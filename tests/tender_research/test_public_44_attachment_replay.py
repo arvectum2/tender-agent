@@ -80,3 +80,18 @@ def test_distinct_versions_same_named_originals_persist_without_replacement(sess
     calls.clear()
     assert document_store.download_tender_documents(repo, tender, cfg) == {"downloaded": 2, "failed": 0}
     assert calls == []
+
+
+@pytest.mark.parametrize("second_uid", ["uid-1", "uid-2"])
+def test_same_bytes_different_edition_cannot_overwrite_prior_even_with_sha(session, second_uid):
+    repo = TenderRepository(session)
+    tender = repo.upsert_tender({"source":"eis","external_id": REG,"title":"Test","law_type":"44fz"})
+    data = evidence(tender.id, 1, "uid-1")
+    stored = repo.upsert_document({**data, "sha256":"1"*64, "download_status":"downloaded"})
+    with pytest.raises(DocumentIdentityConflictError, match="edition or identity changed"):
+        repo.upsert_document({**evidence(tender.id, 2, second_uid), "sha256":"1"*64,
+                              "download_status":"downloaded"})
+    assert repo.count_documents() == 1
+    assert stored.raw_meta["raw"]["revision"] == 1
+    assert stored.source_document_id == "uid-1" and stored.sha256 == "1"*64
+    assert stored.download_status == "downloaded"
