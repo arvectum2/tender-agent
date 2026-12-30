@@ -5,7 +5,10 @@ import pytest
 
 from src.tender_research.api import PreparationStatusResponse, _to_prepare_response
 from src.tender_research.rag.data_platform import _ocr_review_projection
-from src.tender_research.rag.document_coverage import MAX_DOCUMENTS, registered_document_coverage
+from src.tender_research.rag.document_coverage import (
+    MAX_DOCUMENTS,
+    registered_document_coverage,
+)
 from src.tender_research.rag.job_runner import _prepare_result_payload
 from src.tender_research.rag.prepare_service import TenderPreparationResult
 

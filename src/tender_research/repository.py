@@ -20,6 +20,7 @@ from src.tender_research.models import (
     ProcurementWebPage,
     ProcurementWebSearchResult,
 )
+from src.tender_research.public_44_attachment_revision import revision_context
 
 
 def _revision_identity(raw_meta: dict | None) -> str | None:
@@ -365,6 +366,10 @@ class TenderRepository:
 
         if existing:
             _require_bound_provenance(existing, data, content_update=bool(sha256))
+            if not sha256 and self._exact_public_44_metadata_replay(existing, data):
+                # A repeated observation of one exact 44-FZ attachment must not
+                # reset checked originals/chunks to pending or replace their metadata.
+                return existing
             if not sha256 and _bound_public_meta(existing.raw_meta):
                 # A metadata re-observation must not replace original evidence
                 # or reset an already processed document.
@@ -404,6 +409,24 @@ class TenderRepository:
         self._session.add(doc)
         self._session.flush()
         return doc
+
+    @staticmethod
+    def _exact_public_44_metadata_replay(existing, data: dict) -> bool:
+        new = revision_context(data.get("raw_meta"))
+        prior = revision_context(existing.raw_meta)
+        if new is None and prior is None:
+            return False
+        # Retained recovery content updates pin a SHA separately. Here we only
+        # accept exact metadata replay; no implicit evidence migration across editions.
+        if (new is None or prior is None or prior != new
+                or any(getattr(existing, key) != data.get(key)
+                       for key in ("source_document_id", "file_name", "file_url"))
+                or (existing.size_bytes is not None and data.get("size_bytes") is not None
+                    and existing.size_bytes != data["size_bytes"])):
+            raise DocumentIdentityConflictError(
+                "Public 44-FZ attachment edition or identity changed; explicit reconciliation required"
+            )
+        return True
 
     def _apply_document_update(
         self,

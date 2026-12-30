@@ -9,6 +9,7 @@ import stat
 import tempfile
 import urllib.request
 from pathlib import Path
+from uuid import UUID
 from urllib.request import HTTPSHandler, ProxyHandler, build_opener
 
 from src.shared.network.http_client import create_urllib_context, create_urllib_opener
@@ -33,6 +34,7 @@ from src.tender_research.providers.ri223_rar_members import (
     extract_ri223_rar_members,
     is_ri223_rar_document,
 )
+from src.tender_research.public_44_attachment_revision import revision_context
 from src.tender_research.repository import TenderRepository
 
 
@@ -217,6 +219,25 @@ def download_tender_documents(
             repo._session.flush()
             continue
         local_path = doc_dir / _safe_filename(doc.file_name, doc.id)
+        if revision_context(doc.raw_meta) is not None:
+            # Paths for distinctly registered versioned attachments must not
+            # depend on a display name reused by several notice editions.
+            try:
+                doc_id = str(UUID(str(doc.id)))
+            except (ValueError, TypeError):
+                doc_id = None
+            if doc_id != str(doc.id):
+                _block_unverified_original(repo, doc, "invalid versioned document identity")
+                failed += 1
+                continue
+            suffix = Path(doc.file_name).suffix.lower()
+            suffix = suffix if re.fullmatch(r"\.[a-z0-9]{1,12}", suffix, flags=re.ASCII) else ".bin"
+            new_path = doc_dir / (doc_id + suffix)
+            if (not new_path.exists() and not new_path.is_symlink() and doc.sha256
+                    and _original_file_problem(doc, max_bytes, path=local_path) is None):
+                # Reuse a truly pinned preexisting original; do not rewrite it.
+                new_path = local_path
+            local_path = new_path
         if local_path.exists() or local_path.is_symlink():
             # A previously interrupted write or colliding filename is not
             # proof of a source original. Only a pinned, matching hash may
