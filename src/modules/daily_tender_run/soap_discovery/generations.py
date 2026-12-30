@@ -124,6 +124,7 @@ class GenerationQueue:
         before_request=lambda: True,
         progress=lambda: None,
         first_timeout_sha256=None,
+        archive_only=None,
     ):
         now = clock()
         if now.utcoffset() is None:
@@ -133,6 +134,13 @@ class GenerationQueue:
         queue, s = entries[-1]
         number = len(entries) - 1
         due = self._due(s, number)
+        if archive_only is not None and (
+            number
+            or due is not None
+            or first_timeout_sha256 is not None
+            or s["status"] != "PENDING"
+        ):
+            raise CollectionHold("archive_only_no_relist")
         if first_timeout_sha256 is not None and (number or due is not None):
             raise CollectionHold("timeout_resume_no_relist")
         if due is not None:
@@ -172,6 +180,7 @@ class GenerationQueue:
             before_request=before_request,
             progress=progress,
             first_timeout_sha256=first_timeout_sha256,
+            **({"archive_only": archive_only} if archive_only is not None else {}),
         )
         now = clock()
         return self._combined(self._chain(k, now, progress), now)
