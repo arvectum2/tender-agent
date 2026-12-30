@@ -78,7 +78,7 @@ def test_two_editions_share_one_original_and_preserve_first_receipt(session, tmp
 
 @pytest.mark.parametrize("changes",[
     {"status":403},{"uid":"different"},{"direct_no_redirect":False},
-    {"sha256":"a"*64},{"size":0},{"observed_at":"2026-11-01T10:00:00"},
+    {"sha256":"a"*64},{"size":0},{"observed_at":"2026-11-01T10:00:00"},{"observed_at":"2020-01-01T00:00:00+00:00"},
     {"edition_key":"b"*64},{"manifest_sha256":"c"*64},{"source_page_sha256":"d"*64},
 ])
 def test_invalid_or_crossed_receipt_holds(changes):

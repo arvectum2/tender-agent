@@ -9,9 +9,10 @@ import hashlib
 import json
 import re
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, datetime
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
+from zoneinfo import ZoneInfo
 
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
@@ -106,7 +107,8 @@ def edition_inventory(*, registry, page_url, page_bytes, page_sha256):
     return edition, items, _digest(edition), _digest({"edition": edition, "attachments": items})
 
 
-def qualify_reuse(*, evidence: HeldEditionReceipt, tender_id: str, maximum_original_bytes: int) -> dict:
+def qualify_reuse(*, evidence: HeldEditionReceipt, tender_id: str, maximum_original_bytes: int,
+                  cutoff: datetime | None = None) -> dict:
     """Validate source manifest and exact original bytes before persistence."""
     if type(evidence) is not HeldEditionReceipt:
         raise ValueError("held receipt required")
@@ -130,7 +132,17 @@ def qualify_reuse(*, evidence: HeldEditionReceipt, tender_id: str, maximum_origi
     if rec["uid"] != item["uid"] or rec["final_url"] != item["url"]:
         raise ValueError("download source identity mismatch")
     at = datetime.fromisoformat(rec["observed_at"])
-    if at.utcoffset() is None:
+    # Only the stock exact Moscow-time indicator is currently admitted.
+    # A bare or ambiguous publication instant cannot grant reuse authority.
+    published = None
+    for fmt in ("%d.%m.%Y %H:%M (МСК)", "%d.%m.%Y %H:%M:%S (МСК)"):
+        try:
+            published = datetime.strptime(edition["published"], fmt).replace(tzinfo=ZoneInfo("Europe/Moscow"))
+            break
+        except ValueError:
+            pass
+    if (at.utcoffset() is None or published is None or at < published
+            or (cutoff is not None and (cutoff.utcoffset() is None or at > cutoff))):
         raise ValueError("download receipt clock unbound")
     _pin(evidence.attachment_bytes, rec["sha256"], maximum_original_bytes)
     return {
@@ -154,7 +166,8 @@ def record_reuse(session, tender, evidence: HeldEditionReceipt, *, source_root: 
     if registered is not tender or (tender.source != "eis" or tender.law_type != "44fz"
             or tender.external_id != evidence.registry or tender.registry_number != evidence.registry):
         raise ValueError("cross-tender edition evidence")
-    values = qualify_reuse(evidence=evidence, tender_id=tender.id, maximum_original_bytes=maximum_original_bytes)
+    values = qualify_reuse(evidence=evidence, tender_id=tender.id,
+                           maximum_original_bytes=maximum_original_bytes, cutoff=datetime.now(UTC))
     page = session.scalars(select(ProcurementRawArtifact).where(
         ProcurementRawArtifact.sha256 == values["source_page_sha256"]).with_for_update()).one_or_none()
     if (page is None or page.tender_id != tender.id or page.artifact_type != "public_detail_documents"
