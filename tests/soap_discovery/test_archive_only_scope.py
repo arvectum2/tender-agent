@@ -394,3 +394,44 @@ def test_real_stock_child_downloads_only_selected_pending_pair(tmp_path, monkeyp
         json.loads(l)["kind"] for l in (hook / "calls.jsonl").read_text().splitlines()
     ]
     assert calls == ["settings", "GET", "GET"]
+
+
+def test_copied_plan_cannot_replace_consumed_control_identity(tmp_path):
+    import os
+    import stat
+
+    from scripts.ops import run_dtr_archive_only as c
+    from src.modules.daily_tender_run.soap_discovery.resumable import js, put
+
+    original = tmp_path.resolve() / "original"
+    original.mkdir(mode=0o700)
+    another = tmp_path.resolve() / "another"
+    another.mkdir(mode=0o700)
+    st = original.lstat()
+    v = {
+        "schema": "tender.dtr-archive-only-plan/1",
+        "cell": c.CELL,
+        "document_type": c.KEY.document_type,
+        "indices": c.INDICES,
+        "max_gets": 6,
+        "max_per_tick": 2,
+        "max_listing_posts": 0,
+        "prior_terminal_sha256": c.PRIOR_TERMINAL,
+        "listing_sha256": c.PRIOR_LISTING,
+        "policy_sha256": c.PRIOR_SCOPE_POLICY,
+        "control_path": str(original),
+        "control_identity": [st.st_dev, st.st_ino, st.st_uid, stat.S_IMODE(st.st_mode)],
+    }
+    raw = js(v)
+    put(original / "PLAN.json", raw)
+    put(another / "PLAN.json", raw)
+    put(original / "ARCHIVE-ONLY-CLAIM.json", b"already consumed")
+    put(
+        another / "ARCHIVE-ONLY-ADMISSION.json",
+        b"same bytes cannot change plan address",
+    )
+    assert c.read_plan(original / "PLAN.json", digest(raw)) == v
+    with pytest.raises(CollectionHold, match="archive_control_identity"):
+        c.read_plan(another / "PLAN.json", digest(raw))
+    assert os.path.lexists(original / "ARCHIVE-ONLY-CLAIM.json")
+    assert not os.path.lexists(another / "ARCHIVE-ONLY-CLAIM.json")

@@ -4,6 +4,7 @@ import argparse
 import base64
 import json
 import os
+import stat
 from contextlib import ExitStack
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
@@ -118,9 +119,19 @@ def declared_expiries(url):
 
 
 def read_plan(path, pin):
+    need(path.is_absolute() and path.resolve() == path, "archive_control_path")
+    control = path.parent
+    directory(control)
+    st = control.lstat()
     raw = read(path, 65536)
     need(digest(raw) == pin, "archive_plan_pin")
     v = json.loads(raw)
+    need(
+        v["control_path"] == str(control)
+        and v["control_identity"]
+        == [st.st_dev, st.st_ino, st.st_uid, stat.S_IMODE(st.st_mode)],
+        "archive_control_identity",
+    )
     need(
         v["schema"] == "tender.dtr-archive-only-plan/1"
         and v["cell"] == CELL
@@ -335,6 +346,7 @@ def run(
         for d in (ancestor, prior, home, control):
             if d is not None:
                 locks.enter_context(pilot_lock(d))
+        need(read_plan(plan, plan_pin) == v, "archive_control_changed")
         observed_context(v, control)
         for n in ("ARCHIVE-ONLY-CLAIM.json", "ARCHIVE-ONLY-TERMINAL.json"):
             need(not os.path.lexists(control / n), "archive_continuation_consumed")
@@ -369,6 +381,7 @@ def run(
         cutoff = datetime.fromisoformat(v["deadline_utc"])
         now = clock()
         need(now < cutoff, "archive_cutoff")
+        need(read_plan(plan, plan_pin) == v, "archive_control_changed")
         claim = js(
             {
                 "plan_sha256": plan_pin,
@@ -389,6 +402,7 @@ def run(
                 status = "HOLD_RESOURCE_OR_CLOCK"
                 break
             try:
+                need(read_plan(plan, plan_pin) == v, "archive_control_changed")
                 observed_context(v, control)
                 finite_successor.verify_sealed_source(
                     Path(__file__).resolve().parents[2],
@@ -449,6 +463,7 @@ def run(
                 ):
                     if k != KEY or clock() >= dispatch_cutoff or len(indices) != 2:
                         return False
+                    need(read_plan(plan, plan_pin) == v, "archive_control_changed")
                     observed_context(v, control)
                     need(
                         digest(read(control / "ARCHIVE-ONLY-ADMISSION.json", 4096))
