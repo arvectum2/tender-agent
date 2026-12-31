@@ -41,25 +41,25 @@ All OPEN unless independently evidenced in existing tracks; this plan does not c
 
 ## 31.12 — дополнительная детализация существующих этапов (OPEN)
 
-- [ ] TA-013-T27 (AC11, refinement T01/T02/T03/T08): reconcile actual capability,
+- [ ] TA-013-T27 (TA-013-AC11, refinement T01/T02/T03/T08): reconcile actual capability,
   source universe/type+per-law region catalogs, public/restricted source
   admission and current pilot receipts; separate source selectors from
   procurement method; explicit unknowns, no new calls from audit.
-- [ ] TA-013-T28 (AC12/AC13, refinement T05/T18): read current schema and
+- [ ] TA-013-T28 (TA-013-AC12/TA-013-AC13, refinement T05/T18): read current schema and
   source history; additive revision/observation/alias migration plan, safe
   backfill replay with distinct attachment references, conflict/unknown
   semantics, existing register/lifecycle preserved, isolated PG evidence.
-- [ ] TA-013-T29 (AC13, refinement T03/T04/T05): server-derived public/tenant
+- [ ] TA-013-T29 (TA-013-AC13, refinement T03/T04/T05): server-derived public/tenant
   admission and ACL through TA/DP/AMC, restricted content isolation,
   negative legacy unscoped API/SaaS tests; no shared private corpus.
-- [ ] TA-013-T30 (AC11/AC15, refinement T04/T07/T09/T11/T15–17):
+- [ ] TA-013-T30 (TA-013-AC11/TA-013-AC15, refinement T04/T07/T09/T11/T15–17):
   independently admitted bounded passive collection from existing process,
   checkpoint source/date/region/type/cursor, source budgets separate from
   business matches, oldest backlog/cohort expansion only after evidence.
-- [ ] TA-013-T31 (AC14, refinement T06/T22/T23 with TA014): local read-side
+- [ ] TA-013-T31 (TA-013-AC14, refinement T06/T22/T23 with TA014): local read-side
   corpus query & versioned filters, one procedure many profiles, no
   profile-driven provider request, scope/coverage/readback and ACL proof.
-- [ ] TA-013-T32 (AC12/AC13/AC14/AC15, refinement T24–26): exact migration/backfill and
+- [ ] TA-013-T32 (TA-013-AC12/TA-013-AC13/TA-013-AC14/TA-013-AC15, refinement T24–26): exact migration/backfill and
   rollout rollback, natural cycles/cost, security and data preservation,
   independent actual source/DP/AMC acceptance. Do not close prior gates
   or duplicate existing operations without their own evidence.
