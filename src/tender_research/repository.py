@@ -4,6 +4,7 @@ import hashlib
 import json
 import re as _re
 from datetime import datetime, timedelta, timezone
+from typing import TYPE_CHECKING
 
 from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
@@ -20,6 +21,9 @@ from src.tender_research.models import (
     ProcurementWebPage,
     ProcurementWebSearchResult,
 )
+
+if TYPE_CHECKING:
+    from src.tender_research.catalog_query import CatalogPage, CatalogQuery
 
 
 def _revision_identity(raw_meta: dict | None) -> str | None:
@@ -144,6 +148,54 @@ class TenderRepository:
         return list(self._session.execute(
             select(ProcurementTender).order_by(ProcurementTender.created_at.desc()).limit(limit).offset(offset)
         ).scalars().all())
+
+    def search_admitted_tenders(self, admitted_tender_ids: tuple[str, ...], query: CatalogQuery) -> CatalogPage:
+        """Only for an already-authorized, server-derived finite ID set.
+
+        Does not grant tenancy or infer that legacy rows are public. The
+        caller must establish rights and withhold this method from unscoped
+        clients. No provider access, ORM autoflush, or registry mutations.
+        """
+        from uuid import UUID
+
+        from src.tender_research.catalog_query import (
+            MAX_SCOPE,
+            CatalogQuery,
+            build_catalog_page,
+            project_catalog_row,
+        )
+
+        if not isinstance(query, CatalogQuery):
+            raise TypeError("typed catalog query required")
+        query = CatalogQuery.model_validate(query)
+        if not isinstance(admitted_tender_ids, tuple) or len(admitted_tender_ids) > MAX_SCOPE:
+            raise ValueError("explicit finite admitted scope required")
+        try:
+            if any(not isinstance(i,str) or str(UUID(i)) != i for i in admitted_tender_ids):
+                raise ValueError("invalid scope identity")
+        except (ValueError, AttributeError, TypeError):
+            raise ValueError("invalid scope identity") from None
+        if len(set(admitted_tender_ids)) != len(admitted_tender_ids):
+            raise ValueError("duplicate admitted identity")
+        if not admitted_tender_ids:
+            return build_catalog_page([], admitted_tender_ids, query)
+        t = ProcurementTender
+        stmt = select(t.id, t.source, t.external_id, t.registry_number, t.title,
+                      t.law_type, t.region, t.customer_name, t.customer_inn,
+                      t.nmck_amount, t.currency, t.application_deadline,
+                      # Select only explicit metadata scalars, never the raw
+                      # JSON blob (which can contain restricted source data).
+                      t.raw_payload["discovery"]["registry_number"].as_string().label("method_discovery_registry"),
+                      t.raw_payload["discovery"]["law_type"].as_string().label("method_discovery_law"),
+                      t.raw_payload["discovery"]["card_url"].as_string().label("method_card_url"),
+                      t.raw_payload["discovery"]["raw"]["reestr_number"].as_string().label("method_raw_registry"),
+                      t.raw_payload["discovery"]["raw"]["law"].as_string().label("method_raw_law"),
+                      t.raw_payload["discovery"]["raw"]["card_url"].as_string().label("method_raw_card_url"),
+                      t.raw_payload["discovery"]["raw"]["procedure_type"].as_string().label("method_raw_label"),
+                      ).where(t.id.in_(admitted_tender_ids))
+        with self._session.no_autoflush:
+            stored = self._session.execute(stmt).mappings().all()
+        return build_catalog_page([project_catalog_row(row) for row in stored], admitted_tender_ids, query)
 
     def count_tenders(self) -> int:
         return self._session.execute(select(func.count(ProcurementTender.id))).scalar() or 0

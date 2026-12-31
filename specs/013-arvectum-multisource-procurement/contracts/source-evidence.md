@@ -33,3 +33,61 @@ Pointer: private atomic latest (immutable relative report root, report+rows SHA,
 - Verified finite no-data => covered empty; unverified NSI descriptors and false service flags never admit region/whole market. Listing >2 archives retained/resumed with ≤2 GET/tick and no repeat POST; crash/429/unknown no replay; verified existing cell unchanged.
 - Naive 223 deadline and expired doc URL review; 6 inventory IDs incl signature, 5 originals + one restricted material draft => incomplete required & REVIEW even if model claims GO; if the missing item is optional signature instead, inventory may complete and required packet may complete but full-original completion false and missing item still visible; clean required binding may recommend for owner review, not bid.
 - Foreign URL, malicious nested archive/path escape, symlink and forged receipt rejected. Latest attempt failed with old valid report => historical, not fresh/zero. One governed authority shared across profiles, no second dispatch via profile alias.
+
+## 31.12.2026 — internal finite catalog query (SOURCE candidate)
+
+FR-023 / AC14 first offline slice, also shared with TA-014 AC11 and downstream
+AMC Spec003. Read-only `TenderRepository.search_admitted_tenders(admitted_tender_ids,
+query: CatalogQuery) -> CatalogPage` over existing `procurement_tenders` rows.
+Caller must supply an explicit server-derived tuple of at most 5000 distinct
+canonical row UUIDs, after authorized metadata scope/entitlement checks. Empty
+scope returns empty without querying; missing admitted rows produce PARTIAL.
+This is NOT a tenancy grant, public API, corpus inventory, provider call, an
+immutable revision/lot identity, or a new registry. The existing legacy
+projection is mutable and unscoped, so never accept these IDs from clients or
+infer publicity from source values. No HTTP route is added. The caller's
+production ACL, authoritative revision proof, scale/index plan and actual AMC
+local query remain open before release (FR-021, FR-024, AC12–14).
+
+- `CatalogQuery`: `laws` (44fz/223fz/commercial/UNKNOWN), `purchase_methods`,
+  `regions` are bounded multi-label selectors (OR within, AND across). Empty
+  means no restriction. `source` and region/method labels compare exact
+  casefold; `buyer` and `text` are bounded literal substring, `buyer_inn` exact.
+  `text` searches title and stored external/registry identifiers. `currency`
+  is a stored three-letter code, required for inclusive `price_from/to`
+  Decimal bounds. `deadline_from/to` need an aware datetime, inclusive;
+  unzoned stored deadline remains UNKNOWN. `unknown_fields` selects records
+  missing every requested field and cannot overlap a known filter for the
+  same field. Unknown is never zero. `limit` 1–100, `offset` 0–5000. Sorted
+  by exact row ID within the same read; offset is not a snapshot/cursor.
+- Returned row fields are `id, source, external_id, registry_number, title,
+  law, purchase_method, region, buyer, buyer_inn, price, currency, deadline,
+  unknown_fields, value_basis=LEGACY_CURRENT_PROJECTION`. Stored legacy values
+  are not independently accepted official facts. Existing float NMC is
+  converted through its decimal string for consistent comparison, not new
+  minor-unit source precision. No status: transport `completed` can differ
+  from legal state. No clickable source URLs or raw payload, attachments,
+  owner decisions, profile ranks, permissions or other tenant data.
+- Method is only the existing public 44-FZ parser's stored native procedure
+  code label when the exact EIS source/registry, raw/discovery law and identity,
+  HTTPS official card path and registry parameter agree. It is a retained
+  observation, not a proven current legal method/revision. 223 `purchaseCodeName`
+  exists in DTR Notice projection but is not retained by this current domain
+  row; remains UNKNOWN. No XML selector/title inference. Query selects only
+  seven explicit JSON method metadata scalars, never the full raw payload.
+- `CatalogPage`: `scope_count/read_count/missing_count/matched_count`,
+  `coverage_state=FINITE_ADMITTED_PROJECTION|PARTIAL_ADMITTED_PROJECTION`,
+  `market_coverage=UNKNOWN`. `facets` key law/purchase_method/region/source/currency,
+  known label counts only; same casefold labels collapse. `unknown_counts` for
+  law/purchase_method/region/buyer/buyer_inn/price/currency/deadline count missing
+  values in the entire matched authorized finite subset, not page or market.
+  An empty subset is never proof of national market absence.
+
+Offline acceptance here checks existing repository SQL against synthetic
+in-memory rows: one ID-bounded SELECT, no result/aggregate/metadata outside
+scope, no autoflush of pending writes, no full raw payload or provider access,
+no broad loading; method parser round-trip and hostile mismatches; OR/AND,
+amount/currency and UTC boundaries, unknown-vs-zero and stable page ordering.
+Actual Postgres deployment, ACL admission, immutable revisions, production
+index performance, complete source evidence, source crawl, profiles and real
+AMC remain OPEN; no existing Spec013/014/015/016 criterion is closed here.
