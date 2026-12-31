@@ -36,10 +36,12 @@ This source component does not construct the actual owner authorization or indep
 
 ## Spec015 T05 — exact retained EIS buyer identifiers
 For an already admitted 44-FZ notice, INN and KPP now require a unique
-immediate child of the selected customer element, like the buyer name.
+immediate scalar-leaf child of the selected customer element; all
+matching immediate elements are counted, including blank duplicates.
 Nested contact/related-entity identifiers are not buyer facts, and a
 valid direct buyer identifier is not made ambiguous by such nested
-fields. Duplicate direct identifiers remain unresolved. Existing
+fields. Duplicate direct identifiers and mixed-content values remain
+unresolved. Existing
 source revision, exact XML hash, namespace, catalogue, fact/evidence
 digest and server admission gates are unchanged. This source-only
 regression does not infer the buyer from organizer/contact data or

@@ -517,6 +517,16 @@ class NoticeWitness(unittest.TestCase):
             )
             self.assertNotIn("customer.inn", values)
             self.assertEqual(values["customer.kpp"]["value"], "123456789")
+        with self.subTest("blank duplicates are still duplicate direct fields"):
+            _, values = projected(
+                "<INN>1234567890</INN><INN/><KPP/><KPP>123456789</KPP>"
+            )
+            self.assertFalse(values)
+        with self.subTest("mixed-content identifier is not a scalar source field"):
+            _, values = projected(
+                "<INN>1234567890<contactPerson/></INN><KPP>123456789<other/></KPP>"
+            )
+            self.assertFalse(values)
 
 
 class BatchPlanning(unittest.TestCase):
