@@ -56,3 +56,35 @@ evidence; never infer an empty market. No second scheduler, fetch, DB
 write, or registry merge is needed for this display. A separately
 reviewed exact AMC candidate and owner portal GET acceptance are still
 required. This document does not authorize deployment or source replay.
+
+## 14:06 MSK — local READY requalification, no successor admitted
+
+Last successful observation 11:30:59 MSK: 3 VERIFIED / 2 PENDING /
+11 MISSING, 1,308 XML. Natural tick 12:32:43 reached HOLD, observation
+12:52:54, publication 13:14:12, later attempt STOPPED_OWNER_OR_REVIEW.
+Old terminal `5ec054f0b92e1449b366ad25270a9354b8fc7f1b766d2979c5132c1ddec4b80e`
+and HOLD `b07dca2a0c3396a2d6b0005297cdddab6f171bd449ad3fe4f7448a0c76f105de`
+remain unchanged. Actual 3 VERIFIED / 1 READY / 1 PENDING / 11 MISSING,
+1,312 XML. The last archive completed but the group seal did not; no
+provider failure is established. Shortlist digest unchanged; no new
+actionable bid.
+
+14:06:38 MSK: source candidate
+`4d84b2906d3bb3eb00f3763d88b093d3261b8e7f` (independent source GO)
+performed full local read-only native verification of the exact READY
+cell's 3 archives and 204 XML (0 rejected; 0.421 s). The inert two-file
+proposal receipt SHA-256:
+`4954e5d226f06cfb7769d9215314cada800d78c065eceb9e706db578035b1b0c`.
+Proposed completion seal SHA-256:
+`927380bed7b486847331cb602df473c66a1d1c80b5ec6e8601c0e908b72a108e`.
+Current cell ledger
+`85a694752661fd19dcc82a3e33b742b22b703ddd41dd79e5baa9c6938b0550b4`;
+proposed seal-only successor ledger
+`0b7b96405ae338d74451ec0da5a90db2bb7f6d5c01168e21bdb70fc298ab965f`.
+No provider calls, no new dispatch, no old journal/HOLD mutation; live
+seal remains absent and current cell READY. This is an inert actual
+proof for independent review, not owner-authorized installation.
+Only if separately admitted in a bound successor would the expected
+result be 4 VERIFIED / 1 PENDING / 11 MISSING, same 1,312 XML.
+Any continued natural schedule is another distinct decision, with the
+original scope/caps/cutoff and prior tick budget preserved.
