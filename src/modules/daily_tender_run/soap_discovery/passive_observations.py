@@ -23,6 +23,7 @@ from src.modules.daily_tender_run.soap_discovery.soap_projection import (
     ProjectionError,
     digest,
 )
+from src.shared.eis_notice_method import verified_44_notice_method
 
 MAX_CELLS = 256
 MAX_DOCUMENTS = 10_000
@@ -46,6 +47,18 @@ class Observation:
 
     @property
     def wire(self):
+        # Only FullQueue's validated Notice path calls this for archive
+        # observations. Its namespace/type/law and source cell already agree.
+        native = (
+            verified_44_notice_method(self.notice.law, self.notice.document_type)
+            if isinstance(self.notice, Notice)
+            else None
+        )
+        declared = (
+            self.notice.purchase_method
+            if isinstance(self.notice, Notice) and self.notice.law == "223fz"
+            else None
+        )
         return {
             "source": "EIS_SOAP_ARCHIVE",
             "slice": self.slice_id,
@@ -53,8 +66,14 @@ class Observation:
             # Archive selector is not proof of buyer/contract delivery region.
             "procurement_region": "UNKNOWN",
             "lot": "UNKNOWN",
-            "purchase_method": getattr(self.notice, "purchase_method", None)
-            or "UNKNOWN",
+            "purchase_method": native or declared or "UNKNOWN",
+            "purchase_method_provenance": (
+                "EIS_44FZ_VERIFIED_NOTICE_TYPE"
+                if native
+                else "EIS_223FZ_DECLARED_LABEL"
+                if declared
+                else "UNKNOWN"
+            ),
             "source_receipt_chain_sha256": self.source_receipt_chain_sha256,
             "kind": "NOTICE"
             if isinstance(self.notice, Notice)
@@ -88,7 +107,7 @@ class ObservationBatch:
     def manifest(self):
         verified = sum(c.state == "VERIFIED" for c in self.cells)
         return {
-            "schema": "tender.eis-passive-observations/1",
+            "schema": "tender.eis-passive-observations/2",
             "state": "VERIFIED_SCOPE_ONLY"
             if verified == len(self.cells)
             else "INCOMPLETE_SCOPE",

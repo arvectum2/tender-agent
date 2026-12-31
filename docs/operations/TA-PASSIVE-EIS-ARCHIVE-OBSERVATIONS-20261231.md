@@ -49,3 +49,44 @@ remained VERIFIED_DRAFT_NOT_AUTHORIZED. Plan
   insertion. The first read failed closed on an expectation that all 1312 were
   verified; the next read reconciled the 200 pending-cell records explicitly.
   This is staged archive custody evidence only, not production admission.
+
+## Native XML method channel (2027-01-01)
+
+Schema /2 adds an explicit method provenance field. The existing original-cohort
+mapping of verified EF/EZK/EOK type to canonical auction/quotation/open electronic
+competition enum was extracted into a shared pure helper and remains unchanged
+for the original cohort. The archive adapter uses it only for parsed 44-FZ
+Notice objects after FullQueue's verified cell, law/type and exact XML namespace
+checks. Cancellation events, unsupported types and any 223-FZ method mapping
+remain UNKNOWN. A 223-FZ label already directly supplied by the existing parser
+is preserved as a distinct declared-label channel; never reinterpreted as 44-FZ.
+
+The HTML source proof and labels used by catalog_query are untouched. Native
+archive method enums are not HTML discovery source evidence and do not add
+current legal status, eligibility, procurement region, lot or tenant admission.
+The previous /1 receipt above remains exact historical evidence; the /2 wire
+manifest incorporates the new field and therefore has a different digest.
+
+### Actual same-stage /2 readback
+
+Exact source commit `ceca006c8ae739ee2b8d95eebe4c93cd1b795638` independently
+source-reviewed GO. Network/file-write denied sandbox, no registration, database,
+provider or source mutations. Source census, receipt and plan identical to /1.
+
+| Verified 44-FZ XML method (edition count) | Count |
+| --- | ---: |
+| Electronic auction | 789 |
+| Electronic quotations | 204 |
+| Open electronic competition | 119 |
+| Unclassified | 0 |
+| Total | 1112 |
+
+All 1112 method values are provenance EIS_44FZ_VERIFIED_NOTICE_TYPE. Still 1097
+unique procedure IDs, 4 VERIFIED/1 PENDING/11 MISSING cells; pending 200 XML
+excluded, total source receipt 1312 reconciled. 223-FZ not admitted, current
+legal status, lot and procurement region unknown, no current market claim.
+Manifest SHA256 `fa4e69afe81c60c1ee0688dfce93bed6933bc7e11fa7d292a087832b963295e8`,
+observation chain `43e047cd72c9064166eccac8d993c835dc117fbf33a085203403ef8c81d4bf72`.
+All 94 source entries unchanged before/after, exact /1 census SHA256
+`a8fbe095690947a6e1100cfd370fdd7e8389b1783031331d79805e54d94d9b9c`.
+This remains a staged NOT_AUTHORIZED readback; no production admission.

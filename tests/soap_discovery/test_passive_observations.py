@@ -163,3 +163,55 @@ def test_scope_drift_detected(setup, monkeypatch):
     monkeypatch.setattr(q, "status", status)
     with pytest.raises(CollectionHold, match="passive_scope_changed"):
         read_admitted_eis_observations(q, [K], now=NOW)
+
+
+def test_archive_method_from_verified_44_notice_type_only(setup):
+    from src.modules.tender_operator_agent_demo.r4_official_competitive_cohort import (
+        METHODS,
+    )
+    from src.shared.eis_notice_method import (
+        OFFICIAL_44_NOTICE_METHODS,
+        verified_44_notice_method,
+    )
+
+    q, key = setup
+    expected = {
+        "epNotificationEF2020": "COMPETITIVE_ELECTRONIC_AUCTION",
+        "epNotificationEZK2020": "COMPETITIVE_ELECTRONIC_QUOTATIONS",
+        "epNotificationEOK2020": "COMPETITIVE_OPEN_ELECTRONIC_COMPETITION",
+    }
+    assert METHODS is OFFICIAL_44_NOTICE_METHODS
+    assert METHODS == expected
+    for number, (typ, method) in enumerate(expected.items(), 1):
+        k = replace(K, document_type=typ)
+        raw = (
+            xml44()
+            .replace(b"epNotificationEF2020", typ.encode())
+            .replace(b"0123456789012345678", f"{number:019d}".encode())
+        )
+        fill(q, key, k, SyntheticSource(raw))
+        result = read_admitted_eis_observations(q, [k], now=NOW)
+        row = result.observations[0].wire
+        assert row["purchase_method"] == method
+        assert row["purchase_method_provenance"] == "EIS_44FZ_VERIFIED_NOTICE_TYPE"
+        assert row["payload"]["purchase_method"] is None
+        assert result.manifest["schema"] == "tender.eis-passive-observations/2"
+        assert verified_44_notice_method("223fz", typ) is None
+    assert verified_44_notice_method("44fz", "epNotificationEZT2020") is None
+    assert verified_44_notice_method("44fz", "epNotificationCancel") is None
+
+
+def test_223_declared_label_not_reinterpreted_as_44_method(setup):
+    from .test_soap_catalog import K2
+    from .test_soap_projection import xml223
+
+    q, key = setup
+    raw = xml223().replace(
+        b"</name>",
+        "</name><purchaseCodeName>Открытый конкурс</purchaseCodeName>".encode(),
+    )
+    fill(q, key, K2, SyntheticSource(raw))
+    result = read_admitted_eis_observations(q, [K2], now=NOW)
+    row = result.observations[0].wire
+    assert row["purchase_method"] == "Открытый конкурс"
+    assert row["purchase_method_provenance"] == "EIS_223FZ_DECLARED_LABEL"
