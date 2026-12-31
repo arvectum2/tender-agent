@@ -44,3 +44,29 @@ allowlisted; nested role metadata and TA source-read metadata are strict too.
 Contradictory extra migration/write/provider claims are rejected even after
 recomputing downstream TA/ARC/AMC pins. Six CP3.15.3 test methods pass in
 normal and -O; no runtime activation or new receipts.
+
+## Reviewed materialization successor /2 (source candidate)
+
+The historical /1 draft and materialization remain unchanged: the originally
+reviewed 4,442 source rows, 4,024 venv entries and 17/17 qualification
+cannot be repinned to a different release. For a subsequent inactive source
+composition, the pure draft accepts two additional independently pinned inputs:
+a complete venv manifest and a canonical reviewed-materialization /2 envelope
+binding the exact candidate commit/tree, source and venv manifest digests and
+counts, qualification digest and paired normal/optimized test counts (at
+least the historic 17), and exact materialization plan digest. The source
+manifest still requires unique normalized paths and exact file digests/modes.
+The venv manifest requires CP3.15.3, an interpreter digest, exact path/kind/
+mode/file-digest or symlink target records, and a matching per-kind census.
+The external qualification counts and manifest pins must match the actual
+reviewed inputs, with no DB/provider writes or schema change.
+
+The /2 draft pins those values and the separate review digest. Its /2
+materialization envelope repeats the source/venv/review digests and exact
+counts. Missing, tampered, duplicated, downgraded or contradictory inputs
+fail closed. The owner-approved package, source binding, role probes, new
+readiness and preserved historical DB/ARC/AMC boundaries remain the existing
+contract. A matching review envelope is not a signed/actual review by itself:
+the independent origin and owner approval of the exact package remain
+external prerequisites. No new admission, provider authority, actual
+deployment or production receipt is created by this source candidate.
