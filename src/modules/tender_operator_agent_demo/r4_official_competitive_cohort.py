@@ -8,11 +8,8 @@ from collections import Counter
 from pathlib import Path
 from xml.etree import ElementTree
 
-METHODS={
-    "epNotificationEF2020":"COMPETITIVE_ELECTRONIC_AUCTION",
-    "epNotificationEZK2020":"COMPETITIVE_ELECTRONIC_QUOTATIONS",
-    "epNotificationEOK2020":"COMPETITIVE_OPEN_ELECTRONIC_COMPETITION",
-}
+from src.shared.eis_notice_method import OFFICIAL_44_NOTICE_METHODS as METHODS
+
 PRICE_IDS={"0148300050426000047","0318200087026000163","0348100024426000052"}
 
 
