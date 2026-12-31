@@ -49,3 +49,20 @@ remained VERIFIED_DRAFT_NOT_AUTHORIZED. Plan
   insertion. The first read failed closed on an expectation that all 1312 were
   verified; the next read reconciled the 200 pending-cell records explicitly.
   This is staged archive custody evidence only, not production admission.
+
+## Native XML method channel (2027-01-01)
+
+Schema /2 adds an explicit method provenance field. The existing original-cohort
+mapping of verified EF/EZK/EOK type to canonical auction/quotation/open electronic
+competition enum was extracted into a shared pure helper and remains unchanged
+for the original cohort. The archive adapter uses it only for parsed 44-FZ
+Notice objects after FullQueue's verified cell, law/type and exact XML namespace
+checks. Cancellation events, unsupported types and any 223-FZ method mapping
+remain UNKNOWN. A 223-FZ label already directly supplied by the existing parser
+is preserved as a distinct declared-label channel; never reinterpreted as 44-FZ.
+
+The HTML source proof and labels used by catalog_query are untouched. Native
+archive method enums are not HTML discovery source evidence and do not add
+current legal status, eligibility, procurement region, lot or tenant admission.
+The previous /1 receipt above remains exact historical evidence; the /2 wire
+manifest incorporates the new field and therefore has a different digest.
