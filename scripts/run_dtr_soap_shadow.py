@@ -428,6 +428,30 @@ def narrow_dispatch_diagnostic(cycle, root):
     }
 
 
+def group_dispatch_diagnostic(cycle, action):
+    """Retain a bounded status/reason even if the grouped dispatcher stopped."""
+    allowed = {
+        "RESOURCE_HOLD", "TIMEOUT_NOT_DUE", "CALLER_STATE_CHANGED",
+        "SUPERVISOR_TIMEOUT", "UNCLASSIFIED", "ARCHIVE_ONLY_NOT_DUE",
+        *(f.name for f in Failure),
+    }
+    c = cycle if type(cycle) is dict else {}
+    status = c.get("status")
+    reason = c.get("reason")
+    if type(status) is not str or status not in {"PASS", "HOLD", "PAUSED"}:
+        status = "NO_DISPATCH" if cycle is None else "UNCONFIRMED"
+    if reason is not None and (type(reason) is not str or reason not in allowed):
+        reason = "UNCLASSIFIED"
+    if reason is None and status in {"HOLD", "PAUSED", "UNCONFIRMED"}:
+        reason = "UNCLASSIFIED"
+    if status == "NO_DISPATCH":
+        reason = ("SOURCE_REVIEW" if action == "HOLD_SOURCE_REVIEW" else
+                  "RESOURCE_HOLD" if action == "PAUSE_RESOURCE" else None)
+    return {"schema": "tender.dtr-finite-dispatch-diagnostic/1",
+            "supervisor_status": status, "supervisor_reason": reason,
+            "http_result_confirmed": False}
+
+
 def run(
     policy,
     pin,
@@ -744,6 +768,7 @@ def run(
             **(
                 {
                     "finite_group_ledger": finite_group.ledger(root, before["cells"]),
+                    "dispatch_diagnostic": group_dispatch_diagnostic(cycle, action),
                     "finite_group_admission_sha256": group_approval,
                     "finite_group_source_manifest_sha256": group_source,
                 }
