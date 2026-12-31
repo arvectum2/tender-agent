@@ -318,3 +318,54 @@ class V8Tests(TestCase):
             s = v8_successor(owner={"owner_message_id": "Sentinel_" + old * 32})
             with self.assertRaisesRegex(ValueError, "v8_historical_owner_reuse"):
                 V.verify_successor_v8(**s)
+
+    def test_f01_exact_historical_v7_targets_rejected_individually(self):
+        p = v8_prior()
+        d = V.prior_draft_v8(**p)
+        old_plist, old_launcher = (
+            d["prior_amc_plist_sha256"],
+            d["prior_amc_launcher_sha256"],
+        )
+        v8_plist, v8_launcher = (
+            d["amc_v8_prior_plist_sha256"],
+            d["amc_v8_prior_launcher_sha256"],
+        )
+        for plist, launcher in (
+            (old_plist, old_launcher),
+            (old_plist, v8_launcher),
+            (v8_plist, old_launcher),
+            (old_plist, "0" * 64),
+            ("0" * 64, old_launcher),
+        ):
+            target = {
+                "amc_successor_plist_sha256": plist,
+                "amc_successor_launcher_sha256": launcher,
+            }
+            # Rehash package, owner approval, binding, TA, ARC and AMC.
+            # Match the target pins in AMC itself; denial is semantic, not stale hashes.
+            s = v8_successor(p, package=target, amc=target)
+            with (
+                self.subTest(target=target),
+                self.assertRaisesRegex(
+                    ValueError, "v8_successor_historical_v7_preimage"
+                ),
+            ):
+                V.verify_successor_v8(**s)
+        target = {
+            "amc_successor_plist_sha256": v8_plist,
+            "amc_successor_launcher_sha256": v8_launcher,
+        }
+        self.assertEqual(
+            V.verify_successor_v8(**v8_successor(p, package=target, amc=target))[
+                "state"
+            ],
+            "MATCHED_EVIDENCE_ONLY_NOT_AUTHORITY",
+        )
+
+    def test_historical_v8_manifest_cannot_alias_known_v7_launcher(self):
+        p = v8_prior()
+        d = V.prior_draft_v8(**p)
+        files = p["v8_manifest"].object()["files"]
+        files["amc_a8_dated_filter_launcher.py"] = d["prior_amc_launcher_sha256"]
+        with self.assertRaisesRegex(ValueError, "v8_manifest"):
+            V.prior_draft_v8(**v8_prior(manifest={"files": files}))

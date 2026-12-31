@@ -165,7 +165,9 @@ def prior_draft_v8(
         and m["prior_plist_sha256"]
         == m["files"]["PRIOR-V7.plist"]
         == d["prior_amc_plist_sha256"]
-        and all(m[k.removeprefix("amc_")] == d[k] for k in V7_PINS),
+        and all(m[k.removeprefix("amc_")] == d[k] for k in V7_PINS)
+        and m["files"]["amc_a8_dated_filter_launcher.py"]
+        != d["prior_amc_launcher_sha256"],
         "v8_manifest",
     )
     B.need(
@@ -322,6 +324,20 @@ def prior_draft_v8(
             for k in owner_id_keys
         ),
     }
+
+
+def _successor_preimage_safe(d, package):
+    """Exact known V7 preimages are rollback only, not V8 activation targets.
+
+    The same currently installed V8 artifact may be retained while a source
+    binding changes. A new exact owner-approved candidate still needs actual
+    V8 readback and independently authenticated evidence.
+    """
+    B.need(
+        package["amc_successor_plist_sha256"] != d["prior_amc_plist_sha256"]
+        and package["amc_successor_launcher_sha256"] != d["prior_amc_launcher_sha256"],
+        "v8_successor_historical_v7_preimage",
+    )
 
 
 def _preflight_clock(d, approved, now, owner_authorization):

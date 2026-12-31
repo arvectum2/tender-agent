@@ -58,3 +58,14 @@ installer/readback are NOT supplied or admitted by this candidate. The
 existing native materialization remains pending its own local approval.
 No historical V7 or V8 receipts were replaced, no production readiness
 receipt generated, and no authority inferred from source contract tests.
+
+### Independent F01 correction
+
+An exact historical V7 plist or launcher is a rollback preimage only: either
+pin alone is now rejected as a /3 source-activation target, even if the whole
+package/owner/binding/TA/ARC/AMC chain is rehashed and claims V8. The historical
+V8 manifest itself may not alias the known V7 launcher. Exact current V8
+plist/launcher continuity is still allowed with independently authenticated
+current preimage, new explicit package and approval, distinct post-rebind
+process identity and all V8 readback/role/ARC guards. This is not permission
+to activate or rollback. Legacy /1 and /2 public contracts are unchanged.

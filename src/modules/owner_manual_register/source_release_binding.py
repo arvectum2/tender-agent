@@ -809,6 +809,8 @@ def _verify_successor_common(
         },
         "source_package",
     )
+    if v8:
+        V8._successor_preimage_safe(d, pk)
     need(
         oa["schema"] == auth_schema
         and oa["actual_owner_confirmed"] is True
