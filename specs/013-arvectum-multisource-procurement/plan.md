@@ -61,3 +61,19 @@ Proposed small-purchase desired 15–30m after per-source documented quota + pil
 Owner Nikita accountable for profile/cost/operational admission and participation decision. A49 responsible TA-013/EIS+ZMO source foundation, collection/qualification producer. A50 responsible TA-014 separate profile, peer review TA-013 exact changes; shared foundation changes assigned once, A50 review not concurrent own changes. A47/A48 Company/AMC consumer and independent verification; A48 roadmap overlay and cross-spec trace; root coordinates one change-owner per source/repo and release. If reviewer wrote code, another qualified independent reviewer verifies. Local source commits and protected CI/GitHub/mirror through normal approvals. Store compact checkpoints with commit/tree and exact receipt status after each stage; no claims of closure with HOLD.
 
 Rollback: before an admitted runtime cutover, snapshot source manifests, exact existing schedule/plist/launch definitions and pointer, keep only one live writer. On failure stop newly admitted lane, restore exact prior approved schedule/source/pointer without rerunning source; preserve intent/receipts and current failure status. Manual reconciliation for uncertain dispatch, never delete originals or history. Resource governor, privacy, account and security admission never weakened. Source-only rollback revert only intended commit; do not discard unrelated worktrees.
+
+
+## Уточнение 31.12 — один корпус, существующие P0–P5 без дублирования
+
+| Шаг | Существующий этап | Новая проверяемая детализация |
+|---|---|---|
+| 0 | P0/P1 capability & DUAL-00 | Инвентаризация TA/DP/AMC runtime, актуальных 44/223 per-law NSI, документированных selectors/type catalog, source admission public/restricted и отличия live/pilot/source-only. Не считать fallback 01–99 авторитетным каталогом и не предполагать коммерческий доступ. |
+| 1 | P1/P4 local replay | Reuse current `procurement_tenders`, проект additive observation/revision/alias/migration, exact offline import parity из сохранившихся receipts, unknown backfill; isolated PostgreSQL rollback/tenant auth/grant tests за отдельным допуском. DP generic index/source custody, TA semantics, no second DB. |
+| 2 | P2/P3 governed intake | Один имеющийся source scheduler, физический checkpoint source/date/region/type/page/cursor, passive metadata across admitted universe; profile rules downstream. One existing admitted source finite pilot only after independent source and owner allowance; no duplicate existing transport. |
+| 3 | P2/P3 incremental cohorts | Authoritative denominator and exact documented types incl currently missing methods/events; independently admit next real cohort, budget, natural receipts and gap handling. Fair backlog. No national ETA before capacity evidence. |
+| 4 | P5 AMC readside | Versioned query over existing local corpus/filter profile + source coverage vs matches, both tenants logically isolated; use existing owner views; cheap metadata first, selected detail/doc/AI remains bounded separately. No direct SQL/UI provider requests. |
+| 5 | P5/recovery | Snapshot preimage, additive rollback without deleting old records, independent denied/stale/failure/recovery readback; first normal receipt and AC08 observation of 3 cycles/7 days; source GO/pilot/deployed actual distinguished. |
+
+Prerequisites and all older gates remain in force; no parallel phase or
+new scheduler is materialized by these notes. PA/DP generic acquisition,
+TA business fields and AMC consumer ownership remain as defined above.

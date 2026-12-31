@@ -128,3 +128,12 @@ eligibility and Sionika capability await proof. Next executable work:
 T01/T03 and local T04/T05 bounded implementation; T09 natural receipt
 when due; docs-only T11/T13/T14/T15 can be researched independently,
 but external operations after exact owner-admitted scope.
+
+
+31.12 — добавочное уточнение к T03/T04/T07/T17–20 (AC11 OPEN): совместно
+проверить TA-013 T27–32 как один shared producer, не дублировать
+реализацию. Отдельно доказать два profile views над одной public
+identity, неизменность source request count при смене фильтра,
+restricted source/attachment isolation, корректность positions/mixed
+lot/decision, источник полноты и actual AMC owner readback. Отсутствие
+подтверждения новых source permits оставляет соответствующий lane OPEN.

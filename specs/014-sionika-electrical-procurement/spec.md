@@ -386,3 +386,29 @@ runtime without separate decision. Source collection beyond S01–S07 needs
 new review; research-only EIS reports are not active Sionika award proof.
 Scope includes Russian equipment procurement, but completion means actual
 defined source-specific proof; unknown areas remain accurately marked.
+
+
+## Уточнение владельца 31.12 — общий пассивный каталог, изоляция Сионики
+
+Вместо ещё одной системы сбора применять уточнённые
+[TA-013 FR-020–024 / AC11–15](../013-arvectum-multisource-procurement/spec.md#дополнение-владельца-31122026--единый-пассивный-каталог-разные-профили).
+Общий корпус включает доступные публичные метаданные всех допущенных
+источников независимо от отраслевых ключевых слов, правовые признаки и
+способ закупки — фильтры; физические source/section/date/cursor slices
+сохраняются для доказуемого охвата. Отдельный Sionika tenant/profile and
+policy version, независимые решения, budget/eligibility/позиции и доступ
+к непубличным исходникам. Закрытая закупка/аккаунт Арвектума не становится
+автоматически доступной Сионике. Никакой дублирующей БД, второго сборщика,
+параллельного DP индекса, автоматического Deal или новой закупочной роли.
+
+**FR17/AC11 (дополнительный OPEN):** одна public canonical procedure может
+матчиться обоими профилями с разными причинами и рекомендациями; частные
+срезы остаются tenant-bound. В AMC Сионика самостоятельно меняет
+авторизованный фильтр по источнику/44/223/commercial/способу, заказчику,
+позиции, региону, датам, цене, тексту и статусу. Изменение фильтра/профиля
+не меняет первичный source corpus либо число provider requests. Показать
+непротиворечивый source coverage/unknown отдельно от электротехнических
+matches; нет нулевой выдачи по всему рынку при неполном scope. Negative
+cross-tenant read/write/search/detail/aggregate/doc tests и реальные
+source/AMC readback обязательны; TA-013 AC11–15 общая зависимость, не
+новая независимая копия.
