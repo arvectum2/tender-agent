@@ -122,7 +122,10 @@ def _read_authority(pins, principal, operation, clock):
             "independent_review_sha256",
         }
         _require(
-            all(previous[k] == receipt[k] for k in scope)
+            all(
+                type(previous[k]) is type(receipt[k]) and previous[k] == receipt[k]
+                for k in scope
+            )
             and previous["operation"] == "CREATE_ONCE"
             and previous["prior_create_grant_sha256"] is None
             and _stamp(previous["approved_at"]) < _stamp(previous["expires_at"])

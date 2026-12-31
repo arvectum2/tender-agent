@@ -224,3 +224,23 @@ class IntakeTests(pilot.Cases):
         old["member_id"] = "unrelated"
         self.prior_create_sha = pilot.write_json(self.grant / PRIOR_CREATE_FILE, old)
         self.fails(503, lambda: self.intake())
+
+    def test_prior_receipt_edition_strict_type_even_repinned(self):
+        self.delete_fixture()
+        first = self.intake(True)
+        exact = pilot.read(self.grant / PRIOR_CREATE_FILE)
+        for fabricated in (True, 1.0, "1"):
+            with self.subTest(fabricated=fabricated):
+                # Re-pin deliberately malformed history and matching stored grant,
+                # so only the exact typed receipt contract can reject it.
+                self.prior_create_sha = pilot.write_json(
+                    self.grant / PRIOR_CREATE_FILE,
+                    dict(exact, notice_version=fabricated),
+                )
+                with Session(self.fixture.engine) as session:
+                    row = session.get(ProcurementTender, first.canonical_uuid)
+                    row.raw_payload = dict(
+                        row.raw_payload, intake_grant_sha256=self.prior_create_sha
+                    )
+                    session.commit()
+                self.fails(503, lambda: self.intake())
