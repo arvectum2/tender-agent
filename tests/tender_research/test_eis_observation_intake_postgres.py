@@ -37,6 +37,9 @@ def fixture_engine():
     dsn = os.getenv("TA_EIS_SYNTHETIC_PG_URL")
     if not dsn:
         pytest.skip("explicit independently admitted PG fixture required")
+    # libpq environment can redirect even when a host is explicit. This
+    # deliberately rejects all PG-prefixed environment inputs in the fixture.
+    need(not any(key.startswith("PG") for key in os.environ))
     cid = os.getenv("TA_EIS_SYNTHETIC_PG_ID", "")
     label = os.getenv("TA_EIS_SYNTHETIC_PG_LABEL", "")
     image = os.getenv("TA_EIS_SYNTHETIC_PG_IMAGE", "")
@@ -67,7 +70,7 @@ def fixture_engine():
     need(endpoint.startswith("unix:///") and "\n" not in endpoint)
     # Read non-secret fixture metadata only. Caller must independently admit
     # actual isolation first; this test never creates or removes a container.
-    fmt = "{{json .Id}} {{json .Image}} {{json .Config.Labels}} {{json .State.Running}} {{json .NetworkSettings.Ports}} {{json .Mounts}}"
+    fmt = "{{json .Id}} {{json .Image}} {{json .Config.Labels}} {{json .State.Running}} {{json .NetworkSettings.Ports}} {{json .Mounts}} {{json .HostConfig.Tmpfs}}"
     raw = (
         subprocess.run(
             ["docker", "inspect", "--format", fmt, cid],
@@ -80,7 +83,7 @@ def fixture_engine():
     )
     decoder = json.JSONDecoder()
     items = []
-    for _ in range(6):
+    for _ in range(7):
         val, end = decoder.raw_decode(raw)
         items.append(val)
         raw = raw[end:].lstrip()
@@ -95,11 +98,22 @@ def fixture_engine():
             {"5432/tcp": [{"HostIp": "127.0.0.1", "HostPort": str(url.port)}]},
         ]
         and items[2].get("org.arvectum.ta-eis-test") == label
-        and all(m.get("Type") == "tmpfs" for m in items[5])
+        and isinstance(items[5], list)
+        and all(
+            m.get("Type") == "tmpfs" and m.get("Destination") == "/var/lib/postgresql"
+            for m in items[5]
+        )
+        and isinstance(items[6], dict)
+        and set(items[6]) == {"/var/lib/postgresql"}
+        and type(items[6]["/var/lib/postgresql"]) is str
     )
     engine = create_engine(
         url,
-        connect_args={"connect_timeout": 5, "options": "-c statement_timeout=15000"},
+        connect_args={
+            "hostaddr": "127.0.0.1",
+            "connect_timeout": 5,
+            "options": "-c statement_timeout=15000",
+        },
     )
     try:
         with engine.connect() as conn:
@@ -243,6 +257,82 @@ def test_invalid_fixture_identity_refuses_before_engine(monkeypatch):
     )
     monkeypatch.setenv("TA_EIS_SYNTHETIC_PG_ID", "not-exact")
     with (
+        patch(
+            __name__ + ".create_engine",
+            side_effect=AssertionError("unexpected connection"),
+        ),
+        pytest.raises(RuntimeError, match="synthetic PG proof"),
+    ):
+        fixture_engine()
+
+
+@pytest.mark.parametrize("variable", ["PGHOSTADDR", "PGSERVICE", "PGSERVICEFILE"])
+def test_libpq_environment_redirect_denied_before_docker_or_db(monkeypatch, variable):
+    monkeypatch.setenv(
+        "TA_EIS_SYNTHETIC_PG_URL", "postgresql+psycopg://unused@127.0.0.1/unused"
+    )
+    monkeypatch.setenv(variable, "fixture-invalid")
+    with (
+        patch(
+            __name__ + ".create_engine",
+            side_effect=AssertionError("unexpected connection"),
+        ),
+        patch(
+            __name__ + ".subprocess.run",
+            side_effect=AssertionError("unexpected Docker"),
+        ),
+        pytest.raises(RuntimeError, match="synthetic PG proof"),
+    ):
+        fixture_engine()
+
+
+@pytest.mark.parametrize(
+    "mounts,tmpfs",
+    [
+        ([], {}),
+        (
+            [{"Type": "volume", "Destination": "/var/lib/postgresql"}],
+            {"/var/lib/postgresql": ""},
+        ),
+        ([], {"/tmp": ""}),
+    ],
+)
+def test_empty_or_wrong_db_mount_denied_before_engine(monkeypatch, mounts, tmpfs):
+    from types import SimpleNamespace
+
+    for key in os.environ.copy():
+        if key.startswith("PG") or key in ("DOCKER_HOST", "DOCKER_CONTEXT"):
+            monkeypatch.delenv(key)
+    suffix = "1" * 16
+    label = "ta-eis-pg-" + suffix
+    username = "ta_eis_" + suffix
+    cid = "a" * 64
+    image = "sha256:" + "b" * 64
+    monkeypatch.setenv(
+        "TA_EIS_SYNTHETIC_PG_URL",
+        f"postgresql+psycopg://{username}:synthetic@127.0.0.1:15432/{username}",
+    )
+    monkeypatch.setenv("TA_EIS_SYNTHETIC_PG_ID", cid)
+    monkeypatch.setenv("TA_EIS_SYNTHETIC_PG_IMAGE", image)
+    monkeypatch.setenv("TA_EIS_SYNTHETIC_PG_LABEL", label)
+    items = [
+        cid,
+        image,
+        {"org.arvectum.ta-eis-test": label},
+        True,
+        {"5432/tcp": [{"HostIp": "127.0.0.1", "HostPort": "15432"}]},
+        mounts,
+        tmpfs,
+    ]
+    response = " ".join(json.dumps(item) for item in items).encode()
+    with (
+        patch(
+            __name__ + ".subprocess.run",
+            side_effect=[
+                SimpleNamespace(stdout=b"unix:///synthetic/socket\n"),
+                SimpleNamespace(stdout=response),
+            ],
+        ),
         patch(
             __name__ + ".create_engine",
             side_effect=AssertionError("unexpected connection"),
