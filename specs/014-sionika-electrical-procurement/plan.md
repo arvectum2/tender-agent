@@ -116,3 +116,19 @@ Prior reusable **source** tests (not new acceptance):
 `tests/shared/test_document_processing.py`,
 `tests/tender_research/test_document_quality_report.py`.
 Check exact implementation and extend only missing contract; no live claims.
+
+
+## Уточнение 31.12
+
+Существующие этапы сохраняются; общая passive metadata, migration и
+scheduler реализуются единожды по TA-013 FR-020–024/P0–P5.
+Сионика участвует в проверке source authority/tenant admission, local
+filter/profile and position-level quality, отдельного доступа к
+restricted documents и отрицательных cross-tenant тестов. При
+содержательном совпадении с Арвектумом оба профиля ссылаются на одну
+доказанную публичную source identity, а не дважды собирают одну карточку.
+СИБУР/ГЭХ текущие источники/история не переключаются до точного
+независимого допуска; прочие источники без действующего permit остаются
+UNKNOWN/NOT_ADMITTED. Фактический scope и полнота не выводятся из числа
+match результатов. Запуск документов и AI только по выбранным/review
+records в исходной admitted границе.

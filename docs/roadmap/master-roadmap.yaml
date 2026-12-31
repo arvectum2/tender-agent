@@ -4164,3 +4164,29 @@ owner_dual_discovery_2026_12_27:
   implementation_authorized_by_this_overlay: false
   external_actions_authorized: false
   operational: NOT_ASSESSED
+
+
+owner_shared_passive_corpus_2026_12_31:
+  role: clarification_of_existing_dual_scope_not_execution_admission
+  owner_decision_date: '2026-12-31'
+  state: planned
+  priority: P0
+  new_parallel_registry_or_collector_allowed: false
+  extends: owner_dual_discovery_2026_12_27
+  shared_owner_spec: specs/013-arvectum-multisource-procurement/spec.md
+  profile_spec: specs/014-sionika-electrical-procurement/spec.md
+  detail: docs/roadmap/DUAL_PROCUREMENT_DISCOVERY_2026-12-27.md
+  source_growth: docs/ops/TA_DTR_COVERAGE_GROWTH_PLAN.md
+  existing_store: procurement_tenders_current_projection_plus_reviewed_append_only_revisions
+  public_scope: explicitly_admitted_public_only
+  restricted_scope: tenant_bound_no_cross_org_leak
+  source_slices: [authority, law, region, date, document_event_type, page_cursor]
+  downstream_facets: [law, procurement_method, source, region, price_currency, status, date, text, buyer, product_code, versioned_profile]
+  phases_refine_existing_DUAL: [capability_universe, local_replay_and_additive_schema, single_existing_scheduler, incremental_admitted_cohorts, local_AMC_filter_and_coverage, recovery_and_natural_cycles]
+  independent_acceptance: [TA-013-AC11, TA-013-AC12, TA-013-AC13, TA-013-AC14, TA-013-AC15, TA-014-AC11]
+  source_budget_rub: 0
+  no_source_access_expansion: true
+  execution_queue_unchanged: true
+  historical_criteria_unchanged: true
+  implementation_authorized_by_this_overlay: false
+  operational: NOT_ASSESSED
