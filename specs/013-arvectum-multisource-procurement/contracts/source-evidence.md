@@ -212,3 +212,33 @@ point. No market completeness, current status, legal eligibility or
 procurement decision is inferred. Synthetic tests use a distinct fabricated
 notice number, existing test-only tenant/SQL fixture and saved synthetic
 XML, no data from actual owner or provider.
+
+### Exact archived singleton canonical lookup/create-once — SOURCE only
+
+Existing `ProcurementTender` is the only target. Internal
+`observe_archived_eis_singleton` accepts separately authorized immutable
+server pins (no route), with exact LOOKUP or CREATE_ONCE operation, owner
+principal and legal acknowledgment, one held notice number/version and
+existing source custody hashes. Reuses the exact singleton archived original
+proof above; no provider access, new table, Deal, source collector, grant
+writer, lifecycle/lot, or current legal status claim. Receipt purpose and
+genuine owner/IA/source references still require separately accepted server
+configuration; no live permission is created here.
+
+Exact bounded identity census (max two rows, metadata/scalar provenance only)
+checks existing source/external ID or registry collisions. Existing row never
+updates, even if source metadata differs; return MISSING, CONFLICT,
+EXISTING_UNVERIFIED or EXACT_EXISTING with exact admitted projection digest.
+CREATE_ONCE permits one ORM insert through existing repository only from
+MISSING, in a fresh transaction with repeat authority/source/collision
+validation and readback before commit; source+external ID unique constraint
+is the same-source final collision guard; no automatic retry/upsert. Keep
+unknown metadata/lot fields absent; exact archived notice and grant reference
+hashes separate from legacy content hash. Precision loss or inconsistent
+projection aborts. Existing cross-source corpus identity/revision admission
+remains outside this singleton; must qualify actual PG transaction isolation,
+concurrent writer boundary (including cross-source rows), authority,
+recoverable prewrite evidence, and independent postcommit lookup before
+production acceptance. Historical 0372200119126000028 v1 remains a candidate,
+not an admitted actual UUID or write. Do not overwrite any newer/current row
+with archived metadata; discrepancies are HOLD and require independent reconciliation.

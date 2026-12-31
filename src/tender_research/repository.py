@@ -6,7 +6,7 @@ import re as _re
 from datetime import datetime, timedelta, timezone
 from typing import TYPE_CHECKING
 
-from sqlalchemy import func, select, update
+from sqlalchemy import func, or_, select, update
 from sqlalchemy.orm import Session
 
 from src.tender_research.errors import DocumentIdentityConflictError
@@ -132,6 +132,35 @@ class TenderRepository:
         self._session.add(tender)
         self._session.flush()
         return tender
+
+    def lookup_eis_observation_identity(self, number: str):
+        """Exact collision census: only scalars, two rows maximum."""
+        if not _re.fullmatch(r"[0-9]{19}", number):
+            raise ValueError("invalid EIS number")
+        t = ProcurementTender
+        stmt = select(
+            t.id, t.source, t.external_id, t.registry_number, t.law_type,
+            t.content_hash, t.status,
+            t.raw_payload["archived_notice_xml_sha256"].as_string().label("notice_sha"),
+            t.raw_payload["archived_notice_version"].as_integer().label("notice_version"),
+            t.raw_payload["source_admission_sha256"].as_string().label("admission_sha"),
+            t.raw_payload["owner_decision_sha256"].as_string().label("owner_sha"),
+            t.raw_payload["independent_review_sha256"].as_string().label("review_sha"),
+            t.raw_payload["intake_grant_sha256"].as_string().label("grant_sha"),
+        ).where(or_(t.registry_number == number,
+                    (t.source == "eis") & (t.external_id == number))).limit(2)
+        with self._session.no_autoflush:
+            return self._session.execute(stmt).all()
+
+    def create_eis_observation_once(self, fields: dict) -> None:
+        """Internal service-only create; no UPDATE path or conflict replay."""
+        if (fields["source"] != "eis" or fields["law_type"] != "44fz"
+                or fields["status"] != "archived_original_only_no_live_status"
+                or fields["external_id"] != fields["registry_number"]
+                or self.lookup_eis_observation_identity(fields["registry_number"])):
+            raise ValueError("existing or invalid canonical EIS identity")
+        self._session.add(ProcurementTender(**fields))
+        self._session.flush()
 
     def get_tender_by_id(self, tender_id: str) -> ProcurementTender | None:
         return self._session.get(ProcurementTender, tender_id)

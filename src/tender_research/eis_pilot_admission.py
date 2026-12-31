@@ -93,6 +93,63 @@ def projection_sha256(row: CatalogRow) -> str:
     ).hexdigest()
 
 
+def verify_held_notice(pins, receipt, now):
+    """Reuse exact archived original and official namespace proof."""
+    number = receipt["procedure_id"]
+    version = receipt["notice_version"]
+    _require(
+        (
+            receipt["inventory_sha256"],
+            receipt["binary_sha256"],
+            receipt["extract_sha256"],
+        )
+        == (
+            pins.held_case.inventory_sha256,
+            pins.held_case.binary_sha256,
+            pins.held_case.extract_sha256,
+        )
+    )
+    # The existing reader verifies exact archived inventory and original bytes.
+    evidence = HeldCaseDocuments(pins.held_case).read(
+        SourceDocumentsRequest(
+            correlation_id="internal-pilot-admission",
+            law="44",
+            procedure_id=number,
+            source_revision=receipt["notice_sha256"],
+        ),
+        now,
+    )
+    _require(
+        evidence.get("source_state") == "ARCHIVED_ORIGINALS_OBSERVED"
+        and evidence.get("procedure_id") == number
+        and evidence.get("law") == "44"
+        and evidence.get("notice_version") == version
+        and evidence.get("source_revision") == receipt["notice_sha256"]
+        and evidence.get("current_live_status_verified") is False
+        and evidence.get("notice_original") is not None
+        and evidence["notice_original"].get("original_sha256")
+        == receipt["notice_sha256"]
+    )
+    # Reuse the exact official 44-FZ XML parser; no invented archive identity.
+    # Empty archive hash means this is a held individual notice, not a ZIP proof.
+    raw = _read_pinned(
+        _private_root(pins.held_case.root),
+        "official-notice.xml",
+        receipt["notice_sha256"],
+        4 * 1024 * 1024,
+    )
+    tree = parse_xml(raw)
+    _require(len(tree) == 1)
+    tag = tree[0].tag
+    kinds = [k for k in COMPETITIVE44 if tag == f"{{{NS44}}}{k}"]
+    _require(len(kinds) == 1)
+    notice = project_tree(
+        tree, receipt["notice_sha256"], "44fz", "", "official-notice.xml", kinds[0]
+    )
+    _require((notice.registry, notice.version) == (number, version))
+    return notice
+
+
 @dataclass(frozen=True)
 class EisPilotPins:
     grant_root: Path
@@ -143,56 +200,7 @@ class EisPublicSingletonResolver:
         _require(type(number) is str and re.fullmatch(r"[0-9]{19}", number) is not None)
         _require(type(version) is int and 1 <= version <= 999999)
         _require(type(uid) is str and str(UUID(uid)) == uid)
-        _require(
-            (
-                receipt["inventory_sha256"],
-                receipt["binary_sha256"],
-                receipt["extract_sha256"],
-            )
-            == (
-                pins.held_case.inventory_sha256,
-                pins.held_case.binary_sha256,
-                pins.held_case.extract_sha256,
-            )
-        )
-        # The existing reader verifies exact archived inventory and original bytes.
-        evidence = HeldCaseDocuments(pins.held_case).read(
-            SourceDocumentsRequest(
-                correlation_id="internal-pilot-admission",
-                law="44",
-                procedure_id=number,
-                source_revision=receipt["notice_sha256"],
-            ),
-            now,
-        )
-        _require(
-            evidence.get("source_state") == "ARCHIVED_ORIGINALS_OBSERVED"
-            and evidence.get("procedure_id") == number
-            and evidence.get("law") == "44"
-            and evidence.get("notice_version") == version
-            and evidence.get("source_revision") == receipt["notice_sha256"]
-            and evidence.get("current_live_status_verified") is False
-            and evidence.get("notice_original") is not None
-            and evidence["notice_original"].get("original_sha256")
-            == receipt["notice_sha256"]
-        )
-        # Reuse the exact official 44-FZ XML parser; no invented archive identity.
-        # Empty archive hash means this is a held individual notice, not a ZIP proof.
-        raw = _read_pinned(
-            _private_root(pins.held_case.root),
-            "official-notice.xml",
-            receipt["notice_sha256"],
-            4 * 1024 * 1024,
-        )
-        tree = parse_xml(raw)
-        _require(len(tree) == 1)
-        tag = tree[0].tag
-        kinds = [k for k in COMPETITIVE44 if tag == f"{{{NS44}}}{k}"]
-        _require(len(kinds) == 1)
-        notice = project_tree(
-            tree, receipt["notice_sha256"], "44fz", "", "official-notice.xml", kinds[0]
-        )
-        _require((notice.registry, notice.version) == (number, version))
+        notice = verify_held_notice(pins, receipt, now)
         # No source-wide SELECT, raw_payload, Deal lookup or freshly generated UUID.
         t = ProcurementTender
         with session.no_autoflush:
