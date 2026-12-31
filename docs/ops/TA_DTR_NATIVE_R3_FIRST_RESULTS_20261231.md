@@ -113,3 +113,38 @@ independently agrees in rubles (bounded text extraction, lines 49 and
 records 5/5 advertised originals saved; full extraction and required
 packet completeness are not certified. No current live status, eligibility,
 new source fetch, DB mutation or provider request is established here.
+
+## 17:43 MSK — actual inactive successor only, independently verified
+
+Owner-approved one-shot inactive staging, operation
+`1effc147-0ce2-4c98-8ab7-c0407be6603d`, exact script SHA-256
+`05a7a08e1efd2cf81daab9ec3ad83aff867c5f2db2654cd5f73a75b589ea00f9`,
+started 17:43:03, exited 0 at 17:43:14 MSK. Source commit
+`f3154b32b8a997150ffdcb3c9d4f4deb3e654be0`, tree
+`52511daf622c8adf3952e09abe2776a3e95c5672`.
+Exact native recipe SHA-256
+`eb963b1aeccdc4ea5b5f406a8edf80c3232e360ea2024c959b5e0a22fd7736c2`.
+Actual inactive receipt SHA-256
+`20e6742a2442f100465ab3b54ca48637af8f92c9077c091254bf7936cd17e64e`.
+
+Independent actual read-only result **GO_INACTIVE_ONLY**:
+- Exact old HOLD, terminal, intent/result history and old cell ledger
+  unchanged; the old READY cell still has no completion seal.
+- Exact new successor ledger and proposed seal
+  `927380bed7b486847331cb602df473c66a1d1c80b5ec6e8601c0e908b72a108e`
+  verified. 15/15 source and successor archive objects have the same
+  verified SHA-256 and sizes (34,944,747 bytes in logical total), distinct
+  inodes on the existing encrypted APFS carrier, one link each. Native
+  CoW clone, no full-copy/hardlink fallback. Before/after independent
+  read-only checks found unchanged old/new metadata identities; no
+  credentials, source document bytes or private custody paths in Git.
+- Inactive successor: **4 VERIFIED / 1 PENDING / 11 MISSING, 1,312 XML**.
+  This requalifies one READY cell locally, not a new market search.
+  The active old HOLD and incomplete-market status remain authoritative.
+  No provider request, registration/admission, dispatch, scheduler
+  activation, DB change, or live queue switch was made. The inactive
+  stage carries no execution authority and does not extend the original
+  48/day cap, prior tick budget, 30-minute interval, 2 GET/tick,
+  16 archive/cell scope, or cutoff 02 Jan 2027 00:00 UTC.
+  Any registration or subsequent scheduled execution is a distinct
+  exact owner decision and independent acceptance.
