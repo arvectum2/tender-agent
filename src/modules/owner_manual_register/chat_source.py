@@ -140,16 +140,15 @@ def market_candidates(reader, request, now):
                     and value * 100 > request.max_nmc_kopecks
                 ):
                     continue
-            elif request.max_nmc_kopecks is not None:
-                # The ceiling applies only to comparable known prices. Keep a
-                # producer-qualified unknown price solely in the explicitly
-                # requested review lane; never promote it to a price match.
-                if not (
-                    request.include_review
-                    and r["state"] == "NEEDS_REVIEW"
-                    and "PRICE_UNCONFIRMED" in r["review_reasons"]
-                ):
-                    continue
+            # The ceiling applies only to comparable known prices. Keep a
+            # producer-qualified unknown price solely in the explicitly
+            # requested review lane; never promote it to a price match.
+            elif request.max_nmc_kopecks is not None and not (
+                request.include_review
+                and r["state"] == "NEEDS_REVIEW"
+                and "PRICE_UNCONFIRMED" in r["review_reasons"]
+            ):
+                continue
             all_rows.append(
                 {
                     "procedure_id": r["registry_number"],

@@ -2,9 +2,9 @@
 from datetime import timedelta
 from unittest import TestCase
 
-from tests.test_owner_chat_source import NOW, snapshot
 from src.modules.owner_manual_register.chat_schemas import MarketCandidatesRequest
 from src.modules.owner_manual_register.chat_source import market_candidates
+from tests.test_owner_chat_source import NOW, snapshot
 
 
 class MarketFreshness(TestCase):
