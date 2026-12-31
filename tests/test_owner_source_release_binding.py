@@ -97,6 +97,15 @@ def prior():
         "existing_db_binding_sha256": "5" * 64,
         "service_label": "fixture.ta",
         "application_source_manifest_sha256": "6" * 64,
+        "source_reads": {
+            "current_official_status_verified": False,
+            "held_notice_verified": True,
+            "held_originals": 5,
+            "market_complete": False,
+            "market_count": 1,
+            "market_source_state": "DATED_ARCHIVE_ONLY",
+            "tool_count": 13,
+        },
     }
     ta = e(t)
     r = {
@@ -445,3 +454,57 @@ class BindingTests(TestCase):
                 s[key] = amended(s[key], **change)
                 with self.assertRaises(ValueError):
                     B.verify_successor(**s)
+
+    def _repin_receipt_chain(self, s):
+        # Prove denial by the semantic gate, not merely a stale outer digest.
+        s["new_arc"] = amended(s["new_arc"], ta_readiness_sha256=s["new_ta"].sha256)
+        s["new_amc"] = amended(
+            s["new_amc"],
+            ta_readiness_sha256=s["new_ta"].sha256,
+            arc_readiness_sha256=s["new_arc"].sha256,
+        )
+
+    def test_f01_swapped_old_sockets_and_shared_new_identity_denied(self):
+        for kind in ("swap", "reuse_cross", "shared_new"):
+            with self.subTest(kind=kind):
+                s = successor(prior())
+                old = s["prior"]["ta"].object()
+                nt = s["new_ta"].object()
+                if kind == "swap":
+                    a = dict(nt["socket"], ino=old["append_socket"]["ino"])
+                    b = dict(nt["append_socket"], ino=old["socket"]["ino"])
+                elif kind == "reuse_cross":
+                    a = dict(nt["socket"], ino=old["append_socket"]["ino"])
+                    b = nt["append_socket"]
+                else:
+                    a = nt["socket"]
+                    b = dict(nt["append_socket"], ino=a["ino"])
+                s["new_ta"] = amended(s["new_ta"], socket=a, append_socket=b)
+                self._repin_receipt_chain(s)
+                with self.assertRaisesRegex(ValueError, "successor_ta"):
+                    B.verify_successor(**s)
+
+    def test_f02_rehashed_contradiction_and_strict_future_envelopes(self):
+        for key in ("new_ta", "new_arc", "new_amc"):
+            with self.subTest(key=key):
+                s = successor(prior())
+                s[key] = amended(s[key], migration_applied=True, db_writes=9)
+                self._repin_receipt_chain(s)
+                with self.assertRaisesRegex(ValueError, "future_receipt_keys"):
+                    B.verify_successor(**s)
+        # Earlier source-only receipts are pinned before downstream chain checks;
+        # fail on unknown fields even if later references were not yet created.
+        for key in ("owner_authorization", "materialization", "pre_role", "post_role"):
+            with self.subTest(key=key):
+                s = successor(prior())
+                s[key] = amended(s[key], migration_applied=True)
+                with self.assertRaisesRegex(ValueError, "future_receipt_keys"):
+                    B.verify_successor(**s)
+        s = successor(prior())
+        nt = s["new_ta"].object()
+        meta = nt["source_reads"]
+        meta["provider_calls"] = 1
+        s["new_ta"] = amended(s["new_ta"], source_reads=meta)
+        self._repin_receipt_chain(s)
+        with self.assertRaisesRegex(ValueError, "successor_ta"):
+            B.verify_successor(**s)

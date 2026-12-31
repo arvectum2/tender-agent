@@ -36,3 +36,11 @@ checks and independent coordinated forward/rollback validation of real
 processes remain open. Never reuse old schema133 migration/positive19
 coordinator, replay writes or downgrade AMC V7. No live materialization,
 activation, rollback, provider calls, or DB changes under this source candidate.
+
+Independent F01/F02 follow-up: future TA socket identity sets (device,inode)
+are distinct from each other and disjoint from both old socket identities,
+including the cross-swap case. Every future receipt envelope is exact-key
+allowlisted; nested role metadata and TA source-read metadata are strict too.
+Contradictory extra migration/write/provider claims are rejected even after
+recomputing downstream TA/ARC/AMC pins. Six CP3.15.3 test methods pass in
+normal and -O; no runtime activation or new receipts.

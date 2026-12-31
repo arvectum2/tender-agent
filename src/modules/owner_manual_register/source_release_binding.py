@@ -125,6 +125,148 @@ ARC_FIXED = (
 )
 
 
+# Exact future envelope keys, not a subset check. Additional claims such as
+# migration_applied or db_writes cannot coexist with source-only evidence.
+SHARED = {
+    "source_release_binding_sha256",
+    "historical_db_activation_sha256",
+    "approved_package_sha256",
+}
+AUTH_KEYS = {
+    "schema",
+    "actual_owner_confirmed",
+    "scope",
+    "package_sha256",
+    "owner_message_id",
+    "owner_reply_to",
+    "approved_at_utc",
+}
+MAT_KEYS = {
+    "schema",
+    "state",
+    "plan_sha256",
+    "source_commit",
+    "source_tree",
+    "source_files",
+    "venv_entries",
+    "runtime_changed",
+    "new_admission",
+    "provider_calls",
+    "db_writes",
+}
+ROLE_KEYS = {
+    "schema",
+    "historical_db_binding_sha256",
+    "historical_db_activation_sha256",
+    "database_binding_sha256",
+    "role",
+    "db_schema",
+    "required_tables",
+    "read_only_transaction",
+    "role_grants_verified",
+    "no_role_membership",
+    "no_db_write",
+    "provider_calls",
+    "role_restricted_readback",
+    "observed_utc",
+    "source_commit",
+    "source_tree",
+    "source_manifest_sha256",
+}
+ROLE_META_KEYS = {
+    "state",
+    "schema_revision",
+    "server_major",
+    "no_db_write",
+    "owner_tenders",
+    "contracts",
+}
+TA_KEYS = (
+    set(TA_FIXED)
+    | SHARED
+    | {
+        "schema",
+        "state",
+        "write_mode",
+        "source_commit",
+        "source_tree",
+        "application_source_manifest_sha256",
+        "prior_ready_sha256",
+        "readiness_generation",
+        "pid",
+        "post_role_sha256",
+        "role_restricted_readback",
+        "no_db_write_at_startup",
+        "provider_calls",
+        "socket",
+        "append_socket",
+        "observed_utc",
+        "source_reads",
+    }
+)
+SOURCE_READ_KEYS = {
+    "current_official_status_verified",
+    "held_notice_verified",
+    "held_originals",
+    "market_complete",
+    "market_count",
+    "market_source_state",
+    "tool_count",
+}
+ARC_KEYS = (
+    set(ARC_FIXED)
+    | SHARED
+    | {
+        "schema",
+        "state",
+        "prior_arc_readiness_sha256",
+        "ta_readiness_sha256",
+        "ta_source_commit",
+        "ta_source_tree",
+        "ta_application_source_manifest_sha256",
+        "observed_utc",
+    }
+)
+AMC_KEYS = SHARED | {
+    "schema",
+    "state",
+    "ta_readiness_sha256",
+    "arc_readiness_sha256",
+    "amc_v7_manifest_sha256",
+    "amc_v7_authorization_sha256",
+    "amc_v7_independent_sha256",
+    "prior_amc_plist_sha256",
+    "prior_amc_launcher_sha256",
+    "amc_successor_plist_sha256",
+    "amc_successor_launcher_sha256",
+    "pid",
+    "owner_registry_http",
+    "owner_analysis_http",
+    "direct_http",
+    "actual_get_only",
+    "no_test_mutation",
+    "provider_calls",
+    "observed_utc",
+}
+
+
+def source_reads(x, prior):
+    return (
+        type(x) is dict
+        and set(x) == SOURCE_READ_KEYS
+        and x["current_official_status_verified"] is False
+        and x["market_complete"] is False
+        and same(x, prior, ("held_notice_verified", "held_originals", "tool_count"))
+        and x["market_source_state"]
+        in ("OBSERVED_SCOPED_ARCHIVE", "DATED_ARCHIVE_ONLY", "UNAVAILABLE")
+        and (
+            (x["market_count"] is None)
+            if x["market_source_state"] == "UNAVAILABLE"
+            else (type(x["market_count"]) is int and x["market_count"] >= 0)
+        )
+    )
+
+
 def socket(x):
     return (
         type(x) is dict
@@ -140,6 +282,7 @@ def socket(x):
 def role_readback(meta, a):
     need(
         type(meta) is dict
+        and set(meta) == ROLE_META_KEYS
         and meta["state"] == "DEDICATED_ROLE_DB_READBACK_PASS"
         and meta["schema_revision"] == SCHEMA
         and meta["server_major"] == 19
@@ -400,6 +543,16 @@ def verify_successor(
             new_amc,
         )
     )
+    for receipt, keys in (
+        (oa, AUTH_KEYS),
+        (mat, MAT_KEYS),
+        (pre, ROLE_KEYS),
+        (post, ROLE_KEYS),
+        (nt, TA_KEYS),
+        (nr, ARC_KEYS),
+        (nm, AMC_KEYS),
+    ):
+        need(set(receipt) == keys, "future_receipt_keys")
     dp = sha(canonical(d))
     current = d["candidate_source_commit"]
     tree = d["candidate_source_tree"]
@@ -532,7 +685,12 @@ def verify_successor(
             and nt[k]["ino"] != t[k]["ino"]
             for k in ("socket", "append_socket")
         )
-        and nt["socket"]["ino"] != nt["append_socket"]["ino"],
+        and len({(nt[k]["dev"], nt[k]["ino"]) for k in ("socket", "append_socket")})
+        == 2
+        and {
+            (nt[k]["dev"], nt[k]["ino"]) for k in ("socket", "append_socket")
+        }.isdisjoint({(t[k]["dev"], t[k]["ino"]) for k in ("socket", "append_socket")})
+        and source_reads(nt["source_reads"], t["source_reads"]),
         "successor_ta",
     )
     ntime = fresh(nt["observed_utc"], now)
