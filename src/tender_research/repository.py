@@ -138,11 +138,24 @@ class TenderRepository:
         if not _re.fullmatch(r"[0-9]{19}", number):
             raise ValueError("invalid EIS number")
         t = ProcurementTender
+        dialect = self._session.get_bind().dialect.name
+        if dialect == "postgresql":
+            # Preserve JSON literal type; SQL boolean casts alone can coerce.
+            version_type = func.json_typeof(t.raw_payload["archived_notice_version"]) == "number"
+            live_false = ((func.json_typeof(t.raw_payload["current_live_status_verified"]) == "boolean")
+                          & (t.raw_payload["current_live_status_verified"].as_boolean().is_(False)))
+        elif dialect == "sqlite":
+            # Synthetic SQLite loses the distinction false vs numeric zero on extraction.
+            version_type = func.json_type(t.raw_payload, "$.archived_notice_version") == "integer"
+            live_false = func.json_type(t.raw_payload, "$.current_live_status_verified") == "false"
+        else:
+            raise ValueError("unsupported canonical JSON dialect")
         stmt = select(
             t.id, t.source, t.external_id, t.registry_number, t.law_type,
-            t.content_hash, t.status,
+            t.content_hash, t.status, t.publication_date,
+            live_false.label("archived_flag_exact"), version_type.label("version_type_exact"),
             t.raw_payload["archived_notice_xml_sha256"].as_string().label("notice_sha"),
-            t.raw_payload["archived_notice_version"].as_integer().label("notice_version"),
+            t.raw_payload["archived_notice_version"].label("notice_version"),
             t.raw_payload["source_admission_sha256"].as_string().label("admission_sha"),
             t.raw_payload["owner_decision_sha256"].as_string().label("owner_sha"),
             t.raw_payload["independent_review_sha256"].as_string().label("review_sha"),

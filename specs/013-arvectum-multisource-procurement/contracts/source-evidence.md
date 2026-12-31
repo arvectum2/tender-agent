@@ -242,3 +242,15 @@ recoverable prewrite evidence, and independent postcommit lookup before
 production acceptance. Historical 0372200119126000028 v1 remains a candidate,
 not an admitted actual UUID or write. Do not overwrite any newer/current row
 with archived metadata; discrepancies are HOLD and require independent reconciliation.
+
+The current LOOKUP authorization must explicitly pin the prior CREATE_ONCE
+authority receipt SHA (and its independently verified genuine references);
+server supplies those exact preserved bytes in
+`EIS-SINGLETON-CREATE-AUTHORITY.private.json`. No prior pin means
+EXISTING_UNVERIFIED, not an exact historical authority claim. The prior receipt
+scope, purpose, identity, source evidence and owner/IA hashes must match the
+stored provenance; a new LOOKUP decision may differ from the older CREATE
+decision. CREATE replay only accepts its exact same grant. Publication date,
+exact JSON false for live-status confirmation, and integer source edition
+must agree too. SQLite authority fixtures with unzoned timestamps retain
+unknown; a known timestamp lost by storage is HOLD, not guessed UTC.

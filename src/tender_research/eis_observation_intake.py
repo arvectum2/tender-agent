@@ -39,11 +39,12 @@ from src.tender_research.repository import TenderRepository
 
 SCHEMA = "ta.eis-archived-singleton-intake/1"
 RECEIPT_FILE = "EIS-SINGLETON-INTAKE.private.json"
+PRIOR_CREATE_FILE = "EIS-SINGLETON-CREATE-AUTHORITY.private.json"
 FIELDS = PILOT_FIELDS - {
     "canonical_uuid",
     "canonical_content_sha256",
     "canonical_projection_sha256",
-} | {"operation"}
+} | {"operation", "prior_create_grant_sha256"}
 STATUS = "archived_original_only_no_live_status"
 
 
@@ -84,7 +85,7 @@ def _read_authority(pins, principal, operation, clock):
     _require(type(now) is datetime and now.utcoffset() is not None)
     _require(_stamp(receipt["approved_at"]) <= now < _stamp(receipt["expires_at"]))
     for key in FIELDS:
-        if key.endswith("_sha256"):
+        if key.endswith("_sha256") and key != "prior_create_grant_sha256":
             _pin(receipt[key])
     _require(
         type(receipt["procedure_id"]) is str
@@ -94,12 +95,50 @@ def _read_authority(pins, principal, operation, clock):
         type(receipt["notice_version"]) is int
         and 1 <= receipt["notice_version"] <= 999999
     )
+    prior_pin = receipt["prior_create_grant_sha256"]
+    if operation == "CREATE_ONCE":
+        _require(prior_pin is None)
+        provenance = (
+            pins.receipt_sha256,
+            receipt["owner_decision_sha256"],
+            receipt["independent_review_sha256"],
+        )
+    elif prior_pin is None:
+        provenance = None
+    else:
+        _pin(prior_pin)
+        previous = _decode(
+            _read_pinned(root, PRIOR_CREATE_FILE, prior_pin, MAX_RECEIPT)
+        )
+        _require(type(previous) is dict and set(previous) == FIELDS)
+        # The current separately approved LOOKUP pin explicitly selects the
+        # prior CREATE authority bytes, never a digest picked from the row.
+        scope = FIELDS - {
+            "operation",
+            "prior_create_grant_sha256",
+            "approved_at",
+            "expires_at",
+            "owner_decision_sha256",
+            "independent_review_sha256",
+        }
+        _require(
+            all(previous[k] == receipt[k] for k in scope)
+            and previous["operation"] == "CREATE_ONCE"
+            and previous["prior_create_grant_sha256"] is None
+            and _stamp(previous["approved_at"]) < _stamp(previous["expires_at"])
+            and _stamp(previous["approved_at"]) <= _stamp(receipt["approved_at"])
+        )
+        provenance = (
+            prior_pin,
+            _pin(previous["owner_decision_sha256"]),
+            _pin(previous["independent_review_sha256"]),
+        )
     notice = verify_held_notice(pins, receipt, now)
     _require(
         _read_pinned(root, RECEIPT_FILE, pins.receipt_sha256, MAX_RECEIPT) == raw
         and _stamp(receipt["approved_at"]) <= clock() < _stamp(receipt["expires_at"])
     )
-    return raw, receipt, notice
+    return raw, receipt, notice, provenance
 
 
 def _observation_fields(notice, receipt, grant_sha256):
@@ -132,7 +171,7 @@ def _observation_fields(notice, receipt, grant_sha256):
     }
 
 
-def _checked_existing(repo, fields, receipt):
+def _checked_existing(repo, fields, receipt, provenance):
     rows = repo.lookup_eis_observation_identity(fields["registry_number"])
     if not rows:
         return IntakeResult("MISSING")
@@ -150,7 +189,8 @@ def _checked_existing(repo, fields, receipt):
     _require(page.read_count == page.matched_count == len(page.rows) == 1)
     row = page.rows[0]
     if (
-        row.title != fields["title"]
+        r.publication_date != fields["publication_date"]
+        or row.title != fields["title"]
         or row.buyer != fields["customer_name"]
         or (
             row.price
@@ -168,12 +208,13 @@ def _checked_existing(repo, fields, receipt):
         r.content_hash != fields["content_hash"]
         or r.status != STATUS
         or r.notice_sha != receipt["notice_sha256"]
+        or r.version_type_exact is not True
+        or type(r.notice_version) is not int
         or r.notice_version != receipt["notice_version"]
         or r.admission_sha != receipt["source_admission_sha256"]
-        or not all(
-            type(v) is str and re.fullmatch(r"[0-9a-f]{64}", v)
-            for v in (r.owner_sha, r.review_sha, r.grant_sha)
-        )
+        or r.archived_flag_exact is not True
+        or provenance is None
+        or (r.grant_sha, r.owner_sha, r.review_sha) != provenance
     ):
         return IntakeResult("EXISTING_UNVERIFIED", r.id)
     if any(x is not None for x in (row.region, row.buyer_inn, row.purchase_method)):
@@ -208,26 +249,38 @@ def observe_archived_eis_singleton(
             principal = require_tenant(session, bearer_token)
             role_required(principal, "owner")
             legal_required(session, principal)
-            raw, receipt, notice = _read_authority(pins, principal, operation, clock)
+            raw, receipt, notice, provenance = _read_authority(
+                pins, principal, operation, clock
+            )
             fields = _observation_fields(notice, receipt, pins.receipt_sha256)
             repo = TenderRepository(session)
-            before = _checked_existing(repo, fields, receipt)
+            before = _checked_existing(repo, fields, receipt, provenance)
             recheck_tenant_principal(session, principal)
             legal_required(session, principal)
-            later, _, _ = _read_authority(pins, principal, operation, clock)
+            later, _, _, later_provenance = _read_authority(
+                pins, principal, operation, clock
+            )
             _require(
-                later == raw and _checked_existing(repo, fields, receipt) == before
+                later == raw
+                and later_provenance == provenance
+                and _checked_existing(repo, fields, receipt, provenance) == before
             )
             if not create_once or before.state != "MISSING":
                 return before
             # One ORM INSERT; existing unique constraint is the final arbiter.
             repo.create_eis_observation_once(fields)
-            after = _checked_existing(repo, fields, receipt)
+            after = _checked_existing(repo, fields, receipt, provenance)
             _require(after.state == "EXACT_EXISTING")
             recheck_tenant_principal(session, principal)
             legal_required(session, principal)
-            later, _, _ = _read_authority(pins, principal, operation, clock)
-            _require(later == raw and _checked_existing(repo, fields, receipt) == after)
+            later, _, _, later_provenance = _read_authority(
+                pins, principal, operation, clock
+            )
+            _require(
+                later == raw
+                and later_provenance == provenance
+                and _checked_existing(repo, fields, receipt, provenance) == after
+            )
             return IntakeResult(
                 "CREATED",
                 after.canonical_uuid,
