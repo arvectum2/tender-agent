@@ -5,6 +5,7 @@ from unittest import TestCase
 from unittest.mock import patch
 
 from src.modules.daily_tender_run.soap_discovery import ready_successor_scheduler as S
+from src.modules.daily_tender_run.soap_discovery import resumable
 from src.modules.daily_tender_run.soap_discovery.resumable import (
     CollectionHold,
     js,
@@ -245,3 +246,75 @@ class Scheduler(TestCase):
             S.scheduler_tick(h, **self.pins)
         self.assertFalse(self.calls)
         self.assertFalse(list((h / "journal").iterdir()))
+
+    def test_new_intent_entry_and_parent_synced_before_dispatch(self):
+        h = self.register_fixture()
+        self.synthetic_runtime(h)
+        order = []
+        sync = S.syncdir
+        dispatch = S.tick
+
+        def sync_event(path):
+            sync(path)
+            if path.parent == h / "journal":
+                order.append("intent-dir")
+            elif path == h / "journal":
+                order.append("journal-parent")
+
+        def tick_event(*args, **kwargs):
+            self.assertEqual(order, ["intent-dir", "journal-parent"])
+            order.append("dispatch")
+            return dispatch(*args, **kwargs)
+
+        self.patch(resumable, syncdir=sync_event)
+        self.patch(S, syncdir=sync_event, tick=tick_event)
+        self.assertEqual(S.scheduler_tick(h, **self.pins)["status"], "PASS")
+        self.assertEqual(order[:3], ["intent-dir", "journal-parent", "dispatch"])
+
+    def test_journal_parent_sync_failure_never_dispatches(self):
+        h = self.register_fixture()
+        self.synthetic_runtime(h)
+
+        def failed_sync(path):
+            self.assertEqual(path, h / "journal")
+            raise OSError("synthetic parent fsync failure")
+
+        self.patch(S, syncdir=failed_sync)
+        with self.assertRaisesRegex(OSError, "parent fsync"):
+            S.scheduler_tick(h, **self.pins)
+        self.assertFalse(self.calls)
+        self.assertTrue((h / "HOLD").exists())
+        self.assertFalse((h / "latest.json").exists())
+        self.assertEqual(len(list((h / "journal").iterdir())), 1)
+        self.assertEqual(
+            S.scheduler_tick(h, **self.pins)["status"], "STOPPED_OWNER_OR_REVIEW"
+        )
+        self.assertFalse(self.calls)
+
+    def test_late_old_hold_drift_after_report_consumes_claim_no_success(self):
+        h = self.register_fixture()
+        self.synthetic_runtime(h)
+        report = S.history_export
+        old_hold = self.f.home / "HOLD"
+        original = old_hold.read_bytes()
+
+        def drifting_report(*args, **kwargs):
+            result = report(*args, **kwargs)
+            old_hold.write_bytes(original + b" ")
+            return result
+
+        self.patch(S, history_export=drifting_report)
+        with self.assertRaisesRegex(CollectionHold, "r4_old_hold_or_stage_drift"):
+            S.scheduler_tick(h, **self.pins)
+        self.assertEqual(len(self.calls), 1)
+        self.assertTrue((h / "HOLD").exists())
+        self.assertFalse((h / "latest.json").exists())
+        entries = list((h / "journal").iterdir())
+        self.assertEqual(len(entries), 1)
+        self.assertEqual({p.name for p in entries[0].iterdir()}, {"intent.json"})
+        # Restoring legitimate old evidence must not enable consumed retry.
+        old_hold.write_bytes(original)
+        self.assertEqual(
+            S.scheduler_tick(h, **self.pins)["status"], "STOPPED_OWNER_OR_REVIEW"
+        )
+        self.assertEqual(len(self.calls), 1)

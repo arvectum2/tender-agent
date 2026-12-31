@@ -18,7 +18,7 @@ from . import ready_successor as suc
 from . import successor_registration as reg
 from .generations import GenerationQueue
 from .queue_runner import inspect, tick
-from .resumable import directory, ident, js, put, read
+from .resumable import directory, ident, js, put, read, syncdir
 from .runner import cycle_lock
 from .soap_projection import digest
 
@@ -418,8 +418,11 @@ def scheduler_tick(
                 "before_rows_sha256": digest(js(rows)),
             }
         )
-        put(entry / "intent.json", intent)
         try:
+            put(entry / "intent.json", intent)
+            # put fsyncs intent bytes and entry; persist the new entry in
+            # its parent before any transport dispatch.
+            syncdir(entry.parent)
 
             def guard(fresh, k):
                 wall = wall_clock()
@@ -480,6 +483,16 @@ def scheduler_tick(
                 "active_shortlist_sha256": export["active_shortlist"]["sha256"],
                 "market_complete": False,
             }
+            # Neither a successful dispatcher nor a finished report can
+            # override late scope/authority drift. The claim is consumed
+            # already; HOLD rather than publish a success or retry.
+            registration(home, now=wall_clock(), **pins)
+            rq.need(
+                not os.path.lexists(home / "STOP")
+                and not os.path.lexists(home / "HOLD")
+                and read(entry / "intent.json", 65536) == intent,
+                "r4_final_claim_or_stop",
+            )
             put(entry / "result.json", js(value))
             atomic_latest(home / "latest.json", js(value))
             if status == "HOLD":
