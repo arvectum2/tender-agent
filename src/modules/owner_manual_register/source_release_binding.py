@@ -704,7 +704,56 @@ def verify_successor(
     must be independently verified by the eventual deployment gate.
     """
     need(type(now) is datetime and now.utcoffset() == timedelta(0), "review_clock")
-    d = prior_draft(**prior)
+    return _verify_successor_common(
+        prior=prior,
+        package=package,
+        owner_authorization=owner_authorization,
+        binding=binding,
+        materialization=materialization,
+        pre_role=pre_role,
+        post_role=post_role,
+        new_ta=new_ta,
+        new_arc=new_arc,
+        new_amc=new_amc,
+        now=now,
+    )
+
+
+def _verify_successor_common(
+    *,
+    prior,
+    package,
+    owner_authorization,
+    binding,
+    materialization,
+    pre_role,
+    post_role,
+    new_ta,
+    new_arc,
+    new_amc,
+    now,
+    prior_v8=None,
+):
+    """Shared pure semantic gate; always reconstructs and validates its draft."""
+    need(type(now) is datetime and now.utcoffset() == timedelta(0), "review_clock")
+    v8 = prior_v8 is not None
+    if v8:
+        from . import source_release_binding_v8 as V8
+
+        need(
+            type(prior_v8) is dict and prior_v8.get("prior") is prior, "v8_legacy_prior"
+        )
+        d = V8.prior_draft_v8(**prior_v8)
+        amc_keys = V8.V8_AMC_KEYS
+        package_schema, auth_schema, binding_schema = V8.PACKAGE, V8.AUTH, V8.BINDING
+        scope = V8.SCOPE
+    else:
+        d = prior_draft(**prior)
+        amc_keys = AMC_KEYS
+        package_schema = "ta.schema133.source-only-approved-package/1"
+        auth_schema = "ta.schema133.source-only-authorization/1"
+        binding_schema = "ta.schema133.source-release-binding/1"
+        scope = "SOURCE_ONLY_NO_DB_WRITE"
     b = prior["db"].object()
     a = prior["activation"].object()
     t = prior["ta"].object()
@@ -723,7 +772,7 @@ def verify_successor(
             new_amc,
         )
     )
-    reviewed = d["schema"] == "ta.schema133.source-release-draft/2"
+    reviewed = v8 or d["schema"] == "ta.schema133.source-release-draft/2"
     reviewed_mat_keys = {
         "source_manifest_sha256",
         "venv_manifest_sha256",
@@ -736,7 +785,7 @@ def verify_successor(
         (post, ROLE_KEYS),
         (nt, TA_KEYS),
         (nr, ARC_KEYS),
-        (nm, AMC_KEYS),
+        (nm, amc_keys),
     ):
         need(set(receipt) == keys, "future_receipt_keys")
     dp = sha(canonical(d))
@@ -749,11 +798,11 @@ def verify_successor(
         )
         and pk
         == {
-            "schema": "ta.schema133.source-only-approved-package/1",
+            "schema": package_schema,
             "draft_sha256": dp,
             "materialization_sha256": materialization.sha256,
             "pre_role_sha256": pre_role.sha256,
-            "scope": "SOURCE_ONLY_NO_DB_WRITE",
+            "scope": scope,
             "external_authorization_required": True,
             "amc_successor_plist_sha256": pk["amc_successor_plist_sha256"],
             "amc_successor_launcher_sha256": pk["amc_successor_launcher_sha256"],
@@ -761,7 +810,7 @@ def verify_successor(
         "source_package",
     )
     need(
-        oa["schema"] == "ta.schema133.source-only-authorization/1"
+        oa["schema"] == auth_schema
         and oa["actual_owner_confirmed"] is True
         and oa["scope"] == pk["scope"]
         and oa["package_sha256"] == package.sha256
@@ -773,6 +822,8 @@ def verify_successor(
         "owner_authorization_evidence",
     )
     at = fresh(oa["approved_at_utc"], now)
+    if v8:
+        V8._preflight_clock(d, at, now, oa)
     need(
         mat["schema"]
         == (
@@ -804,7 +855,7 @@ def verify_successor(
         "materialization",
     )
     expected = {
-        "schema": "ta.schema133.source-release-binding/1",
+        "schema": binding_schema,
         "draft_sha256": dp,
         "package_sha256": package.sha256,
         "materialization_sha256": materialization.sha256,
@@ -912,33 +963,36 @@ def verify_successor(
     )
     rtime = fresh(nr["observed_utc"], now)
     need(ntime <= rtime and clock(r["observed_utc"]) < rtime, "arc_clock")
-    need(
-        nm["schema"] == "amc.v7.schema133-source-only-readiness/1"
-        and nm["state"] == "AMC_V7_MATCHED"
-        and same(nm, shared, tuple(shared))
-        and nm["ta_readiness_sha256"] == new_ta.sha256
-        and nm["arc_readiness_sha256"] == new_arc.sha256
-        and all(
-            nm[k] == d[k]
-            for k in (
-                "amc_v7_manifest_sha256",
-                "amc_v7_authorization_sha256",
-                "amc_v7_independent_sha256",
-                "prior_amc_plist_sha256",
-                "prior_amc_launcher_sha256",
+    if v8:
+        need(V8._amc_matches(nm, d, pk, shared, new_ta, new_arc), "successor_amc_v8")
+    else:
+        need(
+            nm["schema"] == "amc.v7.schema133-source-only-readiness/1"
+            and nm["state"] == "AMC_V7_MATCHED"
+            and same(nm, shared, tuple(shared))
+            and nm["ta_readiness_sha256"] == new_ta.sha256
+            and nm["arc_readiness_sha256"] == new_arc.sha256
+            and all(
+                nm[k] == d[k]
+                for k in (
+                    "amc_v7_manifest_sha256",
+                    "amc_v7_authorization_sha256",
+                    "amc_v7_independent_sha256",
+                    "prior_amc_plist_sha256",
+                    "prior_amc_launcher_sha256",
+                )
             )
+            and same(
+                nm, pk, ("amc_successor_plist_sha256", "amc_successor_launcher_sha256")
+            )
+            and positive(nm["pid"])
+            and nm["owner_registry_http"] == 200
+            and nm["owner_analysis_http"] == 200
+            and nm["direct_http"] == 403
+            and flags(nm, "actual_get_only", "no_test_mutation")
+            and zero(nm["provider_calls"]),
+            "successor_amc_v7",
         )
-        and same(
-            nm, pk, ("amc_successor_plist_sha256", "amc_successor_launcher_sha256")
-        )
-        and positive(nm["pid"])
-        and nm["owner_registry_http"] == 200
-        and nm["owner_analysis_http"] == 200
-        and nm["direct_http"] == 403
-        and flags(nm, "actual_get_only", "no_test_mutation")
-        and zero(nm["provider_calls"]),
-        "successor_amc_v7",
-    )
     need(rtime <= fresh(nm["observed_utc"], now), "amc_clock")
     return {
         "state": "MATCHED_EVIDENCE_ONLY_NOT_AUTHORITY",
