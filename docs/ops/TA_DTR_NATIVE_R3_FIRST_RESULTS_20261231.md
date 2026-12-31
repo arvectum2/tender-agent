@@ -88,3 +88,28 @@ Only if separately admitted in a bound successor would the expected
 result be 4 VERIFIED / 1 PENDING / 11 MISSING, same 1,312 XML.
 Any continued natural schedule is another distinct decision, with the
 original scope/caps/cutoff and prior tick budget preserved.
+
+## Read-only ARC market and registry reconciliation, 31 Dec 2026
+
+The ordinary `tender_market_candidates` read still returns the dated legacy
+29 Dec archive (44-FZ 10/14 verified cells, 223-FZ 4/6; later attempt
+STOPPED_OWNER_OR_REVIEW). It is not the newer finite AMC read-side and
+proves neither current complete market coverage nor absence. Its one
+returned candidate, public procurement 0372200119126000028, already
+exists in the owner register, submitted / PENDING; no new candidate
+or duplicate creation is indicated. Offer remains unknown.
+
+The exact archived notice version 1 original (SHA-256
+`d5f3c151351f42f9fefb9698335bbad266f98f685221e51cb255c109a8a4efd8`)
+was read through `tender_source_documents`. XML maxPrice and currency
+are 60000.00 RUB; the purchase object is 4 × 15000.00 RUB, total
+60000.00 RUB; the contract guarantee is 6000.00 RUB. The exact saved
+price-justification document (SHA-256
+`8f3ac9ae0a354dc2d4f42f94154a80e598f4eeea7837a385519f7c6b9c531702`)
+independently agrees in rubles (bounded text extraction, lines 49 and
+51). Owner registry `nmc_kopecks=6000000` means 60,000 RUB, not
+6,000,000 RUB. Archived XML collectingInfo/endDT is
+`2027-01-11T13:00:00+03:00` = 13:00 MSK / 10:00 UTC. The inventory
+records 5/5 advertised originals saved; full extraction and required
+packet completeness are not certified. No current live status, eligibility,
+new source fetch, DB mutation or provider request is established here.
