@@ -1,0 +1,57 @@
+{
+  "schema": "arvectum.tender.internal-procurement-reference/1",
+  "binding_id": "synthetic-read-scope",
+  "source_release": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "database_binding": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "observed_at": "2000-01-01T00:00:00+00:00",
+  "coverage": "admitted-identity-set-only",
+  "items": [
+    {
+      "deal_id": "DL-synthetic-evidence",
+      "procurement_number": null,
+      "workflow_status": "OUTCOME_CAPTURE",
+      "updated_at": "2000-01-01T00:00:00+00:00",
+      "recorded_decision": {
+        "ref": "synthetic-decision",
+        "code": "PORTFOLIO_BID_DECISION",
+        "value": "DEFER",
+        "actor_type": "HUMAN",
+        "actor_reference_present": true,
+        "at": "2000-01-01T00:00:00+00:00",
+        "owner_approval_verified": false
+      },
+      "recommendation": {
+        "ref": "synthetic-screening",
+        "source": "AGENT_SCREENING",
+        "value": "GO",
+        "at": "2000-01-01T00:00:00+00:00"
+      },
+      "submission": {
+        "ref": "synthetic-submission",
+        "source": "RECORDED_SUBMISSION_EVENT",
+        "at": "2000-01-01T00:00:00+00:00",
+        "external_submission_verified": false
+      },
+      "outcome": {
+        "ref": "synthetic-outcome",
+        "code": "WON",
+        "at": "2000-01-01T00:00:00+00:00",
+        "artifact_ref": "synthetic-artifact",
+        "external_outcome_verified": false
+      },
+      "current_legal_status": "unknown"
+    },
+    {
+      "deal_id": "DL-synthetic-unknown",
+      "procurement_number": null,
+      "workflow_status": "POST_SUBMISSION",
+      "updated_at": "2000-01-01T00:00:00+00:00",
+      "recorded_decision": null,
+      "recommendation": null,
+      "submission": null,
+      "outcome": null,
+      "current_legal_status": "unknown"
+    }
+  ],
+  "canonical_authority": false
+}

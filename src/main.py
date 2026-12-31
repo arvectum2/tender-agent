@@ -39,6 +39,7 @@ install_workspace_reference(
     path=os.environ.get("ARVECTUM_WORKSPACE_PROCUREMENT_MANIFEST"),
     pin=os.environ.get("ARVECTUM_WORKSPACE_PROCUREMENT_MANIFEST_SHA256"),
     release=os.environ.get("ARVECTUM_WORKSPACE_PROCUREMENT_SOURCE_RELEASE"),
+    successor_exports={k: v for k, v in os.environ.items() if k.startswith("ARVECTUM_WORKSPACE_PROCUREMENT_")},
 )
 
 
