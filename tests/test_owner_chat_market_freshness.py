@@ -67,3 +67,38 @@ class MarketFreshness(TestCase):
         self.assertEqual(out["source_state"],"UNAVAILABLE")
         self.assertIsNone(out["matched_count"])
         self.assertFalse(out["market_absence_proven"])
+
+    def test_price_ceiling_keeps_explicit_unknown_review_only_when_requested(self):
+        s = snapshot()
+        known = s["projection"]["rows"][0]
+        s["projection"]["rows"].extend([
+            dict(known, registry_number="unknown", price_rub=None,
+                 state="NEEDS_REVIEW", review_reasons=["PRICE_UNCONFIRMED"]),
+            dict(known, registry_number="above", price_rub="60000.01",
+                 state="NEEDS_REVIEW", review_reasons=["BUYER_UNCONFIRMED"]),
+        ])
+        # An exact comparable ceiling includes its boundary and never above it.
+        out = self.read(s, max_nmc_kopecks=6000000, include_review=True)
+        self.assertEqual([r["procedure_id"] for r in out["rows"]], ["12345", "unknown"])
+        self.assertEqual(out["matched_count"], 2)
+        review = out["rows"][1]
+        self.assertIsNone(review["nmc_rub"])
+        self.assertEqual(review["observed_state"], "NEEDS_REVIEW")
+        self.assertEqual(review["review_reasons"], ["PRICE_UNCONFIRMED"])
+        self.assertFalse(out["current_market_complete"])
+        self.assertFalse(out["market_absence_proven"])
+        strict = self.read(s, max_nmc_kopecks=6000000, include_review=False)
+        self.assertEqual([r["procedure_id"] for r in strict["rows"]], ["12345"])
+        only_review = self.read(s, max_nmc_kopecks=5999999, include_review=True)
+        self.assertEqual([r["procedure_id"] for r in only_review["rows"]], ["unknown"])
+        self.assertFalse(only_review["market_absence_proven"])
+
+    def test_price_ceiling_cannot_invent_review_qualification(self):
+        for patch in ({"state": "OBSERVED_CANDIDATE", "review_reasons": []},
+                      {"state": "NEEDS_REVIEW", "review_reasons": ["BUYER_UNCONFIRMED"]}):
+            with self.subTest(patch=patch):
+                s = snapshot()
+                s["projection"]["rows"][0].update(price_rub=None, **patch)
+                out = self.read(s, max_nmc_kopecks=6000000, include_review=True)
+                self.assertEqual(out["rows"], [])
+                self.assertFalse(out["market_absence_proven"])
