@@ -105,7 +105,7 @@ class ReadyRequalification(TestCase):
                 requal.propose_ready_seal(self.queue, K, row, self.ledger, now=NOW)
         self.assertFalse((self.cell / "complete-v2.json").exists())
 
-    def test_incident_pins_and_original_hold_preserved(self):
+    def incident_fixture(self):
         h = self.root / "home"
         h.mkdir(mode=0o700)
         (h / "journal").mkdir(mode=0o700)
@@ -124,6 +124,10 @@ class ReadyRequalification(TestCase):
         put(h / "latest.json", terminal)
         put(j / "intent.json", intent)
         put(j / "result.json", terminal)
+        return h, j, plan, hold, intent, terminal
+
+    def test_incident_pins_and_original_hold_preserved(self):
+        h, j, plan, hold, intent, terminal = self.incident_fixture()
         with patch.multiple(requal, KEY=K, HOLD_PIN=digest(hold),
                             TERMINAL_PIN=digest(terminal), INTENT_PIN=digest(intent)), \
              patch.object(requal.finite_group, "PLAN_PIN", digest(plan)):
@@ -136,6 +140,61 @@ class ReadyRequalification(TestCase):
             (h/"HOLD").write_bytes(b"changed")
             with self.assertRaisesRegex(CollectionHold, "ready_incident_pins"):
                 requal.prepare_incident(h, self.queue, now=NOW)
+
+    def test_incident_rejects_unrecorded_cell(self):
+        h, j, plan, hold, intent, terminal = self.incident_fixture()
+        extra = self.q.store.cells / "unexpected-cell"
+        extra.mkdir(mode=0o700)
+        with patch.multiple(requal, KEY=K, HOLD_PIN=digest(hold),
+                            TERMINAL_PIN=digest(terminal), INTENT_PIN=digest(intent)), \
+             patch.object(requal.finite_group, "PLAN_PIN", digest(plan)):
+            with self.assertRaisesRegex(CollectionHold, "ready_cell_roster"):
+                requal.prepare_incident(h, self.queue, now=NOW)
+        self.assertEqual((h/"HOLD").read_bytes(), hold)
+        self.assertFalse((self.cell/"complete-v2.json").exists())
+
+    def test_incident_rejects_late_extra_cell(self):
+        h, j, plan, hold, intent, terminal = self.incident_fixture()
+        original = requal.propose_ready_seal
+        def drift(*args, **kwargs):
+            result = original(*args, **kwargs)
+            (self.q.store.cells / "unexpected-cell").mkdir(mode=0o700)
+            return result
+        with patch.multiple(requal, KEY=K, HOLD_PIN=digest(hold),
+                            TERMINAL_PIN=digest(terminal), INTENT_PIN=digest(intent)), \
+             patch.object(requal.finite_group, "PLAN_PIN", digest(plan)), \
+             patch.object(requal, "propose_ready_seal", drift):
+            with self.assertRaisesRegex(CollectionHold, "ready_cell_roster"):
+                requal.prepare_incident(h, self.queue, now=NOW)
+        self.assertEqual((h/"HOLD").read_bytes(), hold)
+        self.assertFalse((self.cell/"complete-v2.json").exists())
+
+    def test_incident_rejects_late_intent_plan_and_journal_drift(self):
+        h, j, plan, hold, intent, terminal = self.incident_fixture()
+        original = requal.propose_ready_seal
+        late = h / "journal" / "tick-2026-12-31T113000.000000+0000"
+        with patch.multiple(requal, KEY=K, HOLD_PIN=digest(hold),
+                            TERMINAL_PIN=digest(terminal), INTENT_PIN=digest(intent)), \
+             patch.object(requal.finite_group, "PLAN_PIN", digest(plan)):
+            for path, raw in ((j/"intent.json", intent), (self.queue/"plan.json", plan),
+                              (late, None)):
+                def drift(*args, **kwargs):
+                    out = original(*args, **kwargs)
+                    if raw is None:
+                        path.mkdir(mode=0o700)
+                    else:
+                        path.write_bytes(raw+b"changed")
+                    return out
+                with self.subTest(path=path.name), patch.object(requal, "propose_ready_seal", drift):
+                    with self.assertRaisesRegex(CollectionHold, "ready_incident_changed"):
+                        requal.prepare_incident(h, self.queue, now=NOW)
+                if raw is None:
+                    path.rmdir()
+                else:
+                    path.write_bytes(raw)
+        self.assertEqual((h/"HOLD").read_bytes(), hold)
+        self.assertEqual((h/"latest.json").read_bytes(), terminal)
+        self.assertFalse((self.cell/"complete-v2.json").exists())
 
     def test_diagnostic_bounded(self):
         for code in ("SUPERVISOR_TIMEOUT", "DOWNLOAD_TIMEOUT", "STORE_IO"):

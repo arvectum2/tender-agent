@@ -51,3 +51,11 @@ Minimal operational path (not admitted by this source commit):
 
 A proposed seal is not a verified live cell, and source tests do not
 constitute a successor admission.
+
+
+IA narrow correction: exact actual started-cell directory roster must
+equal the historical ledger before and after the local seal proposal;
+unrecorded/missing/out-of-scope cells cannot be ignored. Recheck original
+intent, plan and complete tick-name roster after verification, with the
+old HOLD/latest/result unchanged. Extra initial or late cell and late
+intent/plan/journal drift are synthetic fail-closed tests, not live changes.

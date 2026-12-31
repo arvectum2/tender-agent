@@ -87,6 +87,24 @@ def propose_ready_seal(queue, key, expected_row, expected_ledger, *, now):
         return seal, evidence
 
 
+def started_ledger(queue, rows, ledger):
+    """Reject any unrecorded or lost cell, including outside admitted scope."""
+    cell_root = queue / "store/cells"
+    directory(cell_root)
+    entries = list(cell_root.iterdir())
+    need({entry.name for entry in entries} == set(ledger), "ready_cell_roster")
+    for entry in entries:
+        directory(entry)
+    result = finite_group.ledger(queue, rows)
+    need({entry.name for entry in cell_root.iterdir()} == set(ledger), "ready_cell_roster")
+    return result
+
+
+def journal_roster(home):
+    directory(home / "journal")
+    return sorted(p.name for p in (home / "journal").glob("tick-*"))
+
+
 def prepare_incident(home, queue, *, now):
     """Only the exact stopped finite R2/R3 incident; no scheduler or write."""
     home, queue = Path(home), Path(queue)
@@ -97,10 +115,12 @@ def prepare_incident(home, queue, *, now):
     journal = home / "journal" / TICK
     directory(journal)
     old_intent = read(journal / "intent.json", 4096)
+    old_plan = read(queue / "plan.json", 65536)
+    old_journal = journal_roster(home)
     need(digest(old_hold) == HOLD_PIN and digest(old_terminal) == TERMINAL_PIN
          and digest(old_intent) == INTENT_PIN
          and read(journal / "result.json", 65536) == old_terminal
-         and sorted(p.name for p in (home / "journal").glob("tick-*"))[-1:] == [TICK],
+         and old_journal[-1:] == [TICK],
          "ready_incident_pins")
     terminal = checked(old_terminal)
     hold = checked(old_hold)
@@ -111,18 +131,21 @@ def prepare_incident(home, queue, *, now):
          and terminal["tick_intent_sha256"] == INTENT_PIN
          and terminal["status"] == "HOLD" and terminal["current_market_complete"] is False
          and terminal["plan_sha256"] == finite_group.PLAN_PIN
-         and digest(read(queue / "plan.json", 65536)) == finite_group.PLAN_PIN,
+         and digest(old_plan) == finite_group.PLAN_PIN,
          "ready_incident_binding")
     rows = terminal["coverage"]["cells"]
     ledger = terminal["finite_group_ledger"]
     row = [r for r in rows if r["slice"] == ident(KEY)]
     need(len(row) == 1 and row[0]["distinct"] == 3 and row[0]["documents"] == 204
-         and finite_group.ledger(queue, rows) == ledger, "ready_incident_ledger")
+         and started_ledger(queue, rows, ledger) == ledger, "ready_incident_ledger")
     seal, evidence = propose_ready_seal(queue, KEY, row[0], ledger[ident(KEY)], now=now)
-    need(finite_group.ledger(queue, rows) == ledger
+    need(started_ledger(queue, rows, ledger) == ledger
          and read(home / "HOLD", 4096) == old_hold
          and read(home / "latest.json", 65536) == old_terminal
-         and read(journal / "result.json", 65536) == old_terminal,
+         and read(journal / "result.json", 65536) == old_terminal
+         and read(journal / "intent.json", 4096) == old_intent
+         and read(queue / "plan.json", 65536) == old_plan
+         and journal_roster(home) == old_journal,
          "ready_incident_changed")
     return seal, {**evidence, "hold_sha256": HOLD_PIN, "terminal_sha256": TERMINAL_PIN,
                   "plan_sha256": finite_group.PLAN_PIN}
