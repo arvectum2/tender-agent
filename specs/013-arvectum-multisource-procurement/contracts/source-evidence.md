@@ -102,3 +102,59 @@ independent DTR coverage). Join only exact admitted source/tenant/revision
 receipts; a source reader's partial/unknown scope is not cured by successful
 finite-result pagination. This slice neither invokes those readers nor
 changes source access, providers, schedules or the runtime.
+
+### Internal authenticated composition — separate SOURCE candidate
+
+`src/tender_research/admitted_catalog_service.py` is an injectable read-only
+service, not an admitted route or source authority. The existing SaaS
+`saas_foundation.service.require_tenant` derives tenant/customer/member/token
+from current active bearer identity, member, tenant and plan/entitlement;
+`role_required` and `legal_required` retain existing pilot auth/legal gates.
+The client provides only `CatalogQuery`; never tenant, UUID roster, resolver
+or grant. The server must inject an authoritative `CatalogScopeResolver`.
+`AdmittedCatalogScope` binds the exact derived principal, bounded canonical
+UUID roster and SHA-256 of the admitted source/grant envelope. A digest is
+continuity evidence, not proof of grant authenticity by itself. No resolver
+is wired in production. Missing, denied, foreign, invalid or changed scope
+fails closed; an explicit admitted empty roster is different from denial.
+The service rejects a dirty session, uses no autoflush or persistence,
+performs the existing bounded read, rechecks identity/legal and resolves
+scope again before returning any rows, counts or facets. These same-session
+checks are not proof of concurrent-revocation behavior under the deployed
+DB isolation level; actual transaction/authorization tests are still needed.
+Never expose tokens, raw resolver errors, grant digests or roster to clients.
+
+Why the resolver is NOT available yet: existing `procurement_tenders` has
+source/external ID uniqueness but no tenant/public grant or immutable
+revision entitlement. `SaasTenant`/`SaasMember` authenticate the tenant,
+not source visibility. `CompanyDiscoveryRun.results_json` is a tenant/profile
+run snapshot with source-platform/external-ID pairs, not a proven canonical
+UUID admission roster. `owner_manual_tenders` is the distinct owner register;
+`chat_source.market_candidates` is finite DTR candidate evidence, not grants.
+`TenderAsyncIndexReceipt` records collection/chunk indexing custody, not
+procurement metadata visibility. Existing DP/source coverage readers prove
+capture membership/freshness within their own scopes, not permission to join
+all legacy rows. Legacy unscoped tender_research routes cannot be reused as
+an authorized catalog. Do not infer public entitlement from source name or
+registry number, re-fetch per profile, or join private decisions as scope.
+
+Required next authority: use the existing TA/DP ownership boundary to bind
+current, non-revoked authenticated tenant/member/public entitlement + exact
+admitted source scope/receipt + native source identity/lot/revision/raw SHA
++ verified binding to existing current procurement UUID. Handle conflicting
+and missing identity/receipt/visibility fail-closed; verify grants and
+transaction consistency at the same authority, not through AMC SQL or
+client identities. Existing owner AMC identity is a separate contour from
+SaaS bearer; no implicit mapping between the two. No real integration until
+that mapping/authorization is independently accepted. This is the remaining
+FR-021/024 and AC12/13 gate; no new registry or source collector authorized.
+
+Synthetic fixture `tests/tender_research/catalog_service_fixture.py` uses the
+actual existing SaaS auth models/functions and real in-memory SQLite SQLAlchemy
+ProcurementTender repository, with two synthetic tenants, one explicitly
+shared public ID, distinct restricted IDs and a denied unadmitted row. Only
+the test fixture creates a source roster. It produces exact CatalogPage JSON
+for AMC's source fixture adapter, including partial and empty coverage. Tests
+exercise cross-tenant isolation, invalid/absent/changed grants, auth token
+revocation and legal denial, unauthorized input and no writes; no live ACL,
+DB, provider, receipt or production acceptance is claimed.
