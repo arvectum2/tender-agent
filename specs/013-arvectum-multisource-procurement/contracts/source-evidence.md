@@ -95,8 +95,8 @@ AMC remain OPEN; no existing Spec013/014/015/016 criterion is closed here.
 Next source-envelope binding must reuse the existing controlled readers, not
 invent coverage from this query: `scripts/research/read_sibur_dp_projection.py`
 (DP SDK validated capture membership/pages/hash),
-`scripts/research/read_sibur_source_status.py` (freshness),
-`scripts/research/read_geh_capture_coverage.py` (receipt/page/freshness), and
+`scripts/ops/read_sibur_source_status.py` (freshness),
+`scripts/ops/read_geh_capture_coverage.py` (receipt/page/freshness), and
 `src/modules/owner_manual_register/chat_source.py` (market candidates versus
 independent DTR coverage). Join only exact admitted source/tenant/revision
 receipts; a source reader's partial/unknown scope is not cured by successful
