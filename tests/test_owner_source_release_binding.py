@@ -210,27 +210,98 @@ def prior():
     }
 
 
-def successor(p):
+def reviewed_prior():
+    p = prior()
+    p["manifest"] = amended(p["manifest"], files=p["manifest"].object()["files"][:3])
+    p["venv_manifest"] = e(
+        {
+            "python": "3.15.3",
+            "interpreter_sha256": "a" * 64,
+            "counts": {"directory": 1, "file": 1, "symlink": 1},
+            "entries": [
+                {"path": "bin", "kind": "directory", "mode": "0o755"},
+                {
+                    "path": "bin/fixture",
+                    "kind": "file",
+                    "mode": "0o755",
+                    "bytes": 4,
+                    "sha256": "b" * 64,
+                },
+                {
+                    "path": "bin/link",
+                    "kind": "symlink",
+                    "mode": "0o777",
+                    "target": "fixture",
+                },
+            ],
+        }
+    )
+    p["qualification"] = amended(
+        p["qualification"],
+        candidate_manifest_sha256=p["manifest"].sha256,
+        manifest_verified_rows=3,
+        qualification={"normal_pass": 21, "optimized_pass": 21},
+        venv_manifest_sha256=p["venv_manifest"].sha256,
+        venv_verified_entries=3,
+    )
+    p["reviewed_materialization"] = e(
+        {
+            "schema": "ta.schema133.reviewed-materialization/2",
+            "verdict": "SOURCE_GO_INACTIVE_ONLY",
+            "source_commit": p["source_commit"],
+            "source_tree": p["source_tree"],
+            "source_manifest_sha256": p["manifest"].sha256,
+            "source_files": 3,
+            "venv_manifest_sha256": p["venv_manifest"].sha256,
+            "venv_entries": 3,
+            "qualification_sha256": p["qualification"].sha256,
+            "materialization_plan_sha256": p["materialization_plan_sha256"],
+            "normal_pass": 21,
+            "optimized_pass": 21,
+        }
+    )
+    return p
+
+
+def successor(p, materialization_override=None):
     d = B.prior_draft(**p)
     dp = B.sha(B.canonical(d))
     t = p["ta"].object()
     r = p["arc"].object()
     b = p["db"].object()
+    reviewed = d["schema"].endswith("/2")
     mat = e(
         {
-            "schema": "ta.owner-schema133-inactive-release-materialized/1",
+            "schema": (
+                "ta.owner-schema133-inactive-release-materialized/2"
+                if reviewed
+                else "ta.owner-schema133-inactive-release-materialized/1"
+            ),
+            **(
+                {
+                    "source_manifest_sha256": p["manifest"].sha256,
+                    "venv_manifest_sha256": p["venv_manifest"].sha256,
+                    "reviewed_materialization_sha256": p[
+                        "reviewed_materialization"
+                    ].sha256,
+                }
+                if reviewed
+                else {}
+            ),
             "state": "INACTIVE_MATERIALIZED_NOT_REBOUND",
             "plan_sha256": p["materialization_plan_sha256"],
             "source_commit": p["source_commit"],
             "source_tree": p["source_tree"],
-            "source_files": 4442,
-            "venv_entries": 4024,
+            "source_files": d.get("candidate_source_files", 4442),
+            "venv_entries": d.get("candidate_venv_entries", 4024),
             "runtime_changed": False,
             "new_admission": False,
             "provider_calls": 0,
             "db_writes": 0,
         }
     )
+    if materialization_override:
+        mat = amended(mat, **materialization_override)
     x = {
         "schema": "ta.schema133.source-only-role-probe/1",
         "historical_db_binding_sha256": p["db"].sha256,
@@ -508,3 +579,93 @@ class BindingTests(TestCase):
         self._repin_receipt_chain(s)
         with self.assertRaisesRegex(ValueError, "successor_ta"):
             B.verify_successor(**s)
+
+    def test_reviewed_v2_and_original_v1_compatible(self):
+        p = reviewed_prior()
+        d = B.prior_draft(**p)
+        self.assertEqual(d["schema"], "ta.schema133.source-release-draft/2")
+        self.assertEqual(d["candidate_source_files"], 3)
+        self.assertEqual(d["candidate_venv_entries"], 3)
+        self.assertEqual(d["candidate_normal_pass"], 21)
+        result = B.verify_successor(**successor(p))
+        self.assertEqual(result["state"], "MATCHED_EVIDENCE_ONLY_NOT_AUTHORITY")
+        self.assertFalse(result["deployment_authority"])
+        legacy = B.prior_draft(**prior())
+        self.assertEqual(legacy["schema"], "ta.schema133.source-release-draft/1")
+        self.assertNotIn("candidate_venv_entries", legacy)
+
+    def test_reviewed_missing_pin_and_count_denied(self):
+        for k, change in [
+            ("reviewed_materialization", {"source_files": 4}),
+            ("reviewed_materialization", {"venv_entries": 4}),
+            ("reviewed_materialization", {"materialization_plan_sha256": "f" * 64}),
+            ("reviewed_materialization", {"verdict": "HOLD"}),
+            ("reviewed_materialization", {"extra": True}),
+            ("reviewed_materialization", {"normal_pass": 16, "optimized_pass": 16}),
+            ("qualification", {"db_writes": 1}),
+            ("manifest", {"files": []}),
+            ("venv_manifest", {"counts": {"directory": 1, "file": 2, "symlink": 0}}),
+        ]:
+            with self.subTest(k=k, change=change):
+                p = reviewed_prior()
+                p[k] = amended(p[k], **change)
+                with self.assertRaises(ValueError):
+                    B.prior_draft(**p)
+        for missing in ("venv_manifest", "reviewed_materialization"):
+            p = reviewed_prior()
+            del p[missing]
+            with self.assertRaisesRegex(ValueError, "reviewed_materialization_inputs"):
+                B.prior_draft(**p)
+        p = reviewed_prior()
+        del p["venv_manifest"], p["reviewed_materialization"]
+        with self.assertRaisesRegex(ValueError, "inactive_candidate"):
+            B.prior_draft(**p)
+
+    def test_reviewed_rehashed_malformed_manifest_and_qualification(self):
+        # A fully rehashed synthetic package cannot bypass strict schema/census.
+        for kind in ("duplicate_venv", "venv_census", "source_duplicate", "db_write"):
+            p = reviewed_prior()
+            vm = p["venv_manifest"].object()
+            sm = p["manifest"].object()
+            q = p["qualification"].object()
+            if kind == "duplicate_venv":
+                vm["entries"][2]["path"] = vm["entries"][1]["path"]
+            elif kind == "venv_census":
+                vm["counts"] = {"directory": 1, "file": 2, "symlink": 0}
+            elif kind == "source_duplicate":
+                sm["files"][2]["path"] = sm["files"][1]["path"]
+            else:
+                q["db_writes"] = 1
+            p["manifest"] = e(sm)
+            p["venv_manifest"] = e(vm)
+            p["qualification"] = e(
+                dict(
+                    q,
+                    candidate_manifest_sha256=p["manifest"].sha256,
+                    venv_manifest_sha256=p["venv_manifest"].sha256,
+                )
+            )
+            p["reviewed_materialization"] = amended(
+                p["reviewed_materialization"],
+                source_manifest_sha256=p["manifest"].sha256,
+                venv_manifest_sha256=p["venv_manifest"].sha256,
+                qualification_sha256=p["qualification"].sha256,
+            )
+            with self.subTest(kind=kind), self.assertRaises(ValueError):
+                B.prior_draft(**p)
+
+    def test_reviewed_successor_rehashed_materialization_contradiction(self):
+        for change in (
+            {"source_files": 4442},
+            {"venv_entries": 4024},
+            {"source_manifest_sha256": "0" * 64},
+            {"venv_manifest_sha256": "0" * 64},
+            {"reviewed_materialization_sha256": "0" * 64},
+            {"schema": "ta.owner-schema133-inactive-release-materialized/1"},
+            {"runtime_changed": True},
+        ):
+            with self.subTest(change=change):
+                # Rebuild all downstream synthetic pins; reject by exact semantics.
+                s = successor(reviewed_prior(), materialization_override=change)
+                with self.assertRaisesRegex(ValueError, "materialization"):
+                    B.verify_successor(**s)

@@ -298,6 +298,166 @@ def role_readback(meta, a):
     )
 
 
+def _reviewed_materialization(
+    reviewed,
+    venv_manifest,
+    manifest,
+    qualification,
+    source_commit,
+    source_tree,
+    materialization_plan_sha256,
+):
+    """The external review pin selects exact /2 inputs; never authenticates them."""
+    need(
+        type(reviewed) is Evidence and type(venv_manifest) is Evidence,
+        "reviewed_materialization_inputs",
+    )
+    review = reviewed.object(new=True)
+    sm, vm, q = (
+        manifest.object(),
+        venv_manifest.object(),
+        qualification.object(new=True),
+    )
+    need(
+        set(review)
+        == {
+            "schema",
+            "verdict",
+            "source_commit",
+            "source_tree",
+            "source_manifest_sha256",
+            "source_files",
+            "venv_manifest_sha256",
+            "venv_entries",
+            "qualification_sha256",
+            "materialization_plan_sha256",
+            "normal_pass",
+            "optimized_pass",
+        }
+        and review["schema"] == "ta.schema133.reviewed-materialization/2"
+        and review["verdict"] == "SOURCE_GO_INACTIVE_ONLY"
+        and review["source_commit"] == source_commit
+        and review["source_tree"] == source_tree
+        and review["source_manifest_sha256"] == manifest.sha256
+        and review["venv_manifest_sha256"] == venv_manifest.sha256
+        and review["qualification_sha256"] == qualification.sha256
+        and review["materialization_plan_sha256"] == materialization_plan_sha256
+        and all(
+            positive(review[k])
+            for k in (
+                "source_files",
+                "venv_entries",
+                "normal_pass",
+                "optimized_pass",
+            )
+        )
+        and review["normal_pass"] == review["optimized_pass"] >= 17,
+        "reviewed_materialization",
+    )
+    need(
+        set(sm) == {"source_commit", "tree", "files"}
+        and type(sm["files"]) is list
+        and len(sm["files"]) == review["source_files"],
+        "reviewed_source_count",
+    )
+    need(
+        set(vm) == {"python", "interpreter_sha256", "entries", "counts"}
+        and vm["python"] == "3.15.3"
+        and type(vm["interpreter_sha256"]) is str
+        and HEX.fullmatch(vm["interpreter_sha256"])
+        and type(vm["entries"]) is list
+        and len(vm["entries"]) == review["venv_entries"],
+        "reviewed_venv_manifest",
+    )
+    census = {"file": 0, "directory": 0, "symlink": 0}
+    names = set()
+    for row in vm["entries"]:
+        need(
+            type(row) is dict and {"path", "mode", "kind"} <= set(row),
+            "venv_manifest_row",
+        )
+        pathstr, mode, kind = row["path"], row["mode"], row["kind"]
+        need(
+            type(pathstr) is str and type(mode) is str and type(kind) is str,
+            "venv_manifest_row",
+        )
+        path = PurePosixPath(pathstr)
+        need(
+            not path.is_absolute()
+            and path.parts
+            and ".." not in path.parts
+            and str(path) == pathstr
+            and pathstr not in names
+            and not any(ord(c) < 32 for c in pathstr)
+            and re.fullmatch(r"0o[0-7]{3,4}", mode)
+            and kind in census,
+            "venv_manifest_row",
+        )
+        base = {"path", "mode", "kind"}
+        if kind == "file":
+            need(
+                set(row) == base | {"bytes", "sha256"}
+                and type(row["bytes"]) is int
+                and row["bytes"] >= 0
+                and type(row["sha256"]) is str
+                and HEX.fullmatch(row["sha256"]),
+                "venv_manifest_file",
+            )
+        elif kind == "directory":
+            need(set(row) == base, "venv_manifest_directory")
+        else:
+            need(
+                set(row) == base | {"target"}
+                and type(row["target"]) is str
+                and 0 < len(row["target"]) <= 4096
+                and not any(ord(c) < 32 for c in row["target"]),
+                "venv_manifest_symlink",
+            )
+        names.add(pathstr)
+        census[kind] += 1
+    need(
+        type(vm["counts"]) is dict
+        and vm["counts"] == census
+        and all(type(v) is int for v in vm["counts"].values()),
+        "venv_manifest_census",
+    )
+    need(
+        set(q)
+        == {
+            "candidate_commit",
+            "candidate_tree",
+            "candidate_manifest_sha256",
+            "manifest_verified_rows",
+            "state",
+            "schema_binding_unchanged",
+            "db_writes",
+            "provider_calls",
+            "qualification",
+            "venv_manifest_sha256",
+            "venv_verified_entries",
+        }
+        and q["venv_manifest_sha256"] == venv_manifest.sha256
+        and type(q["venv_verified_entries"]) is int
+        and q["venv_verified_entries"] == review["venv_entries"]
+        and type(q["manifest_verified_rows"]) is int
+        and q["qualification"]
+        == {
+            "normal_pass": review["normal_pass"],
+            "optimized_pass": review["optimized_pass"],
+        }
+        and all(type(v) is int for v in q["qualification"].values()),
+        "reviewed_qualification",
+    )
+    return {
+        "reviewed_materialization_sha256": reviewed.sha256,
+        "candidate_venv_manifest_sha256": venv_manifest.sha256,
+        "candidate_source_files": review["source_files"],
+        "candidate_venv_entries": review["venv_entries"],
+        "candidate_normal_pass": review["normal_pass"],
+        "candidate_optimized_pass": review["optimized_pass"],
+    }
+
+
 def prior_draft(
     *,
     db,
@@ -314,6 +474,8 @@ def prior_draft(
     manifest,
     qualification,
     materialization_plan_sha256,
+    reviewed_materialization=None,
+    venv_manifest=None,
 ):
     """Immutable current predecessor reconciliation; no admission."""
     b, a, t, r, m, auth, ia, sm, q = (
@@ -447,18 +609,31 @@ def prior_draft(
         and auth["owner_message_id"] != auth["owner_reply_to"],
         "prior_amc_v7",
     )
+    reviewed = None
+    if reviewed_materialization is not None or venv_manifest is not None:
+        reviewed = _reviewed_materialization(
+            reviewed_materialization,
+            venv_manifest,
+            manifest,
+            qualification,
+            source_commit,
+            source_tree,
+            materialization_plan_sha256,
+        )
     need(
         sm["source_commit"] == q["candidate_commit"] == source_commit
         and sm["tree"] == q["candidate_tree"] == source_tree
         and q["candidate_manifest_sha256"] == manifest.sha256
-        and len(sm["files"]) == q["manifest_verified_rows"] == 4442
+        and len(sm["files"])
+        == q["manifest_verified_rows"]
+        == (reviewed["candidate_source_files"] if reviewed else 4442)
         and q["state"] == "READY_INACTIVE_SOURCE_COMPOSITION_NOT_AUTHORIZED"
         and q["schema_binding_unchanged"] == SCHEMA
         and zero(q["db_writes"])
         and zero(q["provider_calls"])
         and q["qualification"]["normal_pass"]
         == q["qualification"]["optimized_pass"]
-        == 17,
+        == (reviewed["candidate_normal_pass"] if reviewed else 17),
         "inactive_candidate",
     )
     names = set()
@@ -477,7 +652,12 @@ def prior_draft(
         )
         names.add(row["path"])
     return {
-        "schema": "ta.schema133.source-release-draft/1",
+        "schema": (
+            "ta.schema133.source-release-draft/2"
+            if reviewed
+            else "ta.schema133.source-release-draft/1"
+        ),
+        **(reviewed or {}),
         "state": "INERT_NOT_AUTHORIZED",
         "historical_db_binding_sha256": db.sha256,
         "historical_db_activation_sha256": activation.sha256,
@@ -543,9 +723,15 @@ def verify_successor(
             new_amc,
         )
     )
+    reviewed = d["schema"] == "ta.schema133.source-release-draft/2"
+    reviewed_mat_keys = {
+        "source_manifest_sha256",
+        "venv_manifest_sha256",
+        "reviewed_materialization_sha256",
+    }
     for receipt, keys in (
         (oa, AUTH_KEYS),
-        (mat, MAT_KEYS),
+        (mat, MAT_KEYS | reviewed_mat_keys if reviewed else MAT_KEYS),
         (pre, ROLE_KEYS),
         (post, ROLE_KEYS),
         (nt, TA_KEYS),
@@ -588,13 +774,29 @@ def verify_successor(
     )
     at = fresh(oa["approved_at_utc"], now)
     need(
-        mat["schema"] == "ta.owner-schema133-inactive-release-materialized/1"
+        mat["schema"]
+        == (
+            "ta.owner-schema133-inactive-release-materialized/2"
+            if reviewed
+            else "ta.owner-schema133-inactive-release-materialized/1"
+        )
         and mat["state"] == "INACTIVE_MATERIALIZED_NOT_REBOUND"
         and mat["plan_sha256"] == d["materialization_plan_sha256"]
         and mat["source_commit"] == current
         and mat["source_tree"] == tree
-        and mat["source_files"] == 4442
-        and mat["venv_entries"] == 4024
+        and mat["source_files"] == (d["candidate_source_files"] if reviewed else 4442)
+        and mat["venv_entries"] == (d["candidate_venv_entries"] if reviewed else 4024)
+        and (
+            not reviewed
+            or (
+                type(mat["source_files"]) is int
+                and type(mat["venv_entries"]) is int
+                and mat["source_manifest_sha256"] == d["candidate_manifest_sha256"]
+                and mat["venv_manifest_sha256"] == d["candidate_venv_manifest_sha256"]
+                and mat["reviewed_materialization_sha256"]
+                == d["reviewed_materialization_sha256"]
+            )
+        )
         and mat["runtime_changed"] is False
         and mat["new_admission"] is False
         and zero(mat["provider_calls"])
