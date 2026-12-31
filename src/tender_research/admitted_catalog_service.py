@@ -23,7 +23,12 @@ from src.modules.saas_foundation.service import (
     require_tenant,
     role_required,
 )
-from src.tender_research.catalog_query import CatalogPage, CatalogQuery
+from src.tender_research.catalog_query import (
+    CatalogPage,
+    CatalogQuery,
+    CatalogRow,
+    build_catalog_page,
+)
 from src.tender_research.repository import TenderRepository
 
 
@@ -38,6 +43,8 @@ class AdmittedCatalogScope:
     principal: TenantPrincipal
     admitted_tender_ids: tuple[str, ...]
     source_grant_envelope_sha256: str
+    # Optional exact finite projection for separately reviewed singleton scopes.
+    projection_witness: tuple[CatalogRow, ...] | None = None
 
 
 class CatalogScopeResolver(Protocol):
@@ -115,6 +122,20 @@ def query_admitted_catalog(
             raise HTTPException(403, "Catalog source scope invalid") from None
         except SQLAlchemyError:
             raise HTTPException(503, "Catalog projection unavailable") from None
+        if before.projection_witness is not None:
+            # Reuse producer filtering to prevent an intermediate inconsistent
+            # row/read from returning unreviewed metadata or counts.
+            witness = before.projection_witness
+            if (
+                not isinstance(witness, tuple)
+                or not all(isinstance(row, CatalogRow) for row in witness)
+                or tuple(row.id for row in witness) != before.admitted_tender_ids
+                or build_catalog_page(list(witness), before.admitted_tender_ids, query)
+                != page
+            ):
+                raise HTTPException(
+                    409, "Catalog projection changed; repeat after authorization"
+                )
         _clean(session)
         recheck_tenant_principal(session, principal)
         legal_required(session, principal)

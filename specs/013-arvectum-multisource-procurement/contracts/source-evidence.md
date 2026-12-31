@@ -158,3 +158,57 @@ for AMC's source fixture adapter, including partial and empty coverage. Tests
 exercise cross-tenant isolation, invalid/absent/changed grants, auth token
 revocation and legal denial, unauthorized input and no writes; no live ACL,
 DB, provider, receipt or production acceptance is claimed.
+
+### Exact public EIS singleton admission — SOURCE only
+
+One finite metadata-only pilot can use an existing held public 44-FZ official
+notice and an independently authorized existing canonical row. The optional
+server-only `EisPublicSingletonResolver` reuses `HeldCaseDocuments` custody,
+the strict SOAP XML parser, and the existing singleton ID-bounded catalog
+repository. No new DB/table, acquisition, public route, grant writer, or
+owner Deal join; no automatic approval from a public notice or SHA.
+
+Proposed private `ta.eis-public-singleton-admission/1` receipt names only an
+authority reference: exact tenant/customer/member permitted by current SaaS
+auth, purpose PUBLIC_EIS_ARCHIVED_METADATA_ONLY, expiry, owner decision,
+independent review and source admission SHA references; exact native notice
+number+version+original SHA and existing inventory/binary/extract receipt
+pins; existing canonical UUID + content SHA + exact admissible projected
+metadata SHA. No tender fields or credentials stored in this receipt.
+The separately approved server configuration must pin this exact receipt
+and existing private source root; the owner decision/IA/admission references
+must be independently verified as genuine before it is ever installed.
+Hash syntax/possession alone is not authorization. No such real grant exists
+in this candidate; no change to source-specific approval procedure.
+
+Each resolve reads the pinned private receipt, validates the currently
+authenticated identity and window, checks original bytes/revision and the
+single existing canonical row's source/native/UUID/hash/metadata, compares
+known comparable source title, buyer, price and deadline, rechecks the
+receipt, returns one scope only. All other exposed metadata must be explicitly
+qualified by the independent admission review of the exact projection
+digest; unknown remains unknown. Source must be historical official 44-FZ
+notice XML, not a current market claim. Empty/foreign/conflicting/missing
+row or revoked/expired/missing/changed receipt denies access. No source or
+authorization derived from a client parameter. Existing composition rechecks
+identity/scope and additionally compares the actual returned page to the
+exact private projected singleton witness using the same producer filtering,
+not a second domain algorithm; prevents mid-read inconsistent content/counts.
+Actual Postgres transaction/revocation and ARC/AMC owner identity mapping
+remain separate operational prerequisites.
+
+Candidate real case for review only: public procurement
+0372200119126000028, archived version 1 (previous official original SHA
+d5f3c151351f42f9fefb9698335bbad266f98f685221e51cb255c109a8a4efd8).
+The historical source document evidence exists. The canonical UUID/content
+and metadata binding, owner→SaaS member mapping and exact owner+IA read
+admission are NOT established. Do not substitute its owner Deal, infer a
+grant, create a row, or query a guessed UUID. First read exact authorized
+native ID in the correct active canonical contour without raw payload,
+independently reconcile revision and all displayed values, and prepare
+the private receipt only after exact owner authority; missing/conflicting
+is HOLD. Then review deployment/channel and actual independent AMC entry
+point. No market completeness, current status, legal eligibility or
+procurement decision is inferred. Synthetic tests use a distinct fabricated
+notice number, existing test-only tenant/SQL fixture and saved synthetic
+XML, no data from actual owner or provider.
