@@ -444,6 +444,80 @@ class NoticeWitness(unittest.TestCase):
                 **dict(args, report=dict(report, notice_revision_requires_review=True))
             )
 
+    def test_customer_identifiers_require_direct_customer_fields(self):
+        import hashlib
+
+        from src.modules.owner_manual_register.analysis_prefill_notice import (
+            notice_witnesses,
+        )
+
+        number = "2" * 19
+        report = {
+            "procurement_number": number,
+            "_verified_notice_facts": {
+                "registry_number": number,
+                "file_id": "fixture",
+                "values": {},
+            },
+        }
+
+        def projected(customer):
+            raw = (
+                '<epNotificationEA xmlns="http://zakupki.gov.ru/oos/EPtypes/1">'
+                "<versionNumber>2</versionNumber><commonInfo><purchaseNumber>"
+                + number
+                + "</purchaseNumber><customer>"
+                + customer
+                + "</customer></commonInfo></epNotificationEA>"
+            ).encode()
+            w = notice_witnesses(
+                xml_bytes=raw,
+                artifact_sha256=hashlib.sha256(raw).hexdigest(),
+                source_revision=REV,
+                observed_at_utc=AT,
+                expected_number=number,
+                expected_version=2,
+                report=report,
+            )
+            out = run(report=report, **w)
+            values = {
+                c["field_id"]: c["assertions"][0]
+                for c in out["extraction_candidates"]
+                if c["field_id"] in {"customer.inn", "customer.kpp"}
+            }
+            return w, values
+
+        nested = (
+            "<contactPerson><INN>9876543210</INN><KPP>987654321</KPP></contactPerson>"
+        )
+        with self.subTest("nested identity must remain unknown"):
+            w, values = projected(nested)
+            self.assertFalse(values)
+            self.assertFalse(
+                any(
+                    c["field_id"] in {"customer.inn", "customer.kpp"}
+                    for c in w["held_source_refs"].values()
+                )
+            )
+        with self.subTest("explicit buyer identity independent of unrelated child"):
+            _, values = projected("<INN>1234567890</INN><KPP>123456789</KPP>" + nested)
+            self.assertEqual(values["customer.inn"]["value"], "1234567890")
+            self.assertEqual(values["customer.kpp"]["value"], "123456789")
+            self.assertIn(
+                "/customer[1]/INN[1]",
+                values["customer.inn"]["evidence_refs"][0]["locator"],
+            )
+            self.assertIn(
+                "/customer[1]/KPP[1]",
+                values["customer.kpp"]["evidence_refs"][0]["locator"],
+            )
+        with self.subTest("ambiguous direct identity is not guessed"):
+            _, values = projected(
+                "<INN>1234567890</INN><INN>9876543210</INN><KPP>123456789</KPP>"
+            )
+            self.assertNotIn("customer.inn", values)
+            self.assertEqual(values["customer.kpp"]["value"], "123456789")
+
 
 class BatchPlanning(unittest.TestCase):
     def test_no_canonical_unknown_clear_or_owner_edits_and_keys_stable(self):

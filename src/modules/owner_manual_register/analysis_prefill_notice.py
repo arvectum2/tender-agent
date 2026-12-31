@@ -254,7 +254,11 @@ def notice_witnesses(
             candidates = [
                 ((n.text or "").strip(), x)
                 for n, x in cn
-                if _local(n.tag).lower() == tag.lower() and (n.text or "").strip()
+                # Only the explicit buyer identity element, not identifiers
+                # of contacts or other entities nested inside the customer.
+                if x.rsplit("/", 1)[0] == path
+                and _local(n.tag).lower() == tag.lower()
+                and (n.text or "").strip()
             ]
             row = candidates[0] if len(candidates) == 1 else None
             if row is None or not re.fullmatch(pattern, row[0]):

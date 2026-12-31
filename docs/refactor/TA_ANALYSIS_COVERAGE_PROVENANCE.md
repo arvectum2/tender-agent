@@ -33,3 +33,14 @@ Coverage DTO condition_summary is a bounded plain-text non-value explanation, re
 A future reviewed local producer may register canonical private JSON positive review records keyed by exact SHA, after actual approved owner scope and independently verified mapping/source-review receipt. The record stores the exact typed fact preimage, target/catalog/revisions, source observation admission pin, field-review plan pin, source lines, independent acceptance and owner authorization pins, and conditional explanation if applicable. Private archive custodian retains these exact receipts and source/mapping proofs; none are public tool input. The server resolver requires a pre-authorized exact digest allowlist and independently supplied live admission verifier, bound authenticated owner, qualified original source-line resolver, source-current pointer and trusted clock. It rechecks exact private bytes, canonical representation, authority, scope, refs and source before and after qualification. No file scanner, arbitrary caller path, authority mint, provider or legal status claim. The positive-only resolver deliberately sets no complete-document/absence flags and cannot issue REVIEWED_NOT_FOUND; positive review means reviewed specific statement/condition, not exhaustion of all documents.
 
 This source component does not construct the actual owner authorization or independently reviewed semantic mapping receipt from an analyst draft. An actual local registrar, exact admitted custody manifest, independent verifier of approval/mapping/source receipt bytes, and reviewed deployment remain prerequisites. Synthetic proof covers known direct/N/A, condition with UNKNOWN value, wrong scope/digest/ref, revoked owner/source admission, altered receipt bytes, and actual SQLite coverage write/read through resolver with revocation. No native/live grant or real case coverage data is created.
+
+## Spec015 T05 — exact retained EIS buyer identifiers
+For an already admitted 44-FZ notice, INN and KPP now require a unique
+immediate child of the selected customer element, like the buyer name.
+Nested contact/related-entity identifiers are not buyer facts, and a
+valid direct buyer identifier is not made ambiguous by such nested
+fields. Duplicate direct identifiers remain unresolved. Existing
+source revision, exact XML hash, namespace, catalogue, fact/evidence
+digest and server admission gates are unchanged. This source-only
+regression does not infer the buyer from organizer/contact data or
+change existing records; no provider retrieval, migration or deployment.
