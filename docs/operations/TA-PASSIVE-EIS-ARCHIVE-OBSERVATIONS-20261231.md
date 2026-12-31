@@ -22,3 +22,30 @@ The manifest hashes ordered wire records and identifies each source cell's
 receipt chain. This is a deterministic evidence description, not a substitute
 for independently pinned actual grant/source authority or atomic database
 admission. No additional database, XML parser, or DA scheduler is introduced.
+
+## Retained R4 read-only census (2026-12-31)
+
+Exact source adapter commit `21aee2948e3c1febee2758ef1b03637117a17860`
+independently source-reviewed GO. Actual read used network- and file-write-denied
+sandbox, this staged queue only, and exact receipt and plan hashes. Receipt
+`20e6742a2442f100465ab3b54ca48637af8f92c9077c091254bf7936cd17e64e`
+remained VERIFIED_DRAFT_NOT_AUTHORIZED. Plan
+`a900930b834c5773314e6b8d04a1a443102f7d18e5dca6ad0fcc868783aee005`:
+2 closed days, 2 regions, 4 document types = 16 cells.
+
+- VERIFIED 4 cells: 1112 XML notices, all 44-FZ, 1112 unique editions,
+  1097 unique procedure IDs (15 additional editions retained).
+- PENDING 1 cell: 200 XML in verified archives, **excluded** because the cell
+  is incomplete. MISSING 11 cells: no observations. Total receipt documents
+  1312 reconciled; no verified-cell record dropped. 223-FZ scope not admitted.
+- Price known for all 1112; purchase method, lot, procurement region and current
+  legal status unknown for all. Source archive region preserved.
+- Result INCOMPLETE_SCOPE, market_complete=false, no conflict encountered.
+  Manifest SHA256 `54d348b5e1899bf6ec918864585f00d609a5ac5b8aaf54f3c2a8a4e22b36b0a5`;
+  observation chain `92bb5af50de2ac68bbc6cf31bed6f79b4af29da1f3c1d67f1b756b8790bf77c5`.
+- Source entire 94-entry file/dir identity census SHA256
+  `a8fbe095690947a6e1100cfd370fdd7e8389b1783031331d79805e54d94d9b9c`
+  equal before and after. No data change, provider call, registration, grants or DB
+  insertion. The first read failed closed on an expectation that all 1312 were
+  verified; the next read reconciled the 200 pending-cell records explicitly.
+  This is staged archive custody evidence only, not production admission.
