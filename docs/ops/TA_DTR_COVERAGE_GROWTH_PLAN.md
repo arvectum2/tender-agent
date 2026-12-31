@@ -151,3 +151,31 @@ invocation capacity. The finite extension would need a separate
 scope/candidate approval and exact proof for each new selector.
 This is not authorization to run the historical control cells or to
 extend 223-FZ into those regions.
+
+
+## 31.12 — пассивный общий каталог и расширение физического охвата
+
+Тот же DTR source foundation, без нового collector или source-specific
+фантомного KPI. Технический EIS scope состоит из authority/law,
+region/selector, closed date, document/event family (PRIZ EF2020,
+EZK2020, EOK2020 и RI223 purchaseNotice именно pilot). Legal procurement
+method — нормализованное поле, не тождественное типу XML; извлекается из
+native 44 metadata/type и 223 `purchaseCodeName` при подтверждении,
+остальное UNKNOWN. Исторические ZKESMBO/ZPESMBO и протоколы/cancellation
+семейства не имеют здесь live admission; события отдельны от закупочных
+карточек. 77/78 не вся РФ. Сначала authoritative per-law official NSI
+регионов и documented type catalog; исторический fallback 01–99 не
+допустимый знаменатель.
+
+Планировать date/source/region/type/page/cursor и трафик независимо от
+профилей; после однократного сохранения каждой допустимой source revision
+локальные правила/filters отбирают результат, не переоткрывая источники.
+Один имеющийся scheduler/authority, oldest backlog/fairness и durable
+checkpoints; UNKNOWN/HOLD без re-list, budget/rate/bytes/cost per source.
+Технический счётчик universe/observed/pending/unknown независимо от
+profile match и selected-document analysis. Иллюстративное 99×4=396
+cell/day превышает действующий максимум 48 tick/day; ни один tick не
+обязательно равен одному verified cell, значит нет национального ETA или
+знаменателя. Истинные квоты/каталог и измеренные естественные циклы
+обязательны. Никакого изменения текущих допусков или новых API вызовов
+этим текстом. См. TA-013 FR-020–024, DUAL-00/02 и DUAL roadmap 31.12.

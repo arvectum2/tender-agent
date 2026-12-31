@@ -59,3 +59,107 @@ See [plan](plan.md) and [tasks](tasks.md) for staged criteria.
 - TA-013-AC10: TA-012 continues its own 15–20 qualified current target and original/independent review gates; no filler, lower count honest and criterion open
 
 All acceptance results cite exact source commit, manifest/receipt hash, reviewer and status. Tests or design alone do not constitute coverage or operational completion.
+
+
+## Дополнение владельца 31.12.2026 — единый пассивный каталог, разные профили
+
+Это уточнение уже существующих FR-010–019 и DUAL-00, а не третий продукт,
+не второй сборщик или повторное проектирование TA/DP. См.
+[сводный аудит и последовательность](../../docs/roadmap/DUAL_PROCUREMENT_DISCOVERY_2026-12-27.md#31-декбря--общий-пассивный-каталог-и-фильтры)
+и [DTR coverage growth](../../docs/ops/TA_DTR_COVERAGE_GROWTH_PLAN.md).
+Первоначальное разделение слоёв закреплено в TA
+[Data Platform boundary](../../docs/tender_research/data_platform_boundary.md)
+(04.10.2026) и в DP ADR `docs/adr/0001-platform-boundary.md`,
+`docs/ARCHITECTURE_V1.md` (04.10.2026, df14e9a).
+DP отвечает за получение, оригиналы, извлечение, provenance, коллекции
+и общий поиск/индекс; TA — за закупочную идентичность, закон, редакции,
+лоты, профиль, предметную модель и решение. Никакой новой базы/индекса.
+
+- **FR-020 (уточняет FR-010–013):** один пассивный корпус всех доступных
+  закупочных уведомлений/событий в каждом **доказанно допущенном** scope.
+  Сбор метаданных не отбрасывает закупку по ключевым словам, цене, коду,
+  профилю, компании или предполагаемой полезности. Если источник умеет
+  только обусловленный query, сохранить этот scope как частичный, не
+  изображать полный каталог. Public-данные разделяются между профилями
+  исключительно по доказанно публичному scope; restricted records и
+  attachments принадлежат точной организации/tenant/entitlement. Смена
+  фильтра не создаёт второго обхода, не дублирует байты и не выдаёт права.
+- **FR-021 (FR-011/013/014):** применить существующий PostgreSQL 19
+  Tender Agent/Data Platform-контур и нынешний `procurement_tenders`
+  как current projection, а не создавать параллельный реестр. Проверить
+  фактическую схему перед миграцией. Каноническое append-only наблюдение
+  связывает authority, source namespace/native ID, lot, источник/редакцию,
+  raw SHA/time и receipt; official EIS law+registry+lot — отдельный
+  канонический alias лишь при доказанном отображении. Native source key
+  source+namespace+ID+lot. Повтор точной редакции+SHA идемпотентен;
+  одинаковая заявленная редакция с другим SHA — CONFLICT, не overwrite.
+  Current выбирается только подтверждённой хронологией. Историческая
+  версия, отмена, исправление, протокол и договор — отдельные события,
+  link provenance и time; no invented status. Decimal/копейки и currency
+  явно, unknown не 0. Attachment ref (source/revision/document ID) не
+  равен blob SHA: одинаковые файлы не множатся, ссылки не исчезают.
+- **FR-022 (FR-003/004/008/009/012):** source universe и coverage
+  отдельно от фильтра/матча/анализа. Технические selectors PRIZ/RI223,
+  document/event types, region, closed-date/page/cursor — физические
+  срезы доступа; 44/223 law, закупочный способ и legal state — данные.
+  Метод извлечь из подтверждённого native metadata/type (44),
+  `purchaseCodeName` (223) или других first-party fields; unknown
+  сохраняется. Тип XML не равен способу закупки. Контрактные и
+  cancellation/protocol events не дают автоматической карточке OPEN.
+  Один durable scheduler/authority с checkpoint date/source/region/type/
+  cursor, oldest/relevance-independent backlog, fairness, caps и
+  сохранённые очереди; source budget не меняется из-за профиля. Показывать
+  lag/actual counts, незакрытые scopes и unknown denominator, без ETA
+  национального охвата до измерений.
+- **FR-023 (FR-017/018):** AMC — фильтруемый поиск по сохранённому
+  локальному каталогу: закон, способ, источник, дата/актуальность,
+  регион, отрасль/OKPD2, заказчик, текст, price/currency, status,
+  tenant-allowed fields и reviewed профили. Один результат может
+  удовлетворять нескольким профилям без дублирования процедуры. ALL
+  означает "все доступные записи данного scope", не рынок РФ. Новый
+  фильтр или ручной поиск не вызывает provider; persisted profile version
+  воспроизводим, результаты IN/OUT/REVIEW и причины отдельно от корпуса.
+  Out-of-profile запись остаётся в каталоге для последующей фильтрации.
+  Rank/AI/recommendation, selected document acquisition и факты решения
+  владельца — downstream, существующие TA-015/016 и AWM_PREPARE неизменны.
+- **FR-024 (security/migration):** existing mutable latest source
+  projection и raw artifacts оставить доступными. До additive Alembic
+  migration inventory реальных tables/constraints/RLS/grants, восстановление
+  и сухой backfill только по имеющимся source receipts. Не реконструировать
+  отсутствующие редакции, не удалять originals или history. Shadow
+  readback, exact count/identity/bytes/revision parity, explicit ambiguous
+  mapping, tenant auth server-derived; public/private scope rows bound
+  through API/SQL and DP collection ACL. Legacy unscoped endpoints не
+  доступны SaaS consumer и не конвертируются в public по умолчанию;
+  revoked grants немедленно блокируют retrieval. Preserve Deals/manual
+  register/SaaS case & tenant decisions, no automatic Deal on ingestion.
+  One database, no direct SQL by AMC/ChatGPT, no runtime cutover by spec.
+
+### Добавочные критерии (все OPEN, не закрывают прежние AC)
+
+- TA-013-AC11: exact inventory source universe/admission per public or
+  tenant scope, all current slices with explicit unknown/deferred/blocked;
+  sources absent from registry not queried. Technical selectors and
+  legal procedure method independently verified; no false national
+  denominator. Both old 77/78 and legacy history retained.
+- TA-013-AC12: offline replay of known archived rows through one canonical
+  current+immutable revision model, exact source/lot/alias/SHAs/counts,
+  duplicate replay, same-rev/different SHA conflict, cancellation/status
+  tests, Decimal/unknown, preserve attachment refs and originals.
+  Backfill gaps explicitly unknown; isolated migration readback/rollback.
+- TA-013-AC13: two disjoint tenant/public permission matrices and negative
+  cross-tenant read/search/aggregate/detail/attachment/cache tests; owner
+  role doesn't grant arbitrary tenant scope. No unscoped SaaS endpoints,
+  no new data stores, no unwanted registry/Deal/AWM/owner status writes.
+- TA-013-AC14: actual AMC local query over canonical IDs, one corpus,
+  filters and saved versions reproduce exact subset, simultaneous
+  Arvectum/Sionika matches one source identity and separate recommendations;
+  changing price/keyword/profile leaves input row/receipt and provider
+  request count unchanged. Outside profile remains searchable if allowed.
+  Stale/unknown/missing scope visible; no provider request from UI.
+- TA-013-AC15: admitted source scheduler only after approved finite pilot,
+  natural receipt and recovery: no duplicate request/worker, exact
+  checkpoint progress and preserved old receipts, actual observed scope
+  vs profile matches, 3 natural eligible cycles + 7 UTC days (AC08),
+  scopes/rate/storage/cost measured. No new paid access, no whole-market
+  assertion; independent reviewer verifies release and rollback.

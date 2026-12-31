@@ -140,7 +140,14 @@ def market_candidates(reader, request, now):
                     and value * 100 > request.max_nmc_kopecks
                 ):
                     continue
-            elif request.max_nmc_kopecks is not None:
+            # The ceiling applies only to comparable known prices. Keep a
+            # producer-qualified unknown price solely in the explicitly
+            # requested review lane; never promote it to a price match.
+            elif request.max_nmc_kopecks is not None and not (
+                request.include_review
+                and r["state"] == "NEEDS_REVIEW"
+                and "PRICE_UNCONFIRMED" in r["review_reasons"]
+            ):
                 continue
             all_rows.append(
                 {
@@ -165,13 +172,21 @@ def market_candidates(reader, request, now):
             )
         _need(latest["current_market_complete"] is False)
         attempt_at = attempt.get("observed_at_utc")
-        if attempt_at is not None:
-            _time(attempt_at, now)
-        # A fresh report can still be partial and contain historical notices.
+        attempt_clock = _time(attempt_at, now) if attempt_at is not None else None
+        # A recent report is still only a dated archive if the newest attempt
+        # cannot corroborate that exact successful publication. Never throw
+        # away historical rows or claim market absence after HOLD/STOP.
+        observed_attempt = (
+            latest["status"] in ("PASS", "NO_WORK")
+            and attempt["read_state"] == "OBSERVED"
+            and attempt["status"] == latest["status"]
+            and attempt_clock is not None
+            and published <= attempt_clock
+            and now - attempt_clock <= MAX_REPORT_AGE
+            and now - observed <= MAX_REPORT_AGE
+        )
         state = (
-            "DATED_ARCHIVE_ONLY"
-            if now - observed > MAX_REPORT_AGE
-            else "OBSERVED_SCOPED_ARCHIVE"
+            "OBSERVED_SCOPED_ARCHIVE" if observed_attempt else "DATED_ARCHIVE_ONLY"
         )
         return {
             "source_state": state,

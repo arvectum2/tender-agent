@@ -16,7 +16,7 @@ AC, dependency, measurable output и отдельный scope admission. Раб�
   unknown owner competence; no guessed product classes or 1С mapping.
   Depends T01, SS-004; no supplier outreach. Discovery-only can continue
   on existing seed while owner capability unknown.
-- [ ] TA-014-T03 (TA-014-AC01/TA-014-AC04, A49 shared): Consume TA-013 T03/T04/T05 source
+- [ ] TA-014-T03 (TA-014-AC01/TA-014-AC04/TA-014-AC11, A49 shared): Consume TA-013 T03/T04/T05 source
   admission, per-authority single flight, separate tenant/profile policy,
   journal/cursor/bounds, source metadata/lot/revision. Tests cross-profile
   scope, auth/rate, negative pagination/partial/clock/unknown. No duplicate
@@ -96,14 +96,14 @@ AC, dependency, measurable output и отдельный scope admission. Раб�
 
 ## D. Interface, release and coverage
 
-- [ ] TA-014-T17 (TA-014-AC09, A50/A47): Versioned owner metadata projection,
+- [ ] TA-014-T17 (TA-014-AC09/TA-014-AC11, A50/A47): Versioned owner metadata projection,
   actual accepted source cards + separately typed historical/review/
   market research, source status and coverage denominators, price/buyer
   unknown, all three document states and missing count, exact source link/number; preserve existing SIBUR V3,
   separate GEH. No raw docs or network from AMC. Depends T08 or T09 for
   accepted real witness, new source-specific T12/T13/T14/T15 before
   displaying its current rows; source failures remain visible.
-- [ ] TA-014-T18 (TA-014-AC09, A47 independent): Desktop/mobile actual render,
+- [ ] TA-014-T18 (TA-014-AC09/TA-014-AC11, A47 independent): Desktop/mobile actual render,
   auth/no-store, stale/unknown/expired and duplicate/foreign-source/
   canonical URL tests; independent read-side receipt; owner sees
   practical source-backed candidates. Depends T17. No switch by test.
@@ -113,7 +113,7 @@ AC, dependency, measurable output и отдельный scope admission. Раб�
   inventory/position/AI/AMC and resource/zero-paid evidence. Depends
   admitted source T08–T15, T07/T17/T18. No dependency forces waiting
   for all unavailable providers; separate scoped report for each.
-- [ ] TA-014-T20 (TA-014-AC10, A50/root): Independent source+runtime review,
+- [ ] TA-014-T20 (TA-014-AC10/TA-014-AC11, A50/root): Independent source+runtime review,
   applicable AC matrix, actual gaps/next scope, normal CI/push and native
   Git parity. Close only applicable admitted lane with owner receipt;
   scope expansion on measured evidence, not estimate. SS-002/003/009
@@ -128,3 +128,12 @@ eligibility and Sionika capability await proof. Next executable work:
 T01/T03 and local T04/T05 bounded implementation; T09 natural receipt
 when due; docs-only T11/T13/T14/T15 can be researched independently,
 but external operations after exact owner-admitted scope.
+
+
+31.12 — добавочное уточнение к T03/T04/T07/T17–20 (TA-014-AC11 OPEN): совместно
+проверить TA-013 T27–32 как один shared producer, не дублировать
+реализацию. Отдельно доказать два profile views над одной public
+identity, неизменность source request count при смене фильтра,
+restricted source/attachment isolation, корректность positions/mixed
+lot/decision, источник полноты и actual AMC owner readback. Отсутствие
+подтверждения новых source permits оставляет соответствующий lane OPEN.

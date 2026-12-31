@@ -58,3 +58,63 @@ Coverage denominators report scoped regions/platforms/sections and dates, expect
 Existing DTR 44/223 EIS recent sealed archive/attempt receipts remain separate (tender.dtr-soap-active-shortlist/1, tender.dtr-soap-owner-latest/1); manual controls are not DTR. SIBUR bounded public shortlist (tender.sibur-private-shortlist/3) with source-slice evidence and published procedure number, official registry page and generic SRM lookup (not a direct card) stays separate from GEH blocked/historical indications. These are bounded read-side observations with independent source/attempt clocks; not current whole-market proof or document-complete Sionika DTR. Future owner views consume the same typed profile/source semantics; no operational write or schedule change follows from this plan.
 
 Preserve [master traceability](../../specs/002-master-roadmap-traceability/spec.md), [stage lifecycle](../../specs/003-stage-lifecycle/spec.md), [SIBUR coverage](../../specs/007-sibur-coverage/spec.md), [GEH document closure](../../specs/008-geh-document-closure/spec.md), [commercial quality](../../specs/010-commercial-quality/spec.md), [paper trading](../../specs/011-paper-trading-validation/spec.md), and all historical IDs/evidence. Do not restart previously accepted bounded work or claim documentary closure implies actual live readiness. New source/AI/document acceptance is additive, no replacement of existing operational or human approvals.
+
+
+## 31 декабря — общий пассивный каталог и фильтры
+
+**Решение владельца 31.12.2026: уточнение DUAL-00…05, P0 product direction;
+без новых допусков, без третьей Spec Kit.** Один общий доступный корпус,
+как в агрегаторах, а не отдельный source search под каждый профиль.
+Marketplace/API/source authority физически различны; scope per
+source/region/closed date/type/cursor необходим для проверяемого охвата.
+
+### Уже было задумано, что реально есть, что остаётся
+
+| Слой | Исходный замысел / источник | Реализация в canonical source и пределы факта |
+|---|---|---|
+| DP/TA boundary | DP ADR `docs/adr/0001-platform-boundary.md` и `docs/ARCHITECTURE_V1.md` 04.10 df14e9a; TA `docs/tender_research/data_platform_boundary.md` 35178185 04.10, ownership audit 5becf696 11.10, DP consumer boundary b083c09 09.10 | DP owns acquisition/extraction/provenance/search/collection; TA owns law/revision/identity/profiles/decisions. Не второй индекс/DB. |
+| DTR | [Октябрьский MVP](../product/Daily_Tender_Run_and_iPhone_MVP.md), versioned saved filter→dedupe→screen→selected docs & AI; [исходный план расширения](../ops/TA_DTR_COVERAGE_GROWTH_PLAN.md) | Код `soap_discovery/profile_projection.py` применяет screening downstream к neutral Snapshot.for_law; `full_screen.py` группирует revisions по law, bounded pilot. Это подтверждённый source принцип, не production-каталог всех источников. |
+| Shared foundation | TA013 FR010–019, TA014 эквивалент, DUAL-00, `scripts/research/source_catalog.py`, `source_admission.py`; MI existing evidence/cursors/backlog | Registry/permission logic scoped by profile/org/tenant in current source. Нужна explicit neutral **public** authority scope; restricted records остаются за точным tenant admission. Не пересобирать MI/DP. |
+| Canonical store | Existing `procurement_tenders` plus customers/documents/chunks/raw_artifacts, manual register/Deal and SaaS case/tenant decisions | Текущая mutable latest projection source+external_id, нет доказанного immutable history всех editions/tenant-aware common catalog; DTR run items смешивают run/profile state и не corpus. Нужен additive migration/replay, а не повторный DB/index. Legacy unscoped endpoints нельзя открывать SaaS. |
+| Source runtime | EIS 77/78 finite PRIZ EF/EZK/EOK + RI223 purchaseNotice; GPB/SIBUR и Москва — отдельные ограниченные pilot/dated evidence | Исторические и restricted/неподтверждённые источники имеют различную область. EAT, RTS/OTC, TEK-Torg, Roseltorg и другие candidate admission не означают connected full dataset. Свежий поиск по всему рынку не подтверждён; оценка national coverage и скорость неизвестны. |
+| AMC | Existing owner DTR and source tables, отдельные Arvectum/Sionika views, TA016 canonical register | Нужно unified logical query/facets и отдельная сводка реального source universe/coverage. Пользователь получает все разрешённые локальные записи, фильтрует их без source requests; actual unified view/ACL ещё не приняты. |
+
+### Дельта, не новый стек
+
+Точное определение shared passive corpus: сохранять source metadata всех
+procurements внутри допущенного public или ограниченного namespace
+независимо от коммерческого match; не путать с безусловным скачиванием
+всех файлов. Необходимые документы/AI остаются downstream. Canonical
+current projection `procurement_tenders` и append-only source revisions
+(identity authority/native source/namespace+ID+lot, official EIS
+law+registry+lot alias только с доказательством, same revision/different
+SHA CONFLICT). Decimal/копейки/currency, unknown explicit. Original
+encrypted SSD / DP authorized collections and source index; reference
+document identity/revision != dedup blob. Preserve Deal/manual registry,
+SaaS cases/tenant decisions, no auto Deal/owner decision. Source legal
+method facet independent of physical document/event selector; 44 method
+native metadata/type, 223 `purchaseCodeName`; unknown preserved.
+Legacy unscoped interfaces are not SaaS API.
+
+One governed scheduler/authority, durable date/source/region/type/page/
+cursor and budget/backlog, old source cursors and MI intake reused.
+Source universe documented by exact current first-party
+registry: per-law NSI, type catalog, no fallback 01–99 denominator.
+Historical ZKESMBO/ZPESMBO, cancellation/protocol types are candidates
+until separately admitted; contract/event does not imply open procedure.
+No bypass/paid access, re-fetch existing originals or new collector on
+profile change. Source counts actual vs profile match counts, independent
+clocks, exact gaps. Illustrative 99×4=396 theoretical cells/day versus
+48 tick/day limit, not measured cell throughput or national ETA;
+natural budgets/denominator must be verified first.
+
+Sequentially refine existing gates: 0 P0/DUAL-00 actual capability +
+source region/type universe; 1 P1 local replay, additive existing schema,
+public/restricted source contract, immutable history and tenant tests;
+2 existing DUAL-01 one-source finite admitted scheduler; 3 DUAL-02
+incremental cohorts/missing methods; 4 DUAL-04 AMC filters/coverage on
+local query, maintaining DUAL-03 candidate file/AI workflow; 5 DUAL-05
+recovery/natural cycles, actual independent acceptance. Source-only,
+pilot, deployed actual and owner-authorized action are separate statuses.
+All added TA013 AC11–15 / TA014 AC11 OPEN; no queue or old milestone is
+closed or restarted by this amendment.

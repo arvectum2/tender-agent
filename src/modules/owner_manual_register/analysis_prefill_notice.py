@@ -252,19 +252,26 @@ def notice_witnesses(
             ("KPP", "customer.kpp", r"[0-9]{9}"),
         ):
             candidates = [
-                ((n.text or "").strip(), x)
+                (n, x)
                 for n, x in cn
-                if _local(n.tag).lower() == tag.lower() and (n.text or "").strip()
+                # Only the explicit buyer identity element, not identifiers
+                # of contacts or other entities nested inside the customer.
+                if x.rsplit("/", 1)[0] == path and _local(n.tag).lower() == tag.lower()
             ]
-            row = candidates[0] if len(candidates) == 1 else None
-            if row is None or not re.fullmatch(pattern, row[0]):
+            # Count duplicates including blank fields, then require one
+            # scalar leaf. Mixed-content or duplicate identity is unresolved.
+            if len(candidates) != 1:
                 continue
-            ref = add(fid, "customer-" + tag, row[0], row[1])
+            node, loc = candidates[0]
+            value = (node.text or "").strip()
+            if len(node) or not re.fullmatch(pattern, value):
+                continue
+            ref = add(fid, "customer-" + tag, value, loc)
             structured.append(
                 {
                     "field_id": fid,
                     "item_id": None,
-                    "value": row[0],
+                    "value": value,
                     "source_refs": [ref],
                 }
             )

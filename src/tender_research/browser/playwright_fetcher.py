@@ -1,8 +1,9 @@
 from __future__ import annotations
 
-import re
-
 from src.tender_research.browser.fetcher import WebPageFetcher
+from src.tender_research.browser.requests_fetcher import (
+    _extract_text as _extract_text_playwright,
+)
 from src.tender_research.dedupe import is_private_url, normalize_url, url_hash
 from src.tender_research.eis_access import (
     AccessReason,
@@ -154,15 +155,3 @@ class PlaywrightFetcher(WebPageFetcher):
                 error_message=str(e),
                 fetcher="playwright",
             )
-
-
-def _extract_text_playwright(html: str) -> str:
-    clean = re.sub(
-        r"<script[^>]*>.*?</script>", "", html, flags=re.DOTALL | re.IGNORECASE
-    )
-    clean = re.sub(
-        r"<style[^>]*>.*?</style>", "", clean, flags=re.DOTALL | re.IGNORECASE
-    )
-    clean = re.sub(r"<[^>]+>", " ", clean)
-    clean = re.sub(r"\s+", " ", clean).strip()
-    return clean[:500_000]

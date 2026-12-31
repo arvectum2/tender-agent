@@ -1,7 +1,9 @@
 from __future__ import annotations
 
+from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 from unittest.mock import Mock
+from zoneinfo import ZoneInfo
 
 import pytest
 
@@ -22,6 +24,12 @@ from src.modules.tender_intake.models import TenderIntakeRecord
 from src.shared.enums import DecisionByType
 from src.tender_research.rag.schemas import TenderAnalysisResult, TenderAnalysisSection
 
+# Keep one future Moscow deadline for all synthetic cards in a test run.
+# Repeated discovery must not differ merely because the clock has advanced.
+_FIXTURE_DEADLINE = (datetime.now(ZoneInfo("Europe/Moscow")) + timedelta(days=30)).strftime(
+    "%d.%m.%Y 18:00"
+)
+
 
 def _search_card(registry_number: str = "0123456789012345678") -> dict:
     return {
@@ -34,7 +42,7 @@ def _search_card(registry_number: str = "0123456789012345678") -> dict:
         "title": "Оказание услуг по разработке программного обеспечения",
         "customer_name": "Тестовый заказчик",
         "initial_price": 1_250_000.0,
-        "deadline": "31.12.2026 18:00",
+        "deadline": _FIXTURE_DEADLINE,
         "publication_date": "06.10.2026",
         "status": "Подача заявок",
     }
@@ -182,6 +190,23 @@ def test_v2_screen_matches_manual_arvectum_selection_shapes():
         assert status == expected_status, (title, reasons)
         if expected_reason:
             assert expected_reason in reasons
+
+
+def test_screen_rejects_expired_moscow_deadline():
+    from src.modules.daily_tender_run.service import _screen_card
+
+    for profile_id, title in (
+        ("arvectum-it", "Оказание услуг по разработке программного обеспечения"),
+        ("arvectum-it-223", "Оказание услуг по сопровождению сайта"),
+    ):
+        profile = load_daily_tender_profile(profile_id)
+        card = dict(_search_card(), title=title, deadline="31.12.2026 18:00")
+        before = datetime(2026, 12, 31, 14, 59, tzinfo=UTC)
+        at_deadline = datetime(2026, 12, 31, 15, 0, tzinfo=UTC)
+        assert _screen_card(profile, card, now=before)[0] == "IN"
+        assert _screen_card(profile, card, now=at_deadline) == (
+            "OUT", 0.0, ["application_deadline_expired"],
+        )
 
 
 def test_v2_screen_hard_caps_obviously_out_of_scale_enterprise_contracts():
