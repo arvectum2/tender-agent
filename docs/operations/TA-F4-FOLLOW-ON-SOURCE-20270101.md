@@ -31,3 +31,16 @@ F4/AMC-003 and WAL/recovery holds remain; owner registry, native service and
 source-provider operations are unchanged. No new endpoint is authorized by
 this checkpoint. Keep source-only branch separate, no dependent PR/main merge
 unless the applicable process and exact owner decision permit it.
+
+### Subsequent /2 method classification (append-only)
+
+Independent source GO `ceca006c8ae739ee2b8d95eebe4c93cd1b795638`,
+with exact evidence successor `c144bd5d747dc1bb213fbfe01fbfdccfbf0fb8c8`.
+The previous /1 historical observation remains intact. Same-stage /2
+readback identifies 789 electronic auction editions, 204 electronic quotation
+editions and 119 open electronic competition editions (1,112 editions total;
+1,097 unique procedures). All are verified 44-FZ XML method provenance.
+No 223-FZ admitted; four cells verified, pending 200 records excluded,
+11 cells missing, not current market coverage. Full digest pins in
+[passive archive evidence](TA-PASSIVE-EIS-ARCHIVE-OBSERVATIONS-20261231.md).
+Staged NOT_AUTHORIZED; no source registration, DB import, grant or deployment.
