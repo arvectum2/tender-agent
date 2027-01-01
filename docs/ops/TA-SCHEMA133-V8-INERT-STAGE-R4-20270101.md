@@ -29,3 +29,32 @@ Base venv records 2,822 entries and 90,205,353 regular-file logical bytes. Exist
 5. After source release and actual owner/tenant authorization are separately proven, validate the existing gated SaaS route via its established auth, then admitted catalog channel and AMC real readback; never use an old unrelated Pilot session or owner registry as source grant. DP PostgreSQL hard-isolation qualification remains separately HOLD until exact cached Linux CP315.3 and DP platform-lock dependency artifacts are qualified; no default bridge or provider access is admitted here.
 
 No formal Spec004 gate, source entitlement, operational backup/restore or F4 native readiness is closed by this preparation.
+
+## Sealed source facts checkpoint — final artifact review pending
+
+After the preceding preparation, exact PR833 applicable hosted rollup was
+10/10 SUCCESS (9 CI + Mirror repository). Criterion-review was not triggered:
+the path-filtered workflow did not match any of the five changed paths. Normal
+merge `9fa5b4bdd60a36adc7b9a7f98ccba65b9de36992`, parents
+`a703bba73838675f09a1e16322d36532502ad5d4` +
+`ab378d5a3e5a6814553355ec373f3426a559a91d`, exact tree
+`50cdfc22d360a79f4e9ee370162ceffac50c0d36`, GitHub/GitVerse/local
+tracking reference parity verified. No previous local checkout replaced.
+
+New private sealed copies (not the disabled preparation above) are pinned:
+
+- Final launcher SHA256 `2cfb1000e92ff9e2e309f1a89956e561f58b23ab9f22424b667a846997567baf`, 1,132 B.
+- Final materializer SHA256 `96ca901b3d55cdb79577a2906fb56154777c65f747648401160e54002aa7e12c`, 10,226 B.
+- Canonical source CI facts `927d488876877b72ec8d8fd24faf7737b582e418261b00ec26f33ae0b7263347`, source-review facts `10fffe277e30a83255fc213d87c3f6a6c31a2eb54a9fb5efc1e701e23def8389`. These are factual records of observed checks and the independent SOURCE GO, not signed independent artifact acceptance or native authority.
+- Independently generated expected source manifest SHA256 `348946deae0ea6d831eec070c0ed89168400fe57f2bf17a6b2e00b0f66833e94`, 806,772 B. It enumerates all 5,118 exact source Git blobs and SHA256 values from read-only Git object inspection, not from an executed stage. The final materializer verifies the pinned source manifest before staging and compares its actual generated manifest digest before venv sync.
+- Package manifest SHA256 `5527bbec50e3dfda0942f46e5b7a7362eb5c028ab132dff887506284ce66723a`, 2,272 B. Source/tree/merge/CI pins, five artifact digests and scope are fixed. Static AST/compile and shell syntax PASS; package readback exact, exclusive target remains absent. Private host paths and credentials are not published.
+
+**Final artifact independent review remains REQUIRED. Native exact D2 approval
+NOT REQUESTED / NOT GRANTED.** Maximum one-shot wall-clock allowance 600,000 ms
+(10 minutes); measured staging time and physical bytes are unknown until
+execution. Known logical source + previous venv lower bound 128,290,842 B;
+current SSD preflight showed 1,555,186,880 KiB available. No cache clone,
+dependency sync, materialization, production changes or native deployment
+occurred in this preparation. Only after final independent review and a new
+separate exact one-shot approval may the final launcher create its one inert
+target; every distinct activation and tenant entitlement gate stays open.
