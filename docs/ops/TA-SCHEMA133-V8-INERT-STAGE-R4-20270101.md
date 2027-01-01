@@ -58,3 +58,50 @@ dependency sync, materialization, production changes or native deployment
 occurred in this preparation. Only after final independent review and a new
 separate exact one-shot approval may the final launcher create its one inert
 target; every distinct activation and tenant entitlement gate stays open.
+
+## R5 correction — strict cache clone, no ordinary copying
+
+Independent review placed the sealed R4 on **STATIC HOLD**: the
+`cp -cR` command can fall back to a regular copy. The earlier “clone or
+fail” description was not proved for that command. R4 and all its pinned
+facts remain intact, but **must not be submitted for native admission**.
+
+Read-only local platform documentation confirms that Darwin
+`fclonefileat(2)` operates on a source file descriptor and a destination
+directory descriptor; a successful file clone shares data blocks
+(copy-on-write), failure returns an error. The recursive ordinary
+`copyfile` clone mode can fall back, and force mode does not support
+directory cloning. The local CP315.3 libc symbol is available; no clone
+system call or fixture was executed to test it. R5 uses only strict
+per-regular-file COW, not the recursive copy command: it builds the
+private directory skeleton and recreates only verified internal relative
+symlinks, checks source and destination inodes and byte sizes, and fails
+closed on any clone failure or input drift. Original cache remains
+read-only. The deliberately installed offline venv is separate from the
+cache clone and remains an expected stage effect.
+
+A metadata-only census measured 19,851 cache entries (2,950 directories,
+16,659 regular files, 242 relative symlinks), 1,185,260,960 logical regular
+bytes, max file 111,332,720 B, 6 hardlinked regular-file entries; no
+special/cross-device entries or dangling/outside/absolute link targets.
+The exact census is the pre-effect cap and the clone walk verifies the
+same totals. Drift means re-preflight; no ordinary copy alternative is
+included. Strict successful clone shares payload data blocks; the
+metadata allocation and future private cache writes/actual wall time
+remain unknown until an admitted operation. Observed SSD free space
+1,555,128,596 KiB, known staged source+prior venv logical lower bound
+128,290,842 B. No claim of measured disk saving or physical zero is made.
+
+Fresh R5 private artifact pins:
+- launcher SHA256 `26695854e45ed5086abc2d73c1956ffe4fbfe76973b9b8734a1b55f7fb3ebfe1`, 1,132 B;
+- materializer SHA256 `78dc6975657f4ffe362ae2999b0e7cad5c9ec54be0aa4c6c76dfc9434bbf66b2`, 16,121 B;
+- measured cache census facts SHA256 `1067a4e52ff688c54fe4b066a356413332495affb4cefcb578a9187d356de6e4`, 1,014 B;
+- package manifest SHA256 `4a237b54e886dbe9ecc06fbb0c9ec858ad31fc7118799d2198a1bffd8629f82e`, 3,044 B.
+
+Existing source, merge, CI/source-review facts and expected source manifest
+pins unchanged. Static CP315.3 AST/compile and shell syntax PASS; package
+readback exact. No R4 or R5 launcher, clone test, materialization, provider
+or production operation executed. Exclusive target remains absent.
+**Independent final R5 artifact review REQUIRED; native exact approval NOT
+REQUESTED / NOT GRANTED.** Future scope remains one private inert stage
+only, no automatic retry or live activation, 600,000 ms maximum.
