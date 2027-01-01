@@ -174,3 +174,33 @@ a source release, create a role/preimage proof or run a coordinator.
 No new generic activation command has been prepared. Producer/rollback
 implementation would be a separate narrow source task only after the
 actual inputs and authorized scope are established.
+
+## Actual bounded offline qualification result — 2027-01-01 16:55 MSK
+
+The separately owner-approved exact qualification completed once: native
+job ID `c5aba25f-fad2-4531-a093-9b7f9ae2e667`, exit 0 at 16:55:04 MSK.
+Readback of the result confirmed exact source `ab378d5a3e5a6814553355ec373f3426a559a91d`,
+tree `50cdfc22d360a79f4e9ee370162ceffac50c0d36`.
+The staged CP315.3 interpreter passed all 19 binding cases in normal mode
+and all 19 in optimized mode. Both exact stdout pass markers, exit codes
+and recorded log digests matched. Canonical `QUALIFICATION.json` SHA256
+`1cf50e10ffd976a407442fa15b4ff0667f1c8d690c1ebfcd30f395e8ba7ea38a`;
+`QUALIFICATION-FACTS.json` SHA256
+`723a58a28c6dbb41ae6be55470569c4442deccddfd772311c117f4e432ef4565`.
+Facts state `INACTIVE_QUALIFICATION_FACTS_ONLY_REVIEW_REQUIRED`;
+qualification state `READY_INACTIVE_SOURCE_COMPOSITION_NOT_AUTHORIZED`.
+The existing stage receipt, source and venv manifests, and four prior
+TA/AMC active identity pins matched before and after. No runtime or stage
+change, DB write, provider call or new admission was observed. The earlier
+qualification preparation entry remains historical, not a second run.
+
+The next minimal transition is to obtain independent reviewed-materialization
+/2 against this actual immutable qualification, then prepare the exact
+existing source-only release binding with fresh authenticated owner GET,
+role and rollback preimage evidence. Actual activation remains a separate
+owner-authorized native operation; no feature settings, grants, live DB/
+provider operations or authority changes are implied by qualification.
+The existing authorized tenant and canonical read path must subsequently be
+verified before AMC may present live catalog rows. No repeat qualification
+is required for this exact unchanged candidate. DP runtime and full market
+coverage remain unproven; all existing formal gate states are preserved.
