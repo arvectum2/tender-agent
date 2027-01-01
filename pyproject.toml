@@ -33,7 +33,7 @@ dependencies = [
 dev = [
   "jsonschema>=4.23,<5.0",
   "pytest>=9.0,<10.0",
-  "ruff>=0.8,<1.0",
+  "ruff==0.17.8",
 ]
 
 [tool.ruff]
