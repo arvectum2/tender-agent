@@ -1,0 +1,56 @@
+{
+  "active_source_commit": "41d24ddf0be6b1636243b013193eb7e5ed05d270",
+  "active_source_tree": "88b3520e39ade70a3f7e64206d34ec5d0bd178bd",
+  "exact_declared_edges": [
+    [
+      "LAUNCH133",
+      "CHAT_LAUNCH"
+    ],
+    [
+      "COORD133",
+      "COORD132"
+    ],
+    [
+      "COORD133",
+      "DB_ACTIVATION_AUTHORITY"
+    ],
+    [
+      "CHAT_LAUNCH",
+      "ROLE_AUTHORITY"
+    ]
+  ],
+  "schema": "ta.native-lifecycle-portable-source/1",
+  "separately_reviewed_source_commit": "ab378d5a3e5a6814553355ec373f3426a559a91d",
+  "separately_reviewed_source_tree": "50cdfc22d360a79f4e9ee370162ceffac50c0d36",
+  "source_roles": {
+    "CHAT_LAUNCH": {
+      "kind": "inert_source_template",
+      "path": "templates/652dee4348a63770a4f0ac34-run_ta_owner_chat.py.in",
+      "template_sha256": "652dee4348a63770a4f0ac34e55ba9190b72700670eba9387ce6b1fb3c685fa1"
+    },
+    "COORD132": {
+      "kind": "inert_source_template",
+      "path": "templates/80c05f52309ad730c0a24de9-coordinate132.py.in",
+      "template_sha256": "80c05f52309ad730c0a24de9e1592d72ac1abfe8b40dd90c4f5a5315ed1bbb9e"
+    },
+    "COORD133": {
+      "kind": "inert_source_template",
+      "path": "templates/57588cf187456923b0925e98-coordinate_coverage133.py.in",
+      "template_sha256": "57588cf187456923b0925e981177a89df18413a1a0dd576f08645c09729d0cdf"
+    },
+    "DB_ACTIVATION_AUTHORITY": {
+      "kind": "private_authority_dependency",
+      "publication": "WITHHELD_EXISTING_DEPENDENCY_UNCHANGED"
+    },
+    "LAUNCH133": {
+      "kind": "inert_source_template",
+      "path": "templates/bd7f92c2624144a5afccc776-run_ta_coverage133.py.in",
+      "template_sha256": "bd7f92c2624144a5afccc7766b1f5189e7fe8c69e7058c3ba91c7b5271fdc8e6"
+    },
+    "ROLE_AUTHORITY": {
+      "kind": "private_authority_dependency",
+      "publication": "WITHHELD_EXISTING_DEPENDENCY_UNCHANGED"
+    }
+  },
+  "state": "INERT_SOURCE_ONLY_NOT_A_RELEASE_ADMISSION"
+}

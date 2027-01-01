@@ -1,0 +1,211 @@
+"""Inactive staged coverage133 coordinator. No package/approval currently exists."""
+import argparse,fcntl,hashlib,json,os,re,stat,subprocess,sys,time,types
+from datetime import UTC,datetime
+from pathlib import Path
+H=Path(__file__).resolve().parent
+ROOT=Path.home()/'TA_PRIVATE_SLOT_000000_/ta-chat-ipc'
+DB=Path.home()/'TA_PRIVATE_SLOT_000001_/amc-owner-registry-service'
+PLAN=H/'TA_PRIVATE_SLOT_000002_.json'
+APPROVAL=H/'TA_PRIVATE_SLOT_000003_.json'
+OLD=Path('TA_PRIVATE_SLOT_000004_')
+OLD_SHA='TA_PRIVATE_SLOT_000005_'
+DB_HELPER=Path('TA_PRIVATE_SLOT_000006_')
+DB_HELPER_SHA='TA_PRIVATE_SLOT_000007_'
+SCOPE='SCHEMA133_BACKEND_DAILY_TA_AMC_AND_EXACT_POSITIVE19'
+STANDING='TA_PRIVATE_SLOT_000008_'
+
+def need(ok):
+    if not ok:raise RuntimeError('coverage133 coordinated release evidence mismatch')
+def sha(b):return hashlib.sha256(b).hexdigest()
+def load(path,digest,name):
+    raw=path.read_bytes();need(path.resolve(strict=True)==path and sha(raw)==digest);m=types.ModuleType(name);m.__file__=str(path);sys.modules[name]=m;exec(compile(raw,str(path),'exec'),m.__dict__);return m
+def prior():
+    load(DB_HELPER,DB_HELPER_SHA,'owner_register_database_activation');oc=load(OLD,OLD_SHA,'prior_owned_coordinator132');oc.H=H;return oc
+def ref(oc,p,k):return oc.checked(p[k])
+def obj(oc,p,k):return oc.read(ref(oc,p,k))
+def result(oc,args,expect,timeout=240,env=None):
+    r=json.loads(oc.call(args,timeout=timeout,env=env));need(r['state']==expect);return r
+def auth(oc,p,digest):
+    a=oc.read(APPROVAL);need(a['schema']=='ta.owner-coverage133-release-authorization/1' and a['actual_owner_confirmed'] is True and a['package_sha256']==digest and a['scope']==SCOPE and a['standing_policy_reference']==p['standing_policy_reference']==STANDING and all(re.fullmatch(r'Sentinel_[a-f0-9]{32}',a[k]) for k in ('owner_message_id','owner_reply_to')) and len({a['owner_message_id'],a['owner_reply_to'],STANDING})==3 and datetime.fromisoformat(a['approved_at_utc']).utcoffset() is not None);return a
+def registration_start(oc,label,ref):
+    x=oc.registration(label,ref['path'],ref['sha256']);need(x is not None and x==oc.OWNED.get(label) and type(x['pid']) is int and x['pid']>1);start=oc.call(['/bin/ps','-p',str(x['pid']),'-o','lstart=']).decode().strip();need(bool(start));return {'pid':x['pid'],'runs':x['runs'],'started':start}
+def dbargs(oc,p,py):
+    need(ref(oc,p,'database_helper')==DB_HELPER and p['database_helper']['sha256']==DB_HELPER_SHA)
+    e={'PATH':'TA_PRIVATE_SLOT_000009_','HOME':str(Path.home()),'PYTHONPATH':str(DB_HELPER.parent),'PYTHONDONTWRITEBYTECODE':'1','PYTHONNOUSERSITE':'1'};return [py,'-B',ref(oc,p,'db_runner'),'--plan',PLAN],e
+def arcargs(oc,p,digest):return ['TA_PRIVATE_SLOT_000010_','-I','-B',ref(oc,p,'arc_rebind_helper'),'--approved-package',PLAN,'--approved-package-sha256',digest,'--owner-approval',APPROVAL,'--owner-approval-sha256',oc.pin(APPROVAL)]
+def amcargs(oc,p):return ['TA_PRIVATE_SLOT_000011_','-I','-B',ref(oc,p,'amc_helper')]
+def validate_arc_package_refs(oc,p,stage):
+    arc=obj(oc,p,'arc_rebind_stage');amc=obj(oc,p,'amc_policy')
+    need(arc['schema']=='tender.arc-coverage133-rebind-stage/1' and arc['state']=='INACTIVE_NOT_AUTHORIZED' and arc['runtime_unchanged'] is True and arc['model_sha256']==p['arc_receipt_model']['sha256'])
+    for key in ('prior_db_binding','prior_db_activation','prior_ta_ready','prior_arc_readiness','prior_amc_receipt','prior_ta_plist','prior_amc_plist','native_stage','ta_candidate_plist','ta_fallback_plist','prior_application_package_sha256','prior_application_source_commit'):
+        need(p[key]==arc[key])
+    need(p['prior_ta_generation']==8 and arc['future_source_commit']==stage['candidate_source_commit'] and arc['future_source_tree']==stage['candidate_source_tree'] and arc['future_source_manifest_sha256']==stage['source_manifest_sha256'])
+    for key in ('arc_rebind_stage','arc_rebind_helper','arc_receipt_model'):
+        need(p[key]=={'path':amc[key],'sha256':amc[key+'_sha256']})
+    return True
+
+def validate(oc,p,digest,approved):
+    need(p['schema']=='ta.owner-coverage133-deployment/1' and p['state']=='STAGED_NOT_AUTHORIZED' and p['combined_ready'] is True and p['coordinator']=={'path':str(Path(__file__).resolve()),'sha256':oc.pin(__file__)} and p['ipc_root']==str(ROOT) and p['credential_dir']==str(DB))
+    for k in ('native_stage','database_helper','db_runner','grants','backend_daily_stage','ta_launcher','ta_candidate_plist','ta_fallback_plist','backend_plist','daily_plist','prior_ta_plist','prior_amc_plist','prior_ta_ready','prior_arc_readiness','prior_amc_receipt','prior_db_binding','prior_db_activation','arc_rebind_helper','arc_rebind_stage','arc_receipt_model','amc_helper','amc_native_manifest','amc_stage_receipt','amc_launcher','amc_policy','positive19_plan','positive19_admission','positive19_registrar','positive19_live_scope','positive19_read_callbacks'):
+        ref(oc,p,k)
+    need(not Path(p['maintenance_lock']).exists() and oc.status('TA_PRIVATE_SLOT_000012_')==200 and not (DB/'db-binding-coverage133.json').exists() and not (DB/'coverage133-database-activation-receipt.json').exists())
+    stage=obj(oc,p,'native_stage');need(validate_arc_package_refs(oc,p,stage));py=Path(stage['venv_path'])/'bin/python';bd=obj(oc,p,'backend_daily_stage')
+    for x in bd['files']:
+        need(oc.pin(x['live_path'])==x['old_sha256'] and oc.pin(x['candidate_path'])==x['candidate_sha256'] and stat.S_IMODE(Path(x['live_path']).stat().st_mode)==x['old_mode'])
+    captured={label:oc.capture(label,p[k]) for label,k in ((oc.BACKEND,'backend_plist'),(oc.LABEL,'prior_ta_plist'),(oc.PORTAL,'prior_amc_plist'))}
+    marker_path=Path(p['backend_active_marker']);need(marker_path==Path(p['prior_backend_marker']['path']) and oc.pin(marker_path)==p['prior_backend_marker']['sha256'])
+    marker=json.loads(marker_path.read_bytes());need(marker['commit']==p['prior_backend_source_commit']=='TA_PRIVATE_SLOT_000013_' and marker['workspace_admitted'] is False and marker['backend_pid']==captured[oc.BACKEND]['pid'] and set(oc.call(['/usr/sbin/lsof','-nP','-iTCP:8001','-sTCP:LISTEN','-t']).decode().split())=={str(marker['backend_pid'])})
+    db,e=dbargs(oc,p,py);r=result(oc,db,'DB133_READ_ONLY_PREFLIGHT_PASS',env=e);need(r['no_db_write'] is True and r['counts']['public.owner_manual_tenders']==120 and r['counts']['awm_contracts.contracts']==4)
+    r=result(oc,[py,'-I','-B',ref(oc,p,'ta_launcher'),'--plan',PLAN,'--validate-only'],'TA133_COVERAGE_INACTIVE_VALIDATED_NO_DB');need(r['source_commit']==stage['candidate_source_commit'] and r['no_live_change'] is True)
+    r=result(oc,[py,'-I','-B',ref(oc,p,'positive19_registrar'),'--validate-only'],'POSITIVE19_INACTIVE_VALIDATED_NO_OWNER_AUTHORIZATION');need(r['templates']==19 and r['no_receipts'] is True and r['no_database_write'] is True)
+    if approved:
+        auth(oc,p,digest)
+        r=result(oc,[py,'-I','-B',ref(oc,p,'positive19_registrar'),'--preflight-approved','--package-sha256',digest,'--approval-sha256',oc.pin(APPROVAL)],'POSITIVE19_APPROVED_CURRENT_PREIMAGE_PASS');need(r['package_sha256']==digest and r['fields']==19 and r['no_database_write'] is True and r['no_receipts'] is True)
+        r=result(oc,arcargs(oc,p,digest)+['--validate-approved-package'],'ARC_COVERAGE133_APPROVED_PACKAGE_PREFLIGHT_PASS');need(r['package_sha256']==digest and r['no_live_change'] is True)
+        r=result(oc,amcargs(oc,p)+['--validate-approved-package',digest],p['amc_approved_preflight_state']);need(r['package_sha256']==digest and r['no_live_change'] is True and r['no_db_write'] is True)
+    else:
+        r=result(oc,amcargs(oc,p)+['--validate-inactive-package',digest],'AMC_COVERAGE133_INACTIVE_PACKAGE_PREFLIGHT_PASS');need(r['package_sha256']==digest and r['no_live_change'] is True and r['no_db_write'] is True)
+    need(all(oc.registration(label,c['path'],c['plist_sha256'])==c for label,c in captured.items()) and oc.pin(marker_path)==p['prior_backend_marker']['sha256'])
+    return stage,py,bd,db,e,captured
+
+def quiesce(oc,p,digest,captured):
+    lock=Path(p['maintenance_lock']);fd=oc.lock_daily(p);stopped=[]
+    try:
+        need(all(oc.registration(label,c['path'],c['plist_sha256'])==c for label,c in captured.items()));lock.mkdir(mode=0o700);oc.write(lock/'owner-coverage133-package.json',{'package_sha256':digest})
+        # TA last minimizes prior application rebind if earlier quiescence fails.
+        for label in (oc.BACKEND,oc.PORTAL,oc.LABEL):stopped.append(label);oc.stop(label)
+        oc.wait_for(lambda:oc.port_clear(8001) and oc.port_clear(18882) and oc.ipc_not_listening(),15)
+        oc.state('QUIESCED_EXACT',package_sha256=digest)
+    except BaseException:
+        if lock.exists() and {x.name for x in lock.iterdir()}=={'owner-coverage133-package.json'} and oc.read(lock/'owner-coverage133-package.json')['package_sha256']==digest:
+            (lock/'owner-coverage133-package.json').unlink();lock.rmdir()
+            # Never claim matched rollback after TA's process/readiness changes.
+            # Restore healthy known old backend independently; only old AMC if TA
+            # registration never changed. Otherwise root uses exact approved
+            # prior-runtime readiness rebind recovery, no stale pointer.
+            if oc.BACKEND in stopped and oc.launch(oc.BACKEND).returncode!=0:
+                need(oc.stop_intent_proven(captured[oc.BACKEND],digest));oc.start(oc.BACKEND,ref(oc,p,'backend_plist'))
+            ta=oc.registration(oc.LABEL,captured[oc.LABEL]['path'],captured[oc.LABEL]['plist_sha256'])
+            if ta==captured[oc.LABEL] and oc.PORTAL in stopped and oc.launch(oc.PORTAL).returncode!=0:
+                need(oc.stop_intent_proven(captured[oc.PORTAL],digest));oc.start(oc.PORTAL,ref(oc,p,'prior_amc_plist'))
+            if ta is None and oc.LABEL in stopped:
+                need(oc.stop_intent_proven(captured[oc.LABEL],digest) and oc.pin(ROOT/'TA_PRIVATE_SLOT_000014_.json')==p['prior_ta_ready']['sha256'])
+                oc.start(oc.LABEL,ref(oc,p,'prior_ta_plist'))
+                def restored():
+                    if oc.pin(ROOT/'TA_PRIVATE_SLOT_000015_.json')==p['prior_ta_ready']['sha256']:return None
+                    current=oc.read(ROOT/'TA_PRIVATE_SLOT_000016_.json');need(current['schema']=='tender.arc-owner-chat-readiness/2' and current['prior_ready_sha256']==p['prior_ta_ready']['sha256'] and current['readiness_generation']==9 and current['approved_package_sha256']==p['prior_application_package_sha256'] and current['source_commit']==p['prior_application_source_commit'] and current['write_mode']=='PROTECTED_PLUS_APPEND');return oc.pin(ROOT/'TA_PRIVATE_SLOT_000017_.json')
+                prior_ready=oc.wait_for(restored,120);oc.state('HOLD_PRE_DDL_PRIOR_TA_RESTORED_REBIND_REQUIRED',package_sha256=digest,ta_ready_sha256=prior_ready)
+            else:oc.state('HOLD_PRE_DDL_PRIOR_RECOVERY_NEEDS_MATCHED_READINESS' if ta!=captured[oc.LABEL] else 'HOLD_PRE_DDL_PRIOR_EXACT_RESTORED_OR_UNTOUCHED',package_sha256=digest)
+        raise
+    finally:os.close(fd)
+
+def backend_after(oc,p,stage,bd,digest):
+    lock=Path(p['maintenance_lock']);oc.old.private_dir(lock);need(oc.read(lock/'owner-coverage133-package.json')['package_sha256']==digest);r=oc.read(DB/'coverage133-database-activation-receipt.json');need(r['package_sha256']==digest and r['head']=='133_owner_coverage_stream' and r['schema_verified'] is True and r['role_grants_verified'] is True and r['preexisting_rows_preserved'] is True and r['coverage_table_empty'] is True and r['ta_source_release']==stage['candidate_source_commit'])
+    fd=oc.lock_daily(p)
+    try:
+        custody=H/'POST_DDL_PREVIOUS_WRAPPERS';custody.mkdir(mode=0o700)
+        for x in bd['files']:
+            path=Path(x['live_path']);candidate=Path(x['candidate_path']);need(oc.pin(path)==x['old_sha256'] and oc.pin(candidate)==x['candidate_sha256']);old=path.read_bytes();oc.old.write_private(custody/path.name,old);need(oc.pin(custody/path.name)==x['old_sha256']);oc.replace_file(path,candidate.read_bytes(),x['old_mode']);need(oc.pin(path)==x['candidate_sha256'])
+        allow=lock/'allow-backend-start';oc.old.write_private(allow,b'owner coverage133 guarded compatibility switch\n');need(oc.launch(oc.BACKEND).returncode!=0);oc.start(oc.BACKEND,ref(oc,p,'backend_plist'))
+        oc.wait_for(lambda:oc.status('TA_PRIVATE_SLOT_000018_')==200,60)
+        marker=json.loads(Path(p['backend_active_marker']).read_bytes());need(marker['commit']==stage['candidate_source_commit'] and marker['workspace_admitted'] is False and marker['source']==stage['source_root'] and marker['venv']==stage['venv_path'])
+        pid=marker['backend_pid'];need(type(pid) is int and pid>1 and set(oc.call(['/usr/sbin/lsof','-nP','-iTCP:8001','-sTCP:LISTEN','-t']).decode().split())=={str(pid)} and f'pid = {pid}' in oc.launch(oc.BACKEND).stdout.decode())
+        need(oc.status('TA_PRIVATE_SLOT_000019_')==503)
+        need({x.name for x in lock.iterdir()}=={'owner-coverage133-package.json','allow-backend-start'});allow.unlink();(lock/'owner-coverage133-package.json').unlink();lock.rmdir()
+    finally:os.close(fd)
+    daily=next(x for x in bd['files'] if Path(x['live_path']).name=='daily-tender-ssd.sh');need(('DAILY_PREFLIGHT_OK '+stage['candidate_source_commit']+' 133_owner_coverage_stream').encode() in oc.call([daily['live_path'],'--preflight'],timeout=120))
+    oc.state('BACKEND_DAILY133_READY',package_sha256=digest)
+
+def owned_start_matches(initial,current,ready_pid):
+    return (current is not None and current['pid']==ready_pid and type(ready_pid) is int and ready_pid>1
+            and all(current[k]==initial[k] for k in current if k not in ('pid','runs'))
+            and ((initial['pid']==current['pid'] and initial['runs']==current['runs'])
+                 or (initial['pid'] is None and current['runs'] in (initial['runs'],initial['runs']+1))))
+
+def start_ta(oc,p,stage,digest,readonly):
+    path=Path(p['prior_ta_plist']['path']);candidate=p['ta_fallback_plist' if readonly else 'ta_candidate_plist'];old=p['prior_ta_plist']['sha256'];current=oc.pin(path);need(current in (old,p['ta_candidate_plist']['sha256'],p['ta_fallback_plist']['sha256']))
+    if oc.launch(oc.LABEL).returncode==0:oc.stop(oc.LABEL)
+    need(oc.launch(oc.LABEL).returncode!=0);prior=oc.read(ROOT/'TA_PRIVATE_SLOT_000020_.json');prior_pin=oc.pin(ROOT/'TA_PRIVATE_SLOT_000021_.json');need((prior_pin==p['prior_ta_ready']['sha256'] and prior['readiness_generation']==8) or (prior['schema']=='tender.arc-owner-chat-readiness/3' and prior['approved_package_sha256']==digest and prior['readiness_generation']==9 and readonly))
+    if current!=candidate['sha256']:oc.replace_file(path,oc.checked(candidate).read_bytes(),0o600)
+    oc.start(oc.LABEL,path);initial=oc.OWNED[oc.LABEL]
+    initial_start=oc.call(['/bin/ps','-p',str(initial['pid']),'-o','lstart=']).decode().strip() if initial['pid'] is not None else None
+    def ready():
+        pin=oc.pin(ROOT/'TA_PRIVATE_SLOT_000022_.json')
+        if pin==prior_pin:return None
+        r=oc.read(ROOT/'TA_PRIVATE_SLOT_000023_.json');need(r['schema']=='tender.arc-owner-chat-readiness/3' and r['state']==('TA_CHAT_READ_ONLY_READY' if readonly else 'TA_CHAT_READY') and r['write_mode']==('READ_ONLY_FALLBACK' if readonly else 'PROTECTED_PLUS_APPEND') and r['approved_package_sha256']==digest and r['prior_ready_sha256']==prior_pin and r['readiness_generation']==prior['readiness_generation']+1 and r['source_commit']==stage['candidate_source_commit'] and r['coverage133_db_binding_sha256']==oc.pin(DB/'db-binding-coverage133.json'))
+        q=oc.registration(oc.LABEL,path,candidate['sha256']);need(owned_start_matches(initial,q,r['pid']))
+        start=oc.call(['/bin/ps','-p',str(q['pid']),'-o','lstart=']).decode().strip();need(bool(start) and (initial_start is None or ' '.join(start.split())==' '.join(initial_start.split())))
+        oc.OWNED[oc.LABEL]=q;return pin,r
+    return oc.wait_for(ready,120)
+
+def arc_rebind(oc,p,digest,ta_ready):
+    bind=oc.pin(DB/'db-binding-coverage133.json');activation=oc.pin(DB/'coverage133-database-activation-receipt.json');r=result(oc,arcargs(oc,p,digest)+['--validate-live-normal','--ta-ready-sha256',ta_ready,'--coverage-binding-sha256',bind,'--coverage-activation-sha256',activation],'ARC_COVERAGE133_NORMAL_LOCAL_READY');need(r['package_sha256']==digest and r['ta_readiness_sha256']==ta_ready and r['coverage133_db_binding_sha256']==bind)
+    oc.state('WAITING_AUTHENTICATED_COVERAGE133_REBIND',package_sha256=digest,ta_ready_sha256=ta_ready,coverage133_db_binding_sha256=bind,coverage133_activation_sha256=activation,gateway_pid=r['gateway_pid'],ta_pid=r['ta_pid'])
+    def ack():
+        path=ROOT/'TA_PRIVATE_SLOT_000024_.json'
+        if not path.exists():return None
+        a=oc.read(path);need(a['schema']=='tender.arc-review-readiness/3' and a['state']=='ARC_REVIEW_READY' and a['approved_package_sha256']==digest and a['ta_readiness_sha256']==ta_ready and a['coverage133_db_binding_sha256']==bind and a['gateway_pid']==r['gateway_pid']);return oc.pin(path),a
+    return oc.wait_for(ack,240)
+
+def apply_amc(oc,p,digest,ta=None,arc=None):
+    args=amcargs(oc,p)+['--apply-approved',digest,'fallback' if ta is None else 'normal'];r=json.loads(oc.call(args,timeout=240));need(r['package_sha256']==digest and r['state'] in (p['amc_active_state'],p['amc_fallback_state']))
+    rr=oc.read(r['receipt_path']);need(oc.pin(r['receipt_path'])==r['receipt_sha256'] and rr['portal_plist_sha256']==r['portal_plist_sha256'] and rr['state']==r['state'] and rr['package_sha256']==digest and rr['coverage133_db_binding_sha256']==oc.pin(DB/'db-binding-coverage133.json') and rr['no_test_mutation'] is True and rr['owner_registry']==200 and rr['analysis_http']==200)
+    need(rr['ta_readiness_sha256']==oc.pin(ROOT/'TA_PRIVATE_SLOT_000025_.json'))
+    if r['state']==p['amc_active_state']:need(ta is not None and rr['ta_readiness_sha256']==ta and rr['arc_readiness_sha256']==arc and rr['strict_owner_ui'] is True)
+    else:need(rr['arc_readiness_sha256'] is None)
+    owned=oc.registration(oc.PORTAL,p['prior_amc_plist']['path'],r['portal_plist_sha256']);mr=rr['owned_registration'];need(owned is not None and owned['pid']==mr['pid'] and owned['runs']==mr['runs']);start=oc.call(['/bin/ps','-p',str(owned['pid']),'-o','lstart=']).decode().strip();need(' '.join(start.split())==' '.join(mr['started'].split()));need(oc.registration(oc.PORTAL,p['prior_amc_plist']['path'],r['portal_plist_sha256'])==owned);oc.OWNED[oc.PORTAL]=owned;return r,rr
+
+def safe_fallback(oc,p,stage,digest):
+    current=oc.read(ROOT/'TA_PRIVATE_SLOT_000026_.json')
+    if not(current['schema']=='tender.arc-owner-chat-readiness/3' and current['approved_package_sha256']==digest and current['write_mode']=='READ_ONLY_FALLBACK'):
+        start_ta(oc,p,stage,digest,True)
+    if oc.launch(oc.PORTAL).returncode==0:
+        need(oc.PORTAL in oc.OWNED);oc.stop(oc.PORTAL)
+    try:
+        r,_=apply_amc(oc,p,digest);need(r['state']==p['amc_fallback_state'])
+    except BaseException:
+        oc.state('HOLD_COVERAGE133_HARDREADONLY_AMC_UNCONFIRMED',package_sha256=digest,ta_hard_readonly=True,arc_normal_unmatched=True);raise
+    oc.state('HOLD_COVERAGE133_SCHEMA133_READONLY_AVAILABLE_ARC_UNMATCHED',package_sha256=digest,ta_hard_readonly=True,arc_normal_unmatched=True,amc_receipt_sha256=r['receipt_sha256'])
+
+def durable_final(oc,p,digest,stage,ta,arc,r,rr):
+    need(oc.status('TA_PRIVATE_SLOT_000027_')==200 and oc.pin(p['backend_plist']['path'])==p['backend_plist']['sha256'] and oc.pin(p['daily_plist']['path'])==p['daily_plist']['sha256'])
+    t=oc.read(ROOT/'TA_PRIVATE_SLOT_000028_.json');a=oc.read(ROOT/'TA_PRIVATE_SLOT_000029_.json');need(oc.pin(ROOT/'TA_PRIVATE_SLOT_000030_.json')==ta and oc.pin(ROOT/'TA_PRIVATE_SLOT_000031_.json')==arc and a['ta_readiness_sha256']==ta and rr['ta_readiness_sha256']==ta and rr['arc_readiness_sha256']==arc)
+    arcstage=obj(oc,p,'arc_rebind_stage');tr=registration_start(oc,oc.LABEL,{'path':p['prior_ta_plist']['path'],'sha256':p['ta_candidate_plist']['sha256']});ar=arcstage['arc_owned'];need(tr['pid']==t['pid'] and ar['pid']==a['gateway_pid'])
+    arc_label='com.arvectum.TA_PRIVATE_SLOT_000032_';arc_plist=Path.home()/'Library/LaunchAgents/com.arvectum.TA_PRIVATE_SLOT_000033_.plist';current_arc=oc.registration(arc_label,arc_plist,a['gateway_plist_sha256']);need(current_arc is not None and current_arc['pid']==ar['pid'] and current_arc['runs']==ar['runs'])
+    start=oc.call(['/bin/ps','-p',str(ar['pid']),'-o','lstart=']).decode().strip();need(' '.join(start.split())==' '.join(ar['started'].split()))
+    mr=rr['owned_registration'];current=registration_start(oc,oc.PORTAL,{'path':p['prior_amc_plist']['path'],'sha256':r['portal_plist_sha256']});need(current['pid']==mr['pid'] and current['runs']==mr['runs'] and ' '.join(current['started'].split())==' '.join(mr['started'].split()))
+    final={'schema':'ta.owner-coverage133-operational-receipt/1','state':'TA_COVERAGE133_ACTIVE','package_sha256':digest,'owner_approval_sha256':oc.pin(APPROVAL),'coverage133_db_binding_sha256':oc.pin(DB/'db-binding-coverage133.json'),'coverage133_activation_sha256':oc.pin(DB/'coverage133-database-activation-receipt.json'),'ta_ready_sha256':ta,'arc_ready_sha256':arc,'amc_result':r,'owned_registrations':{'ta':tr,'arc':ar,'amc':mr},'no_business_data_writes_at_activation':True,'coverage_revision_at_activation':0,'observed_utc':datetime.now(UTC).isoformat()}
+    path=H/'TA_PRIVATE_SLOT_000034_.json';oc.write(path,final);pin=sha(oc.old.encode(final));need(oc.pin(path)==pin and oc.read(path)==final);fd=os.open(H,os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW)
+    try:os.fsync(fd)
+    finally:os.close(fd)
+    return pin
+
+def main():
+    parser=argparse.ArgumentParser();parser.add_argument('--plan',type=Path,required=True);parser.add_argument('--apply',action='store_true');a=parser.parse_args();need(a.plan==PLAN);os.umask(0o077)
+    oc=prior();raw=oc.old.private_bytes(PLAN);p=json.loads(raw);digest=sha(raw);stage,py,bd,db,e,captured=validate(oc,p,digest,a.apply)
+    if not a.apply:print(json.dumps({'state':'EXACT_COVERAGE133_INACTIVE_PREFLIGHT_PASS','package_sha256':digest,'no_live_change':True}));return
+    fd=os.open(H/'TA_PRIVATE_SLOT_000035_.lock',os.O_CREAT|os.O_EXCL|os.O_RDWR|os.O_NOFOLLOW,0o600)
+    try:
+        fcntl.flock(fd,fcntl.LOCK_EX|fcntl.LOCK_NB);oc.state('APPROVED_COMPLETE_PREQUIESCE',package_sha256=digest)
+        quiesce(oc,p,digest,captured)
+        oc.state('DB133_BACKUP_ADDITIVE_MIGRATION_POSSIBLY_STARTED',package_sha256=digest)
+        r=result(oc,db+['--apply','--approval',APPROVAL],'DB133_ADDITIVE_ACTIVATION_PASS',timeout=300,env=e);need(r['coverage_table_empty'] is True and r['owners_preserved']==120 and r['contracts_preserved']==4)
+        oc.state('DB133_ADDITIVE_SCHEMA_VERIFIED',package_sha256=digest)
+        backend_after(oc,p,stage,bd,digest)
+        try:
+            ta,tr=start_ta(oc,p,stage,digest,False)
+            arc,ar=arc_rebind(oc,p,digest,ta)
+            r,rr=apply_amc(oc,p,digest,ta,arc);need(r['state']==p['amc_active_state'])
+            final=durable_final(oc,p,digest,stage,ta,arc,r,rr)
+        except BaseException:
+            safe_fallback(oc,p,stage,digest);return
+        # Durable acceptance is separate from positive19 custody/DB writes.
+        try:oc.state('TA_COVERAGE133_ACTIVE',package_sha256=digest,final_receipt_sha256=final)
+        except BaseException:pass
+        print(json.dumps({'state':'TA_COVERAGE133_ACTIVE','package_sha256':digest,'receipt_sha256':final,'coverage_revision':0,'positive19_registration':'NOT_YET_INVOKED'}))
+    except BaseException as exc:
+        last=oc.read(H/'TA_PRIVATE_SLOT_000036_.json').get('phase');oc.state('HOLD_COVERAGE133_NO_AUTOREPLAY',package_sha256=digest,prior_phase=last,error_type=type(exc).__name__);raise
+    finally:os.close(fd)
+if __name__=='__main__':
+    try:main()
+    except BaseException as exc:print('COVERAGE133_COORDINATED_HOLD',type(exc).__name__,file=sys.stderr);raise SystemExit(1)

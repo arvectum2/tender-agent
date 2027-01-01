@@ -1,0 +1,212 @@
+"""Private exact native owner chat service launch; no public TCP or DB migration."""
+from datetime import UTC,datetime
+import errno,fcntl,hashlib,importlib.util,json,os,re,secrets,signal,socket,stat,subprocess,sys
+from pathlib import Path
+H=Path(__file__).resolve().parent
+ROOT=Path.home()/'TA_PRIVATE_SLOT_000000_/ta-chat-ipc'
+LABEL='com.arvectum.tender.owner-chat-ipc'
+APP=H/'TA_PRIVATE_SLOT_000001_.json'
+APP_SHA='TA_PRIVATE_SLOT_000002_'
+DB_BINDING_SHA='TA_PRIVATE_SLOT_000003_'
+R5=Path.home()/'TA_PRIVATE_SLOT_000004_/TA_PRIVATE_SLOT_000005_/run_amc_analysis_owner.py'
+R5_SHA='TA_PRIVATE_SLOT_000006_'
+R5_POLICY_SHA='TA_PRIVATE_SLOT_000007_'
+ACTOR_SHA='TA_PRIVATE_SLOT_000008_'
+CASE=Path('TA_PRIVATE_SLOT_000009_')
+CASE_PINS=('TA_PRIVATE_SLOT_000010_',
+           'TA_PRIVATE_SLOT_000011_',
+           'TA_PRIVATE_SLOT_000012_')
+DTR=Path.home()/'TA_PRIVATE_SLOT_000013_/tender-dtr-soap-shadow-20261227'
+def need(x):
+    if not x:raise RuntimeError('owner chat runtime not admitted')
+def sha(b):return hashlib.sha256(b).hexdigest()
+def file_id(s):return(s.st_dev,s.st_ino,s.st_uid,s.st_mode,s.st_nlink,s.st_size,s.st_mtime_ns,s.st_ctime_ns)
+def private(path,pin=None,limit=2097152):
+    p=Path(path);s=p.lstat()
+    need(p.resolve(strict=True)==p and stat.S_ISREG(s.st_mode) and s.st_uid==os.geteuid() and stat.S_IMODE(s.st_mode)==0o600 and s.st_nlink==1 and 0<s.st_size<=limit)
+    fd=os.open(p,os.O_RDONLY|os.O_NOFOLLOW)
+    with os.fdopen(fd,'rb') as f:
+        need(file_id(os.fstat(f.fileno()))==file_id(s));b=f.read(limit+1);need(len(b)==s.st_size and file_id(os.fstat(f.fileno()))==file_id(s))
+    need(file_id(p.lstat())==file_id(s) and (pin is None or sha(b)==pin));return b
+def pairs(values):
+    d={}
+    for k,v in values:need(k not in d);d[k]=v
+    return d
+def jread(path,pin=None,limit=2097152):return json.loads(private(path,pin,limit),object_pairs_hook=pairs)
+def load_pinned(path,pin):
+    b=private(path,pin);spec=importlib.util.spec_from_file_location('chat_bound_r5',path);m=importlib.util.module_from_spec(spec)
+    exec(compile(b,str(path),'exec'),m.__dict__);return m
+def source_preflight(a):
+    root=Path(a['source_root']);need(root.resolve(strict=True)==root and sys.executable==a['python_path'] and sys.version_info[:3]==(3,15,3))
+    manifest=jread(a['manifest_file'],a['manifest_sha256'],limit=2097152)
+    need(manifest['source_commit']==a['source_commit'] and manifest['tree']==a['source_tree'] and len(manifest['files'])==a['files']==4408)
+    cmd=['/usr/bin/git','-C',str(root)]
+    need(subprocess.check_output(cmd+['rev-parse','HEAD']).decode().strip()==a['source_commit'])
+    need(subprocess.check_output(cmd+['rev-parse','HEAD^{tree}']).decode().strip()==a['source_tree'])
+    need(not subprocess.check_output(cmd+['status','--porcelain','--untracked-files=all']))
+    for row in manifest['files']:
+        rel=Path(row['path']);need(not rel.is_absolute() and '..' not in rel.parts)
+        p=root/rel;s=p.lstat()
+        if row['git_mode']=='120000':
+            need(stat.S_ISLNK(s.st_mode));b=os.readlink(p).encode()
+        else:
+            need(stat.S_ISREG(s.st_mode) and bool(s.st_mode&0o111)==(row['git_mode']=='100755'));b=p.read_bytes()
+        need(sha(b)==row['sha256'])
+    return root
+def setup():
+    need(os.geteuid()==501 and stat.S_IMODE(H.stat().st_mode)==0o700)
+    a=jread(APP,APP_SHA);source=source_preflight(a)
+    old=load_pinned(R5,R5_SHA);p=jread(R5.parent/'TA_PRIVATE_SLOT_000014_.json',R5_POLICY_SHA)
+    need(p['allowed_organizations']==['arvectum'] and p['role']=='arvectum_owner_registry' and p['analysis_schema_revision']=='130_owner_tender_analysis')
+    need(p['analysis_ta_release']==a['source_base_commit'] and p['catalog_sha256']==a['catalog_sha256'])
+    private(p['analysis_db_binding'],DB_BINDING_SHA)
+    old.binding(p);old.seed_receipt(p);old.analysis_binding(p)
+    cfg=jread(p['owner_config'],p['owner_config_sha256'])
+    actor='amc-owner:'+cfg['owner_login_sha256'][:24];need(sha(actor.encode())==ACTOR_SHA)
+    # Reuse the exact already-reviewed DTR source reader, not the old domain
+    # modules. This process imports the new app source FIRST.
+    runtime=Path(p['runtime_root']);manifest=jread(p['runtime_manifest'],p['runtime_manifest_sha256'])
+    for name in ('runtime/tools/company_mc_dtr_shadow_pointer.py','runtime/tools/company_mc_dtr_active_shortlist.py'):
+        private(runtime.parent/name,manifest[name])
+    sys.path[:0]=[str(source),str(runtime)]
+    from src.modules.owner_manual_register import chat_service,chat_ipc,chat_schemas,chat_source
+    from tools.company_mc_dtr_shadow_pointer import read_shadow_export
+    for m in (chat_service,chat_ipc,chat_schemas,chat_source):need(Path(m.__file__).resolve().is_relative_to(source))
+    raw=(source/'specs/015-granular-procurement-card/field-catalog.v1.json').read_bytes()
+    need(sha(raw)==a['catalog_sha256'] and sha(chat_service._json_bytes(chat_schemas.tool_catalog()))==a['tool_catalog_sha256'])
+    return a,old,p,actor,raw,chat_service,chat_ipc,chat_source,read_shadow_export
+def actual_approval():
+    raw=private(H/'TA_PRIVATE_SLOT_000015_.json');plan=json.loads(raw,object_pairs_hook=pairs);pin=sha(raw)
+    need(plan['schema']=='ta.owner-chat-deployment-plan/1' and plan['application_candidate_sha256']==APP_SHA)
+    need(plan['launcher_sha256']==sha(Path(__file__).read_bytes()))
+    approval=jread(H/'TA_PRIVATE_SLOT_000016_.json')
+    need(approval['schema']=='ta.owner-chat-owner-authorization/1' and approval['approved_package_sha256']==pin
+         and approval['operation']=='ACTIVATE_PRIVATE_TA_CHAT_13_TOOLS_EXISTING_DB130_OWNER_ONLY'
+         and type(approval['owner_message_id']) is str and bool(approval['owner_message_id'])
+         and approval['actual_owner_confirmed'] is True)
+    return pin
+def source_ports(src,reader):
+    d=src.HeldCaseDocuments(src.HeldCasePins(CASE,*CASE_PINS))
+    return lambda now:reader(DTR,now),d
+def preview(raw,cs,src,reader):
+    from src.modules.owner_manual_register.chat_schemas import MarketCandidatesRequest,SourceDocumentsRequest
+    market,docs=source_ports(src,reader);now=datetime.now(UTC)
+    m=src.market_candidates(market,MarketCandidatesRequest(correlation_id='preflight'),now)
+    pre=docs.read(SourceDocumentsRequest(correlation_id='preflight',law='44',procedure_id='TA_PRIVATE_SLOT_000017_',
+       source_revision='TA_PRIVATE_SLOT_000018_'),now)
+    # Market may be unavailable/empty; never fabricate coverage. Exact case
+    # admission requires the held 5 original hashes and separate archived notice.
+    need(pre['source_state']=='ARCHIVED_ORIGINALS_OBSERVED' and pre['advertised']==pre['saved']==5
+         and pre['current_live_status_verified'] is False and pre['notice_original'] is not None)
+    return {'market_source_state':m['source_state'],'market_count':m['matched_count'],
+            'market_complete':False,'held_originals':5,'held_notice_verified':True,
+            'current_official_status_verified':False,'tool_count':13}
+def engine_and_readback(old,p):
+    from sqlalchemy import create_engine
+    from sqlalchemy.pool import NullPool
+    current=dict(p,schema_revision=p['analysis_schema_revision'],required_tables=p['analysis_required_tables'])
+    engine=create_engine(old.role_url(p),hide_parameters=True,echo=False,poolclass=NullPool,
+       connect_args={'connect_timeout':5,'options':'-c statement_timeout=20000 -c lock_timeout=5000 -c idle_in_transaction_session_timeout=20000'})
+    try:
+        meta=old.db_readback(engine,current)
+        need(meta['owner_tenders']>=119 and meta['contracts']>=4 and meta['schema_revision']=='130_owner_tender_analysis' and meta['no_db_write'] is True)
+        return engine,meta
+    except BaseException:engine.dispose();raise
+def private_root():
+    s=ROOT.lstat();need(ROOT.resolve(strict=True)==ROOT and stat.S_ISDIR(s.st_mode) and stat.S_IMODE(s.st_mode)==0o700 and s.st_uid==os.geteuid())
+    return ROOT
+def private_dir(p):
+    s=p.lstat();need(p.resolve(strict=True)==p and stat.S_ISDIR(s.st_mode) and stat.S_IMODE(s.st_mode)==0o700 and s.st_uid==os.geteuid())
+    return p
+def lifetime_lock():
+    path=ROOT/'ta-service.lock'
+    fd=os.open(path,os.O_RDWR|os.O_CREAT|os.O_NOFOLLOW,0o600)
+    s=os.fstat(fd);need(stat.S_ISREG(s.st_mode) and s.st_uid==os.geteuid() and stat.S_IMODE(s.st_mode)==0o600 and s.st_nlink==1 and file_id(s)==file_id(path.lstat()))
+    fcntl.flock(fd,fcntl.LOCK_EX|fcntl.LOCK_NB)
+    return fd
+def sync_directory(p):
+    fd=os.open(p,os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW)
+    try:os.fsync(fd)
+    finally:os.close(fd)
+def prior_ready(a,package_sha):
+    path=ROOT/'TA_PRIVATE_SLOT_000019_.json';sock=ROOT/'ta.sock';archive=private_dir(ROOT/'ready-receipts')
+    prior=None;pin=None
+    if path.exists() or path.is_symlink():
+        b=private(path);pin=sha(b);prior=json.loads(b,object_pairs_hook=pairs)
+        need(prior['schema']=='tender.arc-owner-chat-readiness/1' and prior['state']=='TA_CHAT_READY'
+             and prior['approved_package_sha256']==package_sha and prior['source_commit']==a['source_commit']
+             and prior['source_tree']==a['source_tree'] and prior['application_source_manifest_sha256']==a['manifest_sha256']
+             and prior['existing_db_binding_sha256']==DB_BINDING_SHA and prior['owner_actor_sha256']==ACTOR_SHA
+             and type(prior['readiness_generation']) is int and prior['readiness_generation']>=1
+             and private(archive/('ready-'+pin+'.private.json'),pin)==b)
+    if sock.exists() or sock.is_symlink():
+        # A crash may leave the exact previously owned pathname. Never unlink
+        # an unknown/replaced socket or one which currently accepts a listener.
+        need(prior is not None)
+        st=sock.lstat();need(stat.S_ISSOCK(st.st_mode) and st.st_uid==os.geteuid() and stat.S_IMODE(st.st_mode)==0o600
+             and prior['socket']=={'path':str(sock),'dev':st.st_dev,'ino':st.st_ino,'mode':384})
+        with socket.socket(socket.AF_UNIX,socket.SOCK_STREAM) as test:
+            test.settimeout(1);need(test.connect_ex(str(sock))==errno.ECONNREFUSED)
+        need(file_id(st)==file_id(sock.lstat()));sock.unlink();sync_directory(ROOT)
+    return prior,pin
+def write_exclusive(path,b):
+    fd=os.open(path,os.O_WRONLY|os.O_CREAT|os.O_EXCL|os.O_NOFOLLOW,0o600)
+    with os.fdopen(fd,'wb') as f:f.write(b);f.flush();os.fsync(f.fileno())
+def reserve_ready(data,prior,pin):
+    b=(json.dumps(data,sort_keys=True,ensure_ascii=False,indent=2)+'\n').encode()
+    digest=sha(b);archive=private_dir(ROOT/'ready-receipts')
+    write_exclusive(archive/('ready-'+digest+'.private.json'),b);sync_directory(archive)
+    path=ROOT/'TA_PRIVATE_SLOT_000020_.json'
+    if prior is None:
+        write_exclusive(path,b)
+    else:
+        need(sha(private(path,pin))==pin)
+        tmp=ROOT/('ta-ready.next-'+secrets.token_hex(16)+'.private.json')
+        write_exclusive(tmp,b);need(sha(private(path,pin))==pin);os.replace(tmp,path)
+    sync_directory(ROOT);return digest
+def main():
+    need(sys.argv[1:] in (['--validate-only'],['--db-readback'],['--serve']))
+    a,old,p,actor,raw,cs,ipc,src,reader=setup()
+    evidence=preview(raw,cs,src,reader)
+    if sys.argv[1:]==['--validate-only']:
+        print(json.dumps({'state':'TA_CHAT_INACTIVE_VALIDATED_NO_DB',**evidence,'source_commit':a['source_commit'],'no_live_change':True}),flush=True);return
+    if sys.argv[1:]==['--serve']:
+        package_sha=actual_approval()
+        private_root()
+        lock_fd=lifetime_lock()
+        prior,prior_pin=prior_ready(a,package_sha)
+    engine,meta=engine_and_readback(old,p)
+    try:
+        if sys.argv[1:]==['--db-readback']:
+            print(json.dumps({'state':'TA_CHAT_EXISTING_ROLE_READONLY_PASS',**evidence,**meta,'source_commit':a['source_commit']}),flush=True);return
+        from sqlalchemy.orm import sessionmaker
+        key=ipc.read_private_key(ROOT/'ta.key')
+        sessions=sessionmaker(bind=engine,expire_on_commit=False)
+        market,docs=source_ports(src,reader)
+        svc=cs.ChatTenderService(binding=cs.OwnerBinding('arc-owner','arvectum',actor),session_factory=sessions,
+              catalog_raw=raw,authorize_write=ipc.authorize_ipc_write,market_reader=market,source_documents=docs)
+        def terminate(*_):raise KeyboardInterrupt()
+        signal.signal(signal.SIGTERM,terminate)
+        signal.signal(signal.SIGINT,terminate)
+        with ipc.OwnerIPCServer(ROOT/'ta.sock',ROOT/'ta-nonces',key,svc) as server:
+            st=(ROOT/'ta.sock').lstat()
+            ready={'schema':'tender.arc-owner-chat-readiness/1','state':'TA_CHAT_READY','pid':os.getpid(),
+                   'service_label':LABEL,'source_commit':a['source_commit'],'source_tree':a['source_tree'],
+                   'application_source_manifest_sha256':a['manifest_sha256'],'existing_db_binding_sha256':DB_BINDING_SHA,
+                   'db_schema':'130_owner_tender_analysis','role':'arvectum_owner_registry','role_restricted_readback':meta,
+                   'catalog_sha256':a['catalog_sha256'],'tool_catalog_sha256':a['tool_catalog_sha256'],
+                   'socket':{'path':str(ROOT/'ta.sock'),'dev':st.st_dev,'ino':st.st_ino,'mode':stat.S_IMODE(st.st_mode)},
+                   'owner_actor_sha256':ACTOR_SHA,'observed_utc':datetime.now(UTC).isoformat(),
+                   'approved_package_sha256':package_sha,'source_reads':evidence,
+                   'prior_ready_sha256':prior_pin,'readiness_generation':1 if prior is None else prior['readiness_generation']+1,
+                   'no_db_write_at_startup':True,'provider_calls':0}
+            print(json.dumps({'state':'TA_CHAT_READY','receipt_sha256':reserve_ready(ready,prior,prior_pin)}),flush=True)
+            server.serve_forever()
+    finally:
+        engine.dispose()
+        if sys.argv[1:]==['--serve']:os.close(lock_fd)
+if __name__=='__main__':
+    try:main()
+    except KeyboardInterrupt:pass
+    except Exception:
+        print('TA_CHAT_NOT_ADMITTED',file=sys.stderr,flush=True);raise SystemExit(2)

@@ -1,0 +1,323 @@
+"""One exact owner-authorized native rollout. Durable process; no fabricated ACK."""
+import argparse,errno,fcntl,hashlib,json,os,plistlib,re,secrets,socket,stat,subprocess,sys,tempfile,time
+from pathlib import Path
+from datetime import UTC,datetime
+from urllib.request import build_opener,ProxyHandler
+from urllib.error import HTTPError
+import owner_register_database_activation as old
+H=Path(__file__).resolve().parent
+ROOT=Path.home()/'TA_PRIVATE_SLOT_000000_/ta-chat-ipc'
+LABEL='com.arvectum.tender.owner-chat-ipc'
+BACKEND='com.arvectum.backend'
+PORTAL='com.arvectum.company.amc-owner-portal'
+DOMAIN=f'gui/{os.getuid()}'
+def need(v):
+ if not v:raise RuntimeError('coordinated rollout evidence mismatch')
+def read(p):return json.loads(old.private_bytes(Path(p)))
+def write(p,obj):old.write_private(Path(p),old.encode(obj))
+def pin(f):return hashlib.sha256(Path(f).read_bytes()).hexdigest()
+def checked(s):p=Path(s['path']);need(pin(p)==s['sha256']);return p
+def call(argv,*,timeout=180,env=None):return subprocess.run([str(x) for x in argv],check=True,capture_output=True,timeout=timeout,env=env).stdout
+def state(phase,**metadata):
+ p=H/'TA_PRIVATE_SLOT_000001_.json'
+ raw=old.encode({'phase':phase,'observed_utc':datetime.now(UTC).isoformat(),**metadata})
+ fd,tmp=tempfile.mkstemp(dir=H,prefix='state.')
+ try:
+  with os.fdopen(fd,'wb') as f:f.write(raw);f.flush();os.fsync(f.fileno())
+  os.replace(tmp,p);d=os.open(H,os.O_RDONLY);os.fsync(d);os.close(d)
+ finally:
+  if os.path.exists(tmp):os.unlink(tmp)
+def launch(label):
+ q=subprocess.run(['/bin/launchctl','print',DOMAIN+'/'+label],capture_output=True)
+ if q.returncode!=0:need(q.returncode==113 and not q.stdout and q.stderr==f'Bad request.\nCould not find service "{label}" in domain for user gui: {os.getuid()}\n'.encode())
+ return q
+OWNED={}
+def registration(label,path,expected_sha):
+ q=launch(label)
+ if q.returncode!=0:return None
+ path=Path(path);need(pin(path)==expected_sha)
+ v=plistlib.loads(path.read_bytes());need(v['Label']==label)
+ t=q.stdout.decode();args=re.search(r'\n\s*arguments = \{\n(.*?)\n\s*\}',t,re.S)
+ need(args is not None and [x.strip() for x in args.group(1).splitlines()]==v['ProgramArguments'])
+ need(re.search(r'\n\s*path = '+re.escape(str(path))+r'\n',t) is not None)
+ runs=re.search(r'\n\s*runs = (\d+)\n',t);need(runs is not None)
+ pid=re.search(r'\n\s*pid = ([1-9][0-9]*)\n',t)
+ return {'label':label,'path':str(path),'plist_sha256':expected_sha,'args':tuple(v['ProgramArguments']),'runs':int(runs.group(1)),'pid':int(pid.group(1)) if pid else None}
+def capture(label,ref,require_pid=True):
+ r=registration(label,ref['path'],ref['sha256']);need(r is not None and (not require_pid or r['pid'] is not None));OWNED[label]=r;return r
+def stop_intent_path(identity):
+ body=json.dumps(identity,sort_keys=True,separators=(',',':')).encode()
+ return H/'STOP-INTENTS'/('stop-'+hashlib.sha256(body).hexdigest()+'.private.json')
+def record_stop_intent(identity,current):
+ d=H/'STOP-INTENTS'
+ if not d.exists():d.mkdir(mode=0o700)
+ old.private_dir(d)
+ path=stop_intent_path(identity);package=read(H/'TA_PRIVATE_SLOT_000002_.json')['package_sha256']
+ write(path,{'schema':'ta.owner-append132-stop-intent/1','package_sha256':package,'identity':identity,'observed_before_bootout':current,'recorded_utc':datetime.now(UTC).isoformat()})
+ fd=os.open(d,os.O_RDONLY|os.O_DIRECTORY);os.fsync(fd);os.close(fd)
+ return path
+def stop_intent_proven(identity,digest):
+ path=stop_intent_path(identity)
+ if not path.exists():return False
+ v=read(path)
+ return v.get('schema')=='ta.owner-append132-stop-intent/1' and v.get('package_sha256')==digest and v.get('identity')==json.loads(json.dumps(identity))
+def stop(label):
+ if launch(label).returncode!=0:return
+ prior=OWNED.get(label);need(prior is not None)
+ current=registration(label,prior['path'],prior['plist_sha256'])
+ # The exact launched process may exit without a new run; do not stop any replacement PID/argv/plist/runs.
+ need(current is not None and (current==prior or (current['pid'] is None and all(current[k]==prior[k] for k in current if k!='pid'))))
+ need(registration(label,prior['path'],prior['plist_sha256'])==current)
+ intent=record_stop_intent(prior,current)
+ need(registration(label,prior['path'],prior['plist_sha256'])==current)
+ call(['/bin/launchctl','bootout',DOMAIN+'/'+label])
+ # Launchd bootout can return before registration disappearance. Poll only
+ # the exact owned registration; unknown replacement is never stopped.
+ def gone():
+  if launch(label).returncode!=0:return True
+  observed=registration(label,prior['path'],prior['plist_sha256'])
+  if observed is None:return True
+  need(observed==current or (observed['pid'] is None and all(observed[k]==current[k] for k in observed if k!='pid')))
+  return False
+ wait_for(gone,12)
+ write(intent.with_name(intent.stem+'.absent.json'),{'schema':'ta.owner-append132-stop-absence/1','stop_intent_sha256':pin(intent),'label':label,'verified_absent':True,'observed_utc':datetime.now(UTC).isoformat()})
+ OWNED.pop(label,None)
+def start(label,plist):
+ need(launch(label).returncode!=0);expected=pin(plist);call(['/bin/launchctl','bootstrap',DOMAIN,plist])
+ r=wait_for(lambda:registration(label,plist,expected),8);OWNED[label]=r
+def status(url):
+ try:
+  with build_opener(ProxyHandler({})).open(url,timeout=2) as r:return r.status
+ except HTTPError as e:return e.code
+ except OSError:return 0
+def wait_for(fn,seconds):
+ end=time.monotonic()+seconds
+ while time.monotonic()<end:
+  v=fn()
+  if v:return v
+  time.sleep(.25)
+ raise RuntimeError('bounded readiness deadline')
+def port_clear(port):
+ p=subprocess.run(['/usr/sbin/lsof','-nP',f'-iTCP:{port}','-sTCP:LISTEN','-t'],capture_output=True)
+ return p.returncode==1 and not p.stdout and not p.stderr
+def ipc_not_listening():
+ for p in (ROOT/'ta.sock',ROOT/'append.sock'):
+  if not p.exists():continue
+  s=p.lstat();need(stat.S_ISSOCK(s.st_mode) and s.st_uid==os.getuid() and stat.S_IMODE(s.st_mode)==0o600)
+  with socket.socket(socket.AF_UNIX,socket.SOCK_STREAM) as c:
+   c.settimeout(.5)
+   code=c.connect_ex(str(p))
+   if code==0:return False
+   need(code in (errno.ECONNREFUSED,errno.ENOENT))
+ return True
+def replace_file(path,raw,mode):
+ p=Path(path);fd,tmp=tempfile.mkstemp(prefix=p.name+'.append132.',dir=p.parent)
+ try:
+  with os.fdopen(fd,'wb') as f:f.write(raw);os.fchmod(f.fileno(),mode);f.flush();os.fsync(f.fileno())
+  os.replace(tmp,p);d=os.open(p.parent,os.O_RDONLY);os.fsync(d);os.close(d)
+ finally:
+  if os.path.exists(tmp):os.unlink(tmp)
+def lock_daily(p):
+ fd=os.open(p['daily_flock'],os.O_RDWR|os.O_NOFOLLOW);s=os.fstat(fd);need(stat.S_ISREG(s.st_mode) and s.st_uid==os.getuid() and stat.S_IMODE(s.st_mode)==0o600)
+ fcntl.flock(fd,fcntl.LOCK_EX|fcntl.LOCK_NB);return fd
+def ownlock(p,digest):
+ l=Path(p['maintenance_lock']);old.private_dir(l);need(read(l/'owner-append132-package.json')['package_sha256']==digest);return l
+def authorization(p,digest):
+ a=read(H/'TA_PRIVATE_SLOT_000003_.json')
+ need(a['schema']=='ta.owner-append132-authorization/1' and a['package_sha256']==digest and a['actual_owner_confirmed'] is True and type(a['owner_message_id']) is str and re.fullmatch(r'Sentinel_[a-f0-9]{32}',a['owner_message_id']) is not None and a['standing_policy_reference']==p['standing_policy_reference'] and a['owner_message_id']!=a['standing_policy_reference']);return a
+def validate(p,plan,*,initial):
+ need(p['schema']=='ta.owner-append132-deployment/1' and p['state']=='STAGED_NOT_AUTHORIZED' and pin(__file__)==p['coordinator']['sha256'])
+ for key in ('native_stage','db_runner','grants','ta_launcher','database_helper','maintenance_env','role_env','prior_db_binding','prior_db_activation','backend_plist','daily_plist','arc_materializer','arc_guard','arc_native_manifest','arc_stage_receipt','amc_helper','amc_launcher','amc_policy','amc_native_manifest'):
+  checked(p[key])
+ s=read(p['native_stage']['path']);source=Path(s['release_root'])/'source';py=source.parent/'venv/bin/python'
+ need(sys.version_info[:3]==(3,15,3) and Path(sys.prefix)==py.parent.parent)
+ for key in ('backend','daily','verifier'):
+  item=s['launchers'][key];need(pin(item['candidate_path'])==item['candidate_sha256'] and pin(item['rollback_path'])==item['old_sha256'])
+  need(pin(item['live_path'])==(item['old_sha256'] if initial else item['candidate_sha256']))
+ if initial:
+  facts={}
+  for base,dirs,files in os.walk(source.parent/'venv',followlinks=False):
+   for name in dirs+files:
+    q=Path(base)/name;st=q.lstat();value=os.readlink(q) if q.is_symlink() else pin(q) if q.is_file() else None;facts[str(q.relative_to(source.parent/'venv'))]=(stat.S_IMODE(st.st_mode),value)
+  need(len(facts)==s['venv_entries'] and hashlib.sha256(json.dumps(facts,sort_keys=True,separators=(',',':')).encode()).hexdigest()==s['venv_parity_sha256'])
+  for key in ('prior_ta_plist','prior_portal_plist','prior_ta_ready'):checked(p[key])
+  need(not Path(p['maintenance_lock']).exists() and status('TA_PRIVATE_SLOT_000004_')==200 and all(launch(k).returncode==0 for k in (BACKEND,PORTAL,LABEL)))
+ env={'PATH':'TA_PRIVATE_SLOT_000005_','HOME':str(Path.home()),'PYTHONPATH':str(source)+':'+str(Path(p['database_helper']['path']).parent),'PYTHONDONTWRITEBYTECODE':'1'}
+ args=[py,'-B',p['db_runner']['path'],'--plan',plan]
+ if initial:
+  need(b'DB132_READ_ONLY_PREFLIGHT_PASS' in call(args,env=env))
+  need(b'TA132_INACTIVE_VALIDATED_NO_DB' in call([py,'-I','-B',p['ta_launcher']['path'],'--plan',plan,'--validate-only'],env=env))
+  amc=json.loads(call(['TA_PRIVATE_SLOT_000006_','-I','-B',p['amc_helper']['path'],'--preflight-inactive']));need(amc['state']=='R7_INACTIVE_PREFLIGHT_OK' and amc['no_live_change'] is True and amc['catalog_fields']==175)
+ return s,source,py,env,args
+def rollback_stopped(p,digest,stopped,captured):
+ errors=[]
+ for label,key in ((BACKEND,'backend_plist'),(PORTAL,'prior_portal_plist'),(LABEL,'prior_ta_plist')):
+  if label not in stopped:continue
+  try:
+   prior=captured[label]
+   if launch(label).returncode!=0:
+    need(stop_intent_proven(prior,digest));start(label,checked(p[key]))
+   else:
+    # Preserve any registration still present; confirm exact old owner
+    # before claiming rollback, and never bootout an unknown one.
+    need(registration(label,p[key]['path'],p[key]['sha256'])==prior)
+  except BaseException:errors.append(label)
+ need(not errors)
+def quiesce(p,digest):
+ fd=lock_daily(p);l=Path(p['maintenance_lock']);stopped=[];captured={}
+ try:
+  for label,key in ((BACKEND,'backend_plist'),(PORTAL,'prior_portal_plist'),(LABEL,'prior_ta_plist')):captured[label]=capture(label,p[key])
+  l.mkdir(mode=0o700);write(l/'owner-append132-package.json',{'package_sha256':digest})
+  for label in (LABEL,PORTAL,BACKEND):
+   stopped.append(label);stop(label)
+  wait_for(lambda:port_clear(8001) and port_clear(18882) and ipc_not_listening(),15)
+  state('QUIESCED',package_sha256=digest)
+ except BaseException:
+  # Before database helper invocation only: restore exact old launchers.
+  if l.exists() and {x.name for x in l.iterdir()}=={'owner-append132-package.json'} and read(l/'owner-append132-package.json')['package_sha256']==digest:
+   (l/'owner-append132-package.json').unlink();l.rmdir()
+   rollback_stopped(p,digest,stopped,captured)
+  raise
+ finally:os.close(fd)
+def backend_after(p,s,source,digest):
+ l=ownlock(p,digest);cred=Path(p['credential_dir']);r=read(cred/'append132-database-activation-receipt.json')
+ need(r['package_sha256']==digest and r['schema_verified'] is True and r['role_grants_verified'] is True and r['ta_source_release']==s['candidate_source_commit'])
+ fd=lock_daily(p)
+ try:
+  for item in s['launchers'].values():
+   live=Path(item['live_path']);candidate=Path(item['candidate_path']);need(pin(live) in (item['old_sha256'],item['candidate_sha256']) and pin(candidate)==item['candidate_sha256'])
+   if pin(live)!=item['candidate_sha256']:replace_file(live,candidate.read_bytes(),0o700)
+  allow=l/'allow-backend-start'
+  if not allow.exists():old.write_private(allow,b'owner append132 guarded compatibility switch\n')
+  need(old.private_bytes(allow)==b'owner append132 guarded compatibility switch\n')
+  if launch(BACKEND).returncode!=0:start(BACKEND,checked(p['backend_plist']))
+  wait_for(lambda:status('TA_PRIVATE_SLOT_000007_')==200,25)
+  marker=json.loads(Path(p['backend_active_marker']).read_bytes());need(marker['commit']==s['candidate_source_commit'] and marker['workspace_admitted'] is False and marker['source']==str(source) and marker['venv']==str(source.parent/'venv'))
+  need(status('TA_PRIVATE_SLOT_000008_')==503)
+  pid=marker['backend_pid'];need(type(pid) is int and pid>1 and set(call(['/usr/sbin/lsof','-nP','-iTCP:8001','-sTCP:LISTEN','-t']).decode().split())=={str(pid)})
+  need(f'pid = {pid}' in launch(BACKEND).stdout.decode())
+  need({x.name for x in l.iterdir()}=={'owner-append132-package.json','allow-backend-start'})
+  allow.unlink();(l/'owner-append132-package.json').unlink();l.rmdir()
+ finally:os.close(fd)
+ daily=call([s['launchers']['daily']['live_path'],'--preflight'])
+ need(('DAILY_PREFLIGHT_OK '+s['candidate_source_commit']+' 132_owner_mutation_receipts').encode() in daily)
+ state('BACKEND132_DAILY_READY',package_sha256=digest)
+def provision(p,source,digest):
+ sys.path.insert(0,str(source))
+ from src.modules.owner_manual_register.chat_service import _json_bytes
+ from src.modules.owner_manual_register.append_schemas import APPEND_REQUEST_TYPES
+ old.private_dir(ROOT);cfg=read(checked(p['owner_config_policy']));owner=read(checked(p['owner_config']))
+ need(cfg['owner_config_sha256']==p['owner_config']['sha256'])
+ actor='amc-owner:'+owner['owner_login_sha256'][:24];need(hashlib.sha256(actor.encode()).hexdigest()==p['owner_actor_sha256'])
+ policy={'schema':'tender.arc-append-policy/1','subject':'arc-owner','organization_id':'arvectum','owner_actor_id':actor,'analysis_catalog_sha256':p['catalog_sha256'],'base_tool_catalog_sha256':p['base_tool_catalog_sha256'],'append_tool_catalog_sha256':p['append_tool_catalog_sha256'],'operations':sorted(APPEND_REQUEST_TYPES),'owner_authorization_reference':p['standing_policy_reference']}
+ raw=_json_bytes(policy)+b'\n';need(hashlib.sha256(raw).hexdigest()==p['append_policy_sha256'])
+ paths=[ROOT/'append.key',ROOT/'TA_PRIVATE_SLOT_000009_.json',ROOT/'append-nonces',ROOT/'append.sock']
+ need(not any(x.exists() or x.is_symlink() for x in paths))
+ write(H/'TA_PRIVATE_SLOT_000010_.json',{'package_sha256':digest,'policy_sha256':p['append_policy_sha256']})
+ old.write_private(paths[0],secrets.token_bytes(32));old.write_private(paths[1],raw);paths[2].mkdir(mode=0o700)
+ write(H/'TA_PRIVATE_SLOT_000011_.json',{'package_sha256':digest,'policy_sha256':p['append_policy_sha256'],'key_created':True,'nonce_custody_created':True})
+def start_ta(p,s,digest,readonly):
+ stop(LABEL);wait_for(ipc_not_listening,10)
+ live=Path(p['prior_ta_plist']['path']);candidate=checked(p['ta_fallback_plist' if readonly else 'ta_normal_plist'])
+ need(pin(live) in {p[k]['sha256'] for k in ('prior_ta_plist','ta_normal_plist','ta_fallback_plist')})
+ replace_file(live,candidate.read_bytes(),0o600);start(LABEL,live)
+ def ready():
+  r=read(ROOT/'TA_PRIVATE_SLOT_000012_.json')
+  if r.get('schema')!='tender.arc-owner-chat-readiness/2' or r.get('approved_package_sha256')!=digest:return None
+  if r['state']!=('TA_CHAT_READ_ONLY_READY' if readonly else 'TA_CHAT_READY'):return None
+  if r['write_mode']!=('READ_ONLY_FALLBACK' if readonly else 'PROTECTED_PLUS_APPEND'):return None
+  need(r['source_commit']==s['candidate_source_commit'] and r['source_tree']==s['candidate_source_tree'] and r['db_schema']=='132_owner_mutation_receipts' and r['application_source_manifest_sha256']==s['source_manifest_sha256'] and r['owner_actor_sha256']==p['owner_actor_sha256'])
+  need(f"pid = {r['pid']}" in launch(LABEL).stdout.decode())
+  return r
+ r=wait_for(ready,45);cur=registration(LABEL,live,pin(candidate));prior=OWNED[LABEL]
+ need(cur is not None and cur['pid']==r['pid'] and all(cur[k]==prior[k] for k in cur if k not in ('pid','runs')) and ((prior['pid']==cur['pid'] and prior['runs']==cur['runs']) or (prior['pid'] is None and cur['runs'] in (prior['runs'],prior['runs']+1))))
+ OWNED[LABEL]=cur
+ state('TA132_READONLY_READY' if readonly else 'TA132_NORMAL_READY',package_sha256=digest,readiness_sha256=pin(ROOT/'TA_PRIVATE_SLOT_000013_.json'))
+ return r
+def arc_cutover(p,s,py,plan,digest,readonly):
+ materializer=checked(p['arc_materializer']);guard=checked(p['arc_guard']);binding=Path(p['credential_dir'])/'db-binding-append132.json'
+ authorization(p,digest)
+ args=[py,'-I','-B',materializer,'--approved-package',plan,'--approved-package-sha256',digest,'--owner-approval',H/'TA_PRIVATE_SLOT_000014_.json','--owner-approval-sha256',pin(H/'TA_PRIVATE_SLOT_000015_.json'),'--new-db-binding',binding,'--new-db-binding-sha256',pin(binding)]
+ if readonly:args.append('--fallback-only')
+ spec=json.loads(call(args))
+ want=['--plan-sha256',spec['plan_sha256'],'--approval-sha256',spec['approval_sha256'],'--run']+(['--fallback-only'] if readonly else [])
+ need(spec['state']=='MATERIALIZED_NOT_ARMED' and spec['guard_path']==str(guard) and spec['guard_argv']==want)
+ path=Path(spec['state_path']);need(path==guard.parent/'cutover'/('fallback-state.json' if readonly else 'state.json'))
+ need(pin(guard.parent/'TA_PRIVATE_SLOT_000016_.json')==spec['plan_sha256'] and pin(guard.parent/'TA_PRIVATE_SLOT_000017_.json')==spec['approval_sha256'])
+ logfile=H/'TA_PRIVATE_SLOT_000018_.log';fd=os.open(logfile,os.O_CREAT|os.O_EXCL|os.O_WRONLY|os.O_NOFOLLOW,0o600)
+ with os.fdopen(fd,'wb') as log:
+  child=subprocess.Popen([str(py),'-I','-B',str(guard),*want],stdin=subprocess.DEVNULL,stdout=log,stderr=log,start_new_session=True)
+ try:
+  arm=wait_for(lambda:read(path) if path.exists() and read(path).get('phase')=='ARMED' else None,25)
+  need(arm['guard_pid']==child.pid and arm['plan_sha256']==spec['plan_sha256'] and launch(PORTAL).returncode!=0 and port_clear(18882))
+  trigger=path.parent/('fallback-trigger.json' if readonly else 'trigger.json')
+  write(trigger,{'plan_sha256':spec['plan_sha256'],'approval_sha256':spec['approval_sha256'],'nonce':arm['nonce'],'actual_quiescence_verified':True,'independent_coordinator_ready':True})
+  fallback=readonly;seen=None;end=time.monotonic()+600
+  while time.monotonic()<end:
+   r=read(path);phase=r['phase']
+   if phase!=seen:
+    state('ARC_'+phase,package_sha256=digest,arc_state_path=str(path),arc_plan_sha256=spec['plan_sha256']);seen=phase
+   if phase=='FALLBACK_REQUIRED' and not fallback:start_ta(p,s,digest,True);fallback=True
+   if phase in ('ACCEPTED','FALLBACK_ACCEPTED'):
+    need(child.wait(timeout=10)==0);return phase=='FALLBACK_ACCEPTED'
+   if phase=='HOLD_FALLBACK_READBACK_UNCONFIRMED' and fallback:
+    need(child.wait(timeout=10)==0);return 'AUTH_PENDING'
+   if phase.startswith('HOLD_'):
+    if not fallback:start_ta(p,s,digest,True);fallback=True
+    raise RuntimeError('ARC guard reports HOLD')
+   if child.poll() is not None:raise RuntimeError('ARC guard exited before accepted')
+   time.sleep(.4)
+  raise RuntimeError('ARC guarded deadline')
+ except BaseException:
+  # Do not resume old normal writer if gateway acceptance uncertain.
+  if not readonly:
+   r=read(ROOT/'TA_PRIVATE_SLOT_000019_.json')
+   if r.get('write_mode')!='READ_ONLY_FALLBACK':start_ta(p,s,digest,True)
+  raise
+def apply_amc(p,py,plan,digest,fallback):
+ helper=checked(p['amc_helper']);binding=Path(p['credential_dir'])/'db-binding-append132.json';activation=Path(p['credential_dir'])/'append132-database-activation-receipt.json'
+ need(launch(PORTAL).returncode!=0 and port_clear(18882))
+ flags=['--apply-owner-approved-fallback',pin(binding),pin(activation),digest] if fallback else ['--apply-owner-approved-active',pin(binding),pin(activation),pin(ROOT/'TA_PRIVATE_SLOT_000020_.json'),pin(ROOT/'TA_PRIVATE_SLOT_000021_.json'),digest]
+ result=json.loads(call(['TA_PRIVATE_SLOT_000022_','-I','-B',helper,*flags],timeout=90))
+ need(result['package_sha256']==digest and result['state'] in ('R7_PROTECTED_PLUS_APPEND_ACTIVE','R7_SCHEMA132_READ_ONLY_FALLBACK_ACTIVE'))
+ need(result['no_test_mutation'] is True and result['strict_owner_ui'] is True)
+ capture(PORTAL,{'path':p['prior_portal_plist']['path'],'sha256':result['portal_plist_sha256']})
+ if fallback:need(result['state']=='R7_SCHEMA132_READ_ONLY_FALLBACK_ACTIVE')
+ return result['state']
+
+def main():
+ os.umask(0o077);a=argparse.ArgumentParser();a.add_argument('--plan',type=Path,required=True);a.add_argument('--apply',action='store_true');v=a.parse_args();need(v.plan==H/'TA_PRIVATE_SLOT_000023_.json')
+ raw=old.private_bytes(v.plan);p=json.loads(raw);digest=hashlib.sha256(raw).hexdigest()
+ s,source,py,env,dbargs=validate(p,v.plan,initial=True)
+ if not v.apply:print('EXACT_COMBINED132_PREFLIGHT_PASS; no live changes');return
+ authorization(p,digest)
+ fd=os.open(H/'TA_PRIVATE_SLOT_000024_.lock',os.O_CREAT|os.O_EXCL|os.O_RDWR|os.O_NOFOLLOW,0o600)
+ try:
+  fcntl.flock(fd,fcntl.LOCK_EX|fcntl.LOCK_NB);state('APPROVED_PREFLIGHT',package_sha256=digest)
+  quiesce(p,digest)
+  state('DB132_BACKUP_MIGRATION_IN_PROGRESS',package_sha256=digest)
+  need(b'DB132_ADDITIVE_ACTIVATION_PASS' in call(dbargs+['--apply','--approval',H/'TA_PRIVATE_SLOT_000025_.json'],timeout=240,env=env))
+  state('DB132_ADDITIVE_SCHEMA_VERIFIED',package_sha256=digest)
+  backend_after(p,s,source,digest)
+  readonly=False
+  try:provision(p,source,digest);start_ta(p,s,digest,False)
+  except BaseException:start_ta(p,s,digest,True);readonly=True
+  fallback=arc_cutover(p,s,py,v.plan,digest,readonly)
+  # AMC helper only sees actual committed admission receipts; no arbitrary script arguments.
+  try:amc_mode=apply_amc(p,py,v.plan,digest,fallback)
+  except BaseException:
+   if not fallback:start_ta(p,s,digest,True)
+   # Unknown/replaced portal registration is never booted out by this coordinator.
+   if PORTAL in OWNED and launch(PORTAL).returncode==0:stop(PORTAL)
+   state('HOLD_AMC132_FORWARD_REPAIR',package_sha256=digest,ta_hard_readonly=True);raise
+  if not fallback and amc_mode=='R7_SCHEMA132_READ_ONLY_FALLBACK_ACTIVE':
+   start_ta(p,s,digest,True)
+   state('HOLD_TA132_AMC_READONLY_ARC_CATALOG_UNMATCHED',package_sha256=digest,ta_hard_readonly=True,arc_write_dispatch_denied=True);return
+  state('SCHEMA132_READONLY_FALLBACK_AUTH_PENDING' if fallback=='AUTH_PENDING' else 'SCHEMA132_READONLY_FALLBACK_ACTIVE' if fallback else 'SCHEMA132_OWNER_INTEGRATION_ACTIVE' if amc_mode=='R7_PROTECTED_PLUS_APPEND_ACTIVE' else 'HOLD_ARC_NORMAL_AMC_READONLY',package_sha256=digest,amc_state=amc_mode)
+ except BaseException as e:
+  # Failure after possible DDL never auto-restores old130 code/rows.
+  last=read(H/'TA_PRIVATE_SLOT_000026_.json').get('phase');state('HOLD_FORWARD_REPAIR_NO_AUTOREPLAY',package_sha256=digest,prior_phase=last,error_type=type(e).__name__);raise
+ finally:os.close(fd)
+if __name__=='__main__':
+ try:main()
+ except BaseException as e:print('COORDINATED132_HOLD',type(e).__name__,file=sys.stderr);raise SystemExit(1)
