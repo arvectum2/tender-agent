@@ -156,3 +156,38 @@ clone, provider, database or production effect occurred in R6 preparation.
 No scope expansion, no second attempt under the old approval, no
 automatic retries. Actual stage time/physical storage remains unknown;
 existing 600,000 ms limit and exclusive inert target remain unchanged.
+
+## R6 actual inactive materialization — completed; independent GO
+
+The separately approved exact R6 native one-shot exited 0 at
+13:15:46 UTC (16:15:46 MSK). Actual stage receipt SHA256
+`7f72f0d6d0519f1029da8bff408472a45093b4aabc3cbac93e96e3ed2f66e763`,
+state `INACTIVE_STAGE_ONLY_NOT_AUTHORIZED`, `runtime_changed=false`,
+DB writes and provider calls zero. This is the first actual successful
+materialization; do not repeat the stage. Independent actual inactive
+stage GO was reported separately; activation authority is NOT inferred.
+
+Read-only post-stage verification:
+- Actual source manifest bytes equal the independently precomputed
+  manifest SHA256 `348946deae0ea6d831eec070c0ed89168400fe57f2bf17a6b2e00b0f66833e94`
+  (806,772 B), 5,118 exact paths and executable modes, source commit/tree
+  as admitted above. The stage verified contents before accepting its
+  manifest.
+- Venv manifest `086b4304981a7bf497fdfc9001e915d43a98405c8bfd9aecad2c4cc0a2c45c05`
+  (500,381 B), exact 2,822 entries (2,495 files, 324 directories,
+  3 symlinks), 90,205,353 logical file bytes. CP315.3 config, 44 actual
+  distribution metadata directories and SDK0.5.0 present.
+- Private temp cache clone absent after successful run; target directory
+  mode 0700. No physical disk saving claimed from clone success alone.
+- Active TA old release 41d24ddf…, generation 9, backend PID8933 and owner
+  IPC PID9042 live; backend marker, wrappers, daily/owner IPC plist and
+  TA-ready pin match exact earlier values. Existing ARC prior ready pointer
+  and gateway PID50285 unchanged. Active AMC V8 exact historical plist,
+  launcher and metadata pins, owner portal PID71406 live. Identity-only
+  verification; no live auth/GET, DB or provider probes.
+
+Next practical step is the narrow actual staged qualification and
+separately scoped native activation prerequisites described in
+[the /3 source-only activation plan](TA-SCHEMA133-V8-SOURCE-ACTIVATION-PLAN-20270101.md).
+No activation, feature setting, source entitlement, database change or
+formal Spec004 / AMC-003 gate is authorized/closed by the inactive stage.
