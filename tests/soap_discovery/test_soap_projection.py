@@ -33,8 +33,24 @@ def archive(entries):
     b = io.BytesIO()
     with zipfile.ZipFile(b, "w", compression=zipfile.ZIP_DEFLATED) as z:
         for name, content in entries:
+            if isinstance(name, str):
+                # Content-addressed fixtures must not depend on the wall clock.
+                # Preserve caller-provided ZipInfo for special-member tests.
+                name = zipfile.ZipInfo(name, date_time=(2026, 12, 6, 0, 0, 0))
+                name.compress_type = zipfile.ZIP_DEFLATED
             z.writestr(name, content)
     return b.getvalue()
+
+
+def test_archive_fixture_metadata_is_fixed():
+    entries = [("notice.xml", xml44())]
+    raw = archive(entries)
+    assert archive(entries) == raw
+    with zipfile.ZipFile(io.BytesIO(raw)) as z:
+        member = z.getinfo("notice.xml")
+        assert member.date_time == (2026, 12, 6, 0, 0, 0)
+        assert member.compress_type == zipfile.ZIP_DEFLATED
+        assert z.read(member) == entries[0][1]
 
 
 def run(raw, law="44fz"):
