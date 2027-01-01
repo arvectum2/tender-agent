@@ -105,3 +105,54 @@ or production operation executed. Exclusive target remains absent.
 **Independent final R5 artifact review REQUIRED; native exact approval NOT
 REQUESTED / NOT GRANTED.** Future scope remains one private inert stage
 only, no automatic retry or live activation, 600,000 ms maximum.
+
+## R5 actual terminal preflight failure / R6 diagnostic correction
+
+After the R5 preparation snapshot and separate exact native approval, the
+R5 one-shot started at 13:01:20.572 UTC and exited 1 at 13:01:21.309 UTC.
+The only recorded error was `RuntimeError: candidate tree` on the
+Git comparison, before the exclusive target creation and cache clone.
+No actual materialization or clone was reached, and the target was
+independently observed absent after exit. Prior script/launcher/package
+hashes remain unchanged. No replay of that approval.
+
+The raw subprocess output causing the mismatch was not logged. The source
+pin itself is not a typo: direct local Git and independent read-only
+comparisons with the same sanitized environment, deny-write/network
+sandbox and home/qualified-repo working directories returned the exact
+existing tree `50cdfc22d360a79f4e9ee370162ceffac50c0d36`, zero stderr.
+Current exact merged ref/tree and parents remain as pinned. The true
+transient discrepancy is **UNKNOWN, NOT REPRODUCED**. Do not claim a
+different source tree or assert stderr was the cause. The old helper
+merged stderr into output being compared as a SHA and did not record the
+observed bytes; R6 removes that ambiguity without accepting any alternate
+source or relaxing equality.
+
+R6 uses the same qualified Git binary and repository object store,
+explicit cwd and sanitized Git environment, exact canonical stdout
+(byte-for-byte equality), separate stderr with only bounded digest/size
+diagnostics; on mismatch it reports a canonical observed 40-hex SHA if
+present, otherwise digest/size, and stops before any target creation.
+The real repo, common Git directory and object directory are bound;
+alternate and replacement stores are rejected. An extracted read-only
+harness of the exact new Git helper under deny-write/network sandbox
+confirmed binding, candidate tree, main ref, normal-merge parents, tree,
+fixture-only diff and redacted diagnostics. A separate metadata-only
+preflight of the existing strict cache census also passed the original
+exact cap; no clone function called. The strict cache clone implementation
+and scope are unchanged from R5.
+
+Fresh R6 sealed private artifacts (no previous bytes replaced):
+- launcher SHA256 `779724d758d6bab224102353c052316058d31ba68e8295222d742f5cf8bf72a6`, 1,132 B;
+- materializer SHA256 `3d31467948a241b870ff3276a2944b33bf61f03f31c4741a0266c063df5fafc3`, 18,857 B;
+- Git diagnostic fact SHA256 `7e5b84c2613e4c13d8a4390935c6493d3ba646b4b389b4ad26492129de38f83e`, 1,640 B, a factual record, not authority;
+- package manifest SHA256 `39682757a561c164a81db2bd50a616282e0837c140496299962aa1edece38059`, 3,776 B.
+
+Previously sealed source/merge/CI/expected-manifest/cache facts unchanged.
+Static AST/compile and shell syntax PASS; exact readback and target
+absence PASS. **Independent final R6 artifact review REQUIRED and fresh
+native exact approval NOT REQUESTED / NOT GRANTED.** No stage invocation,
+clone, provider, database or production effect occurred in R6 preparation.
+No scope expansion, no second attempt under the old approval, no
+automatic retries. Actual stage time/physical storage remains unknown;
+existing 600,000 ms limit and exclusive inert target remain unchanged.
